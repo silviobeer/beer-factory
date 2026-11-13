@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SkillChain run state",
+  "description": "State machine for one PROJ run, at specs/PROJ-<X>-<theme>/state.json. Written ONLY via chain state (beer_5_executing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
+  "type": "object",
+  "required": ["proj", "theme", "phase", "status", "updated_at"],
+  "properties": {
+    "proj": {
+      "type": "string",
+      "pattern": "^PROJ-[0-9]+$",
+      "description": "PROJ id, e.g. PROJ-3"
+    },
+    "theme": {
+      "type": "string",
+      "description": "Theme slug from the specs folder name, e.g. payments"
+    },
+    "phase": {
+      "enum": ["CP1", "P0", "P5", "P6", "P7", "P8", "done"],
+      "description": "Current phase. state.json is created by beer_concept (1) at CP1:pending; the beer_5_executing checkpoint subskill approves CP1."
+    },
+    "status": {
+      "enum": ["pending", "running", "approved", "blocked", "done"],
+      "description": "Status within the current phase. 'approved' is legal only in CP1; 'blocked' parks the run (stop policy CONCEPT.md §8)."
+    },
+    "updated_at": {
+      "type": "string",
+      "description": "ISO-8601 timestamp of the last write (set by chain state)"
+    },
+    "base_sha": {
+      "type": "string",
+      "description": "Commit the PROJ branch was cut from (set by the beer_5_executing setup subskill)"
+    },
+    "branch": {
+      "type": "string",
+      "description": "PROJ branch name, e.g. proj/PROJ-3"
+    },
+    "worktree": {
+      "type": "object",
+      "description": "Persistent PROJ-worktree topology. Dependencies are isolated; database and auth infrastructure are deliberately shared.",
+      "required": ["control_path", "path", "branch", "env_link_status", "database_mode", "dev_port", "dependency_install", "cleanup_status", "cleanup_reason"],
+      "properties": {
+        "control_path": { "type": "string", "description": "Absolute path of the clean control checkout used at P0." },
+        "path": { "type": "string", "description": "Absolute path of the persistent PROJ worktree." },
+        "branch": { "type": "string", "pattern": "^proj/PROJ-[0-9]+$" },
+        "env_link_status": { "enum": ["linked", "not_present"], "description": ".env.local is either an ignored symlink to the control checkout or absent." },
+        "database_mode": { "const": "shared", "description": "Development database and auth limits are shared across worktrees and serialized where declared." },
+        "dev_port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
+        "dependency_install": { "enum": ["installed", "not_applicable"], "description": "Lockfile-based install in this worktree; node_modules is never linked." },
+        "cleanup_status": { "enum": ["pending", "retained", "removed"], "description": "removed is sealed intent during final CI and becomes factual when the registered path is gone; a failed predicate rewrites it to retained and blocks P8." },
+        "cleanup_reason": { "type": ["string", "null"] }
+      }
+    },
+    "decision_log": {
+      "type": "string",
+      "description": "Path to decisions.md written by the beer_5_executing checkpoint subskill"
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true when running single-provider (codex missing/unauthenticated); reviews fall back to MODEL-opposite. Never silent: rendered into morning report and PR body."
+    },
+    "degraded_reason": {
+      "type": "string"
+    },
+    "waves": {
+      "type": "object",
+      "description": "Execution progress (maintained during P5)",
+      "properties": {
+        "current": { "type": "integer" },
+        "total": { "type": "integer" },
+        "stories": {
+          "type": "object",
+          "description": "US id -> status string (pending|in_progress|done). There is no \"gap\" status: a story with red ACs stays blocked; an approved external prerequisite is declared as external_dependency in wave-gate-config.json",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "lanes": {
+      "type": "array",
+      "description": "One entry per provider lane launch (appended by run-phase.sh)",
+      "items": {
+        "type": "object",
+        "required": ["provider", "role", "phase", "started_at"],
+        "properties": {
+          "provider": { "enum": ["claude", "codex"] },
+          "model": { "type": "string" },
+          "role": { "enum": ["writer", "peer", "reviewer", "controller"] },
+          "phase": { "type": "string" },
+          "started_at": { "type": "string" },
+          "ended_at": { "type": "string" },
+          "exit_code": { "type": "integer" },
+          "output_file": { "type": "string" },
+          "tokens": { "type": "integer", "description": "Total tokens the provider reported for the lane; absent when it reports none (claude -p text output)" }
+        }
+      }
+    },
+    "authorship": {
+      "type": "object",
+      "description": "Artifact path -> authoring lane; a review from the same model never satisfies a review gate",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["author_provider"],
+        "properties": {
+          "author_provider": { "enum": ["claude", "codex"] },
+          "author_model": { "type": "string" }
+        }
+      }
+    },
+    "preflight": {
+      "type": "object",
+      "description": "Result block written by chain check preflight (beer_5_executing setup subskill)",
+      "properties": {
+        "at": { "type": "string" },
+        "ok": { "type": "boolean" },
+        "hard_missing": { "type": "array", "items": { "type": "string" } },
+        "skipped": { "type": "array", "items": { "type": "string" } },
+        "providers": {
+          "type": "object",
+          "additionalProperties": { "enum": ["ok", "missing", "unauthenticated"] }
+        }
+      }
+    },
+    "pr": {
+      "type": "object",
+      "description": "Delivery result (written during P8)",
+      "properties": {
+        "number": { "type": "integer" },
+        "url": { "type": "string" },
+        "ci": { "enum": ["pending", "green", "red", "timeout"] },
+        "ci_rounds": {
+          "type": "array",
+          "description": "One entry per CI poll result in P8 (chain state append .pr.ci_rounds); basis of the CI-cycle count in chain timeline",
+          "items": {
+            "type": "object",
+            "required": ["at", "result"],
+            "properties": {
+              "at": { "type": "string" },
+              "result": { "enum": ["green", "red", "timeout"] },
+              "failing": { "type": "array", "items": { "type": "string" }, "description": "Names of the failing checks on a red poll" }
+            }
+          }
+        }
+      }
+    },
+    "stop": {
+      "type": "object",
+      "description": "Set when status=blocked (stop policy §8)",
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string" },
+        "at": { "type": "string" },
+        "rescue_branch": { "type": "string" },
+        "report": { "type": "string", "description": "Path to stop-report.md" }
+      }
+    },
+    "stops": {
+      "type": "array",
+      "description": "Append-only record of every stop, one entry per transition to blocked (written by chain state transition ... blocked [--reason]); .stop keeps only the latest. reason is null when the caller gave none (chain timeline reports it as not recorded).",
+      "items": {
+        "type": "object",
+        "required": ["phase", "at"],
+        "properties": {
+          "phase": { "type": "string", "description": "Phase that was parked" },
+          "from": { "type": "string", "description": "phase:status the run was in" },
+          "at": { "type": "string" },
+          "reason": { "type": ["string", "null"] },
+          "stop_at": { "type": ["string", "null"], "description": "The .stop.at this reason was taken from (dedupe key); null when none" }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "description": "Context system state (Stage 2). Both members are deprecated and no longer written; kept so state.json files of older runs stay valid.",
+      "properties": {
+        "bundles": {
+          "type": "object",
+          "deprecated": true,
+          "description": "DEPRECATED, no longer written: role -> bundle record from the retired bundles.lock.json. Worker context is one compiled file per worker without lock or hashes; kept so state.json files of older runs stay valid.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["hash"],
+            "properties": {
+              "hash": { "type": "string", "description": "sha256 of the canonical bundle body" },
+              "claude_hash": { "type": "string" },
+              "codex_hash": { "type": "string" },
+              "tokens": { "type": "integer" },
+              "wave": { "type": "integer", "description": "Set when compiled wave-scoped (api-contracts-own-wave)" },
+              "compiled_at": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "description": "QA (P6) records written by the runner.",
+      "properties": {
+        "finder_report": { "type": "string", "description": "Path of the stored QA finder report, specs/PROJ-<X>-<theme>/5_progress/qa-finder-<ts>.md" }
+      }
+    },
+    "cross_review": {
+      "type": "array",
+      "description": "One record per cross-review round (appended by chain review via chain state). Every degraded_fallback=true round is flagged in the morning report and PR body.",
+      "items": {
+        "type": "object",
+        "required": ["mode", "round", "reviewer_provider"],
+        "properties": {
+          "mode": { "type": "string", "description": "Call site, e.g. docs (P7). P3/P4 modes are Stage 3." },
+          "round": { "type": "integer", "description": "Positive integer — up to 3 automatic rounds while findings remain; manually requested rounds have no limit" },
+          "reviewer_provider": { "enum": ["claude", "codex"] },
+          "reviewer_model": { "type": "string" },
+          "degraded_fallback": { "type": "boolean", "description": "true when model-opposite within the surviving provider (opposite provider unavailable)" },
+          "findings_added": { "type": "integer" },
+          "personas": { "type": "array", "items": { "type": "string" }, "description": "Optional. QA persona subset that ran (e.g. weber, takahashi) when the panel was narrowed by --personas <list>; absent means all seven." },
+          "at": { "type": "string" }
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "description": "Append-only transition log (written by chain state transition)",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "at"],
+        "properties": {
+          "from": { "type": "string", "description": "phase:status" },
+          "to": { "type": "string", "description": "phase:status" },
+          "at": { "type": "string" }
+        }
+      }
+    }
+  }
+}

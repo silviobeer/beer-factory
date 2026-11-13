@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# chain — one entry point for the framework helpers: `chain <verb> [<sub>] [args…]`.
+# A thin wrapper: it finds the helper script and runs it unchanged (same args,
+# cwd, stdin/stdout and exit code). No logic lives here, only the table below.
+#
+# Works from a synchronized repo (`scripts/chain`, helpers next to it) and from
+# an installed skill tree (`<skills>/beer_chain/scripts/chain`, helpers in the
+# sibling skills' `scripts/` folders and in `beer_5_executing/runner/`). It lives in its own
+# `beer_chain` skill because every skill calls it; that skill also holds factory-env.sh.
+#
+# `chain --list` prints the table, `chain --where <verb> [sub]` the resolved path.
+#
+# CHAIN_SCRIPTS_DIR=<dir> makes a script in <dir> win over the one next to chain.
+#
+# Not routed: env-local.sh and compat.sh (libraries other helpers `source`) and
+# merge-project-settings.sh (Claude-only, manual one-time step).
+set -euo pipefail
+(( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || { echo "chain: bash >= 4.4 required (found $BASH_VERSION). macOS: brew install bash, and put it before /bin on PATH." >&2; exit 1; }
+
+# The one place that maps verb -> script. Columns: verb | sub | script | kind | lead (optional).
+# A row with a sub matches when the first argument equals it (and is consumed);
+# a row without a sub takes every other call and passes all arguments through.
+# lead, when set, is passed to the script as its first argument (a folded script's own subcommand).
+# kind is one of the five script kinds: Record (sole writer of a file), Gate
+# (exit 0/1 plus report), Renderer (data to document), Environment (lifecycle,
+# setup) and Review (reviewer adapter).
+table() {
+  cat <<'EOF'
+state||state.sh|Record
+findings||findings.mjs|Record
+quality||quality.mjs|Record
+quality|seal|quality.mjs|Gate|seal
+gate|wave|wave-gate.sh|Gate
+check|risk|risk-check.sh|Gate
+check|inputs|resolve-inputs.mjs|Gate
+check|prds|validate-prds.mjs|Gate
+check|architecture|validate-architecture.mjs|Gate
+check|plan|validate-wave-plan.mjs|Gate
+check|concept|validate-concept.mjs|Gate
+check|proto|validate-prototypes.mjs|Gate
+check|preflight|preflight.sh|Gate
+check|migrations|migration-drift-check.sh|Gate
+check|caps|curation.sh|Gate|caps
+check|intake|curation.sh|Gate|seal
+check|conflicts|delivery.sh|Gate|probe
+check|ci|delivery.sh|Gate|poll
+pr|create|delivery.sh|Environment|create
+pr|view|delivery.sh|Environment|view
+pr|comments|delivery.sh|Environment|comments
+render|context|compile-context.mjs|Renderer
+render|slice|story-slice.mjs|Renderer
+render|registry|gen-component-registry.mjs|Renderer
+proto|sitemap|proto-sitemap.mjs|Renderer
+render|pr|render.mjs|Renderer|pr
+render|report|render.mjs|Renderer|report
+timeline||timeline.mjs|Renderer
+proto|dev|proto-host.sh|Environment|dev
+proto|build|proto-host.sh|Environment|build
+worktree||worktree.sh|Environment
+sync||sync-framework.mjs|Environment
+config||factory-env.sh|Environment|print
+projects||factory-env.sh|Environment|projects
+mode||factory-env.sh|Environment|mode
+workspace|init|factory-env.sh|Environment|workspace
+review||cross-review.sh|Review
+review|claude|review-with-claude.sh|Review
+review|codex|review-with-codex.sh|Review
+EOF
+}
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  echo "Usage: chain <verb> [<sub>] [args…]   (chain --list prints the table, chain --where <verb> [sub] the script path)" >&2
+  table | awk -F'|' '{ printf "  %-9s %-11s %-30s %s\n", $1, $2, $3, $4 }' >&2
+  exit 64
+}
+
+# Where a script lives: next to chain, or (installed skill tree only) in a sibling skill / the runner.
+find_script() {
+  local name="$1" dir
+  # A project's own copy wins when the caller names its scripts/ dir (the phase runner does, from the skill tree).
+  if [ -n "${CHAIN_SCRIPTS_DIR:-}" ] && [ -f "$CHAIN_SCRIPTS_DIR/$name" ]; then echo "$CHAIN_SCRIPTS_DIR/$name"; return 0; fi
+  if [ -f "$here/$name" ]; then echo "$here/$name"; return 0; fi
+  if [ -f "$here/../SKILL.md" ]; then
+    for dir in "$here"/../../*/scripts "$here"/../../*/runner "$here/../../../runner"; do
+      if [ -f "$dir/$name" ]; then echo "$dir/$name"; return 0; fi
+    done
+  fi
+  return 1
+}
+
+where=0
+if [ "${1:-}" = "--where" ]; then where=1; shift; fi # print the resolved script path instead of running it
+verb="${1:-}"
+case "$verb" in
+  "" | -h | --help) usage ;;
+  --list) table; exit 0 ;;
+esac
+shift
+
+sub="${1:-}"
+row="$(table | awk -F'|' -v v="$verb" -v s="$sub" '$1 == v && $2 == s && s != "" { print; exit }')"
+if [ -n "$row" ]; then shift; else row="$(table | awk -F'|' -v v="$verb" '$1 == v && $2 == "" { print; exit }')"; fi
+[ -n "$row" ] || { echo "chain: unknown verb '$verb${sub:+ $sub}'" >&2; usage; }
+
+script="$(cut -d'|' -f3 <<<"$row")"; lead="$(cut -d'|' -f5 <<<"$row")"
+path="$(find_script "$script")" || { echo "chain: $script not found (looked next to $here and in the installed skill tree)" >&2; exit 127; }
+[ "$where" = 0 ] || { echo "$path"; exit 0; }
+case "$script" in
+  *.mjs) exec node "$path" ${lead:+"$lead"} "$@" ;;
+  *) exec bash "$path" ${lead:+"$lead"} "$@" ;;
+esac

@@ -1,0 +1,359 @@
+# Agentic Development Skill Chain
+
+An opinionated skill chain for agentic software development, written once in
+`skills/` and rendered for Codex and Claude at install time, plus an agent workflow framework that runs
+the execution half of the chain unattended — dual provider lanes, machine-
+readable state, a findings ledger, and hard gates instead of good
+intentions.
+
+Not a developer, or just want the plain-language version of what this does
+and why? Start with [docs/WHY.md](docs/WHY.md).
+
+The chain clarifies the problem before turning a rough product idea into a buildable concept, explores UI
+shape when needed, writes requirements, creates architecture and
+implementation plans, executes the work wave by wave, runs QA, curates
+documentation, and delivers a PR. Two human checkpoints frame the
+autonomous middle: plan approval before execution starts (CP1) and PR
+review after delivery (CP2).
+
+Before the first PROJ it runs once at the product level: a new product goes
+through `beer_product-vision` (what the product is and is not, plus a numbered
+PROJ map). Every repo then goes through `beer_intake`, which builds the curated
+baseline by extraction and records the stack in `docs/ARCHITECTURE.md`
+§ Stack; a new repo is scaffolded first and runs the same intake.
+
+The baseline has nine files: root `AGENTS.md` and `docs/{PRODUCT,ARCHITECTURE,GUIDELINES,DESIGN-SYSTEM,components,security-baseline,test-conventions,review-checklist}.md`.
+The two UI files are conditional. GUIDELINES holds target-state rules and at most
+10 project-specific Traps within 120 lines; review-checklist holds project antipatterns
+and Known Debt within 80 lines and is required to seal. Reviewers and QA read it;
+implementers read it by path only during self-review after writing. See the
+[rule placement contract](CONCEPT.md#trap-test-and-rule-placement).
+
+## Single repo or multi-repo
+
+The chain runs in one of two modes, decided per repo: **single repo** keeps its artifacts in `specs/` and its
+system docs in `docs/` inside the code repo (the default, no setup), **multi-repo** keeps them in a separate
+`factory-projects` repo and a `docs` repo shared by several code repos (set up in your factory `.env`). Run
+`chain mode` in a repo to see which one applies and why, and `chain workspace init` to mark a multi-repo top folder with a `WORKSPACE.md`; [docs/modes.md](docs/modes.md) explains both and how to
+set them up.
+
+## The Chain
+
+```mermaid
+flowchart TD
+  classDef human fill:#fde68a,stroke:#b45309,color:#000
+  classDef opt stroke-dasharray:5 5
+  classDef mech fill:#e0e7ff,stroke:#4338ca,color:#000
+
+  GUIDE["0 · beer_chain-guide<br/>reads project and PROJ state,<br/>recommends the next step at any stage"]
+
+  subgraph ONCE["Once per product / repo"]
+    VISION["0a · beer_product-vision<br/>defines what the product is and is not,<br/>cuts it into a numbered PROJ map"]
+    INTAKE["0b · beer_intake<br/>builds the curated docs baseline<br/>from a code scan + interview"]
+    VISION -->|full chain, after scaffolding| INTAKE
+  end
+
+  GUIDE -->|new build| VISION
+  GUIDE -->|existing codebase| INTAKE
+  GUIDE -->|baseline exists| CONCEPT
+  GUIDE -.->|stakeholder must explain the problem| CLAR
+
+  subgraph PLANNING["Steps 1–4 · one user-started session per skill, handed off by copyable prompt"]
+    CLAR["1a · beer_clarification<br/>clarifies the problem live with<br/>the stakeholder into a brief"]:::opt
+    CONCEPT["1 · beer_concept<br/>root cause, solution directions,<br/>experience per UI with sketches; allocates PROJ-X"]
+    subgraph UI["UI branch · required for UI features"]
+      VC["1b · beer_visual-companion<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
+      FD["1c · beer_frontend-design<br/>design system: tokens,<br/>components, showcase"]:::opt
+      PROTO["1d · beer_prototyping / beer_fac-prototyping<br/>sitemap, component or HTML mockups (hub: web and<br/>mobile screens, sitemap.json), implementation handoff;<br/>stakeholder iteration narrows to one direction"]
+      SYNC["1e · beer_concept-sync<br/>feeds iterated mockups and the<br/>chosen direction back into the concept"]:::opt
+    end
+    REQ["2 · beer_requirements-engineer<br/>writes PRDs: user stories,<br/>acceptance criteria, edge cases"]
+    HP["2b · beer_handoff-package<br/>immutable dated package for external<br/>UI/UX experts and developers"]:::opt
+    RR["2c · beer_review-reconcile<br/>resolves review gaps point by point,<br/>updates PRDs, concept and mockups"]:::opt
+    ARCH["3 · beer_architecture<br/>PROJ-level technical design<br/>across all PRDs"]
+    WP["4 · beer_writing-plans<br/>splits stories into dependency-ordered<br/>waves + wave-gate config"]
+  end
+
+  VISION -.->|discovery track| CONCEPT
+  INTAKE --> CONCEPT
+  CLAR -.->|confirmed brief| CONCEPT
+  CONCEPT -->|UI feature| VC
+  VC -->|design system needed| FD --> PROTO
+  VC -->|brownfield or skipped knowingly| PROTO
+  PROTO -->|concept affected or candidates open| SYNC --> REQ
+  PROTO --> REQ
+  CONCEPT -->|backend / API only| REQ
+  CONCEPT -.->|compact track: small bounded change,<br/>beer_concept also writes PRD + architecture| WP
+  REQ -->|full chain| ARCH --> WP
+  REQ -.->|discovery: Linear handoff| DEV(["external experts / developer via Linear"])
+  REQ -.->|on request, either track| HP
+  HP -.-> DEV
+  DEV -.->|review returns gaps| RR
+  RR -.->|reconciled PRDs| REQ
+  RR -.->|new dated run| HP
+
+  subgraph STEP5["Step 5 · 5b beer_executing-large-model (default) / 5 beer_executing (full procedure)"]
+    CP1{{"CP1 · plan approval<br/>human reconciles architecture and plans<br/>point by point, or auto-approves<br/>when cross-reviews are clean"}}:::human
+    P0["P0 · setup (one subagent, no questions)<br/>worktree, helper sync, preflight,<br/>proves a gate rejects a planted defect,<br/>compiles worker files"]
+    MODE{"run mode?"}
+  end
+
+  WP -->|new session| CP1
+  CP1 -->|CP1:approved| P0 --> MODE
+  CP1 -.->|structural gaps go back to the owning skill| ARCH
+
+  subgraph RUN["P5–P8 · detached runner, in session under /goal, or one skill at a time · one writer per phase"]
+    P5["P5 · waves<br/>workers implement each wave; wave gate<br/>passes before the next; quality gate:<br/>build, coverage, Sonar, lint, integration review"]
+    P6["P6 · 6 qa<br/>read-only finder: E2E, security,<br/>seven-persona review → findings;<br/>controller fixes Critical/High and re-verifies"]
+    P7["P7 · 7 documentation<br/>human docs + curated docs/ baseline,<br/>form (caps) and truth (cross-review) gates"]
+    P8["P8 · 8 delivery<br/>conflict probe, debt harvest, rendered PR,<br/>CI fix loop, final CI on the exact head"]
+  end
+
+  MODE -->|unattended: run-phase.sh auto| P5
+  MODE -->|/goal or interactive| P5
+  P5 -.->|Ralph recovery, next wave| P5
+  P5 --> P6 --> P7 --> P8
+  P8 -.->|open blocking findings| P6
+  P8 --> CP2{{"CP2 · human reviews the PR<br/>delivery reconciles each comment round<br/>(fix / debt / reject); human merges"}}:::human
+  CP2 --> DONE(["post-merge P8 rerun → worktree cleanup"])
+
+  LEDGER[("state.json · findings.json<br/>the only handoff between phases,<br/>written via chain state / chain findings")]:::mech
+  RUN -.-|every phase reads and writes| LEDGER
+
+  STOP(["park run: state blocked + stop report<br/>(rescue branch in runner mode)"])
+  P0 -.->|red gate / failure| STOP
+  RUN -.->|red gate / failure| STOP
+
+  XR["cross-review<br/>opposite provider (Claude ↔ Codex) tries to break<br/>the saved artifact; Critical/High block handoff;<br/>up to 3 rounds; degraded same-vendor fallback"]:::mech
+  CONCEPT -.-> XR
+  REQ -.-> XR
+  ARCH -.-> XR
+  WP -.-> XR
+  P6 -.-> XR
+  P7 -.-> XR
+  XR -.->|clean records enable the fast path| CP1
+
+  subgraph OPTIONAL["Optional skills · outside the main flow"]
+    VIBE["beer_vibecoder<br/>exploratory spike with a live<br/>journal → concept seed"]
+    RD["beer_refactor-dreamer<br/>deep architecture drift and<br/>refactor discovery run"]
+    BUG["beer_bugfixing<br/>reproduce, fix and prove a<br/>reported bug with a regression test"]
+    SONAR["sonar-cli<br/>SonarQube setup, analysis<br/>runs, issue triage"]
+    SUPA["beer_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
+    UPD["beer_update-chain<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
+  end
+
+  VIBE -.->|chain-input.md| CONCEPT
+  RD -.-> CONCEPT
+  RD -.-> ARCH
+  RD -.-> WP
+  RD -.-> P7
+  BUG -.->|framework-owned bug: ledger finding| P6
+  SONAR -.->|quality gate Sonar stream| P5
+```
+
+Dashed boxes are optional skills, yellow hexagons are the two human
+checkpoints, and dotted edges are optional or conditional paths, loops,
+automatic cross-review calls, or stop-policy exits.
+
+| Step | Skill | What it does |
+|------|-------|--------------|
+| 0 | `beer_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
+| 0a | `beer_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into a numbered PROJ map in `<projects>/product-roadmap.md` |
+| 0b | `beer_intake` | Once per repo, a fresh scaffold included: bootstrap the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
+| 1a | `beer_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
+| 1 | `beer_concept` | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, allocate PROJ-X, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change |
+| 1b | `beer_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
+| 1c | `beer_frontend-design` (opt) | Design system — tokens, component catalog, showcase page |
+| 1d | `beer_prototyping` (UI req.) | HTML sitemap + component-based or standalone HTML mockups + implementation handoff; narrows carried-forward candidates to one |
+| 1d | `beer_fac-prototyping` (UI req.; default for new hub PROJs) | The default for new PROJs in a projects folder with the prototype hub app (`app/package.json` and `docs/conventions/` next to the PROJ folders): web screens from the real `web-app` components, mobile screens from the mobile kit, `sitemap.json` as source (generated `sitemap.html`), handoff, iteration log, `## Open Questions`. Existing PROJs with a hand-written `sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless migration is explicitly requested; folders without the hub use `beer_prototyping` |
+| 1e | `beer_concept-sync` (opt) | Reconcile iterated mockups and the chosen candidate direction back into the concept |
+| 2 | `beer_requirements-engineer` | PRDs: user stories, acceptance criteria, edge cases, required opposite-provider review before handoff |
+| 2b | `beer_handoff-package` (opt) | Standalone zippable package for external experts |
+| 2c | `beer_review-reconcile` (opt) | Resolve PRD review gaps point by point |
+| 3 | `beer_architecture` | PROJ-level tech design across all requirements; hands off to a new Step 4 session after cross-review |
+| 4 | `beer_writing-plans` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
+| 5 | `beer_executing` | Full-procedure Step 5 for weaker writer models; hosts the CP1 `checkpoint` and P0 `setup` subskills and the framework scripts that `5b` uses too |
+| 5b | `beer_executing-large-model` | **Default Step 5**: CP1 + P0 through the `beer_5_executing` subskills, then the waves with the same gates, state, and QA handoff as `beer_executing`, procedure replaced by intent and invariants |
+| 6 | `beer_qa` | End-to-end QA plus the required opposite-provider seven-persona review (including a standards check of the diff against the repo's `docs/GUIDELINES.md` and `AGENTS.md`); read-only finder in framework runs, findings into the ledger. Fast-track PROJs get a risk-scaled QA profile (shallower, not more lenient): a reduced persona panel unless a risk signal or a Critical/High finding escalates to full |
+| 7 | `beer_documentation` | Human docs + curation of the long-lived `docs/` baseline behind form and truth gates |
+| 8 | `beer_delivery` | Conflict probe, PR with rendered body, CI fix loop, CP2 comment reconcile |
+
+A bare number is a main-line step; a letter suffix is a variant at the same
+stage — `1b`–`1e` are a sequence inside the UI branch, `2b`/`2c`
+optional forks after Step 2 (`2b` packages PRDs for external experts on
+either track; `2c` runs when a developer review returns gaps and
+reconciles them back into PRDs, concept and mockups), `0a`/`0b` entry paths, and beer_concept's compact track, which replaces steps 2–3 for a small change. Checkpoint 1 and P0 setup are
+subskills in `beer_5_executing/subskills/`, not steps of their own; `5b` is the
+default Step 5 and `5` its full-procedure fallback. Skills with no number are not steps (see below). Inside
+`<projects>/PROJ-<X>-<theme>/`, each subfolder carries the number of the skill
+that writes it.
+
+Concept can decompose one broad seed into multiple PROJs; downstream
+skills handle one PROJ at a time with sibling PROJs as dependency context.
+
+The same skills serve two delivery tracks: the full in-repo build and a
+**product discovery** track for pure product management — concept,
+wireframe, mockup, iterate with stakeholders, then hand a PRD to a
+developer via Linear at Step 2, no codebase required. See
+[docs/pm-chain.md](docs/pm-chain.md).
+
+## Receiving a product handoff
+
+The existing linear chain remains unchanged. External handoffs separate three
+responsibilities:
+
+- **Prototype repo — Product:** concepts, prototypes and PRDs, delivered as versioned packages.
+- **Refinement location — shared coordination:** shared package, decision, dependency and integration records, plus shared engineering analysis as agreed by the team. A separate refinement repo is optional; the prototype repo or a production repo works equally, with the refinement project as a sibling of the product project (`<projects>/PROJ-<X>-<theme>-refinement/`), never inside it.
+- **Production repos — Engineering:** scoped, pinned refinement inputs and readiness records alongside architecture, implementation plans, tests and PRs, with execution state owned by each repo.
+
+Start with optional `beer_handoff-refinement` (2e): it finds or records the coordination
+location, identifies each code repository's baseline status, then inspects the
+immutable product package against code, records engineering constraints, and
+prepares questions for the product team.
+Each refinement is one run under `<projects>/PROJ-<id>-<theme>/runs/<date>-<nn>/`
+(in the handoff's source repository a `-refinement` sibling of the product project)
+with the received files kept unchanged and every new result marked as proposal,
+question, checked or approved. Explicit product answers unblock the affected
+scope; model review cannot approve product changes.
+
+Architecture and plans consume the pinned product baseline, approved answers and
+separate engineering requirements. Independently verifiable technical work, such
+as a shared migration, can become an optional engineering story with its own
+rationale, criteria and tests. Smaller implementation tasks stay within their
+product story; received PRDs remain unchanged. Each implementation repository
+keeps its own checkout, state, tests and PR. Shared integration evidence establishes
+completion across repositories.
+
+See [the receiving workflow](docs/skill-chain.md#external-product-handoffs) for
+ownership, setup and the return path to product.
+
+## The Agent Workflow Framework
+
+Once Step 5 has sealed P0, it asks once whether to run P5 to a PR unattended,
+drive it in this session under `/goal`, or continue interactively. Unattended
+starts the host-neutral phase runner detached (`runner/run-phase.sh auto`,
+P5 → P6 → P7 → P8); in the morning you read the run's one-line summary and
+the PR body, then review the PR (CP2).
+
+What makes that trustworthy, in short: dual Claude + Codex lanes with exactly
+one writer per phase, `state.json`/`findings.json` as the only handoff,
+script-verified gates the runner re-checks itself, provider-opposite
+cross-review on every gated artifact, and a stop policy that parks a run
+instead of continuing degraded. Reports and PR bodies are rendered from state
+and ledger, never hand-written.
+
+- New to the framework? [docs/how-it-works.md](docs/how-it-works.md) maps the
+  scripts (`chain <verb>`), the P0–P8 phases and the gates on one page.
+- Runner mechanics: [docs/skill-chain.md](docs/skill-chain.md#framework-runs-agent-workflow-stage-1--stage-2).
+- The runner's invariants, pinned models, degraded mode and stop policy:
+  [runner/README.md](runner/README.md#invariants-the-runner-owns).
+- The unattended handoff question and launch block:
+  [unattended-handoff.md](skills/beer_5_executing/references/unattended-handoff.md).
+- The full model and rationale: `CONCEPT.md`. Its Stage 3+ (P3 runner rework,
+  deeper pre-mortem orchestration, Jira import, optional per-story worktree
+  parallelism) is not built yet; the producing-skill cross-review handoffs
+  are already wired.
+
+## Outside the Chain
+
+`beer_cross-review` is not a chain step and is never routed to directly: the
+producing skills invoke it automatically on their saved outputs, and the
+provider opposite the author tries to break the artifact (Claude-authored →
+Codex, Codex-authored → Claude; QA runs seven isolated discipline reviewers).
+Review rounds, severity gates and the loudly flagged degraded fallback are
+defined in [skills/beer_cross-review/SKILL.md](skills/beer_cross-review/SKILL.md#routing-and-output-integrity);
+the model rank the runner pins for review lanes is in
+[runner/README.md](runner/README.md#invariants-the-runner-owns).
+
+## Optional Skills
+
+```text
+beer_2e_handoff-refinement
+beer_bugfixing
+chain
+beer_refactor-dreamer
+sonar-cli
+beer_supabase-local-dev
+beer_update-chain
+beer_vibecoder
+```
+
+Each sits outside the main 0–8 flow — a standalone repair workflow, an
+exploratory or discovery run, or standalone tooling. See [docs/skill-chain.md#optional-skills](docs/skill-chain.md#optional-skills)
+for what each one does and when to reach for it.
+
+Claude-specific experimental or personal skills are intentionally excluded.
+
+## Repository Layout
+
+```text
+skills/          The chain, one source for both providers; scripts/render-skills.mjs renders it per provider
+runner/          Host-neutral dual-lane phase runner, schemas, report templates, release-gate spikes
+docs/            Human documentation for this repository
+scripts/         Install and validation helpers
+CONCEPT.md       The agent workflow framework specification
+```
+
+`AGENTS.md` is the only curated durable-context file. `CLAUDE.md` is
+pointer-only and tells Claude to read `AGENTS.md`.
+
+Framework helper scripts (`chain state`, `chain findings`, the context compiler,
+gates, adapters) are byte-identical across their skill copies — `validate.sh`
+enforces it.
+
+## Install
+
+From your own clone of this repository:
+
+```bash
+./scripts/install.sh   # creates .env from .env.example; see docs/installation.md#settings-env
+```
+
+It checks the prerequisites ([Claude Code](https://code.claude.com/docs/en/setup),
+[Codex](https://github.com/openai/codex), bash >= 4.4, `git`, the CLI of your repository host (GitHub `gh` >= 2.40, or GitLab `glab` >= 1.53 with `FACTORY_FORGE=gitlab`), `jq` >= 1.7, Node.js LTS >= 22,
+and `perl` where `timeout` is absent), lists everything missing at once and offers to install it (showing the
+exact commands first), then installs both chains and offers the optional Sonar CLIs.
+Start newly installed `claude` and `codex` once to sign in, and sign `gh` (or `glab`) in with `gh auth login`:
+delivery opens a GitHub pull request or GitLab merge request and polls its CI. On a single-provider
+machine run `./scripts/install-claude.sh` or `./scripts/install-codex.sh` alone.
+
+The installers copy the bundled core chain and optional skills into the
+default local skill directories as one unit (no per-skill install). The macOS (bash >= 4.4) and
+Windows (WSL2) notes are in [docs/installation.md](docs/installation.md).
+
+After pulling updates, run `./scripts/check-setup.sh`: it reports tools below
+the checkout's required versions and installed skills that no longer match it,
+and exits 1 when `./scripts/install.sh` is needed (it can also run from an
+optional local git hook)
+([details](docs/installation.md#after-pulling-updates)).
+
+To remove it again, run `./scripts/uninstall.sh`: it removes the chain's skill
+folders and the links to your `.env`, asking first, and leaves Claude Code, Codex and your
+other skills installed ([details](docs/installation.md#uninstall)).
+
+## Validate
+
+```bash
+./scripts/validate.sh          # structure, frontmatter, byte-identical helpers, schemas, syntax, behavior harnesses
+runner/spike-dual-lane.sh      # Stage 1 release gate: live dual lanes, ledger guarantees, stop policy
+runner/spike-stage2.sh         # Stage 2 release gate: live Claude/Codex review adapter smoke (makes real CLI calls)
+```
+
+`validate.sh` is the pre-publish check for this repository; the exact checks
+and the deterministic behavior harnesses (run concurrently on their own
+fixtures, never contacting external services) are in
+[scripts/validate.sh](scripts/validate.sh). The two spikes are the
+framework's release gates, described in [runner/README.md](runner/README.md).
+
+## Inspirations
+
+This repo was shaped by ideas from:
+
+- [Get Shit Done](https://github.com/majiayu000/claude-skill-registry/tree/main/skills/data/get-shit-done)
+- [Superpowers](https://github.com/obra/superpowers)
+- [Alex Sprogis](https://www.alexsprogis.de/)
+- [Matt Pocock](https://github.com/mattpocock)
+
+## License
+
+MIT, copyright Silvio; see [LICENSE](LICENSE).

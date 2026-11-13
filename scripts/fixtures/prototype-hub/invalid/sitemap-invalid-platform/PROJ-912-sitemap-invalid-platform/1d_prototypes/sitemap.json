@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "proj": 912,
+  "theme": "sitemap-invalid-platform",
+  "nodes": [
+    {
+      "id": "web-home",
+      "title": "Home (web)",
+      "parent": null,
+      "source": "web/Home.tsx",
+      "route": "/",
+      "platform": "web",
+      "roles": [
+        "office"
+      ],
+      "states": [
+        "normal"
+      ]
+    },
+    {
+      "id": "mobile-home",
+      "title": "Home (device)",
+      "parent": null,
+      "source": "mobile/HomeScreen.tsx",
+      "route": "/",
+      "platform": "tablet",
+      "roles": [
+        "technician"
+      ],
+      "states": [
+        "normal"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "web-home",
+      "to": "mobile-home",
+      "label": "synchronised"
+    }
+  ]
+}

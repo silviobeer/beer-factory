@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://factory-projects.local/conventions/sitemap.schema.json",
+  "title": "PROJ prototype sitemap (sitemap.json)",
+  "description": "Source of truth for the screens and flows of a PROJ prototype. Lives at PROJ-<X>-<theme>/1d_prototypes/sitemap.json. sitemap.html is generated from it. Structural rules only; cross-reference rules (unique ids, parents, edge endpoints, files on disk, handoff) are listed in docs/conventions/sitemap.md and checked by `chain check proto`.",
+  "type": "object",
+  "required": ["version", "proj", "theme", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1, "description": "Schema version. Bumped only for breaking changes." },
+    "proj": { "type": "integer", "minimum": 1, "description": "PROJ number; must equal the number in the PROJ folder name." },
+    "theme": { "$ref": "#/$defs/kebab", "description": "Theme slug; must equal the theme in the PROJ folder name." },
+    "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } },
+    "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+    "flows": { "type": "array", "items": { "$ref": "#/$defs/flow" } }
+  },
+  "$defs": {
+    "kebab": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "platform": {
+      "enum": ["web", "mobile", "legacy"]
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "title", "parent", "platform", "roles", "states"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/kebab", "description": "Unique across the whole file (all platforms). Used as data-proto-id on the screen root element." },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": { "enum": ["screen", "group"], "description": "Default: screen. A group is a pure hierarchy node (no source, no route, not part of the handoff)." },
+        "parent": { "oneOf": [{ "$ref": "#/$defs/kebab" }, { "type": "null" }], "description": "Node id of the parent, or null for a root. Parent and child share the same platform; cross-platform relations are edges." },
+        "source": { "type": ["string", "null"], "description": "Screen source file, relative to 1d_prototypes/ (the folder of sitemap.json), inside the folder of the node's platform, for example web/FieldList.tsx." },
+        "route": { "type": ["string", "null"], "description": "In-prototype route of the screen, starts with /, unique per platform. The hub maps it below its prototype route." },
+        "platform": { "$ref": "#/$defs/platform" },
+        "roles": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/kebab" }, "description": "Roles that can reach the screen. At least one for a screen." },
+        "states": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/kebab" }, "description": "Shown states, for example normal, empty, loading, error, success. A screen declares at least normal." },
+        "conceptRef": { "$ref": "#/$defs/kebab", "description": "Anchor (slug) of the concept heading the screen realises, in 1_concept/PROJ-<X>-concept.md." },
+        "notes": { "type": "string", "maxLength": 500 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "group" } }, "required": ["kind"] },
+          "then": {
+            "properties": { "source": { "type": "null" }, "route": { "type": "null" } }
+          },
+          "else": {
+            "required": ["source", "route"],
+            "properties": {
+              "source": { "type": "string", "pattern": "^(web|mobile|legacy)/(?!.*\\.\\.)[A-Za-z0-9_./$-]+$" },
+              "route": { "type": "string", "pattern": "^/(?:[A-Za-z0-9_:.-]+(?:/[A-Za-z0-9_:.-]+)*)?$" },
+              "roles": { "type": "array", "minItems": 1 },
+              "states": { "type": "array", "contains": { "const": "normal" } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "platform": { "const": "web" } }, "required": ["platform"] },
+          "then": { "properties": { "source": { "type": ["string", "null"], "pattern": "^web/" } } }
+        },
+        {
+          "if": { "properties": { "platform": { "const": "mobile" } }, "required": ["platform"] },
+          "then": { "properties": { "source": { "type": ["string", "null"], "pattern": "^mobile/" } } }
+        },
+        {
+          "if": { "properties": { "platform": { "const": "legacy" } }, "required": ["platform"] },
+          "then": { "properties": { "source": { "type": ["string", "null"], "pattern": "^legacy/" } } }
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/kebab", "description": "Node id of the starting screen." },
+        "to": { "$ref": "#/$defs/kebab", "description": "Node id of the target screen. May be on another platform." },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120, "description": "What the user or the system does to get from from to to, for example 'opens', 'synchronised'." },
+        "fromState": { "$ref": "#/$defs/kebab", "description": "State of the from node the flow starts in; must be listed in that node's states." },
+        "toState": { "$ref": "#/$defs/kebab", "description": "State of the to node the flow ends in; must be listed in that node's states." },
+        "flow": { "$ref": "#/$defs/kebab", "description": "Id of a flow in the top-level flows list that this edge belongs to." }
+      }
+    },
+    "flow": {
+      "type": "object",
+      "required": ["id", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/kebab" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 }
+      }
+    }
+  }
+}

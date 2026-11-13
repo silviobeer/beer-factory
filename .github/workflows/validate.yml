@@ -1,0 +1,26 @@
+# pull request and default branch: validate (scripts/validate.sh: render, consistency checks, all test harnesses)
+# validate runs on Linux only; a macOS run is manual (docs/installation.md § Platforms).
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container: node:22-trixie # Node 22 = REQ_NODE in scripts/requirements.sh; trixie for jq 1.7 = REQ_JQ (jq 1.6 rejects the variable name `$label`)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install jq
+        run: apt-get update -qq && apt-get install -y -qq jq >/dev/null
+      - name: Git identity (the delivery harness merges in throwaway repos without its own committer identity)
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email ci@example.invalid
+      - run: ./scripts/validate.sh

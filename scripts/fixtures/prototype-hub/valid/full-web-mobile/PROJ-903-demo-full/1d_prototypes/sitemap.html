@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="generator" content="chain proto sitemap 1">
+<meta name="sitemap-source-sha256" content="c87d455d44ea5a768994fae2c8fb71ec67ae3d2ddd8ea46e7868604d90a4e430">
+<title>PROJ-903 Sitemap</title>
+<style>body{font:15px/1.45 sans-serif;margin:0 auto;max-width:960px;padding:16px}.cross{background:#fff3cd}.role,.state{border:1px solid #ccc;border-radius:9px;padding:0 6px;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left}</style>
+</head>
+<body>
+<!-- GENERATED from sitemap.json by chain proto sitemap. Do not edit. -->
+<h1>PROJ-903 Sitemap - demo-full</h1>
+<section data-platform="web">
+<h2>web</h2>
+<ul>
+<li data-node-id="web-area-orders" data-platform="web" id="web-area-orders"><strong>Orders (web)</strong> 
+<ul>
+<li data-node-id="web-orders-list" data-platform="web" id="web-orders-list"><a href="#web-orders-list">Orders list</a> <code>/orders</code> <small>web/OrdersList.tsx</small> <span class="role">office</span> <span class="role">admin</span> <span class="state">normal</span> <span class="state">empty</span> <span class="state">loading</span> <span class="state">error</span>
+<ul>
+<li data-node-id="web-order-dialog" data-platform="web" id="web-order-dialog"><a href="#web-order-dialog">New order dialog</a> <code>/orders/new</code> <small>web/OrderDialog.tsx</small> <span class="role">office</span> <span class="state">normal</span> <span class="state">error</span> <span class="state">success</span></li>
+</ul></li>
+</ul></li>
+</ul>
+</section>
+<section data-platform="mobile">
+<h2>mobile</h2>
+<ul>
+<li data-node-id="mobile-order-list" data-platform="mobile" id="mobile-order-list"><a href="#mobile-order-list">Order list on the device</a> <code>/orders</code> <small>mobile/OrderListScreen.tsx</small> <span class="role">technician</span> <span class="state">normal</span> <span class="state">empty</span> <span class="state">loading</span>
+<ul>
+<li data-node-id="mobile-order-detail" data-platform="mobile" id="mobile-order-detail"><a href="#mobile-order-detail">Order on the device</a> <code>/orders/:orderId</code> <small>mobile/OrderDetailScreen.tsx</small> <span class="role">technician</span> <span class="state">normal</span> <span class="state">error</span></li>
+</ul></li>
+</ul>
+</section>
+<section id="flows">
+<h2>Flows</h2>
+<table>
+<tr><th>From</th><th>Label</th><th>To</th><th></th></tr>
+<tr class="" data-edge-from="web-orders-list" data-edge-to="web-order-dialog"><td>web-orders-list</td><td>opens</td><td>web-order-dialog</td><td></td></tr>
+<tr class="cross" data-edge-from="web-order-dialog" data-edge-to="mobile-order-detail"><td>web-order-dialog</td><td>synchronised</td><td>mobile-order-detail</td><td>cross-platform</td></tr>
+<tr class="" data-edge-from="mobile-order-list" data-edge-to="mobile-order-detail"><td>mobile-order-list</td><td>opens</td><td>mobile-order-detail</td><td></td></tr>
+</table>
+</section>
+</body>
+</html>

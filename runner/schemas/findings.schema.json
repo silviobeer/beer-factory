@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SkillChain findings ledger",
+  "description": "A stage-local findings ledger under specs/PROJ-<X>-<theme>/<stage>/findings.json, written ONLY via chain findings. Readers aggregate known stage folders and an existing legacy root ledger. IDs are unique per PROJ; PR bodies and reports use the aggregate without creating another ledger.",
+  "type": "object",
+  "required": ["proj", "updated_at", "findings"],
+  "properties": {
+    "proj": { "type": "string", "pattern": "^PROJ-[0-9]+$" },
+    "updated_at": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "severity", "status", "category", "summary", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F-PROJ-[0-9]+-[0-9]{3}$",
+            "description": "Stable sequential id, e.g. F-PROJ-3-007"
+          },
+          "source": {
+            "enum": ["coderabbit", "sonar", "review", "qa", "merge-gate", "cross-review", "ci", "debt"],
+            "description": "Origin of the FIRST report; later duplicate reports append to sources[]"
+          },
+          "sources": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "All sources that reported this finding (dedup preserves attribution)"
+          },
+          "severity": {
+            "enum": ["critical", "high", "medium", "low"],
+            "description": "Normalized severity (mapping table embedded in chain findings). Critical/High block; Medium/Low auto-defer as debt (§8)."
+          },
+          "status": {
+            "enum": ["open", "fixed", "deferred", "false-positive"]
+          },
+          "category": { "type": "string" },
+          "summary": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "anchor": {
+            "type": "string",
+            "description": "Symbol/regex anchor (preferred over line numbers — parallel fixers shift lines)"
+          },
+          "wave": { "type": "integer" },
+          "provider": {
+            "enum": ["claude", "codex"],
+            "description": "Reviewing provider, for cross-review attribution"
+          },
+          "fix_commit": { "type": "string" },
+          "fix_attempts": { "type": "integer" },
+          "debt_marker": {
+            "type": "string",
+            "description": "debt: marker text when deferred as debt"
+          },
+          "fixed_at": { "type": "string", "description": "When the finding last became fixed (set-status fixed); basis of time-to-fix in chain timeline" },
+          "reopen_count": { "type": "integer", "description": "How often a fixed finding was re-reported open (the repair did not survive)" },
+          "created_at": { "type": "string" },
+          "updated_at": { "type": "string" }
+        }
+      }
+    }
+  }
+}
