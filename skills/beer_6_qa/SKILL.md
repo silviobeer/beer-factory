@@ -367,7 +367,7 @@ Scale checks to the feature — not every feature needs all of these:
 ### 5. UI Consistency Check
 
 **Component Registry hard check:**
-- Run `bash scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`). Non-zero exit → file a Critical bug: either a component lacks its doc block or `docs/components.md` was not regenerated (registry desynced is a process failure). Do not fix it — report it.
+- Run `bash scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`). Non-zero exit → file a Critical bug: either a component lacks its doc block or `docs/components.md` (or the showcase's `components.registry.json`) was not regenerated (registry desynced is a process failure). Do not fix it — report it.
 - For every new component, search the registry for semantically similar existing components (Button/PrimaryButton, Card/Panel, Badge/Chip/Tag). Flag any that should have been reused instead.
 - Discover the documented component-review surface and supported themes from `docs/ARCHITECTURE.md`, `docs/DESIGN-SYSTEM.md` and project instructions. Inspect registered components and patterns on that surface using the existing preview service, in the themes the product supports. Do not assume a showcase route, pattern anchors or a second theme. A missing documented surface is a verification gap, not a product defect by itself; report it and inspect the changed UI directly. Respect preview ownership and single-service constraints; never start Storybook or another service automatically.
 

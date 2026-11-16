@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// chain check proto <proj-dir> [--json]
+// chain check proto <proj-dir> [--json] [--skip-drift]
 //
 // Structure check of a PROJ folder with the prototype-hub layout: folder name and stage, the Open Questions
 // blocks of every carrier document, and (when `1d_prototypes/` exists) sitemap.json against its schema and
 // the cross-reference rules, sitemap.html freshness, implementation-handoff.md, iteration-log.md and the
-// source references of kit components, plus kit drift against upstream.lock when it can be computed.
+// source references of kit components, the header comment of every screen file (`source:`, `covers:`,
+// `deviation:`; web, mobile and legacy alike), the reference images of the existing state and the drift of every
+// cited template against the pin in upstream.lock. Codes and rules are the hub's (`ANCHOR-*`). A drift comparison that cannot run is an error, not a note (`--skip-drift` is
+// the explicit structure-only exception).
 // Exit 0: no error (warnings allowed), 1: at least one error, 2: unreadable input, 64: usage.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -18,8 +21,9 @@ import { loadSitemapSchema, schemaErrors } from "./sitemap-schema.mjs";
 export const STAGES = ["seed", "concept", "layout", "prototype", "prds", "plan"];
 export const HANDOFF_H2 = ["Project Mode", "Mockup Runtime", "Screen References", "Source References", "Selected UI Direction", "Reuse", "New Component Candidates", "Design Tokens And Styling", "Flow Descriptions", "Interaction Contract", "Implementation Tolerance", "Demo-Only In Mockup", "Open UI Risks"];
 export const ITERATION_FIELDS = ["Question", "Finding", "Change", "Driver", "Affects concept", "Screen(s)"];
-const SOURCE_REF = /source: (app-worker|web-app|server-app)\/([^\s@`]+)@([0-9a-f]{7,40})\b/;
-const UPSTREAM_ENV = { "app-worker": "APP_WORKER_DIR", "web-app": "WEB_APP_DIR", "server-app": "SERVER_APP_DIR" };
+export const UPSTREAM_REPOS = ["web-app", "app-worker", "server-app", "web-app-library"];
+const SOURCE_REF = /source: (app-worker|web-app|server-app|web-app-library)\/([^\s@`]+)@([0-9a-f]{7,40})\b/;
+const UPSTREAM_ENV = { "app-worker": "APP_WORKER_DIR", "web-app": "WEB_APP_DIR", "server-app": "SERVER_APP_DIR", "web-app-library": "WEB_APP_LIBRARY_DIR" };
 
 const exists = (p) => fs.existsSync(p);
 const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -230,50 +234,162 @@ function checkIterationLog(dir, add) {
   }
 }
 
-// ------------------------------------------------------------------ drift
-// upstream.lock: one full 40-character SHA per repository (the file format is not fixed beyond that), so
-// read both shapes: JSON ({"app-worker": "<sha>"} or {"app-worker": {"sha": "<sha>"}}, at any depth) and
-// text lines (`app-worker <sha>`, `app-worker=<sha>`, `app-worker: <sha>`).
-export function parseUpstreamLock(text) {
-  const pins = {};
-  const take = (repo, value) => { const sha = typeof value === "string" ? value : value?.sha ?? value?.commit; if (typeof sha === "string" && /^[0-9a-f]{40}$/.test(sha)) pins[repo] ??= sha; };
-  try {
-    const walk = (o) => { if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k in UPSTREAM_ENV) take(k, v); walk(v); } };
-    walk(JSON.parse(text));
-  } catch {
-    for (const line of text.split("\n")) { const m = line.match(/^\s*(app-worker|web-app|server-app)\s*[:=\s]\s*([0-9a-f]{40})\b/); if (m) pins[m[1]] ??= m[2]; }
+// ------------------------------------------------------------------ screen headers and reference images
+// The anchoring rules are the hub's (factory-projects docs/conventions/prototype-files.md section 7,
+// app/scripts/anchoring.mjs): same codes, same header rule. Keep both in step.
+const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
+const PLATFORM_DIRS = ["web", "mobile", "legacy"];
+const SOURCE_LINE = new RegExp(`^(${UPSTREAM_REPOS.join("|")})/(\\S+)@([0-9a-f]{7,40})(?:\\s+\\(.*\\))?$`);
+const NONE_LINE = /^none\s*\((.*)\)$/i;
+
+// The leading comment of a screen file (a run of `//` lines or the first block comment) as plain lines.
+function leadingComment(src) {
+  const lines = src.replace(/\r\n/g, "\n").split("\n");
+  let i = 0;
+  while (i < lines.length && lines[i].trim() === "") i++;
+  if (lines[i]?.trimStart().startsWith("//")) {
+    const out = [];
+    for (; i < lines.length && lines[i].trimStart().startsWith("//"); i++) out.push(lines[i].trimStart().replace(/^\/\/ ?/, "").trimEnd());
+    return out;
   }
-  return pins;
+  const m = lines.slice(i).join("\n").match(/^\s*\/\*\*?([\s\S]*?)\*\//);
+  return m ? m[1].split("\n").map((l) => l.replace(/^\s*\* ?/, "").trimEnd()) : [];
 }
 
-function checkDrift(dir, sourceRefs, add, notes) {
-  const refs = sourceRefs;
-  if (!refs.length) return;
+// {sources, covers, deviation, references} from the header comment; continuation lines are indented.
+export function parseScreenHeader(src) {
+  const meta = { sources: [], covers: "", deviation: "", references: [] };
+  let current = null;
+  for (const line of leadingComment(src)) {
+    const key = line.match(/^(source|covers|deviation|reference):\s*(.*)$/);
+    if (key) {
+      current = key[1];
+      if (current === "source") meta.sources.push(key[2].trim());
+      else if (current === "reference") meta.references.push(...key[2].split(/[,\s]+/).map((r) => r.replace(/[`,;]+$/, "")).filter(Boolean));
+      else meta[current] = key[2].trim();
+    } else if (line.trim() === "") current = null;
+    else if (current === "covers" || current === "deviation") meta[current] += " " + line.trim();
+    else if (current === "source" && /^\s/.test(line)) meta.sources[meta.sources.length - 1] += " " + line.trim();
+  }
+  return meta;
+}
+
+// One `source:` value: {repo, path, sha}, {none: reason} or null when malformed.
+export function parseAnySource(line) {
+  const none = line.match(NONE_LINE);
+  if (none) return { none: none[1].trim() };
+  const m = line.match(SOURCE_LINE);
+  return m ? { repo: m[1], path: m[2], sha: m[3] } : null;
+}
+
+// Screen files (relative to the PROJ folder): sitemap screen nodes plus every default-exporting .tsx in web/, mobile/, legacy/.
+function screenFiles(dir, sitemap) {
+  const out = new Set();
+  for (const p of PLATFORM_DIRS) {
+    const d = path.join(dir, "1d_prototypes", p);
+    if (!exists(d)) continue;
+    for (const f of fs.readdirSync(d).sort()) if (f.endsWith(".tsx") && /\bexport default\b/.test(read(path.join(d, f)))) out.add(`1d_prototypes/${p}/${f}`);
+  }
+  for (const n of sitemap.nodes) {
+    if ((n.kind ?? "screen") === "screen" && PLATFORM_DIRS.some((p) => n.source?.startsWith(`${p}/`)) && n.source.endsWith(".tsx")) out.add(`1d_prototypes/${n.source}`);
+  }
+  return [...out].filter((f) => exists(path.join(dir, f))).sort();
+}
+
+function listImages(dir) {
+  if (!exists(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listImages(path.join(dir, e.name)) : IMAGE.test(e.name) ? [e.name] : []));
+}
+
+// Every screen (web, mobile, legacy) names the template it rebuilds: `source: <repo>/<path>@<sha>` or
+// `source: none (New candidate: <reason>)`, plus `covers:` and `deviation:`. Pushes the repo sources to sourceRefs
+// for the drift check. A screen that cites a repo needs an image of the existing state in 0_context/references/.
+function checkScreenHeaders(dir, sitemap, add, sourceRefs) {
+  let anchored = 0;
+  for (const rel of screenFiles(dir, sitemap)) {
+    const meta = parseScreenHeader(read(path.join(dir, rel)));
+    for (const ref of meta.references) {
+      if (!exists(path.join(dir, ref))) add("ANCHOR-REFERENCE-FILE-MISSING", "error", rel, `reference ${ref} does not exist (reference images live in 0_context/references/)`);
+    }
+    const missing = [];
+    if (!meta.sources.length) missing.push("source:");
+    if (meta.covers.length <= 10) missing.push("covers:");
+    if (meta.deviation.length <= 3) missing.push("deviation:");
+    if (missing.length) add("ANCHOR-HEADER-MISSING", "error", rel, `header comment lacks ${missing.join(", ")} (screens name the template they rebuild: source: <repo>/<path>@<sha> or source: none (New candidate: <reason>), covers:, deviation:)`);
+    let usesRepo = false;
+    for (const line of meta.sources) {
+      const p = parseAnySource(line);
+      if (!p) add("ANCHOR-SOURCE-FORMAT", "error", rel, `malformed source line "${line.slice(0, 80)}" (expected <${UPSTREAM_REPOS.join("|")}>/<path>@<sha> or none (New candidate: <reason>))`);
+      else if ("none" in p) { if (!/^New candidate:\s*\S/.test(p.none)) add("ANCHOR-SOURCE-NONE", "error", rel, `"source: none" is only allowed as "none (New candidate: <reason>)": ${line.slice(0, 80)}`); }
+      else { usesRepo = true; sourceRefs.push({ repo: p.repo, path: p.path, sha: p.sha, line: 1, file: rel }); }
+    }
+    if (usesRepo) anchored++;
+  }
+  if (anchored && !listImages(path.join(dir, "0_context/references")).length) add("ANCHOR-REFERENCES-MISSING", "error", "0_context/references", `${anchored} screen(s) rebuild an existing page but 0_context/references/ holds no image of the current state (ask the user for screenshots; only screens that are all "source: none (New candidate: ...)" may go without)`);
+}
+
+// ------------------------------------------------------------------ drift
+// upstream.lock in the projects folder: { "<repo>": { "sha": "<40 hex>", "path": "<checkout>" } } (the hub's
+// format, docs/conventions/upstream-lock.md). Plain text lines (`web-app <sha>`) still give a pin but no path.
+export function parseUpstreamLock(text) {
+  const pins = {};
+  const paths = {};
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(text))) {
+      if (!(k in UPSTREAM_ENV)) continue;
+      const sha = typeof v === "string" ? v : v?.sha;
+      if (typeof sha === "string" && /^[0-9a-f]{40}$/.test(sha)) pins[k] = sha;
+      if (typeof v?.path === "string") paths[k] = v.path;
+    }
+  } catch {
+    for (const line of text.split("\n")) { const m = line.match(new RegExp(`^\\s*(${UPSTREAM_REPOS.join("|")})\\s*[:=\\s]\\s*([0-9a-f]{40})\\b`)); if (m) pins[m[1]] ??= m[2]; }
+  }
+  return { pins, paths };
+}
+
+const gitOk = (cwd, args) => { try { execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" }); return true; } catch { return false; } };
+
+// A comparison that cannot run is an error: a green gate must mean "compared", never "skipped". Checkout of a repo:
+// the non-empty FACTORY upstream variable (an override), else the `path` of its lock entry (relative to the lock's
+// folder). Same order and codes as the hub; only `--skip-drift` (structure only, never final) differs.
+function checkDrift(dir, sourceRefs, add, notes, meta, skip) {
+  meta.drift = { compared: 0, skipped: 0 };
+  if (!sourceRefs.length) return;
+  const keyOf = (r) => `${r.repo}/${r.path}@${r.sha}`;
+  if (skip) { meta.drift.skipped = new Set(sourceRefs.map(keyOf)).size; notes.push("drift check skipped by --skip-drift: structure only, not a valid final gate"); return; }
   const lock = path.join(path.dirname(path.resolve(dir)), "upstream.lock");
-  if (!exists(lock)) { notes.push("drift check skipped: no upstream.lock in the projects folder"); return; }
-  const pins = parseUpstreamLock(read(lock));
-  const rel = "1d_prototypes/implementation-handoff.md";
+  const lockText = exists(lock) ? read(lock) : null;
+  const { pins, paths } = lockText ? parseUpstreamLock(lockText) : { pins: {}, paths: {} };
+  const where = new Map();
   const done = new Set();
-  for (const r of refs) {
-    const env = UPSTREAM_ENV[r.repo];
-    const pin = pins[r.repo];
-    const upstream = process.env[env];
-    if (!pin) { notes.push(`drift check skipped for ${r.repo}: upstream.lock has no 40-character SHA for it`); continue; }
-    if (!upstream || !exists(upstream)) { notes.push(`drift check skipped for ${r.repo}: ${env} is not set to a checkout`); continue; }
-    const key = `${r.repo}/${r.path}@${r.sha}`;
+  let compared = 0;
+  for (const r of sourceRefs) {
+    const fail = (code, msg) => { meta.drift.skipped++; add(code, "error", r.file ?? "1d_prototypes/implementation-handoff.md", msg, r.line); };
+    const key = keyOf(r);
     if (done.has(key)) continue;
     done.add(key);
-    try {
-      execFileSync("git", ["-C", upstream, "diff", "--quiet", r.sha, pin, "--", r.path], { stdio: "ignore" });
-    } catch (error) {
-      if (error.status === 1) add("DRIFT-KIT-COMPONENT", "warning", rel, `${r.repo}/${r.path}: the template changed between ${r.sha} and the pin ${pin.slice(0, 7)} (re-sync the component and raise its sha)`, r.line);
-      else notes.push(`drift check skipped for ${key}: git could not compare (${error.message.split("\n")[0]})`);
+    const env = UPSTREAM_ENV[r.repo];
+    const pin = pins[r.repo];
+    if (!pin) { fail("ANCHOR-UPSTREAM-UNPINNED", `${r.repo} is referenced by a source line but ${lockText ? "not pinned in" : "there is no"} upstream.lock (add { "sha", "path" } for ${r.repo} to ${lock})`); continue; }
+    const fromEnv = process.env[env];
+    const up = fromEnv ? path.resolve(fromEnv) : paths[r.repo] ? path.resolve(path.dirname(lock), paths[r.repo]) : path.resolve(path.dirname(lock), "..", r.repo);
+    if (!where.has(r.repo)) where.set(r.repo, !exists(path.join(up, ".git")) ? "missing" : !gitOk(up, ["rev-parse", "HEAD"]) ? "missing" : !gitOk(up, ["cat-file", "-e", `${pin}^{commit}`]) ? "pin" : "ok");
+    const state = where.get(r.repo);
+    if (state === "missing") { fail("ANCHOR-UPSTREAM-MISSING", `${r.repo} checkout not found at ${up} (resolved from ${fromEnv ? env : "upstream.lock"}); drift check cannot run. Clone it there, fix "path" in upstream.lock or set ${env} (FACTORY_${env} in the factory settings)`); continue; }
+    if (state === "pin") { fail("ANCHOR-PIN-UNKNOWN", `upstream.lock pin ${pin.slice(0, 9)} of ${r.repo} is not a commit of ${up}`); continue; }
+    if (!gitOk(up, ["cat-file", "-e", `${r.sha}^{commit}`])) fail("ANCHOR-SHA-UNKNOWN", `source sha ${r.sha} is not a commit of ${r.repo} (${up})`);
+    else if (!gitOk(up, ["cat-file", "-e", `${r.sha}:${r.path}`])) fail("ANCHOR-SOURCE-PATH-MISSING", `${r.repo}/${r.path} does not exist at ${r.sha}`);
+    else {
+      compared++;
+      if (!gitOk(up, ["diff", "--quiet", r.sha, pin, "--", r.path])) add("DRIFT-KIT-COMPONENT", "warning", r.file ?? "1d_prototypes/implementation-handoff.md", `${r.repo}/${r.path} changed between source sha ${r.sha} and pin ${pin.slice(0, 9)} (re-sync the component and raise its sha)`, r.line);
     }
   }
+  meta.drift.compared = compared;
+  notes.push(`drift check compared ${compared} of ${done.size} source reference(s) against upstream.lock`);
 }
 
 // ------------------------------------------------------------------ main check
-export function checkProj(dir) {
+export function checkProj(dir, { skipDrift = false } = {}) {
   const findings = [];
   const notes = [];
   const add = (code, severity, file, message, line) => findings.push({ code, severity, file, line: line ?? 1, message });
@@ -305,25 +421,27 @@ export function checkProj(dir) {
       const log = path.join(dir, "1d_prototypes/iteration-log.md");
       meta.iterationCount = exists(log) ? (read(log).match(/^## Iteration \d+ — /gm) ?? []).length : 0;
     }
-    checkDrift(dir, sourceRefs, add, notes);
+    if (sitemap) checkScreenHeaders(dir, sitemap, add, sourceRefs);
+    checkDrift(dir, sourceRefs, add, notes, meta, skipDrift);
   } else notes.push("no 1d_prototypes/ folder: prototype checks skipped");
   return { findings, notes, meta };
 }
 
 function main(args) {
-  let dir = null, json = false;
+  let dir = null, json = false, skipDrift = false;
   for (const arg of args) {
     if (arg === "--json") json = true;
-    else if (arg.startsWith("--") || dir) { console.error("usage: validate-prototypes.mjs <proj-dir> [--json]"); return 64; }
+    else if (arg === "--skip-drift") skipDrift = true;
+    else if (arg.startsWith("--") || dir) { console.error("usage: validate-prototypes.mjs <proj-dir> [--json] [--skip-drift]"); return 64; }
     else dir = arg;
   }
-  if (!dir) { console.error("usage: validate-prototypes.mjs <proj-dir> [--json]"); return 64; }
+  if (!dir) { console.error("usage: validate-prototypes.mjs <proj-dir> [--json] [--skip-drift]"); return 64; }
   if (!exists(dir) || !fs.statSync(dir).isDirectory()) {
     if (json) console.log(JSON.stringify({ ok: false, errors: [{ code: "INPUT-UNREADABLE", message: "cannot read input: not a directory", line: 1 }], warnings: [], meta: null }, null, 2));
     else console.error(`${dir}:1: cannot read input: not a directory`);
     return 2;
   }
-  const { findings, notes, meta } = checkProj(dir);
+  const { findings, notes, meta } = checkProj(dir, { skipDrift });
   const errors = findings.filter((f) => f.severity === "error");
   const warnings = findings.filter((f) => f.severity !== "error");
   if (json) {

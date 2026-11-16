@@ -123,10 +123,13 @@ Task tool:
           *  @variants primary|ghost  @sizes sm|md  @states hover|disabled */
          export function Button(…)
     6. Regenerate: `bash scripts/chain render registry` (nested app root:
-       `<app> --out docs/components.md`) and commit `docs/components.md`
+       `<app> --out docs/components.md`) and commit `docs/components.md` (and
+       `components.registry.json` next to the showcase route, where the project has it)
     7. If a `/dev/components` showcase route exists → add the new component there too, with
-       its variants and states. QA checks that every registered component renders.
-    A component without a doc block, or a stale `docs/components.md`, fails the wave gate.
+       its variants and states; take its purpose from `components.registry.json` when the
+       route imports it, never a hand copy. QA checks that every registered component renders.
+    A component without a doc block, or a stale `docs/components.md` or
+    `components.registry.json`, fails the wave gate.
 
     ## agent.md Criteria (strict)
     Only add an `agent.md` entry if ALL three hold:

@@ -1,4 +1,6 @@
-// Kit: FloatingButton -- source: app-worker/src/components/buttons/FloatingButton.tsx@c6c6d7f
+// source: app-worker/src/components/buttons/FloatingButton.tsx@c6c6d7f
+// covers: floating add button and the order list rows
+// deviation: no scrolling behaviour, no pull to refresh
 import { orders } from "../shared/orders.fixture";
 
 export function OrderListScreen() {

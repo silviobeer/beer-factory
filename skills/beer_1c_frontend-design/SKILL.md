@@ -34,7 +34,7 @@ The chain keeps this in three artifacts with one writer each, so a plan can say 
 | Artifact | Answers | Owner |
 |---|---|---|
 | `docs/DESIGN-SYSTEM.md` | How does it look? Tokens, scales, patterns, do/don't | this skill (or `beer_0b_intake` for brownfield extraction), curated by P7 |
-| `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/chain render registry`) — never hand-edited |
+| `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/chain render registry`, with `components.registry.json` next to the showcase route for the showcase to import) — never hand-edited |
 | `/dev/components` | Is it really true? Rendered, light and dark | built here, extended in P5, checked in P6 |
 
 The PROJ-scoped `1c_design/design-language.md` keeps the **why** (audience, tone, references, rejected directions). Same shape the chain uses for architecture: PROJ artifact carries the reasoning, the `docs/` baseline carries the standing truth.
@@ -328,17 +328,19 @@ export function Button(props) { … }
 
 Write the doc block while you write the component, then run `bash @SKILLS_HOME@/beer_chain/scripts/chain render registry` (nested app root: `<app> --out docs/components.md`). The purpose line and the "not for" hint are the only parts no parser can derive — they belong next to the code, not in a second list. From here on the registry stays current the same way: implementers (P5) write doc blocks, the wave gate verifies with `--check`, P7 curates the prose, never the table.
 
+The showcase route reads the same entries instead of copying them: once `/dev/components` exists, run the first generation with `--json` (`chain render registry --json`, nested app root: `<app> --out docs/components.md --json`). It also writes `components.registry.json` next to the route — one object per component name with `import`, `purpose`, `variants`, `sizes`, `states`. From then on the file itself is the opt-in: every run rewrites it, `--check` fails when it is stale, and a component name used twice fails, since the JSON (like the anchor) is keyed by name. A project without the file behaves exactly as before.
+
 **Showcase page** — the one artifact that carries the detail, because it costs no context budget and cannot lie: every component with all variants, sizes, and states, in light and dark mode.
 
 Where it lives:
 
 - **App scaffold exists** → the route `/dev/components` (the path `beer_6_qa` visits). Out of production navigation, no auth, no data fetching — it must render without a backend, or it is worthless in the P6 audit.
-- **No scaffold yet** (discovery track, pre-scaffold greenfield) → `<projects>/PROJ-<X>-<theme>/1c_design/component-showcase.html`, plain HTML+CSS with the components rebuilt by hand. **Same structure, same anchors** — P5 ports it to the route with the first UI story, and porting is then mechanical: keep the sections, replace each rebuild with the real import. Only the import line differs: it names the planned path, `→ @/components/ui/button (after scaffold)`.
+- **No scaffold yet** (discovery track, pre-scaffold greenfield) → `<projects>/PROJ-<X>-<theme>/1c_design/component-showcase.html`, plain HTML+CSS with the components rebuilt by hand. **Same structure, same anchors** — P5 ports it to the route with the first UI story, and porting is then mechanical: keep the sections, replace each rebuild with the real import and each copied purpose line with the JSON lookup (generate it once with `--json`). Only the import line differs: it names the planned path, `→ @/components/ui/button (after scaffold)`.
 
 Structure — three sections, in this order:
 
 1. **`#tokens` — Foundations.** `#colors` (swatch grid: token · class · hex, light and dark **side by side** — contrast breaks are only visible in comparison), `#typography` (every step rendered at size with its class next to it), `#spacing`, `#radius`, `#shadow`.
-2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line verbatim from the doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
+2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line, imported from `components.registry.json` (the route) or copied verbatim from the doc block (the pre-scaffold HTML page, which cannot import it) — a hand-copied purpose on the route drifts from its doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
 3. **Patterns.** One section per entry under `## Patterns` in `docs/DESIGN-SYSTEM.md` — no more, no less, so the list stays self-limiting. Anchors `#pattern-<name>`. A one-line rule ("label above field, error below, submit bottom-right") does not produce identical screens; the rendered composition does. This is what stops `beer_1d_prototyping` and P5 from inventing their own form layout per screen.
 
 **Anchors are the contract:** `id` = kebab-case of the registry name (`BulkBar` → `#bulk-bar`; patterns `#pattern-form`). Mockups, PRDs, and wave plans link straight to `/dev/components#bulk-bar`, so the registry needs no link column. `chain render registry --check` fails when a registered component has no section on the page — the showcase is the only one of the three artifacts that could otherwise rot in silence.
@@ -357,7 +359,7 @@ The component showcase remains static — no props playground. Interactive exper
 - Confirm the showcase renders the minimum-set `Button` and labeled text `Field`/`Input`, including focus, disabled, and error states
 - Open the showcase page and check every component in light and dark mode
 - Every `## Patterns` entry in `docs/DESIGN-SYSTEM.md` has a `#pattern-<name>` section on the page
-- Run `bash @SKILLS_HOME@/beer_chain/scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`) — it fails if a component has no doc block, the registry is stale, or a component has no showcase section
+- Run `bash @SKILLS_HOME@/beer_chain/scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`) — it fails if a component has no doc block, the registry (or the showcase's `components.registry.json`) is stale, or a component has no showcase section
 - Run `chain check caps` (or count lines): `docs/DESIGN-SYSTEM.md` must fit its 80-line cap. If it does not, move detail to the showcase page — never to a second markdown file
 
 ## Extending The Design System
@@ -367,7 +369,7 @@ The design system is not sealed after this skill. When a later step needs a UI p
 1. Check `docs/components.md`: does an existing component cover it, possibly as a new variant?
 2. If a variant suffices, add the variant — do not add a component.
 3. If a genuinely new component is needed, ask the user to confirm, then define it (anatomy, variants, states, tokens) with the same rules as step 3.
-4. Implement it with its doc block, regenerate `docs/components.md`, and add its showcase section under `id="<kebab-name>"` — the registry check fails without it. Touch `docs/DESIGN-SYSTEM.md` only if a *rule* changed — a new component is not a rule change; a new pattern is, and then it also needs its `#pattern-<name>` section.
+4. Implement it with its doc block, regenerate `docs/components.md` (the same run refreshes the showcase's `components.registry.json`), and add its showcase section under `id="<kebab-name>"` — the registry check fails without it. Touch `docs/DESIGN-SYSTEM.md` only if a *rule* changed — a new component is not a rule change; a new pattern is, and then it also needs its `#pattern-<name>` section.
 5. Only then use it in the mockup, plan, or implementation.
 
 Callers: `beer_1d_prototyping` when a screen needs a `New candidate:` piece, and `beer_5_executing` when a user story needs a component that does not exist. Both must extend the system rather than work around it.

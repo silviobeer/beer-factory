@@ -1,8 +1,9 @@
 # Platforms: web, mobile, legacy
 
-Read this before building a screen of a platform for the first time. Why the split: web screens can use the
-real components, so they need no reference image; mobile and legacy screens are React rebuilds that can drift
-from the real app, so each one is anchored to a reference image plus the code it rebuilds.
+Read this before building a screen of a platform for the first time. Every screen, on every platform, is
+anchored before it is built: the real page found in the target repo (file and commit), plus a reference image
+of the existing state in `0_context/references/`. Web screens use the real components; mobile and legacy
+screens are React rebuilds that can drift from the real app, so the code they rebuild is pinned and checked.
 
 ## Contents
 
@@ -11,36 +12,42 @@ from the real app, so each one is anchored to a reference image plus the code it
 3. Mobile and legacy: reference, kit, `Kit:`, `New candidate:`
 4. Extending the kit by one component
 5. Design tokens and fidelity per platform
+6. Legacy pages
 
 ## 1. Choose the platform per screen
 
 Every node of `sitemap.json` has `platform: web | mobile | legacy`; decide it per screen from the concept's
 `Experience Per UI` and the layout decision. A flow may start on one platform and end on another: model the step
-as an edge. The two sides share their fictional data in `shared/`.
+as an edge. The two sides share their fictional data in `shared/`. A legacy page is a `web` node for now
+(section 6).
 
 ## 2. Web: real components, `Reuse:`
 
-1. Scan the component inventory of `web-app` (read only): its `docs/components.md` and every `components/`
-   folder under `src` (`src/components`, `src/layout/components`, `src/features/**/components`). Note UI library
-   hints from its `package.json` (MUI 9 here). Build a short internal map: reuse candidates (name, path) and
-   candidates for new pieces.
+1. First find the real page: search `web-app` and `web-app-library` (read only) for the route, view or feature
+   the screen shows, and record file and commit. Then scan the component inventory: `docs/components.md` and
+   every `components/` folder under `src` (`src/components`, `src/layout/components`,
+   `src/features/**/components`). Note UI library hints from its `package.json` (MUI 9 here). Build a short
+   internal map: reuse candidates (name, path) and candidates for new pieces.
 2. Import the real component through `@web-app/...` and feed it with MSW data. Do not mount providers or shells
    that trigger real authentication or writes beyond what the host's runtime stubs (Keycloak stub, MSW).
 3. Label important elements in the review area with `Reuse: <Component>`. The handoff `Reuse` bullet carries
    the path and the commit, in the form of the example under section 3.
-4. No screenshot is needed for web: the real component is the reference.
-5. If no component fits, mark `New candidate: <Name>` with the reason. In the hub, a web gap is not solved with
+4. The screen file starts with the header comment (`source: web-app/<path>@<sha>` (or `web-app-library/...`), `covers:`, `deviation:`,
+   `reference:`), the same keys as on mobile (section 3). `chain check proto` reports a screen without them
+   (`ANCHOR-HEADER-MISSING`).
+5. If the repo has no page or component for it, the header says `source: none (New candidate: <reason>)` and the screen is built in the
+   look of the real app (its theme and components), not freely redesigned. If no component fits, mark
+   `New candidate: <Name>` with the reason. In the hub, a web gap is not solved with
    one-off CSS in the screen. Check first whether an existing component covers it as a variant (size, tone,
    state). Otherwise ask the user to confirm the gap, build the smallest wrapper in the PROJ's `web/` folder,
    and list it under `New Component Candidates` so that `beer_architecture` and `beer_writing-plans` see it.
 
 ## 3. Mobile and legacy: reference, kit, `Kit:`, `New candidate:`
 
-**Before building**, ask the user for screenshots of the existing pages the PROJ changes or resembles (home,
-list, form and so on). Ask once, concretely, naming the screens you expect to need from the concept and the
-layout decision. Accept what comes: image and code together count as a sufficient reference, there is no pixel
-comparison. If the user supplies none, say that the rebuild is anchored on code only, and record that in the
-iteration log. Store the images in `<projects>/PROJ-<X>-<theme>/0_context/references/` (names that say the
+**Before building**, the images of the existing pages the PROJ changes or resembles (home, list, form and so
+on) must exist; without them the build does not start. Ask the user for them, concretely, naming the screens you
+expect to need from the concept and the layout decision. Image and code together are the reference, there is no
+pixel comparison. Store the images in `<projects>/PROJ-<X>-<theme>/0_context/references/` (names that say the
 screen, for example `mobile-home.png`).
 
 **Read the code of the screens** that the images show:
@@ -49,8 +56,9 @@ screen, for example `mobile-home.png`).
   components), `src/components/`, `src/features/`, `src/assets/fonts`, texts as i18n keys.
 - legacy: `server-app` (Smarty or Twig templates and their controllers).
 
-Compare image and code, and write down what the rebuild covers and what it leaves out in the file header
-(`covers:`, `deviation:`), as the existing kit screens do.
+Compare image and code, and write down in the file header the code it rebuilds (`source: <repo>/<path>@<sha>`),
+what the rebuild covers and leaves out (`covers:`, `deviation:`) and the images (`reference:`), as the existing kit
+screens do.
 
 **Look into the kit first**: `<projects>/app/kit/mobile/components` and its register (`app/kit/mobile/mobile-kit.md`,
 one row per component with its `source:` lines). A component that exists is used as it is, and the screen labels
@@ -88,9 +96,7 @@ One component per decision, never a batch. For each:
 A change to the kit touches every PROJ that uses it. Keep it small, additive, and check the drift report
 (`npm run kit:drift` in `<projects>/app`, and the `DRIFT-KIT-COMPONENT` warnings of `chain check proto`): a
 drifted component is re-synced by reading the template again and raising its sha, a deliberate act, not
-a side effect. Legacy (`app/kit/legacy`) is empty today: a first legacy page needs the same one-component steps
-against `server-app` templates plus a README note in the kit folder, and is agreed with the user before the
-PROJ starts.
+a side effect. Legacy: `app/kit/legacy` stays empty and gets no new kit library from a PROJ (see section 6).
 
 ## 5. Design tokens and fidelity per platform
 
@@ -105,3 +111,12 @@ PROJ starts.
   handoff under `Design Tokens And Styling`.
 - The handoff states: `Use:` the platform tokens, `Avoid:` MUI inside mobile screens (and the reverse), and the
   line `Existing app components and design tokens take precedence over standalone mockup approximations: yes`.
+
+## 6. Legacy pages
+
+As long as the hub has no legacy view, a `server-app` page is a node with `platform: web`, built with the legacy
+CSS mirrored into the screen's own scope (a wrapper class or CSS module in the PROJ's `web/` folder), not with
+MUI and not as a new kit library in the hub. The header names the mirrored sources and their commit:
+`source: server-app/<template>@<sha>` and `source: server-app/<stylesheet>@<sha>` (one line each), plus
+`covers:`, `deviation:` and `reference:`. Once the hub has a legacy view, move such screens to `legacy/` and set
+`platform: legacy` in `sitemap.json`; the header stays.

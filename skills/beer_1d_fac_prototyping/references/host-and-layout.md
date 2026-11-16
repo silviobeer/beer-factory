@@ -44,29 +44,36 @@ migrate that PROJ to the hub layout or keep it as it is.
 - A node's `source` lies in the folder of its platform. Reference images for mobile and legacy go to
   `<projects>/PROJ-<X>-<theme>/0_context/references/`, never into `1d_prototypes/`.
 - Screen sources stay in the PROJ folder. The host app mounts them; no development route, no entrypoint and no
-  configuration in the product repositories (`web-app`, `app-worker`, `server-app` are read only).
+  configuration in the product repositories (`web-app`, `app-worker`, `server-app`, `web-app-library` are read only).
 - Mockups are disposable decision aids: no unit, component, e2e or snapshot tests for them. Verify in the
   browser.
 
 ## 3. Settings and upstream checkouts
 
-The host app resolves three upstream checkouts: `web-app` (real components for web screens), `app-worker`
-(template for the mobile kit, tokens, fonts) and `server-app` (template for legacy pages). Order of
-resolution: environment variable (`WEB_APP_DIR`, `APP_WORKER_DIR`, `SERVER_APP_DIR`), then the pin in
+The host app resolves four upstream checkouts: `web-app` (real components for web screens), `app-worker`
+(template for the mobile kit, tokens, fonts), `server-app` (template for legacy pages) and `web-app-library`
+(shared components such as modals). Order of
+resolution: environment variable (`WEB_APP_DIR`, `APP_WORKER_DIR`, `SERVER_APP_DIR`, `WEB_APP_LIBRARY_DIR`), then the pin in
 `<projects>/upstream.lock`, then the sibling checkout. The pins in `upstream.lock` are the commits the hub
 builds against; only a deliberate script run moves them, never this skill.
 
-The developer's factory settings carry the three checkout folders as `FACTORY_WEB_APP_DIR`,
-`FACTORY_APP_WORKER_DIR` and `FACTORY_SERVER_APP_DIR`. `chain proto dev` and `chain proto build` pass them to
-the host app. `chain check proto` reads `WEB_APP_DIR`, `APP_WORKER_DIR` and `SERVER_APP_DIR` for the drift
-report, so export them first (without them the drift check is skipped with a note):
+The developer's factory settings carry the four checkout folders as `FACTORY_WEB_APP_DIR`,
+`FACTORY_APP_WORKER_DIR`, `FACTORY_SERVER_APP_DIR` and `FACTORY_WEB_APP_LIBRARY_DIR`. `chain proto dev` and `chain proto build` pass them to
+the host app. `chain check proto` takes each checkout from `WEB_APP_DIR`, `APP_WORKER_DIR`, `SERVER_APP_DIR` or `WEB_APP_LIBRARY_DIR`
+when set and non-empty, else from the `path` of its entry in `upstream.lock` (relative to the lock's folder), so an
+empty variable never silently disables the drift check. A comparison that cannot run is the error
+`ANCHOR-UPSTREAM-MISSING` (or `ANCHOR-UPSTREAM-UNPINNED`), never a note. Exporting the variables is optional, e.g. to point at another checkout:
 
 ```bash
 CHAIN=@SKILLS_HOME@/beer_chain/scripts/chain
 export WEB_APP_DIR="${WEB_APP_DIR:-$(bash $CHAIN config FACTORY_WEB_APP_DIR)}"
 export APP_WORKER_DIR="${APP_WORKER_DIR:-$(bash $CHAIN config FACTORY_APP_WORKER_DIR)}"
 export SERVER_APP_DIR="${SERVER_APP_DIR:-$(bash $CHAIN config FACTORY_SERVER_APP_DIR)}"
+export WEB_APP_LIBRARY_DIR="${WEB_APP_LIBRARY_DIR:-$(bash $CHAIN config FACTORY_WEB_APP_LIBRARY_DIR)}"
 ```
+
+Run `chain check proto` without `--skip-drift` (an explicit structure-only mode: it skips the drift comparison, so it is never the final gate; the hub's own check has no such flag) and read its notes: the
+line `drift check compared N of M source reference(s)` must show N = M; report it in the handoff prompt.
 
 Read the upstream checkouts only. Never edit, check out or build in them. Record the commit you read from:
 `git -C <checkout> rev-parse --short HEAD` is the `<sha>` of every `source:` reference (7 to 40 hex characters;
@@ -102,9 +109,14 @@ on a deep link, and no console errors.
 - Web screens import real components through `@web-app/...`. Data comes from MSW handlers in an optional
   `web/msw-handlers.ts` (named export `handlers`; the kit brings `ok`, `notFound`, `makeBootHandlers`). No real
   backend, no persistence, also none indirectly through an imported component or provider.
+- Every screen file, on web, legacy and mobile, starts with the same header comment: `source:` lines
+  (`<repo>/<path>@<sha>`, one per template or stylesheet, repo one of `web-app`, `app-worker`, `server-app`,
+  `web-app-library`; `source: none (New candidate: <reason>)` instead when the repo has no such page), `covers:`,
+  `deviation:` (what the replica leaves out) and `reference:` lines for the images it was compared with. `chain
+  check proto` rejects a screen on any platform without them (`ANCHOR-HEADER-MISSING`) and drift-checks every
+  `source:`. These are the hub's own rules (`docs/conventions/prototype-files.md` section 7, same `ANCHOR-*` codes).
 - Mobile screens import from `@kit/mobile` (React DOM, no MUI, no React Native). The screen is drawn without a
-  phone frame; the host adds it. The file header carries `source:` lines (one per template), `covers:` and
-  `deviation:` (what the replica leaves out), and `reference:` lines for the images it was compared with.
+  phone frame; the host adds it.
 - The review area (separate from product copy) shows the labels `Reuse:`, `Kit:`, `New candidate:` with
   `data-proto-id="<node id>.review-<element>"`. Details: `platforms.md`.
 - Show states where they exist: normal, empty, loading, error, success; add `offline`, `locked`, `dialog-open`

@@ -83,6 +83,8 @@ greenfield | brownfield | hybrid
 - Mockups: `web/`, `mobile/`, `shared/`
 - Design language: <path | none>
 - Upstream: web-app@<sha>, app-worker@<sha>
+- Screen sources: `<node-id>`: `source: <repo>/<path>@<sha>` (one per template) or `source: none (New candidate: <reason>)`, one line per screen
+- Drift check: compared <N> of <N> source references against `upstream.lock`, skipped <0>
 
 ## Selected UI Direction
 <one paragraph: the selected container or model, and which part runs on which platform>
@@ -127,6 +129,9 @@ Rules the gate enforces:
   the state may follow); the `Source file` equals the node's `source`; every screen node has at least one row
   (one per reviewed state is fine); rows whose `Source file` is `sitemap.html` or `sitemap.json` are exempt.
   Screenshot names, when captured, are `screenshots/<node-id>--<state>.png`.
+- `Source References`: one `Screen sources` line per screen with `source: <repo>/<path>@<sha>` (the same as in the
+  screen's header) or `New candidate`, and the drift result of the last `chain check proto` run; a skipped
+  comparison is an error and is fixed, not reported as a note.
 - `Reuse` and `New Component Candidates`: every bullet that starts with `Reuse:` or `Kit:` carries a
   `source: <repo>/<path>@<sha>` reference; `Kit:` cites `app-worker` or `server-app`, never `web-app`. Bullets
   starting with `New candidate:` need a name and a reason; a source reference is optional and recommended for

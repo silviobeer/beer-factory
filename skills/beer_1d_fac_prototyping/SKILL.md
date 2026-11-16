@@ -47,8 +47,11 @@ of the PROJ family is read from its canonical file, local variations from `1c_de
 
 ## Principles
 
-- **Real or anchored:** web uses the real components of `web-app`; mobile and legacy are React rebuilds
-  anchored to a reference image plus the code they rebuild. Anything else is marked `New candidate:`.
+- **Real or anchored:** every screen is anchored to the real page in the target repo (`web-app`,
+  `web-app-library`, `server-app`, `app-worker`), found before building, with file and commit in its header
+  (`source:`, `covers:`, `deviation:`), and to a reference image of the existing state. Web uses the real
+  components; mobile and legacy are rebuilds. A screen without a template in the repo is marked
+  `source: none (New candidate: ...)` and built in the look of the real app, never as a free redesign.
 - **Question-driven:** name the open question of each round before building and record the answer as a finding.
   Mockups are decision aids and the source of a decision; never port mockup code into production.
 - **Show states:** normal, empty, loading, error, success where they exist; show the state after each action.
@@ -77,7 +80,9 @@ Details per platform: [references/platforms.md](references/platforms.md).
    are read from it.
 3. Optional: `1b_visual-companion/layout-exploration.html`, `1c_design/design-language.md` and
    `design-delta.md`, `0_context/existing-state.md` and `0_context/references/`.
-4. The hub's conventions, as the formats of the files below: `<projects>/docs/conventions/` (`sitemap.md`,
+4. Reference screenshots of the existing state in `0_context/references/` (or the equivalent the hub's
+   conventions name). Required, see step 1.
+5. The hub's conventions, as the formats of the files below: `<projects>/docs/conventions/` (`sitemap.md`,
    `prototype-files.md`, `open-questions.md`).
 
 With several live candidates (`Carried Forward`), read
@@ -94,6 +99,10 @@ the host app (`chain proto dev`), and learn the screen contract:
 [references/host-and-layout.md](references/host-and-layout.md). Open questions that this PROJ already carries
 (concept, layout decision) are inputs: a question a screen can answer is the question of a round.
 
+**Reference gate.** Without images of the existing state in `0_context/references/` the build does not start:
+ask the user for them, naming the screens you expect from the concept and the layout decision, and wait. Only a
+PROJ whose screens are all `source: none (New candidate: ...)` (nothing exists yet) goes without; say so to the user.
+
 ### 2. Plan the screens
 
 From the concept and the layout decision, list the screens, their platform, roles, states and the flows
@@ -101,14 +110,16 @@ between them (also across platforms). Write `1d_prototypes/sitemap.json` and gen
 (`chain proto sitemap <projects>/PROJ-<X>-<theme>`). Show the user the sitemap, ask what is missing, and fix the
 plan before building. Format: [references/artifact-formats.md](references/artifact-formats.md).
 
-### 3. Gather the references
+### 3. Research the real pages (before any build)
 
-- **Web:** scan the component inventory of `web-app` (`docs/components.md`, `src/components`, feature
-  component folders) and choose what to reuse; no screenshot is needed.
-- **Mobile and legacy:** ask the user for screenshots of the existing pages the PROJ resembles or changes,
-  read the code of those screens in `app-worker` (mobile) or `server-app` (legacy), and store the images in
-  `0_context/references/`. Image plus code is a sufficient reference. Check the kit register for existing
-  components and tell the user which components would be new.
+For every screen of the sitemap, find the real page in the target repo and record file and commit
+(`git -C <checkout> rev-parse --short HEAD`) before building it:
+
+- **Web:** the page and its components in `web-app` or `web-app-library` (`docs/components.md`,
+  `src/components`, feature folders); choose what to reuse.
+- **Mobile:** the screen in `app-worker`. **Legacy:** the template and controller in `server-app`.
+- Compare with the reference image; check the kit register and tell the user which components would be new.
+- No page in the repo: record `New candidate:` with the reason and ask the user to confirm it.
 - Choose the fidelity mode and state it.
 
 All of it, with the procedure to add a kit component: [references/platforms.md](references/platforms.md).
@@ -116,7 +127,10 @@ All of it, with the procedure to add a kit component: [references/platforms.md](
 ### 4. Build the screens
 
 Create the screens in `1d_prototypes/web|mobile|legacy`, shared data in `shared/`, and the optional MSW
-handlers. Use real components on web and kit components on mobile; label important elements `Reuse:`, `Kit:` or
+handlers. Every screen file starts with the header comment of its research (`source: <repo>/<path>@<sha>` or
+`source: none (New candidate: <reason>)`, `covers:`, `deviation:`, `reference:` for the images), on web, legacy and
+mobile alike; `chain check proto` rejects a screen on any platform without the first three. Use
+real components on web and kit components on mobile; label important elements `Reuse:`, `Kit:` or
 `New candidate:` in the review area; give screens and key elements their `data-proto-id`. Add kit components one
 at a time with source reference and register entry. Write iteration 1 of `iteration-log.md`.
 
@@ -150,7 +164,9 @@ screen.
 ### 7. Self-check, gates, final review
 
 Run the self-check, both gates and the build, and fix what they report
-([references/gates-and-handoff.md](references/gates-and-handoff.md)). Then present sitemap, screens and handoff
+([references/gates-and-handoff.md](references/gates-and-handoff.md)); a drift check that did not compare
+(`ANCHOR-UPSTREAM-MISSING`, `ANCHOR-UPSTREAM-UNPINNED`) is an error, not a note. `--skip-drift` is a structure-only
+mode for work in progress: it skips the comparison, prints a note and is never the final gate. Then present sitemap, screens and handoff
 together and ask: is the reuse list correct, are the new component candidates accepted, are the demo-only parts
 separated, which open questions remain and who answers them? When changes are requested, update screens,
 sitemap, handoff and log together and repeat the gates.
@@ -168,7 +184,9 @@ is a push of the PROJ folder to the hub repository (static build from `main`); t
 - [ ] Fidelity mode and platform per screen chosen and stated
 - [ ] `sitemap.json` written; `sitemap.html` generated and current
 - [ ] Screens built in `web`, `mobile` (and `legacy`) with `shared/` data, real components on web, kit on mobile
-- [ ] Reference screenshots asked for and stored in `0_context/references/` (mobile, legacy), code read
+- [ ] Reference screenshots of the existing state in `0_context/references/` before the build (asked for if absent)
+- [ ] Real page researched per screen; file and commit in its header (`source:`, `covers:`, `deviation:`) or `source: none (New candidate: ...)`
+- [ ] Drift check compared every `source:` against `upstream.lock` (none skipped); handoff names source and SHA per screen
 - [ ] Elements labelled `Reuse:` (path and sha), `Kit:` or `New candidate:`; new kit components added one by one
 - [ ] All declared states reachable; browser verification and `chain proto build` pass
 - [ ] `iteration-log.md` maintained, concept impact classified, resolved questions closed with a `ref`

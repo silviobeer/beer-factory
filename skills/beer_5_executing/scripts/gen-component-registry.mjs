@@ -16,17 +16,28 @@
 //    *  @states hover|focus|disabled|loading */
 //   export function Button(props) { … }
 //
+// Showcase JSON (opt-in): a showcase route that imports the registry instead
+// of copying purpose lines gets the same entries as components.registry.json
+// next to the route, keyed by component name (the key of its anchor). The file
+// is the opt-in: once it exists, every run rewrites it and --check fails when
+// it is stale. --json creates it the first time. Without it, nothing changes.
+// Two components of the same name cannot share one key, so with the JSON on a
+// name used twice fails instead of letting one entry win.
+//
 // Usage:
 //   node scripts/gen-component-registry.mjs            write docs/components.md
 //   node scripts/gen-component-registry.mjs --check    verify it is current (CI/wave gate)
+//   node scripts/gen-component-registry.mjs --json     also write components.registry.json
+//        next to the showcase route (first time; afterwards the file itself opts in)
 //   node scripts/gen-component-registry.mjs --force    overwrite a hand-written registry (one-time migration)
 //   node scripts/gen-component-registry.mjs --selftest  run the built-in check
 //   node scripts/gen-component-registry.mjs app --out docs/components.md
 //        nested app root: scan app/src, write the registry at the path given
 //        (relative to the current directory) instead of <root>/docs/components.md
 //
-// Exit: 0 ok · 1 drift, undocumented component, or missing showcase section
-//       2 usage/IO error
+// Exit: 0 ok · 1 drift, undocumented component, missing showcase section, or
+//         (JSON on) a stale JSON or a component name used twice
+//       2 usage/IO error (also --json without a showcase route)
 //       3 hand-written registry, refused (migration pending — not a failure)
 //
 // debt: regex scan over component declarations and exports in .tsx/.jsx,
@@ -150,7 +161,10 @@ function parseDoc(block) {
     const m = body.match(new RegExp(`@${name}\\s+(\\S+)`));
     return m ? m[1] : "—";
   };
-  const purpose = body.split(/@\w+/)[0].trim().replace(/\s+/g, " ");
+  // An inline `{@link X}` (or `{@link X label}`) is prose, not a block tag:
+  // render it as code before the split, or the purpose ends at the link.
+  const prose = body.replace(/\{@link(?:code|plain)?\s+([^\s|}]+)[^}]*\}/g, "`$1`");
+  const purpose = prose.split(/@\w+/)[0].trim().replace(/\s+/g, " ");
   return { purpose, variants: tag("variants"), sizes: tag("sizes"), states: tag("states") };
 }
 
@@ -206,13 +220,38 @@ function render(entries) {
   return lines.join("\n");
 }
 
+// The showcase's copy of the registry, one object per component name — the
+// name the showcase looks a purpose up by and derives its anchor from.
+const JSON_NAME = "components.registry.json";
+function renderJson(entries) {
+  const byName = {};
+  for (const e of entries) byName[e.name] = { import: e.import, purpose: e.purpose, variants: e.variants, sizes: e.sizes, states: e.states };
+  return `${JSON.stringify(byName, null, 2)}\n`;
+}
+
+// Only a showcase route can import the JSON; the pre-scaffold HTML page cannot.
+function jsonTargetOf(root) {
+  const route = SHOWCASE_ROUTES.find((p) => existsSync(join(root, p)));
+  return route ? join(root, dirname(route), JSON_NAME) : null;
+}
+
 // `out` is relative to the current directory, like any CLI path argument.
-function run(root, check, force, out) {
+function run(root, check, force, out, json = false) {
   const entries = collect(root);
   const undocumented = entries.filter((e) => !e.purpose);
   const next = render(entries);
   const target = out ? resolve(out) : join(root, DEFAULT_OUT);
   const shown = out ?? DEFAULT_OUT;
+  const jsonTarget = jsonTargetOf(root);
+  if (json && !jsonTarget) {
+    console.error(`--json needs a showcase route next to which to write ${JSON_NAME} (${SHOWCASE_ROUTES.join(", ")})`);
+    return 2;
+  }
+  // The file itself is the opt-in, so the wave gate's plain --check covers it.
+  const withJson = Boolean(jsonTarget) && (json || existsSync(jsonTarget));
+  const jsonShown = withJson ? relative(root, jsonTarget) : "";
+  const twice = withJson ? [...new Set(entries.filter((e, i) => entries.findIndex((f) => f.name === e.name) !== i).map((e) => e.name))] : [];
+  const nextJson = withJson && twice.length === 0 ? renderJson(entries) : null;
 
   if (handWritten(target) && !force) {
     console.error(`❌ ${shown} is hand-written — this script did not generate it. Migrate once:`);
@@ -230,9 +269,18 @@ function run(root, check, force, out) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, next);
     console.log(`✓ ${shown} — ${entries.length} component(s)`);
+    if (nextJson) {
+      writeFileSync(jsonTarget, nextJson);
+      console.log(`✓ ${jsonShown} — ${entries.length} component(s)`);
+    }
   }
 
   let bad = 0;
+  for (const name of twice) {
+    const where = entries.filter((e) => e.name === name).map((e) => e.import).join(", ");
+    console.error(`❌ ${name} is exported twice (${where}) — ${jsonShown} keys by name; rename one`);
+    bad = 1;
+  }
   for (const e of undocumented) {
     console.error(`❌ ${e.name} (${relative(root, e.file)}) has no doc block — add a purpose line above the export`);
     bad = 1;
@@ -254,6 +302,10 @@ function run(root, check, force, out) {
       console.error(`❌ ${shown} is stale — re-run the same command without --check`);
       bad = 1;
     }
+    if (nextJson && (existsSync(jsonTarget) ? readFileSync(jsonTarget, "utf8") : "") !== nextJson) {
+      console.error(`❌ ${jsonShown} is stale — re-run the same command without --check`);
+      bad = 1;
+    }
     if (!bad) console.log(`✓ ${shown} current — ${entries.length} component(s)`);
   }
   return bad;
@@ -270,6 +322,10 @@ function selftest() {
     `/** Defines button variants. */\nconst buttonVariants = () => null\n/** Actions. Not for navigation — use Link.\n *  @variants primary|ghost  @sizes sm|md\n *  @states hover|disabled */\nexport function Button() {}\n`,
   );
   writeFileSync(
+    join(root, "src", "components", "ui", "chip.tsx"),
+    `/** Label next to a title; colour like {@link Button}, text like {@linkplain Badge the badge}.\n *  Not for actions. @variants plain */\nexport function Chip() {}\n`,
+  );
+  writeFileSync(
     join(root, "src", "components", "ui", "dialog.tsx"),
     `/** Modal dialog. */\nfunction Dialog() {}\nexport { Dialog }\n`,
   );
@@ -282,6 +338,7 @@ function selftest() {
   // written unescaped, this pattern is an alternation that matches almost
   // anything and would pass against a row split into the wrong columns.
   assert.match(md, /\| Button \| `@\/components\/ui\/button` \| Actions\. Not for navigation — use Link\. \| primary\\\|ghost \| sm\\\|md \| hover\\\|disabled \|/);
+  assert.match(md, /\| Chip \| `@\/components\/ui\/chip` \| Label next to a title; colour like `Button`, text like `Badge`\. Not for actions\. \| plain \|/, "an inline {@link} must not end the purpose");
   assert.doesNotMatch(md, /Defines button variants/, "a preceding doc block must not swallow component source");
   assert.match(md, /\| BulkBar \| `@\/features\/orders\/components\/bulk-bar` \| — \| — \| — \| — \|/);
   assert.doesNotMatch(md, /Ignored/, "test files must be skipped");
@@ -301,6 +358,7 @@ function selftest() {
 
   writeFileSync(join(root, "src", "components", "ui", "button.tsx"), "export const lowerCase = () => null\n");
   writeFileSync(join(root, "src", "components", "ui", "dialog.tsx"), "export const anotherLowerCase = () => null\n");
+  writeFileSync(join(root, "src", "components", "ui", "chip.tsx"), "export const lowerCaseToo = () => null\n");
   writeFileSync(join(root, "src", "components", "ui", "card.tsx"), "export const alsoLowerCase = () => null\n");
   writeFileSync(join(root, "src", "features", "orders", "components", "bulk-bar.tsx"), "export const stillLowerCase = () => null\n");
   assert.equal(run(root, false, false), 3, "an empty scan must not erase a non-empty generated registry");
@@ -311,12 +369,36 @@ function selftest() {
     `/** Bulk actions on a selection. */\nexport const BulkBar = () => null\n`,
   );
   assert.equal(run(root, false, false), 0, "all documented, no showcase → clean");
+  assert.equal(run(root, false, false, undefined, true), 2, "--json without a showcase route is a usage error");
   const page = join(root, "src", "app", "dev", "components", "page.tsx");
   mkdirSync(join(root, "src", "app", "dev", "components"), { recursive: true });
   writeFileSync(page, `export default function Page() {\n  return <section id="button" />\n}\n`);
   assert.equal(run(root, true, false), 1, "component without a showcase section must fail");
   writeFileSync(page, `export default function Page() {\n  return <><section id="button" /><section id="bulk-bar" /><section id="card" /></>\n}\n`);
   assert.equal(run(root, true, false), 0, "every component anchored → clean");
+
+  // showcase JSON: opt-in by --json, then by the file itself
+  writeFileSync(join(root, "src", "components", "ui", "card.tsx"), `/** Surface for grouped content. */\nexport function Card() {}\n`);
+  const jsonFile = join(root, "src", "app", "dev", "components", JSON_NAME);
+  assert.ok(!existsSync(jsonFile), "no JSON without the opt-in");
+  assert.equal(run(root, false, false, undefined, true), 0, "--json writes the JSON");
+  const json = JSON.parse(readFileSync(jsonFile, "utf8"));
+  assert.deepEqual(json.BulkBar, { import: "@/features/orders/components/bulk-bar", purpose: "Bulk actions on a selection.", variants: "—", sizes: "—", states: "—" });
+  assert.deepEqual(Object.keys(json), ["BulkBar", "Card"], "one key per component name, in registry order");
+  assert.equal(run(root, true, false), 0, "fresh JSON → --check clean without --json");
+  writeFileSync(jsonFile, "{}\n");
+  assert.equal(run(root, true, false), 1, "an existing stale JSON must fail --check");
+  assert.equal(run(root, false, false), 0, "a plain run rewrites an existing JSON");
+  assert.equal(run(root, true, false), 0, "rewritten JSON → clean");
+  // the same name in two folders: the JSON cannot hold both, so it fails
+  writeFileSync(join(root, "src", "features", "orders", "components", "card.tsx"), `/** Order card. */\nexport function Card() {}\n`);
+  const before = readFileSync(jsonFile, "utf8");
+  assert.equal(run(root, false, false), 1, "a name used twice must fail with the JSON on");
+  assert.equal(readFileSync(jsonFile, "utf8"), before, "the JSON is not rewritten with one entry dropped");
+  assert.equal(run(root, true, false), 1, "--check must fail on the name used twice");
+  rmSync(jsonFile);
+  assert.equal(run(root, false, false), 0, "without the JSON a name used twice stays allowed, as before");
+  assert.ok(!existsSync(jsonFile), "a plain run never creates the JSON");
   rmSync(root, { recursive: true, force: true });
 
   // scan scope: every outermost components/ folder under src/, nested ones
@@ -376,4 +458,4 @@ if (!existsSync(rootArg)) {
   console.error(`root not found: ${rootArg}`);
   process.exit(2);
 }
-process.exit(run(rootArg, args.includes("--check"), args.includes("--force"), out));
+process.exit(run(rootArg, args.includes("--check"), args.includes("--force"), out, args.includes("--json")));

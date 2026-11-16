@@ -5,7 +5,7 @@
 # project install does not, and uninstall.sh removes the link but never the .env.
 set -euo pipefail
 # start from no settings: the caller (validate.sh) may export FACTORY_ENV or a folder
-unset FACTORY_ENV FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR FACTORY_WEB_APP_DIR FACTORY_APP_WORKER_DIR FACTORY_SERVER_APP_DIR WEB_APP_DIR APP_WORKER_DIR SERVER_APP_DIR
+unset FACTORY_ENV FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR FACTORY_WEB_APP_DIR FACTORY_APP_WORKER_DIR FACTORY_SERVER_APP_DIR FACTORY_WEB_APP_LIBRARY_DIR WEB_APP_DIR APP_WORKER_DIR SERVER_APP_DIR WEB_APP_LIBRARY_DIR
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -40,12 +40,14 @@ ln -s "$TMP/dev.env" "$H/.claude/factory.env"
 rc=0; env HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CHAIN" config CODEX_MODEL >/dev/null 2>&1 || rc=$?
 [ "$rc" = 64 ] || fail "a model is no .env setting and should exit 64, got $rc"
 
-# The three upstream checkouts (prototype hub): FACTORY_<X>_DIR resolves like the other folders and is
+# The four upstream checkouts (prototype hub): FACTORY_<X>_DIR resolves like the other folders and is
 # exported as <X>_DIR for the host app unless that is already set.
-printf 'FACTORY_WEB_APP_DIR=web-app\nFACTORY_APP_WORKER_DIR=/abs/app-worker\nFACTORY_SERVER_APP_DIR=~/srv\n' >"$TMP/up.env"
+printf 'FACTORY_WEB_APP_DIR=web-app\nFACTORY_APP_WORKER_DIR=/abs/app-worker\nFACTORY_SERVER_APP_DIR=~/srv\nFACTORY_WEB_APP_LIBRARY_DIR=lib\n' >"$TMP/up.env"
 [ "$(value FACTORY_WEB_APP_DIR FACTORY_ENV="$TMP/up.env")" = "$(cd "$TMP/.." && pwd)/web-app" ] || fail "FACTORY_WEB_APP_DIR: relative folder not resolved"
 [ "$(value FACTORY_APP_WORKER_DIR FACTORY_ENV="$TMP/up.env")" = /abs/app-worker ] || fail "FACTORY_APP_WORKER_DIR not read"
 [ "$(value FACTORY_SERVER_APP_DIR FACTORY_ENV="$TMP/up.env")" = "$H/srv" ] || fail "FACTORY_SERVER_APP_DIR: ~/ not expanded"
+[ "$(value FACTORY_WEB_APP_LIBRARY_DIR FACTORY_ENV="$TMP/up.env")" = "$(cd "$TMP/.." && pwd)/lib" ] || fail "FACTORY_WEB_APP_LIBRARY_DIR: relative folder not resolved"
+[ "$(env -u WEB_APP_LIBRARY_DIR FACTORY_ENV="$TMP/up.env" HOME="$H" bash -c 'source "$1"; load_factory_env; echo "$WEB_APP_LIBRARY_DIR"' _ "$ROOT/skills/beer_chain/scripts/factory-env.sh")" = "$(cd "$TMP/.." && pwd)/lib" ] || fail "load_factory_env must export WEB_APP_LIBRARY_DIR"
 [ "$(env -u WEB_APP_DIR -u APP_WORKER_DIR FACTORY_ENV="$TMP/up.env" HOME="$H" bash -c 'source "$1"; load_factory_env; echo "$APP_WORKER_DIR"' _ "$ROOT/skills/beer_chain/scripts/factory-env.sh")" = /abs/app-worker ] \
   || fail "load_factory_env must export APP_WORKER_DIR from FACTORY_APP_WORKER_DIR"
 [ "$(env -u WEB_APP_DIR WEB_APP_DIR=/from-shell FACTORY_ENV="$TMP/up.env" HOME="$H" bash -c 'source "$1"; load_factory_env; echo "$WEB_APP_DIR"' _ "$ROOT/skills/beer_chain/scripts/factory-env.sh")" = /from-shell ] \

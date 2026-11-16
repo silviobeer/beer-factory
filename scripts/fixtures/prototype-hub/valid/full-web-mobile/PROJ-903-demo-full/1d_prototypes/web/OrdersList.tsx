@@ -1,3 +1,7 @@
+// source: web-app/src/components/OrdersTable.tsx@3f2a9c1
+// covers: orders table with rows and the new-order button
+// deviation: no filters, no pagination
+// reference: 0_context/references/web-orders-list.png
 import { orders } from "../shared/orders.fixture";
 
 export function OrdersList() {

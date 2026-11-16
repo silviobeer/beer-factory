@@ -123,7 +123,7 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
         const found = [];
         const c = fs.existsSync(conceptOf(proj)) ? gate(chain, "concept", [conceptOf(proj), "--profile", meta.profile ?? "hub"]) : null;
         if (c) { assert.ok(c.json, `${kind}/${name}: ${c.stderr}`); found.push(...c.json.errors); assert.equal(c.status, c.json.ok ? 0 : 1); }
-        const p = gate(chain, "proto", [proj]);
+        const p = gate(chain, "proto", [proj, "--skip-drift"]);
         assert.ok(p.json, `${kind}/${name}: ${p.stderr}`); found.push(...p.json.errors); assert.equal(p.status, p.json.ok ? 0 : 1);
         assert.deepEqual(codes(found), listOf(meta.errors), `${provider} ${kind}/${name}: ${JSON.stringify(found)}`);
         assert.equal(p.json.meta.stage, meta.stage, `${kind}/${name}: stage`);
@@ -225,11 +225,11 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   assert.equal(run(synced, ["check", "concept", loose, "--profile", "hub"]).status, 64, "hub needs the PROJ layout");
 
   // 3. chain check proto
-  const proto = (label, mutate, { errors = [], warnings, fixture = ["valid", "full-web-mobile"], env, notes } = {}) => {
+  const proto = (label, mutate, { errors = [], warnings, fixture = ["valid", "full-web-mobile"], env, notes, drift = false } = {}) => {
     const proj = fresh(...fixture);
     const result = mutate?.(proj);
     const target = typeof result === "string" ? result : proj;
-    const g = gate(synced, "proto", [target], env);
+    const g = gate(synced, "proto", drift ? [target] : [target, "--skip-drift"], env);
     assert.ok(g.json, `${label}: ${g.stderr}`);
     assert.deepEqual(codes(g.json.errors), errors.slice().sort(), `${label}: ${JSON.stringify(g.json.errors)}`);
     if (warnings) assert.deepEqual(codes(g.json.warnings), warnings.slice().sort(), `${label}: warnings ${JSON.stringify(g.json.warnings)}`);
@@ -242,7 +242,7 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   proto("valid prototype", null, { warnings: flowWarning });
   proto("flows described in the handoff", (proj) => edit(path.join(proj, "1d_prototypes/implementation-handoff.md"), (t) => t.replace("## Interaction Contract", "### Create an order on the web, see it on the device\nSee above.\n\n## Interaction Contract")), { warnings: [] });
   const json = proto("meta of a prototype", null, { warnings: flowWarning }).meta;
-  assert.deepEqual(json, { proj: 903, theme: "demo-full", stage: "prototype", platforms: ["web", "mobile"], nodeCount: 5, screenCount: 4, crossPlatform: true, iterationCount: 2 });
+  assert.deepEqual(json, { proj: 903, theme: "demo-full", stage: "prototype", platforms: ["web", "mobile"], nodeCount: 5, screenCount: 4, crossPlatform: true, iterationCount: 2, drift: { compared: 0, skipped: 2 } });
   proto("no prototype folder: nothing to check", null, { fixture: ["valid", "concept-only"], notes: [/no 1d_prototypes/] });
   proto("folder name", (proj) => { const to = path.join(path.dirname(proj), "PROJ-0903-Demo"); fs.renameSync(proj, to); return to; }, { errors: ["LAYOUT-FOLDER-NAME"] });
   proto("no stage", (proj) => { const to = path.join(path.dirname(proj), "PROJ-950-empty"); fs.mkdirSync(to); return to; }, { errors: ["LAYOUT-NO-STAGE"] });
@@ -323,15 +323,43 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   const sha1 = git("rev-parse", "HEAD").stdout.trim();
   fs.writeFileSync(component, "v2\n"); git("commit", "-q", "-am", "v2");
   const sha2 = git("rev-parse", "HEAD").stdout.trim();
-  const pinKit = (proj, sha) => edit(handoff(proj), (t) => t.replace("@c6c6d7f", `@${sha.slice(0, 7)}`));
+  const screen = (proj, f) => path.join(proj, "1d_prototypes", f);
+  const pinKit = (proj, sha) => { for (const f of [handoff(proj), screen(proj, "mobile/OrderListScreen.tsx")]) edit(f, (t) => t.replace(/(FloatingButton\.tsx)@[0-9a-f]{7}/, `$1@${sha.slice(0, 7)}`)); };
   const lockAt = (proj, text) => fs.writeFileSync(path.join(path.dirname(proj), "upstream.lock"), text);
-  proto("drift: no upstream.lock is a note, not an error", null, { warnings: flowWarning, notes: [/no upstream\.lock/] });
-  proto("drift: a changed template is a warning", (proj) => { pinKit(proj, sha1); lockAt(proj, `app-worker ${sha2}\n`); }, { env: { APP_WORKER_DIR: upstream }, warnings: ["DRIFT-KIT-COMPONENT", ...flowWarning] });
-  proto("drift: lock as JSON", (proj) => { pinKit(proj, sha1); lockAt(proj, JSON.stringify({ "app-worker": { sha: sha2 } })); }, { env: { APP_WORKER_DIR: upstream }, warnings: ["DRIFT-KIT-COMPONENT", ...flowWarning] });
-  proto("drift: component built at the pin: no drift", (proj) => { pinKit(proj, sha2); lockAt(proj, `app-worker: ${sha2}\n`); }, { env: { APP_WORKER_DIR: upstream }, warnings: flowWarning });
-  proto("drift: pin equals the component sha", (proj) => { pinKit(proj, sha1); lockAt(proj, `app-worker=${sha1}\n`); }, { env: { APP_WORKER_DIR: upstream }, warnings: flowWarning });
-  proto("drift: upstream path unset is a note", (proj) => { pinKit(proj, sha1); lockAt(proj, `app-worker ${sha2}\n`); }, { env: { APP_WORKER_DIR: "" }, warnings: flowWarning, notes: [/APP_WORKER_DIR is not set/] });
-  proto("drift: unknown sha is a note", (proj) => { lockAt(proj, `app-worker ${sha2}\n`); }, { env: { APP_WORKER_DIR: upstream }, warnings: flowWarning, notes: [/git could not compare/] });
+  // a web-app checkout for the web screen's source line (OrdersTable.tsx@3f2a9c1)
+  const webUpstream = path.join(work, "web-app"); fs.mkdirSync(path.join(webUpstream, "src/components"), { recursive: true });
+  const wgit = (...args) => spawnSync("git", ["-C", webUpstream, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" });
+  wgit("init", "-q"); fs.writeFileSync(path.join(webUpstream, "src/components/OrdersTable.tsx"), "t\n"); wgit("add", "."); wgit("commit", "-q", "-m", "t");
+  const webSha = wgit("rev-parse", "HEAD").stdout.trim();
+  const pinWeb = (proj) => { for (const f of ["implementation-handoff.md", "web/OrdersList.tsx"]) edit(path.join(proj, "1d_prototypes", f), (t) => t.replace("@3f2a9c1", `@${webSha.slice(0, 7)}`)); };
+  const lock = (wk, wp = webSha) => JSON.stringify({ "web-app": { sha: wp, path: webUpstream }, "app-worker": { sha: wk, path: upstream } });
+  const D = { drift: true };
+  const sourceOf = (proj, repoSha) => { pinWeb(proj); pinKit(proj, repoSha); };
+  proto("drift: compared against the lock paths, nothing skipped", (proj) => { sourceOf(proj, sha2); lockAt(proj, lock(sha2)); }, { ...D, env: { APP_WORKER_DIR: "", WEB_APP_DIR: "" }, warnings: flowWarning, notes: [/compared 2 of 2/] });
+  assert.deepEqual(proto("drift: meta counts what was compared", (proj) => { sourceOf(proj, sha2); lockAt(proj, lock(sha2)); }, { ...D, env: { APP_WORKER_DIR: "", WEB_APP_DIR: "" }, warnings: flowWarning }).meta.drift, { compared: 2, skipped: 0 });
+  proto("drift: no upstream.lock is an error, not a note", (proj) => { sourceOf(proj, sha2); }, { ...D, errors: ["ANCHOR-UPSTREAM-UNPINNED"], warnings: flowWarning });
+  proto("drift: --skip-drift is explicit and noted", null, { warnings: flowWarning, notes: [/skipped by --skip-drift/] });
+  proto("drift: a changed template is a warning", (proj) => { sourceOf(proj, sha1); lockAt(proj, lock(sha2)); }, { ...D, warnings: ["DRIFT-KIT-COMPONENT", ...flowWarning] });
+  proto("drift: a path-less lock entry falls back to the sibling checkout, like the hub", (proj) => { sourceOf(proj, sha1); lockAt(proj, `app-worker ${sha2}\nweb-app ${webSha}\n`); }, { ...D, warnings: ["DRIFT-KIT-COMPONENT", ...flowWarning] });
+  proto("drift: a checkout that is not there is an error", (proj) => { sourceOf(proj, sha1); lockAt(proj, JSON.stringify({ "web-app": { sha: webSha, path: webUpstream }, "app-worker": { sha: sha2, path: path.join(work, "nowhere") } })); }, { ...D, errors: ["ANCHOR-UPSTREAM-MISSING"], warnings: flowWarning });
+  proto("drift: web-app-library is a fourth upstream, cited and pinned like the others", (proj) => { sourceOf(proj, sha2); lockAt(proj, lock(sha2)); edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace(/^\/\/ source:/m, "// source: web-app-library/src/Modal.tsx@" + webSha.slice(0, 7) + "\n// source:")); }, { ...D, errors: ["ANCHOR-UPSTREAM-UNPINNED"], warnings: flowWarning });
+  proto("drift: text lock with the variables set", (proj) => { sourceOf(proj, sha1); lockAt(proj, `app-worker ${sha2}\nweb-app ${webSha}\n`); }, { ...D, env: { APP_WORKER_DIR: upstream, WEB_APP_DIR: webUpstream }, warnings: ["DRIFT-KIT-COMPONENT", ...flowWarning] });
+  proto("drift: component built at the pin: no drift", (proj) => { sourceOf(proj, sha2); lockAt(proj, lock(sha2)); }, { ...D, warnings: flowWarning });
+  proto("drift: pin equals the component sha", (proj) => { sourceOf(proj, sha1); lockAt(proj, lock(sha1)); }, { ...D, warnings: flowWarning });
+  proto("drift: lock without a pin for a cited repo is an error", (proj) => { sourceOf(proj, sha1); lockAt(proj, JSON.stringify({ "web-app": { sha: webSha, path: webUpstream } })); }, { ...D, errors: ["ANCHOR-UPSTREAM-UNPINNED"], warnings: flowWarning });
+  proto("drift: unknown sha is an error", (proj) => { sourceOf(proj, sha2); lockAt(proj, lock(sha2)); for (const f of [handoff(proj), screen(proj, "mobile/OrderListScreen.tsx")]) edit(f, (t) => t.replace(/FloatingButton\.tsx@[0-9a-f]{7}/, "FloatingButton.tsx@deadbee")); }, { ...D, errors: ["ANCHOR-SHA-UNKNOWN"], warnings: flowWarning });
+  // screen headers and reference images
+  proto("header: web screen without source, covers, deviation", (proj) => edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace(/^(\/\/[^\n]*\n)+/, "")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: covers missing", (proj) => edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace(/^\/\/ covers:[^\n]*\n/m, "")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: deviation missing", (proj) => edit(screen(proj, "web/OrderDialog.tsx"), (t) => t.replace(/^\/\/ deviation:[^\n]*\n/m, "")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: neither source nor source: none (New candidate)", (proj) => edit(screen(proj, "web/OrderDialog.tsx"), (t) => t.replace(/^\/\/ source:[^\n]*\n/m, "")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: a block comment counts", (proj) => edit(screen(proj, "web/OrderDialog.tsx"), (t) => "/*\n * source: none (New candidate: OrderDialog)\n * covers: title field and save\n * deviation: none\n */\n" + t.replace(/^(\/\/[^\n]*\n)+/, "")), { warnings: flowWarning });
+  proto("header: a mid-file comment does not count", (proj) => edit(screen(proj, "web/OrderDialog.tsx"), (t) => t.replace(/^(\/\/[^\n]*\n)+/, "") .replace("<dialog", "{/* source: none (New candidate: x) covers: y deviation: z */}<dialog")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: a mobile screen without header is an error as well", (proj) => edit(screen(proj, "mobile/OrderDetailScreen.tsx"), (t) => t.replace(/^(\/\/[^\n]*\n)+/, "")), { errors: ["ANCHOR-HEADER-MISSING"], warnings: flowWarning });
+  proto("header: reference file that does not exist", (proj) => edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace("web-orders-list.png", "nope.png")), { errors: ["ANCHOR-REFERENCE-FILE-MISSING"], warnings: flowWarning });
+  proto("references: no image of the existing state", (proj) => { fs.rmSync(path.join(proj, "0_context/references"), { recursive: true }); edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace(/^\/\/ reference:[^\n]*\n/m, "")); }, { errors: ["ANCHOR-REFERENCES-MISSING"], warnings: flowWarning });
+  proto("references: a folder without images is missing", (proj) => { fs.rmSync(path.join(proj, "0_context/references/web-orders-list.png")); fs.writeFileSync(path.join(proj, "0_context/references/notes.md"), "x"); }, { errors: ["ANCHOR-REFERENCES-MISSING", "ANCHOR-REFERENCE-FILE-MISSING"], warnings: flowWarning });
+  proto("references: all screens New candidate need none", (proj) => { fs.rmSync(path.join(proj, "0_context/references"), { recursive: true }); edit(screen(proj, "web/OrdersList.tsx"), (t) => t.replace(/^\/\/ source:[^\n]*\n\/\/ covers/m, "// source: none (New candidate: OrdersList)\n// covers").replace(/^\/\/ reference:[^\n]*\n/m, "")); edit(screen(proj, "mobile/OrderListScreen.tsx"), (t) => t.replace(/^\/\/ source:[^\n]*\n/m, "// source: none (New candidate: FloatingButton)\n")); }, { warnings: flowWarning });
   assert.equal(run(synced, ["check", "proto"]).status, 64);
   assert.equal(run(synced, ["check", "proto", path.join(work, "absent")]).status, 2);
 

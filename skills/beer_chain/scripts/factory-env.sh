@@ -18,9 +18,9 @@
 # expanded; a relative *_DIR is resolved against the folder holding the checkout
 # (the parent of the .env's real folder), where your repos are siblings.
 #
-# The prototype hub reads three upstream checkouts (read only): FACTORY_WEB_APP_DIR, FACTORY_APP_WORKER_DIR and
-# FACTORY_SERVER_APP_DIR. Loading them also exports the names the hub's host app reads (WEB_APP_DIR,
-# APP_WORKER_DIR, SERVER_APP_DIR), unless those are already set.
+# The prototype hub reads four upstream checkouts (read only): FACTORY_WEB_APP_DIR, FACTORY_APP_WORKER_DIR,
+# FACTORY_SERVER_APP_DIR and FACTORY_WEB_APP_LIBRARY_DIR. Loading them also exports the names the hub's host app reads
+# (WEB_APP_DIR, APP_WORKER_DIR, SERVER_APP_DIR, WEB_APP_LIBRARY_DIR), unless those are already set.
 #
 # Which repos use FACTORY_PROJECTS_DIR: FACTORY_PROJECTS_REPOS lists them by name (the repo name of the
 # `origin`: last path segment, without `.git`, any host, case-insensitive; space or comma separated).
@@ -28,7 +28,7 @@
 # there; any other repo keeps the classic `specs/` in itself. Unset or empty: none.
 # A FACTORY_PROJECTS_DIR set in the shell is used as is, in every repo.
 # FACTORY_FORGE (github | gitlab): the host the delivery talks to (gh or glab); unset: taken from the host of `origin`.
-FACTORY_SETTINGS="FACTORY_FORGE FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR FACTORY_PROJECTS_REPOS FACTORY_WEB_APP_DIR FACTORY_APP_WORKER_DIR FACTORY_SERVER_APP_DIR"
+FACTORY_SETTINGS="FACTORY_FORGE FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR FACTORY_PROJECTS_REPOS FACTORY_WEB_APP_DIR FACTORY_APP_WORKER_DIR FACTORY_SERVER_APP_DIR FACTORY_WEB_APP_LIBRARY_DIR"
 
 factory_env_file() {
   local file
@@ -42,11 +42,12 @@ factory_env_file() {
   return 1
 }
 
-# FACTORY_<X>_DIR for the three upstream checkouts becomes <X>_DIR, the name the hub's host app reads.
+# FACTORY_<X>_DIR for the four upstream checkouts becomes <X>_DIR, the name the hub's host app reads.
 export_upstream_dirs() {
   if [ -z "${WEB_APP_DIR:-}" ] && [ -n "${FACTORY_WEB_APP_DIR:-}" ]; then export WEB_APP_DIR="$FACTORY_WEB_APP_DIR"; fi
   if [ -z "${APP_WORKER_DIR:-}" ] && [ -n "${FACTORY_APP_WORKER_DIR:-}" ]; then export APP_WORKER_DIR="$FACTORY_APP_WORKER_DIR"; fi
   if [ -z "${SERVER_APP_DIR:-}" ] && [ -n "${FACTORY_SERVER_APP_DIR:-}" ]; then export SERVER_APP_DIR="$FACTORY_SERVER_APP_DIR"; fi
+  if [ -z "${WEB_APP_LIBRARY_DIR:-}" ] && [ -n "${FACTORY_WEB_APP_LIBRARY_DIR:-}" ]; then export WEB_APP_LIBRARY_DIR="$FACTORY_WEB_APP_LIBRARY_DIR"; fi
 }
 
 # bash 3.2 (stock macOS) safe: no ${var,,}; lower-casing goes through tr.
