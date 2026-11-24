@@ -423,6 +423,21 @@ prepare_repeat_case() { # $1 = number of waves that declare the identical regres
 }
 REPEAT_NOTE='note: regression "validator regression" repeats in waves'
 
+# A `code` step of the architecture's Release Plan must be cited by a task; other phases need no task.
+prepare_case plan-valid.md config-valid.json
+printf '%s\n' '# PROJ-1 Architecture — demo' '' '## Release Plan' '| Step | Phase | Where | Action | Owner | Verify | Rollback |' '|---|---|---|---|---|---|---|' \
+  '| R1 | code | api | Add flag, default off | agent | flag test | remove flag |' '| R2 | post-deploy | prod | Turn flag on | ops | read flag back | turn it off |' >"$CASE/plan/PROJ-1-architecture.md"
+expect_failure 'Release Plan R1 (phase code) is in no task'
+grep -qF 'Release Plan R2' "$CASE/output" && { cat "$CASE/output" >&2; echo "post-deploy step demanded a task" >&2; exit 1; }
+sed_i 's/^\*\*What to build:\*\* /**What to build:** per Release Plan R1, /' "$CASE/plan/PROJ-1-wave-1-plan.md"
+run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "cited Release Plan step rejected" >&2; exit 1; }
+# Several steps in one citation all count; a fenced example table and an escaped pipe change nothing.
+printf '%s\n' '| R3 | code | api | Pipe `a \| b` | agent | test | revert |' '' '## Notes' '```' '## Release Plan' '| R9 | code | x | example only | agent | test | revert |' '```' >>"$CASE/plan/PROJ-1-architecture.md"
+expect_failure 'Release Plan R3 (phase code) is in no task'
+grep -qF 'R9' "$CASE/output" && { cat "$CASE/output" >&2; echo "fenced example Release Plan read as real" >&2; exit 1; }
+sed_i 's/per Release Plan R1, /per Release Plan R1, R3 /' "$CASE/plan/PROJ-1-wave-1-plan.md"
+run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "list citation Release Plan R1, R3 rejected" >&2; exit 1; }
+
 prepare_repeat_case 3
 run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "3-wave repeat fixture failed validation" >&2; exit 1; }
 grep -F "$REPEAT_NOTE 1, 2, 3 without reuse_passed — consider reuse_passed plus inputs (beer_4_writing-plans/references/wave-gate-config.md)" "$CASE/output" >/dev/null \

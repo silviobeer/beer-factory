@@ -48,7 +48,7 @@ Detect where the user is in the 0-to-8 skill chain and tell them what to do next
 | 2b | beer_handoff-package (opt) | Standalone zippable package for external UI/UX experts and developers → `2b_handoff/YYYY-MM-DD-handoff*/` |
 | 2c | beer_review-reconcile (opt) | Resolve PRD review gaps point by point → `2_PRDs/<prd>-review-decisions.md` + `review-changelog.md` |
 | 2e | beer_handoff-refinement (opt, receiving side) | Locate or record the team coordination location (`delivery-workspace.json`), refine the received package against code; product questions back, pinned per-repo inputs for Step 3 → `<projects>/PROJ-<X>-<theme>/runs/<YYYY-MM-DD-NN>/` + `external-handoff.json` (in the handoff's source repo a `-refinement` sibling of the product project) |
-| 3 | beer_architecture | PROJ-level tech design → `3-4_plan/PROJ-<X>-architecture.md` |
+| 3 | beer_architecture | How the PROJ is built on the current system (system docs, fit against the code, in place or as a decoupled module or service, repositories touched, quality lenses, tech decisions) → `3-4_plan/PROJ-<X>-architecture.md` |
 | 4 | beer_writing-plans | Wave plans → `3-4_plan/PROJ-<X>-wave-<N>-plan.md`; propagates the UI handoff into frontend tasks |
 | 5b | beer_executing-large-model | Default Step 5: CP1 + P0 subskills (`decisions.md`, `state.json` `CP1:approved` → `P0:done`, `proj/PROJ-<X>` worktree + `scripts/`), then waves → code, tests, `5_progress/PROJ-<X>-progress.md` |
 | 5 | beer_executing | Same contracts, full step-by-step procedure, for weaker writer models; hosts the subskills and scripts |

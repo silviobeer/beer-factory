@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { isPrdFile, parseStories, PRD_FORMAT, resolveStories } from "./document-parser.mjs";
+import { fenceMask, isPrdFile, parseStories, PRD_FORMAT, resolveStories, tableRows } from "./document-parser.mjs";
 import { resolveInputs, checkExternalStories } from "./resolve-inputs.mjs";
 const isText = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -596,6 +596,28 @@ function validateMain(args) {
         });
       }
     }
+  }
+
+  // Every `code` step of the architecture's ## Release Plan ships in a task: some wave plan
+  // must cite it as `Release Plan R<n>` (or a list: `Release Plan R1, R2 and R4`, `R1/R2`).
+  // The other phases reach the PR body, not a task. Fenced blocks are skipped and the rows go
+  // through the shared tableRows, so this reads the table exactly as `chain check architecture`.
+  const archName = fs.readdirSync(planDir).find((name) => /^PROJ-.+-architecture\.md$/.test(name));
+  if (archName) {
+    const lines = fs.readFileSync(path.join(planDir, archName), "utf8").split(/\r?\n/);
+    const fenced = fenceMask(lines);
+    const section = { lines: [], positions: [] };
+    let inRelease = false;
+    lines.forEach((line, i) => {
+      if (fenced[i]) return;
+      if (line.startsWith("## ")) { inRelease = line.slice(3).trim() === "Release Plan"; return; }
+      if (inRelease) { section.lines.push(line); section.positions.push(i + 1); }
+    });
+    const codeSteps = tableRows(section).filter(({ cells }) => /^R\d+$/.test(cells[0]) && cells[1] === "code").map(({ cells }) => cells[0]);
+    const planTexts = planFiles.map((file) => fs.readFileSync(path.join(planDir, file), "utf8")).join("\n");
+    const cited = new Set([...planTexts.matchAll(/Release Plan (R\d+(?:\s*(?:,|\/|&|\band\b)\s*R\d+)*)\b/g)].flatMap((m) => m[1].match(/R\d+/g)));
+    for (const step of codeSteps)
+      if (!cited.has(step)) fail(`Release Plan ${step} (phase code) is in no task: cite it as "Release Plan ${step}" in the task that ships it`);
   }
 
   if (errors.length > 0) {

@@ -42,6 +42,16 @@ for provider in claude codex; do
   printf '%s\n' '{"source":"debt","severity":"low","status":"deferred","summary":"first | pipe\r\nsecond\rthird\nfourth","file":"src/debt.ts"}' | bash "$CHAIN" findings add 1 demo >/dev/null
   bash "$CHAIN" render pr 1 demo >"$W/multiline-pr.txt"
   grep -qF 'first \| pipe<br>second<br>third<br>fourth |' "$W/multiline-pr.txt" || fail "$provider multiline debt broke its table row"
+  # The architecture's Release Plan becomes the PR checklist: code steps listed, the rest checkboxes in phase order.
+  printf '%s\n' '# PROJ-1 Architecture — demo' '' '## Release Plan' '| Step | Phase | Where | Action | Owner | Verify | Rollback |' '|---|---|---|---|---|---|---|' \
+    '| R1 | code | api | Add flag | agent | flag test | remove flag |' '| R2 | post-deploy | prod | Turn flag on | ops | read flag back | turn it off |' \
+    '| R3 | pre-deploy | ssm | Create the key | ops | get-parameter returns it | delete it |' '| R4 | post-deploy | prod | Count rows | ops | `wc -l \| grep 0` | none needed |' >specs/PROJ-1-demo/3-4_plan/PROJ-1-architecture.md
+  bash "$CHAIN" render pr 1 demo >"$W/release-pr.txt"
+  grep -qF 'Shipped in this PR: R1.' "$W/release-pr.txt" || fail "$provider code steps not listed"
+  grep -A1 -F -- '- [ ] **R3** pre-deploy · ssm · ops: Create the key — verify: get-parameter returns it; rollback: delete it' "$W/release-pr.txt" \
+    | grep -qF -- '- [ ] **R2** post-deploy · prod · ops: Turn flag on — verify: read flag back; rollback: turn it off' \
+    || { cat "$W/release-pr.txt" >&2; fail "$provider release checklist wrong or out of phase order"; }
+  grep -qF -- 'verify: `wc -l | grep 0`; rollback: none needed' "$W/release-pr.txt" || { cat "$W/release-pr.txt" >&2; fail "$provider escaped pipe not rendered as one cell"; }
   # The summary shows the changed files as a tree and the merge-danger section flags hard-to-undo paths.
   git -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
   base="$(git rev-parse HEAD)"

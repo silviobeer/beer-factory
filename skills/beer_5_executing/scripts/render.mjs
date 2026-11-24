@@ -23,6 +23,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFindings } from "./findings-store.mjs";
 import { projectsRoot, projDir } from "./projects-root.mjs";
+import { parseArchitecture, releasePlan, RELEASE_PHASES } from "./architecture-parser.mjs";
 import { resolveInputs } from "./resolve-inputs.mjs";
 import { integrationStatus } from "./integration-status.mjs";
 
@@ -70,6 +71,18 @@ const fill = (template, values) => {
 };
 
 // ---- pr -------------------------------------------------------------------
+// The architecture's ## Release Plan as the checklist for whoever merges and deploys:
+// `code` steps ship in this PR and are only listed; every other step is a checkbox, in phase order.
+const releaseChecklist = (file) => {
+  const plan = existsSync(file) ? releasePlan(parseArchitecture(readFileSync(file, "utf8"))) : null;
+  if (!plan?.steps.length) return "none";
+  const code = plan.steps.filter((s) => s.phase === "code").map((s) => s.step);
+  const lines = code.length ? [`Shipped in this PR: ${code.join(", ")}.`, ""] : [];
+  for (const phase of RELEASE_PHASES.filter((p) => p !== "code"))
+    for (const s of plan.steps.filter((x) => x.phase === phase))
+      lines.push(`- [ ] **${s.step}** ${phase} · ${s.where} · ${s.owner}: ${s.action} — verify: ${s.verify}; rollback: ${s.rollback}`);
+  return lines.join("\n").trim();
+};
 const storySummary = (metadata) => {
   if (!metadata || typeof metadata !== "object") return String(metadata ?? "unknown");
   return [metadata.title, metadata.status, Number.isInteger(metadata.wave) ? `wave ${metadata.wave}` : null]
@@ -262,6 +275,8 @@ function pr([projX, theme, templateArg]) {
       ].join("\n")
     : "none";
 
+  const releaseBlock = releaseChecklist(`${base}/3-4_plan/PROJ-${projX}-architecture.md`);
+
   const docChanges = (state.docs_changed ?? []).length
     ? state.docs_changed.map((d) => `- ${d}`).join("\n")
     : "—";
@@ -289,6 +304,7 @@ function pr([projX, theme, templateArg]) {
     STORIES: storiesBlock,
     GATE_SUMMARY: gateSummary,
     KNOWN_GAPS: knownGaps,
+    RELEASE_PLAN: releaseBlock,
     DEBT_SECTION: debtSection,
     DEGRADATIONS: state.degraded ? degradedLine(state) : "none",
     WORKTREE_ISOLATION: worktreeIsolation,

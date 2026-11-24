@@ -1,5 +1,5 @@
 // Pure architecture reader. Line numbers always refer to the original source.
-import { fenceMask } from "./document-parser.mjs";
+import { fenceMask, tableRows } from "./document-parser.mjs";
 
 export const ITEM_SECTIONS = { "Cross-Cutting Tech Decisions": "Decision", "Key Flows": "Flow" };
 
@@ -51,4 +51,16 @@ export function validateArchitectureItems(sections, file) {
     }
     return { ...section, items };
   });
+}
+
+// `## Release Plan`: one row per step, `Step | Phase | Where | Action | Owner | Verify | Rollback`.
+// `code` steps ship in the PROJ's own commits (wave plan tasks); the other phases are
+// done around the deploy by their owner and reach the PR body as a checklist.
+export const RELEASE_PHASES = ["code", "pre-deploy", "deploy", "post-deploy"];
+export const RELEASE_COLUMNS = ["Step", "Phase", "Where", "Action", "Owner", "Verify", "Rollback"];
+export function releasePlan(sections) {
+  const section = sections.find(s => s.heading === "Release Plan");
+  if (!section) return null;
+  const steps = tableRows(section).map(({ line, cells }) => ({ line, cells, ...Object.fromEntries(RELEASE_COLUMNS.map((c, i) => [c.toLowerCase(), cells[i] ?? ""])) }));
+  return { line: section.line, steps };
 }

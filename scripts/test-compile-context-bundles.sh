@@ -50,11 +50,32 @@ Adds invoices.
 ## PRDs Covered
 - PROJ-1-PRD-1: invoices
 
+## Repositories Touched
+| Repository | Change | PRDs | Baseline | Depends on |
+|---|---|---|---|---|
+| billing-api | REPO_ROW_SENTINEL | PRD-1 | own | - |
+
+## Implementation on the Current System
+### PRD-1: invoices
+- **Builds on:** SYSTEM_FIT_SENTINEL
+
 ## System Boundaries
 ```mermaid
 flowchart LR
   APP-->DIAGRAM_NODE
 ```
+
+## Quality Attributes
+| Lens | Applies | Risks | Answer |
+|---|---|---|---|
+| Security | no | QUALITY_TABLE_SENTINEL | n/a: no new entry point |
+| Scalability | no | - | n/a: not touched |
+| Performance | no | - | n/a: not touched |
+| Reliability | no | - | n/a: not touched |
+| Observability | no | - | n/a: not touched |
+| Operational Excellence | no | - | n/a: not touched |
+| Data Migration | no | - | n/a: not touched |
+| Cost | no | - | n/a: not touched |
 
 ## Data Model
 - Invoice: owned by PRD-1
@@ -155,6 +176,9 @@ grep -qF 'FLOW_DIAGRAM' "$B" && die "key flow diagram leaked"
 grep -qF 'FULL_RATIONALE_ONE' "$B" && die "decision body leaked (only Summary belongs in the file)"
 grep -qF 'DIAGRAM_NODE' "$B" && die "Mermaid diagram leaked"
 grep -qF 'Invoice: owned by PRD-1' "$B" || die "data model section missing"
+grep -qF 'REPO_ROW_SENTINEL' "$B" || die "repositories touched section missing"
+grep -qF 'SYSTEM_FIT_SENTINEL' "$B" && die "per-PRD system fit leaked (the planner reads it, workers do not)"
+grep -qF 'QUALITY_TABLE_SENTINEL' "$B" && die "quality attributes table leaked (the approver reads it, workers do not)"
 grep -qF 'UI_ONLY_CONSTRAINT' "$B" && die "UI constraints leaked into a backend file"
 grep -qF 'UI_ONLY_CONSTRAINT' "$F" || die "UI constraints missing from the frontend file"
 [ -e "$CTX/roles/wave-2" ] && die "--wave 1 compiled wave 2"

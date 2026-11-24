@@ -167,7 +167,9 @@ function apiContractsOwnWave(wave) {
 }
 
 // The PROJ architecture (skill 3) is ONE document. Workers get its implementer
-// view: fenced blocks (Mermaid) and diagram-only sections dropped, every
+// view: fenced blocks (Mermaid), diagram-only sections and the per-PRD
+// "Implementation on the Current System" (the planner's input) and the
+// "Quality Attributes" table (the approver's and reviewers' view) dropped, every
 // `### Decision N` and `### Flow N` reduced to its ID, Affects and Summary line
 // (plus its optional `Changes baseline` pointer, so a worker knows which
 // injected docs/ARCHITECTURE.md rule it overrides), and only the items whose
@@ -176,7 +178,7 @@ function apiContractsOwnWave(wave) {
 // that names no PRD fails instead of vanishing from the file. PROJs planned
 // before Summary lines existed fall back to architecture-delta.md, then to
 // the full document.
-const DROPPED_SECTIONS = ["PRDs Covered", "Engineering Stories Covered", "System Boundaries"];
+const DROPPED_SECTIONS = ["PRDs Covered", "Engineering Stories Covered", "Implementation on the Current System", "System Boundaries", "Quality Attributes"];
 const itemReached = new Map();   // item id -> listed in at least one compiled view (read by `check`)
 
 function wavePrds(text, plan) {

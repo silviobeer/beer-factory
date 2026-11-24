@@ -283,7 +283,7 @@ never run. Only a full-chain PROJ enters P2d/P3 below. Existing generated
   │  (A: local, B: Jira)  │  Mode B: fetch epic+stories → normalize →
   └───────────┬───────────┘          check AC quality → sync-back later
   ┌───────────▼───────────┐
-  │ P3  ARCHITECTURE      │  read baseline → draft delta → pre-mortem
+  │ P3  ARCHITECTURE      │  read baseline → draft delta → lenses → pre-mortem
   └───────────┬───────────┘
   ┌───────────▼───────────┐
   │ P4  PLANNING          │  waves, dependencies, contracts, gate config
@@ -461,6 +461,17 @@ serves the implementing agents.
    with `Changes baseline: docs/ARCHITECTURE.md § <section>`. It is the ONE
    architecture file: the implementer view is compiled from it (§5), never
    written as a second file.
+   Before review, the draft is read through eight quality lenses (security,
+   scalability, performance, reliability, observability, operational
+   excellence, data migration, cost): the author triages which apply, runs
+   each that does in a read-only subagent, and records every answer in
+   `## Quality Attributes` (a decision, an existing mechanism, or an open
+   product question). The table is for the approver and the reviewers; the
+   implementer view drops it. When operational excellence or data migration
+   applies, a `## Release Plan` orders every step from merge to production:
+   its `code` steps become wave plan tasks (`chain check plan` fails on an
+   uncited one), the others reach the PR body as a checklist for whoever
+   merges and deploys.
 3. **Pre-mortem:** automated review (the-fool modes: devil's advocate,
    pre-mortem, evidence audit) against architecture + PRDs, PLUS a cross-model
    pass via `beer_cross-review` (below). Authorship is explicit:

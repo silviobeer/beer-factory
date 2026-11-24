@@ -7,7 +7,7 @@ Follow the owners for the parts below; this file adds only what differs.
 | Owner | Follow |
 |---|---|
 | [beer_requirements-engineer](../../beer_2_requirements-engineer/SKILL.md) | [Feature Granularity](../../beer_2_requirements-engineer/SKILL.md#feature-granularity), the PRD template (§ 4), the edge-case list (§ 3) |
-| [architecture](../../beer_3_architecture/SKILL.md) | Rules, Library Scan, the Output template and Summary rules |
+| [architecture](../../beer_3_architecture/SKILL.md) | Rules, Inputs (system docs first), System Fit, Library Scan, Module Design, the Output template and Summary rules |
 | [cross-review](../../beer_cross-review/SKILL.md) | the reconcile / re-review loop through round 3 |
 
 ## Playback draft

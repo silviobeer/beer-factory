@@ -171,7 +171,7 @@ automatic cross-review calls, or stop-policy exits.
 | 2 | `beer_requirements-engineer` | PRDs: user stories, acceptance criteria, edge cases, required opposite-provider review before handoff |
 | 2b | `beer_handoff-package` (opt) | Standalone zippable package for external experts |
 | 2c | `beer_review-reconcile` (opt) | Resolve PRD review gaps point by point |
-| 3 | `beer_architecture` | PROJ-level tech design across all requirements; hands off to a new Step 4 session after cross-review |
+| 3 | `beer_architecture` | How the PROJ is built on the current system: system docs first, all PRDs and earlier specs checked against the code, a verdict on whether the current architecture fits (otherwise a decoupled new module or service), deep-module design guidelines, eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost) run in parallel subagents, a Release Plan from merge to production when the PROJ needs one, repositories touched, PROJ-level tech decisions; hands off to a new Step 4 session after cross-review |
 | 4 | `beer_writing-plans` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
 | 5 | `beer_executing` | Full-procedure Step 5 for weaker writer models; hosts the CP1 `checkpoint` and P0 `setup` subskills and the framework scripts that `5b` uses too |
 | 5b | `beer_executing-large-model` | **Default Step 5**: CP1 + P0 through the `beer_5_executing` subskills, then the waves with the same gates, state, and QA handoff as `beer_executing`, procedure replaced by intent and invariants |

@@ -146,7 +146,7 @@ name PR for it; `.pr.number` is the pull request number or merge request iid.
      warns when a migration meets `two-way`; weigh them, do not copy them.
    Optionally record doc changes: `bash scripts/chain state set <X> <theme> .docs_changed '["docs/ARCHITECTURE.md", …]'`
 2. `git push -u origin proj/PROJ-<X>`
-3. `bash scripts/chain render pr <X> <theme> > /tmp/pr-body.md`
+3. `bash scripts/chain render pr <X> <theme> > /tmp/pr-body.md` (its Release plan section is the architecture's `## Release Plan`: the `code` steps listed as shipped, every other step a checkbox for whoever merges and deploys)
 4. `bash scripts/chain pr create proj/PROJ-<X> main "PROJ-<X>: <theme>" /tmp/pr-body.md`
    It prints `<N> <url>`: the pull request number or merge request iid and its URL. The source
    branch must outlive the merge: the post-merge cleanup verifies the worktree against it.

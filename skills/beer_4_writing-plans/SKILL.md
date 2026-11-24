@@ -62,7 +62,7 @@ All under `<projects>/PROJ-<X>-<theme>/`:
 
 | Source | Owns |
 |---|---|
-| `3-4_plan/PROJ-<X>-architecture.md` | cross-cutting decisions (data model, tech, dependencies) |
+| `3-4_plan/PROJ-<X>-architecture.md` | the repositories touched, how each PRD is built on the current system, cross-cutting decisions (data model, tech, dependencies) |
 | `2_PRDs/PROJ-<X>-PRD-*.md` | user stories and ACs |
 | `1d_prototypes/implementation-handoff.md` (UI PROJs with prototypes) | project mode, reuse, new component candidates, tokens, interaction contract, mockup tolerance. A compact-track PROJ has no prototypes: the PRD's `UI Implementation Notes` (components to reuse) carry the same reuse information |
 | `3-4_plan/PROJ-<X>-migration-design.md` (if present) | migration SQL/trigger detail — cite by decision, never copy |
@@ -200,6 +200,8 @@ Field rules:
 - **Split:** `contract` = full-stack story split into backend + frontend workers against the wave's section in `api-contracts.md`; `fan-out` = same-shaped units over disjoint files, parallelized after the first unit exists.
 - **`api-contracts.md`** (this skill writes it, at `<projects>/PROJ-<X>-<theme>/api-contracts.md`): required for every `contract` split and for parallel stories that share an interface. One `## Wave <N>: <interface>` section per wave — request/response shape, who implements and who consumes, error cases; no code. The bundle compiler injects only the sections whose heading names the running wave, so a contract outside such a heading reaches no worker.
 - **Libraries:** a task that implements a capability listed in the architecture's `## Dependencies` names the coverage recorded there (package, existing code or platform feature) in its GREEN step; plan a hand-built version only where that section records it as hand-built. A generic capability that section does not cover goes back to `beer_architecture`.
+- **Current system:** a task builds on the parts the architecture's `## Implementation on the Current System` names for its PRD (extend the named part, never a parallel one) and stays in the repositories of `## Repositories Touched`; a task that needs another repository or contradicts that section goes back to `beer_architecture`. Where that section says `decoupled`, the tasks keep the new code in the named module or service and change existing code only at the named contract.
+- **Release Plan:** every `code` step of the architecture's `## Release Plan` lands in a task of the earliest story that needs it, and that task's **What to build** cites it as `Release Plan R<n>` (several steps in one task: `Release Plan R1, R2`); `chain check plan` fails on a `code` step no plan cites. Steps of the other phases are not tasks: `chain render pr` puts them in the PR body. A `code` step no story can carry goes back to `beer_architecture`.
 - **Post-Wave Notes** stay empty — Skill 7 fills them after QA.
 - **Commits:** `feat(PROJ-<X>-PRD-<Y>): implement [task name]`, Y = the task's story's PRD.
 

@@ -54,6 +54,19 @@ Save preferences through the existing service.
 **Affects:** all
 **Summary:** Validate before writing.
 `;
+const quality = `
+## Quality Attributes
+| Lens | Applies | Risks | Answer |
+|---|---|---|---|
+| Security | yes | profile data exposed to other roles | Decision 4; existing: api/src/Security/Voter.php |
+| Scalability | no | - | n/a: one row per user |
+| Performance | no | - | n/a: no new read path |
+| Reliability | yes | partial save | Flow 8 |
+| Observability | no | - | n/a: existing request logging |
+| Operational Excellence | no | - | n/a: single repository |
+| Data Migration | yes | new column on live table | question: default for existing users? |
+| Cost | no | - | n/a: no new resource |
+`;
 // ---------------------------------------------------------------------------------------------
 // Prototype-hub gates: chain check concept, chain check proto, chain proto sitemap|dev|build.
 // Fixtures: scripts/fixtures/prototype-hub/{valid,invalid}/<case>/ (PROJ folder + EXPECTED.md).
@@ -496,6 +509,35 @@ try {
         [architecture.replace("## Key Flows", "### Decision 4: Again\n**Affects:** all\n**Summary:** Again.\n\n## Key Flows"), /duplicate Decision/],
         [architecture.replace("### Flow 8: Save\n**Affects:** all\n**Summary:** Validate before writing.", "Text without items."), /no.*items/],
       ];
+      const release = `
+## Release Plan
+| Step | Phase | Where | Action | Owner | Verify | Rollback |
+|---|---|---|---|---|---|---|
+| R1 | code | api | Add the column, nullable | agent | migration test | drop the column |
+| R2 | post-deploy | every tenant DB | Backfill the default | ops | count of null rows is 0 | irreversible: old value not kept |
+`;
+      const opsQuality = quality.replace("| Operational Excellence | no | - | n/a: single repository |", "| Operational Excellence | yes | backfill after deploy | R2 |");
+      fs.writeFileSync(arch, architecture + opsQuality + release); run("architecture", [arch, directory], 0);
+      // A file name like lib/R2.ts is no step reference, and an escaped pipe stays inside its cell.
+      fs.writeFileSync(arch, architecture + quality.replace("Decision 4; existing: api/src/Security/Voter.php", "existing: lib/R2.ts")); run("architecture", [arch, directory], 1, /Data Migration applies/);
+      fs.writeFileSync(arch, architecture + opsQuality.replace("| Reliability | yes | partial save | Flow 8 |", "| Reliability | yes | partial save | existing: lib/R7.ts |") + release.replace("Backfill the default", "Backfill: `psql \\| tee log`")); run("architecture", [arch, directory], 0);
+      archCases.push(
+        [architecture + quality, /Data Migration applies, so the architecture needs a ## Release Plan/],
+        [architecture + opsQuality.replace("| R2 |", "| R7 |") + release, /names R7, which the Release Plan does not define/],
+        [architecture + opsQuality + release.replace("| R2 | post-deploy", "| R1 | post-deploy"), /duplicate R1/],
+        [architecture + opsQuality + release.replace("| R2 | post-deploy", "| R2 | later"), /R2 Phase must be one of/],
+        [architecture + opsQuality + release.replace("| ops | count of null rows is 0 |", "| - | count of null rows is 0 |"), /R2 needs a Owner/],
+        [architecture + opsQuality + release.replace("| R1 | code", "| Step1 | code"), /Step must read R<n>/],
+        [architecture + opsQuality + release.replace(" drop the column |", ""), /needs 7 cells/],
+        [architecture + quality.replace("| Cost | no | - | n/a: no new resource |\n", ""), /missing: Cost/],
+        [architecture + quality.replace("| Cost |", "| Price |"), /unknown lens 'Price'/],
+        [architecture + quality + "| Cost | no | - | n/a: again |\n", /Cost listed twice/],
+        [architecture + quality.replace("Decision 4; existing", "Decision 9; existing"), /names Decision 9/],
+        [architecture + quality.replace("| Scalability | no | - | n/a: one row per user |", "| Scalability | no | - | small |"), /n\/a: <reason>/],
+        [architecture + quality.replace("| Reliability | yes | partial save | Flow 8 |", "| Reliability | yes | partial save | later |"), /needs a Decision N/],
+        [architecture + quality.replace("| Performance | no |", "| Performance | maybe |"), /yes or no/],
+        [architecture + quality.replace("| Scalability | no | - | n/a: one row per user |\n", "").replace("| Cost |", "| Scalability | no | - | n/a: one row per user |\n| Cost |"), /in this order/],
+      );
       for (const [text, pattern] of archCases) { fs.writeFileSync(arch, text); run("architecture", [arch, directory], 1, pattern); }
       for (const text of [architecture.replace(/\n## Key Flows[\s\S]*/, "\n"), architecture.replaceAll("\n", "\r\n"), architecture + "\n````mermaid\n## Overview\n### Flow 8: fake\n```\n**Summary:** fake\n````\n"]) {
         fs.writeFileSync(arch, text); run("architecture", [arch, directory], 0);

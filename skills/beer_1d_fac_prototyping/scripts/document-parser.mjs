@@ -32,6 +32,16 @@ export function fenceMask(lines) {
   });
 }
 
+// Data rows of a Markdown table inside a section ({ lines, positions }), with their source
+// line. The header row (the one above a |---| separator) and the separators are skipped.
+// Cells split on unescaped pipes only; `\\|` inside a cell reads as a literal `|`.
+export function tableRows(section) {
+  const rows = section.lines.map((text, i) => ({ text: text.trim(), line: section.positions[i] })).filter(r => r.text.startsWith("|"));
+  const separator = (r) => /^\|(\s*:?-{3,}:?\s*\|)+$/.test(r?.text ?? "");
+  return rows.filter((r, i) => !separator(r) && !separator(rows[i + 1]))
+    .map(r => ({ line: r.line, cells: r.text.replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|")) }));
+}
+
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 
 // Rows of the `## User Stories in this Wave` table with raw (trimmed) cells, or null

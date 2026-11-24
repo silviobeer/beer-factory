@@ -35,6 +35,10 @@ Reverting restores the old endpoint.
 
 - External prerequisite (declaration, not a pass): AC-1 / wave 1 — needs sso; decided by me at 2026. Readiness: `curl x`; evidence: 5_progress/ralph-wave-1.json.
 
+### Release plan — before and after merge
+
+none
+
 ### Deferred debt — decide at Checkpoint 2
 
 | ID | Severity | File | Summary |
