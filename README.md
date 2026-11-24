@@ -135,7 +135,8 @@ flowchart TD
 
   subgraph OPTIONAL["Optional skills · outside the main flow"]
     VIBE["beer_vibecoder<br/>exploratory spike with a live<br/>journal → concept seed"]
-    RD["beer_refactor-dreamer<br/>deep architecture drift and<br/>refactor discovery run"]
+    RD["beer_debt-collector_code<br/>deep architecture drift and<br/>refactor discovery run"]
+    TD["beer_debt-collector_tests<br/>faster, leaner test suite with<br/>approved work packages"]
     BUG["beer_bugfixing<br/>reproduce, fix and prove a<br/>reported bug with a regression test"]
     SONAR["sonar-cli<br/>SonarQube setup, analysis<br/>runs, issue triage"]
     SUPA["beer_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
@@ -271,7 +272,8 @@ the model rank the runner pins for review lanes is in
 beer_2e_handoff-refinement
 beer_bugfixing
 chain
-beer_refactor-dreamer
+beer_debt-collector_code
+beer_debt-collector_tests
 sonar-cli
 beer_supabase-local-dev
 beer_update-chain

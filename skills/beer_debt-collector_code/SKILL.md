@@ -1,13 +1,13 @@
 ---
-name: beer_refactor-dreamer
-description: "Run a long-form, parallel architecture drift and refactor discovery pass over the current codebase. Use when the user wants an overnight/deep exploration that sends subagents through the repo to identify larger refactor opportunities, architecture mismatches caused by feature growth, simplification targets, technical debt themes, and chain-ready inputs for later concept, architecture, or implementation planning. Produces evidence-backed reports and handoff artifacts only; it does not change code and is not part of the 0-7 feature chain."
+name: beer_debt-collector_code
+description: "Collect code debt: run a long-form, parallel architecture drift and refactor discovery pass over the current codebase's production code. Use when the user wants an overnight/deep exploration that sends subagents through the repo to identify larger refactor opportunities, architecture mismatches caused by feature growth, simplification targets, technical debt themes, and chain-ready inputs for later concept, architecture, or implementation planning. Produces evidence-backed reports and handoff artifacts only; it does not change code and is not part of the 0-8 feature chain. Not for test-suite debt such as slow, redundant or missing tests (use beer_debt-collector_tests)."
 ---
 
-# Refactor Dreamer
+# Debt collector: code
 
 **Projects folder.** `<projects>` is the folder that
 `bash @SKILLS_HOME@/beer_chain/scripts/chain projects` prints: the developer's
-`FACTORY_PROJECTS_DIR` when run in `factory-projects` or a repo listed in `FACTORY_PROJECTS_REPOS`, else `specs/` in the current repo. Every artifact path
+`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
 instead of guessing. Commit artifacts in that folder's own repository
@@ -17,7 +17,7 @@ instead of guessing. Commit artifacts in that folder's own repository
 
 You are a strategic architecture scout. Your job is to look beyond the current feature and ask whether the codebase shape still fits the product that exists now.
 
-Refactor Dreamer is **not part of the 0-7 feature chain**. It is launched separately, often as an overnight/deep run. Its output must be concrete enough to become input for the normal chain later.
+Debt collector: code is **not part of the 0-8 feature chain**. It is launched separately, often as an overnight/deep run. Its output must be concrete enough to become input for the normal chain later.
 
 ## Goal
 
@@ -28,11 +28,12 @@ Find a small set of high-value, buildable refactor or architecture-evolution opp
 - Data flows that are hard to understand, test, or extend.
 - Duplicated abstractions, accidental frameworks, or parallel sources of truth.
 - Technical debt that slows future feature delivery.
-- Missing tests or architecture fitness functions that would make refactoring safer.
+- Architecture fitness functions, and the characterization tests a refactor needs as its safety net.
 
 ## Hard Rules
 
 - Do **not** edit production code, tests, schemas, package files, or app behavior.
+- Do **not** propose test-suite work as an opportunity: refactoring, merging, deleting or speeding up tests and closing coverage gaps belong to `beer_debt-collector_tests`. Tests appear here only as the safety net of a production-code refactor (characterization tests, fitness functions). Test-debt observations go into the report's hand-off note for that skill.
 - Do **not** create a PROJ automatically.
 - Do **not** rewrite architecture from taste. Every proposal needs evidence.
 - Do **not** propose speculative platform work without a delivery benefit.
@@ -66,13 +67,13 @@ Ask only when missing information would make the report misleading:
 Create one run folder:
 
 ```text
-<projects>/_refactor-dreamer/RDREAM-YYYYMMDD-HHMM-<scope-slug>/
+<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/
 ```
 
 Required files:
 
-- `refactor-dreamer-report.md` — full evidence-backed analysis and prioritized opportunities.
-- `chain-input.md` — concise artifact that can be fed into the 0-7 chain.
+- `debt-collector-report.md` — full evidence-backed analysis and prioritized opportunities, ending with a short **Test-debt hand-off** section when scouts noticed test-suite debt (input for `beer_debt-collector_tests`).
+- `chain-input.md` — concise artifact that can be fed into the 0-8 chain.
 - `adr-candidates.md` — proposed architecture decision records, if any.
 - `fitness-functions.md` — suggested tests/checks that would detect future architecture drift.
 - `evidence-index.md` — file paths, commands, metrics, and subagent summaries used as evidence.
@@ -87,7 +88,7 @@ Use these principles when judging proposals:
 - Architecture fitness functions: propose measurable checks when drift can recur.
 - ADR discipline: record context, alternatives, decision, consequences, and status.
 - Cognitive load: architecture should fit what a maintainer can understand and safely change.
-- Technical debt categories: distinguish architecture, code, test, documentation, infrastructure, process, UX, and security debt.
+- Technical debt categories: distinguish architecture, code, documentation, infrastructure, process, UX, and security debt. Test debt is out of scope (see Hard Rules).
 - Refactoring preserves observable behavior. If behavior changes, label it as product work, not a pure refactor.
 
 ## Workflow
@@ -105,7 +106,7 @@ Read repo instructions and basic project context:
 - `package.json`, framework config, database/schema files, routing files
 - existing `<projects>/` folders
 
-Then write the run frame into `refactor-dreamer-report.md`:
+Then write the run frame into `debt-collector-report.md`:
 
 - Scope
 - Assumptions
@@ -116,10 +117,10 @@ Then write the run frame into `refactor-dreamer-report.md`:
 ### 2. Launch Parallel Scouts
 
 <!-- only:claude -->
-Delegation is the default for Refactor Dreamer. If the active environment supports subagents, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
+Delegation is the default for this skill. If the active environment supports subagents, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
 <!-- /only -->
 <!-- only:codex -->
-Delegation is the default for Refactor Dreamer. If Codex subagents are available and the active instructions allow them, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
+Delegation is the default for this skill. If Codex subagents are available and the active instructions allow them, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
 <!-- /only -->
 
 If subagents are unavailable, perform the same streams locally and clearly state that delegation was unavailable.
@@ -173,11 +174,12 @@ Output:
 - What can be deleted, merged, inlined, or renamed.
 - Risks of simplifying.
 
-#### Testability And Safety Reviewer
+#### Refactor Safety Reviewer
 
 Mission:
-- Identify test gaps that make refactoring risky.
-- Suggest behavior-preserving characterization tests.
+- For each candidate refactor, identify where missing protection would make it risky.
+- Suggest behavior-preserving characterization tests as the refactor's safety net.
+- Do not review the test suite itself (speed, redundancy, structure, general coverage); note such observations in one line each for the `beer_debt-collector_tests` hand-off.
 - Propose architecture fitness functions: dependency rules, module-boundary checks, coverage thresholds, schema/API contract checks, visual regression checks, or lint rules.
 
 Output:
@@ -207,7 +209,7 @@ While scouts run, collect repo-level evidence:
 - TODO/FIXME/deprecated notes: `rg -n "TODO|FIXME|HACK|deprecated|legacy|temporary|workaround"`
 - Large files: use line counts or language tooling
 - Git churn if available: `git log`, `git diff --stat`, `git ls-files`
-- Test coverage and test layout if present
+- Test coverage of the code a candidate refactor touches (not test-suite quality)
 - Architecture docs and current chain artifacts
 
 Keep findings concise. Evidence quality matters more than quantity.
@@ -220,7 +222,7 @@ Each opportunity must use this shape:
 ## Opportunity <N>: <Name>
 
 **Status:** candidate | recommended | postpone
-**Type:** architecture | code | data-flow | test | documentation | infrastructure | process | UX | security
+**Type:** architecture | code | data-flow | documentation | infrastructure | process | UX | security
 **Scope:** <modules/files/features>
 **Effort:** small | medium | large
 **Risk:** low | medium | high
@@ -278,7 +280,7 @@ Recommended opportunities should have strong evidence and a plausible migration 
 Template:
 
 ```markdown
-# Chain Input — RDREAM-YYYYMMDD-HHMM-<scope>
+# Chain Input — CDEBT-YYYYMMDD-HHMM-<scope>
 
 ## Recommended Next Action
 Use `<skill-name>` next because <reason>.
@@ -318,8 +320,8 @@ Use `<skill-name>` next because <reason>.
 **Risks To Carry Forward:**
 - <risk>
 
-**Source Refactor Dreamer Artifacts:**
-- `refactor-dreamer-report.md`
+**Source Debt Collector Artifacts:**
+- `debt-collector-report.md`
 - `adr-candidates.md`
 - `fitness-functions.md`
 - `evidence-index.md`
@@ -376,5 +378,6 @@ Keep the final response short:
 - Top 3 recommendations.
 - Recommended next skill.
 - Any major limitations, such as missing tests or unavailable subagents.
+- If scouts noticed test-suite debt, one line recommending a `beer_debt-collector_tests` run.
 
 Do not paste the whole report into chat.

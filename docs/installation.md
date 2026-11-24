@@ -336,7 +336,7 @@ not a remote branch, and never silently discards project-specific adaptations.
   again; do not try to push from `~/.claude/skills/` or `~/.agents/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core chain and its `beer_cross-review` mechanism are installed, along with the optional receiving step `beer_2e_handoff-refinement`, and the documented optional skills: `beer_chain` (the helper entry point every skill calls), `beer_bugfixing`, `beer_refactor-dreamer`, `beer_sonar-cli`, `beer_supabase-local-dev`, `beer_update-chain`, and `beer_vibecoder`.
+- The 0-to-8 core chain and its `beer_cross-review` mechanism are installed, along with the optional receiving step `beer_2e_handoff-refinement`, and the documented optional skills: `beer_chain` (the helper entry point every skill calls), `beer_bugfixing`, `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_sonar-cli`, `beer_supabase-local-dev`, `beer_update-chain`, and `beer_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates

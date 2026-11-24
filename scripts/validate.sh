@@ -30,7 +30,8 @@ CORE_SKILLS=(
 OPTIONAL_SKILLS=(
   beer_chain
   beer_bugfixing
-  beer_refactor-dreamer
+  beer_debt-collector_code
+  beer_debt-collector_tests
   beer_sonar-cli
   beer_supabase-local-dev
   beer_update-chain
