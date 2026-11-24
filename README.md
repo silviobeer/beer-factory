@@ -33,11 +33,13 @@ implementers read it by path only during self-review after writing. See the
 
 ## Single repo or multi-repo
 
-The chain runs in one of two modes, decided per repo: **single repo** keeps its artifacts in `specs/` and its
+The chain runs in one of two modes, decided by your factory `.env`: **single repo** keeps its artifacts in `specs/` and its
 system docs in `docs/` inside the code repo (the default, no setup), **multi-repo** keeps them in a separate
-`factory-projects` repo and a `docs` repo shared by several code repos (set up in your factory `.env`). Run
+`factory-projects` repo and a `docs` repo shared by several code repos (set up in your factory `.env`). In both
+modes every code repo keeps its own curated baseline in `docs/` (`beer_bootstrap` for a new repo, `beer_intake` for existing code). Run
 `chain mode` in a repo to see which one applies and why, and `chain workspace init` to mark a multi-repo top folder with a `WORKSPACE.md`; [docs/modes.md](docs/modes.md) explains both and how to
-set them up.
+set them up. The `beer_setup` skill (`/beer_setup`) does the setup for either mode: it picks the mode with you, checks out
+the repos it needs, writes the settings and names the next skill per code repo.
 
 ## The Chain
 
@@ -68,7 +70,7 @@ flowchart TD
     subgraph UI["UI branch · required for UI features"]
       VC["1b · beer_visual-companion<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
       FD["1c · beer_frontend-design<br/>design system: tokens,<br/>components, showcase"]:::opt
-      PROTO["1d · beer_prototyping / beer_fac-prototyping<br/>sitemap, component or HTML mockups (hub: web and<br/>mobile screens, sitemap.json), implementation handoff;<br/>stakeholder iteration narrows to one direction"]
+      PROTO["1d · beer_prototyping<br/>sitemap, component or HTML mockups,<br/>implementation handoff;<br/>stakeholder iteration narrows to one direction"]
       SYNC["1e · beer_concept-sync<br/>feeds iterated mockups and the<br/>chosen direction back into the concept"]:::opt
     end
     REQ["2 · beer_requirements-engineer<br/>writes PRDs: user stories,<br/>acceptance criteria, edge cases"]
@@ -145,6 +147,7 @@ flowchart TD
     BUG["beer_bugfixing<br/>reproduce, fix and prove a<br/>reported bug with a regression test"]
     SONAR["sonar-cli<br/>SonarQube setup, analysis<br/>runs, issue triage"]
     SUPA["beer_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
+    SETUP["beer_setup<br/>prepares a repo or multi-repo folder:<br/>mode, checkouts, .env, WORKSPACE.md"]
     UPD["beer_update-chain<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
   end
 
@@ -164,7 +167,7 @@ automatic cross-review calls, or stop-policy exits.
 | Step | Skill | What it does |
 |------|-------|--------------|
 | 0 | `beer_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
-| 0a | `beer_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into a numbered PROJ map in `<projects>/product-roadmap.md` |
+| 0a | `beer_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into numbered PROJs, each opened as a `planned` PROJ folder (`0_context/seed.md`, `state.json`) |
 | 0b | `beer_intake` | Once per existing codebase (brownfield): extract the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
 | 0c | `beer_bootstrap` | Once per new repo: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
 | 1a | `beer_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
@@ -172,7 +175,6 @@ automatic cross-review calls, or stop-policy exits.
 | 1b | `beer_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
 | 1c | `beer_frontend-design` (opt) | Design system — tokens, component catalog, showcase page |
 | 1d | `beer_prototyping` (UI req.) | HTML sitemap + component-based or standalone HTML mockups + implementation handoff; narrows carried-forward candidates to one |
-| 1d | `beer_fac-prototyping` (UI req.; default for new hub PROJs) | The default for new PROJs in a projects folder with the prototype hub app (`app/package.json` and `docs/conventions/` next to the PROJ folders): web screens from the real `web-app` components, mobile screens from the mobile kit, `sitemap.json` as source (generated `sitemap.html`), handoff, iteration log, `## Open Questions`. Existing PROJs with a hand-written `sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless migration is explicitly requested; folders without the hub use `beer_prototyping` |
 | 1e | `beer_concept-sync` (opt) | Reconcile iterated mockups and the chosen candidate direction back into the concept |
 | 2 | `beer_requirements-engineer` | PRDs: user stories, acceptance criteria, edge cases, required opposite-provider review before handoff |
 | 2b | `beer_handoff-package` (opt) | Standalone zippable package for external experts |
@@ -281,6 +283,7 @@ chain
 beer_debt-collector_code
 beer_debt-collector_tests
 sonar-cli
+beer_setup
 beer_supabase-local-dev
 beer_update-chain
 beer_vibecoder

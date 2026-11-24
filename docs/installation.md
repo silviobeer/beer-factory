@@ -60,20 +60,21 @@ overwrites an existing `.env`. The per-provider installers do not create it.
 
 | Setting | Default |
 |---|---|
-| `FACTORY_PROJECTS_DIR`: the `factory-projects` checkout; every skill writes its artifacts there, one `PROJ-<X>-<theme>/` folder per PROJ (unset: `specs/` in the current repo; applied in the listed repos and inside the checkout itself) | `factory-projects` in `.env.example` |
+| `FACTORY_PROJECTS_DIR`: the `factory-projects` checkout; every skill writes its artifacts there, one `PROJ-<X>-<theme>/` folder per PROJ. Set: multi-repo mode, the folder is used in every repo and folder the skills and scripts run in. Unset: single-repo mode, `specs/` in the current repo. A repo that still keeps PROJs in its own `specs/` runs with `FACTORY_PROJECTS_DIR=specs` in the shell for that session (see [modes.md](modes.md)) | `factory-projects` in `.env.example` |
+| `FACTORY_WORKSPACE_DIR`: the top folder of a multi-repo workspace, where the code repos, `factory-projects` and `docs` sit side by side and `chain workspace init` writes `WORKSPACE.md`. The other relative folders resolve against it, so the factory checkout can live anywhere. A relative value resolves against the folder that holds the factory checkout | unset in `.env.example`: the folder that holds the factory checkout |
 | `FACTORY_FORGE`: the repository host delivery and the preflight talk to, `github` (`gh`) or `gitlab` (`glab`). Unset: taken from the host of `origin` (`github` in the installer and the setup check) | unset in `.env.example` |
-| `FACTORY_PROJECTS_REPOS`: the repos that write to `FACTORY_PROJECTS_DIR`, by repo name (the name of the `origin`: last path segment, without `.git`, any host, case-insensitive; space or comma separated; empty means none). Any other repo keeps `specs/` in itself; a new repo is added here | `web-app server-app` in `.env.example`; empty when the key is missing |
-| `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beer_intake`, `beer_concept` and `beer_architecture` read it | `docs` in `.env.example` |
-| `FACTORY_WEB_APP_DIR`, `FACTORY_APP_WORKER_DIR`, `FACTORY_SERVER_APP_DIR`, `FACTORY_WEB_APP_LIBRARY_DIR`: the `web-app`, `app-worker`, `server-app` and `web-app-library` checkouts, read only; `beer_fac-prototyping` takes real components (web, also from `web-app-library`), templates and tokens (mobile) and legacy templates from them. The scripts that load the settings (`chain proto dev` and `chain proto build`) also export them as `WEB_APP_DIR`, `APP_WORKER_DIR`, `SERVER_APP_DIR` and `WEB_APP_LIBRARY_DIR` (unless already set), the names the prototype hub's host app reads; `chain check proto` reads the same names for its drift report and does not load the settings, so the skill exports them from `chain config` first | `web-app`, `app-worker`, `server-app`, `web-app-library` in `.env.example` |
+| `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beer_intake`, `beer_concept` and `beer_architecture` read it; `beer_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
 
 A global install links the checkout's `.env` as `~/.claude/factory.env` and
 `~/.agents/factory.env` (or under `CLAUDE_HOME`/`AGENTS_HOME`), so edits apply
 without a reinstall and the scripts find it from any project. Only these keys
 are read, a variable already set in your shell wins, and `~/` is expanded. A
-relative folder is resolved against the folder that holds the factory checkout,
-so the `.env.example` values point at the sibling `factory-projects`, `docs`,
-`web-app`, `app-worker` and `server-app` checkouts.
-`chain projects` prints the projects folder in effect. `chain config` prints what is in effect (`chain config FACTORY_DOCS_DIR` one value);
+relative folder is resolved against the workspace folder (`FACTORY_WORKSPACE_DIR`,
+else the folder that holds the factory checkout), so the `.env.example` values
+point at the `factory-projects` and `docs` checkouts next to the code repos.
+`chain projects` prints the projects folder in effect. `chain config set <KEY> <value>` writes one setting into the
+`.env` behind the link and `chain config unset <KEY>` comments it out; the `beer_setup` skill uses them to set up a
+repo or multi-repo folder. `chain config` prints what is in effect (`chain config FACTORY_DOCS_DIR` one value);
 `FACTORY_ENV=<file>` uses another file, and `FACTORY_ENV=/dev/null` none (the
 tests do). `uninstall.sh` removes the links; the `.env` stays.
 
@@ -336,7 +337,7 @@ not a remote branch, and never silently discards project-specific adaptations.
   again; do not try to push from `~/.claude/skills/` or `~/.agents/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core chain and its `beer_cross-review` mechanism are installed, along with the optional receiving step `beer_2e_handoff-refinement`, and the documented optional skills: `beer_chain` (the helper entry point every skill calls), `beer_bugfixing`, `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_sonar-cli`, `beer_supabase-local-dev`, `beer_update-chain`, and `beer_vibecoder`.
+- The 0-to-8 core chain and its `beer_cross-review` mechanism are installed, along with the optional receiving step `beer_2e_handoff-refinement`, and the documented optional skills: `beer_chain` (the helper entry point every skill calls), `beer_bugfixing`, `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_setup`, `beer_sonar-cli`, `beer_supabase-local-dev`, `beer_update-chain`, and `beer_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates

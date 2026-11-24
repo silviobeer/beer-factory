@@ -14,7 +14,6 @@ CORE_SKILLS=(
   beer_2_requirements-engineer
   beer_1c_frontend-design
   beer_1d_prototyping
-  beer_1d_fac_prototyping
   beer_1e_concept-sync
   beer_2b_handoff-package
   beer_2c_review-reconcile
@@ -33,6 +32,7 @@ OPTIONAL_SKILLS=(
   beer_bugfixing
   beer_debt-collector_code
   beer_debt-collector_tests
+  beer_setup
   beer_sonar-cli
   beer_supabase-local-dev
   beer_update-chain
@@ -148,12 +148,10 @@ for platform in claude codex; do
       fail "orphan reference, cited by nothing: $platform: beer_5_executing/references/$name"
   done
 done
-for f in beer_chain/scripts/chain beer_5_executing/scripts/preflight.sh beer_5_executing/scripts/sync-framework.mjs beer_5_executing/templates/decisions.md.tmpl \
+for f in beer_chain/scripts/chain beer_chain/scripts/projects.sh beer_5_executing/scripts/preflight.sh beer_5_executing/scripts/sync-framework.mjs beer_5_executing/templates/decisions.md.tmpl \
          beer_4_writing-plans/scripts/validate-wave-plan.mjs \
          beer_2_requirements-engineer/scripts/validate-prds.mjs beer_3_architecture/scripts/validate-architecture.mjs \
-         beer_1_concept/scripts/validate-concept.mjs beer_1d_fac_prototyping/scripts/validate-prototypes.mjs \
-         beer_1d_fac_prototyping/scripts/proto-sitemap.mjs beer_1d_fac_prototyping/scripts/sitemap-schema.mjs \
-         beer_1d_fac_prototyping/scripts/sitemap.schema.json beer_1d_fac_prototyping/scripts/proto-host.sh \
+         beer_1_concept/scripts/validate-concept.mjs \
          beer_5_executing/scripts/compile-context.mjs beer_5_executing/scripts/story-slice.mjs \
          beer_5_executing/scripts/migration-drift-check.sh \
          beer_5_executing/manifests/roles/micro-fixer.md beer_5_executing/manifests/roles/implementer.md \
@@ -181,10 +179,7 @@ check_identical "$ROOT/skills/beer_4_writing-plans/scripts/document-parser.mjs" 
   "$ROOT/skills/beer_2_requirements-engineer/scripts/document-parser.mjs" \
   "$ROOT/skills/beer_3_architecture/scripts/document-parser.mjs" \
   "$ROOT/skills/beer_5_executing/scripts/document-parser.mjs" \
-  "$ROOT/skills/beer_1_concept/scripts/document-parser.mjs" \
-  "$ROOT/skills/beer_1d_fac_prototyping/scripts/document-parser.mjs"
-check_identical "$ROOT/skills/beer_1_concept/scripts/proj-questions.mjs" \
-  "$ROOT/skills/beer_1d_fac_prototyping/scripts/proj-questions.mjs"
+  "$ROOT/skills/beer_1_concept/scripts/document-parser.mjs"
 check_identical "$ROOT/skills/beer_3_architecture/scripts/architecture-parser.mjs" \
   "$ROOT/skills/beer_5_executing/scripts/architecture-parser.mjs"
 
@@ -263,6 +258,7 @@ harness install             bash "$ROOT/scripts/test-install.sh"
 harness uninstall           bash "$ROOT/scripts/test-uninstall.sh"
 harness check-setup         bash "$ROOT/scripts/test-check-setup.sh"
 harness factory-env         bash "$ROOT/scripts/test-factory-env.sh"
+harness projects            bash "$ROOT/scripts/test-projects.sh"
 harness render              bash "$ROOT/scripts/test-render.sh"
 harness render-skills       bash "$ROOT/scripts/test-render-skills.sh"
 harness check-rendered      bash "$ROOT/scripts/test-check-rendered-skills.sh"

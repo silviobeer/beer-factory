@@ -7,7 +7,7 @@ description: "Context-aware guide through the 0-to-8 skill chain. Use when: (1) 
 
 **Projects folder.** `<projects>` is the folder that
 `bash @SKILLS_HOME@/beer_chain/scripts/chain projects` prints: the developer's
-`FACTORY_PROJECTS_DIR` when run in `factory-projects` or a repo listed in `FACTORY_PROJECTS_REPOS`, else `specs/` in the current repo. Every artifact path
+`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
 instead of guessing. Commit artifacts in that folder's own repository
@@ -35,7 +35,7 @@ Detect where the user is in the 0-to-8 skill chain and tell them what to do next
 
 | Step | Skill | Output / what it does |
 |---|---|---|
-| 0a | beer_product-vision (once per product) | New build: `docs/PRODUCT.md` + the numbered PROJ map `<projects>/product-roadmap.md` (PROJ numbers, `Depends on`, `Status`) |
+| 0a | beer_product-vision (once per product) | New build: `docs/PRODUCT.md` + one `planned` PROJ folder per PROJ of the cut (`0_context/seed.md`, `state.json` with the project status and `Depends on`) |
 | 0b | beer_intake (once per repo) | Existing codebase (brownfield): the curated `docs/` baseline, extracted from a code scan + developer interview, sealed as a baseline commit (no state.json) |
 | 0c | beer_bootstrap (once per new repo) | New repo, no code: stack decided into `docs/ARCHITECTURE.md` § Stack, real scaffold with build + test green, baseline seeded (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
 | 1a | beer_clarification (opt) | PM and stakeholder clarify the problem live → `<projects>/_clarification/<slug>-stakeholder_brief.md` |
@@ -43,7 +43,6 @@ Detect where the user is in the 0-to-8 skill chain and tell them what to do next
 | 1b | beer_visual-companion (UI required) | Interactive layout exploration + project mode → `1b_visual-companion/layout-*.*` |
 | 1c | beer_frontend-design (opt) | Visual design language, greenfield or hybrid gaps → `1c_design/design-language.md` |
 | 1d | beer_prototyping (UI required) | Sitemap + mockups + `implementation-handoff.md` + `iteration-log.md` in `1d_prototypes/` |
-| 1d | beer_fac-prototyping (UI required; default for new hub PROJs, see the Prototyping rule) | Same step for a projects folder with the prototype hub: `sitemap.json` (generated `sitemap.html`), web and mobile screens in `1d_prototypes/web`, `mobile`, `shared`, `implementation-handoff.md`, `iteration-log.md`, `## Open Questions` |
 | 1e | beer_concept-sync (opt) | Reconcile iterated mockups and the chosen candidate back into the concept (`Concept Sync Log`, `Handoff Readiness`) |
 | 2 | beer_requirements-engineer | PRDs `2_PRDs/PROJ-<X>-PRD-<Y>-<desc>.md`: stories, ACs, edge cases; Linear handoff mode for the discovery track |
 | 2b | beer_handoff-package (opt) | Standalone zippable package for external UI/UX experts and developers → `2b_handoff/YYYY-MM-DD-handoff*/` |
@@ -57,7 +56,7 @@ Detect where the user is in the 0-to-8 skill chain and tell them what to do next
 | 7 | beer_documentation | Conditionally `README.md`, `docs/PROJECT.md`, `docs/TECHNICAL.md`; merges approved `AGENTS.md` candidates |
 | 8 | beer_delivery (P8) | Conflict probe, PR (a GitHub pull request or GitLab merge request, via `gh` or `glab`) with rendered body, CI fix loop (max 3), Checkpoint 2 comment reconcile |
 
-**Reading the numbers.** A bare number is a main-line step; a letter suffix is a variant at the same stage. `0a`/`0b`/`0c` are entry paths (0a defines a new product; 0c stands up a new repo without code and seeds its baseline; 0b extracts the baseline from an existing codebase — a bootstrapped repo never needs it); `1b`–`1e` run in sequence in the UI branch; `2b`/`2c` are optional product-side forks after requirements (`2b` packages PRDs for external experts on either track; `2c` reconciles returned review gaps into PRDs, concept and mockups); beer_concept's compact track writes the artifacts of 1, 2 and 3 in one session and hands off to 4; `2e` is the engineering-side receiving step for an external handoff (it replaces the `beer_1_concept` entry and feed Step 3 in the production repo); `5b` is the default Step 5 and `5` its full-procedure fallback. Checkpoint 1 and P0 are subskills of Step 5, not steps. A skill without a number is not a step: `beer_cross-review` is a mechanism invoked by producing skills (after concept, requirements, architecture, plans, P6 QA, P7 docs) and never routed to directly; `beer_bugfixing` (reported defect, regression, "why did tests miss this"), `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_sonar-cli`, `beer_vibecoder`, `beer_supabase-local-dev`, `beer_update-chain` run outside the chain and create no PROJ.
+**Reading the numbers.** A bare number is a main-line step; a letter suffix is a variant at the same stage. `0a`/`0b`/`0c` are entry paths (0a defines a new product; 0c stands up a new repo without code and seeds its baseline; 0b extracts the baseline from an existing codebase — a bootstrapped repo never needs it); `1b`–`1e` run in sequence in the UI branch; `2b`/`2c` are optional product-side forks after requirements (`2b` packages PRDs for external experts on either track; `2c` reconciles returned review gaps into PRDs, concept and mockups); beer_concept's compact track writes the artifacts of 1, 2 and 3 in one session and hands off to 4; `2e` is the engineering-side receiving step for an external handoff (it replaces the `beer_1_concept` entry and feed Step 3 in the production repo); `5b` is the default Step 5 and `5` its full-procedure fallback. Checkpoint 1 and P0 are subskills of Step 5, not steps. A skill without a number is not a step: `beer_cross-review` is a mechanism invoked by producing skills (after concept, requirements, architecture, plans, P6 QA, P7 docs) and never routed to directly; `beer_bugfixing` (reported defect, regression, "why did tests miss this"), `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_setup`, `beer_sonar-cli`, `beer_vibecoder`, `beer_supabase-local-dev`, `beer_update-chain` run outside the chain and create no PROJ.
 
 Each PROJ has its folder `<projects>/PROJ-<X>-<theme>/`; each subfolder carries the number of the skill that writes it (architecture and plans share `3-4_plan/`). Progress is one file, `5_progress/PROJ-<X>-progress.md`. Framework runs add machine state `state.json` (only via `scripts/chain state`) and stage-local findings ledgers (`<stage>/findings.json`, aggregated by `scripts/chain findings list`) (only via `scripts/chain findings`).
 
@@ -85,25 +84,28 @@ Notes: the folder structure is identical to the full chain (`beer_concept` creat
 
 **Legacy layout rule:** PROJ folders with pre-rename subfolder names are detected as their current equivalents and never reported as "step missing". Mention the old layout once and offer the rename as an option, never a precondition: `references/legacy-layout.md`.
 
-**Prototyping rule (1d has two skills):** **beer_fac-prototyping** is the default for new PROJs in the prototype hub (`<projects>/app/package.json` and `<projects>/docs/conventions/` both exist). Existing PROJs with a hand-written `1d_prototypes/sitemap.html` and no `sitemap.json` keep **beer_prototyping** unless the user explicitly requests migration. Without the hub, use **beer_prototyping**. Select for the current PROJ, never by its age alone, and never recommend both. Wherever this guide says prototyping for step 1d, apply this rule, including the existing-PROJ exception.
-
-**Roadmap rule:** if `<projects>/product-roadmap.md` exists, read it before
-recommending anything. It carries the PROJ numbers, the `Depends on`
-ordering, and each entry's `Status`. A PROJ whose dependency is not
-`shipped` waits — recommend the dependency instead. `planned` entries with
-no `<projects>/PROJ-<X>-<theme>/` folder yet are the natural candidates for
-**beer_concept** (1).
+**Project list rule:** run `bash @SKILLS_HOME@/beer_chain/scripts/chain projects list`
+before recommending anything. It prints every PROJ folder with its project
+status (`planned | concept | building | shipped | dropped`, from its
+`state.json`), its run, `Depends on` and `Waits for`. A PROJ with an entry
+under `Waits for` waits — recommend that dependency instead; one marked
+`(dropped)` will never ship, so name it as a product decision (remove or
+replace the dependency). `planned` PROJs
+are the natural candidates for **beer_concept** (1); a `dropped` one is never
+recommended. Every PROJ folder carries a `state.json`: for one the list reports
+without it, name the fix (`chain state init <X> <theme> planned|concept`). The
+number of a new PROJ is what `chain projects next` prints.
 
 **New tasks:** when the user names a task, apply [New-Task Triage](#new-task-triage) first; otherwise continue with the scan below.
 
 Scan `<projects>/PROJ-*/` folders to find the latest PROJ. For each PROJ, check:
 
-1. `1_concept/PROJ-<X>-concept.md` — concept written? → step 1 done
+1. `1_concept/PROJ-<X>-concept.md` — concept written with Status `Approved concept`? → step 1 done. Status `Draft` → step 1 in progress: recommend resuming `beer_concept` on this PROJ (it continues from the draft).
 2. `1b_visual-companion/layout-decision.md` + `layout-exploration.html` — visual companion present? → step 1b done
-   - `layout-decision.md` lists `Carried Forward` → several candidates are still live; step 1d is not done whatever exists in `1d_prototypes/`; recommend `beer_prototyping` (1d; `beer_fac-prototyping` in a hub folder) until one remains.
+   - `layout-decision.md` lists `Carried Forward` → several candidates are still live; step 1d is not done whatever exists in `1d_prototypes/`; recommend `beer_prototyping` (1d) until one remains.
 3. Project-mode detection: prefer `1b_visual-companion/layout-decision.md` → `Project Mode`. Fallback: scan for existing app shell/components/tokens. If no reusable app shell, component set, design tokens, or real screens exist → greenfield. If existing screens/components/tokens/navigation meaningfully constrain the feature → brownfield. If some structure exists but important design/component gaps remain → hybrid.
 4. `1c_design/design-language.md` exists → step 1c done
-5. `1d_prototypes/sitemap.html` + `1d_prototypes/implementation-handoff.md` + the screen sources referenced by the handoff — mockups and UI handoff present? → step 1d done. In a hub folder the sitemap is `1d_prototypes/sitemap.json` (its `sitemap.html` is generated; `bash @SKILLS_HOME@/beer_chain/scripts/chain check proto <projects>/PROJ-<X>-<theme>` verifies the set). For legacy handoffs without screen references, check the screen HTML files (the sitemap alone is not a screen). Do not require HTML screens for component mode or a currently running server to recognize completed artifacts.
+5. `1d_prototypes/sitemap.html` + `1d_prototypes/implementation-handoff.md` + the screen sources referenced by the handoff — mockups and UI handoff present? → step 1d done. For legacy handoffs without screen references, check the screen HTML files (the sitemap alone is not a screen). Do not require HTML screens for component mode or a currently running server to recognize completed artifacts.
    - `1d_prototypes/iteration-log.md` with any entry marked `Affects concept: yes` **and** the concept has no `Concept Sync Log` entry covering that iteration → concept drifted, recommend `beer_concept-sync` (1e) before requirements.
    - The concept still lists `Candidate Directions` and `layout-decision.md` has a `Selected Direction` → recommend `beer_concept-sync` (1e) before requirements.
    - Concept contains a `Concept Sync Log` → step 1e done (`Handoff Readiness` alone does not count: `beer_concept` writes it at approval).
@@ -131,7 +133,7 @@ Advisory only: name the recommendation with a one-line reason (and the runner-up
 | A survey of larger refactors or architecture drift, no code change requested | **beer_debt-collector_code** |
 | A slow, redundant or poorly protecting test suite; test cleanup or test coverage gaps | **beer_debt-collector_tests** |
 | A small, well-bounded, non-bug change: one PRD and a handful of stories, no new screen or layout, no open product decision, no stack or baseline change, and not a discovery-track task (the PRD goes to an external developer in Linear: use **beer_concept**, steps 3 to 7 do not apply) | **beer_concept** (`/beer_1_concept`) on its compact track: concept, PRD and architecture in one session, then beer_writing-plans. Concept's fit gate keeps the full track if the task proves bigger |
-| A new feature or product change (anything else) | The chain: **beer_concept** (`/beer_1_concept`). A `planned` roadmap entry that matches becomes that PROJ |
+| A new feature or product change (anything else) | The chain: **beer_concept** (`/beer_1_concept`). A `planned` PROJ that matches becomes that PROJ |
 
 ## Respond to the User
 
@@ -139,12 +141,13 @@ Tell the user the detected state (artifact path) and the next step, in one or tw
 
 | Detected state | Next step |
 |---|---|
+| The folder is not set up: no factory `.env` (`chain config` prints `# file: none`), or `chain mode` names a projects or docs folder that does not exist, or the top folder of several repos has no `WORKSPACE.md` | **beer_setup** (`/beer_setup`): mode, checkouts, settings; it hands each code repo to its entry skill |
 | `docs/PRODUCT.md` + planned PROJs, repo still without code | **beer_bootstrap** (`/beer_0c_bootstrap`) — stack, scaffold, baseline; then **beer_concept** on the first planned PROJ |
 | No PROJ folder | A task was named: [New-Task Triage](#new-task-triage). Otherwise **beer_concept** (`/beer_1_concept`) — it allocates PROJ-X and the folder. If a stakeholder must still explain the problem, **beer_clarification** (`/beer_1a_clarification`) first; a `<projects>/_clarification/*-stakeholder_brief.md` no concept cites → `/beer_1_concept <brief path>` when confirmed, else list its blocking open questions |
 | Concept, UI feature, nothing further | **beer_visual-companion** (1b) before design, mockups and PRDs |
 | Concept, backend/API feature | **beer_requirements-engineer** (2) |
-| Visual Companion exists, no design language/mockups/PRDs | Follow a `## Design System State` decision in `layout-decision.md` ("skip knowingly" → **beer_prototyping**, or **beer_fac-prototyping** in a hub folder, with greyscale wireframes). Else greenfield: **beer_frontend-design** (1c) → **beer_prototyping** (1d; **beer_fac-prototyping** in a hub folder) → **beer_requirements-engineer** (2); hybrid with gaps: 1c lightly, then 1d, 2; brownfield: 1d, then 2 |
-| Design language exists, no mockups | **beer_prototyping** (1d; **beer_fac-prototyping** in a hub folder) — consumes the Visual Companion decision and design language |
+| Visual Companion exists, no design language/mockups/PRDs | Follow a `## Design System State` decision in `layout-decision.md` ("skip knowingly" → **beer_prototyping** with greyscale wireframes). Else greenfield: **beer_frontend-design** (1c) → **beer_prototyping** (1d) → **beer_requirements-engineer** (2); hybrid with gaps: 1c lightly, then 1d, 2; brownfield: 1d, then 2 |
+| Design language exists, no mockups | **beer_prototyping** (1d) — consumes the Visual Companion decision and design language |
 | Mockups iterated, concept not synced | **beer_concept-sync** (1e) before requirements |
 | Mockups, concept in sync (or no concept-affecting iterations), no PRDs | **beer_requirements-engineer** (2); mockups and handoff are required input. Discovery track: Linear handoff mode, the chain ends there |
 | Discovery track, PRDs exist | The PRDs go to a developer in Linear; optionally **beer_handoff-package** (2b) for external UI/UX or devs. Steps 3–7 do not apply |
