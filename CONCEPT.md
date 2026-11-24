@@ -247,9 +247,10 @@ merge requests fully automatically — with exactly two human checkpoints.
 
 Once per product, before any PROJ: a new product runs `beer_0a_product-vision`
 (what the product is and is not, plus the numbered PROJ map that allocates
-PROJ numbers and their order). Every repo then runs `beer_0b_intake`, which
-extracts the curated baseline, `docs/ARCHITECTURE.md` § Stack included; a
-new repo is scaffolded first and runs the same intake (near-greenfield).
+PROJ numbers and their order). A new repo then runs `beer_0c_bootstrap`,
+which decides the stack into `docs/ARCHITECTURE.md` § Stack, runs the real
+scaffold verified green and seeds the curated baseline; an existing codebase
+runs `beer_0b_intake` instead, which extracts the same baseline.
 
 The repository's existing pre-PRD flow is preserved unchanged. A PROJ
 starts with `beer_1_concept` (optionally fed by a `beer_1a_clarification`
@@ -265,8 +266,9 @@ never run. Only a full-chain PROJ enters P2d/P3 below. Existing generated
 `beer_8_delivery` skill.
 
 ```
-        ONCE PER PRODUCT (new build)     |  ONCE PER REPO (incl. fresh scaffold)
-        0a beer_product-vision      ───▶  |  0b beer_intake (curated baseline + § Stack)
+        ONCE PER PRODUCT (new build)     |  ONCE PER REPO
+        0a beer_product-vision      ───▶  |  new repo:      0c beer_bootstrap (§ Stack, scaffold, seeded baseline)
+                                          |  existing code: 0b beer_intake (extracted baseline + § Stack)
               │
         EXISTING PRE-PRD FLOW (preserved)
         concept → UI exploration/mockups when needed → requirements
@@ -357,9 +359,10 @@ inconsistencies point by point through the checkpoint loop (§4; the
 losing pattern becomes a known-debt note, not a rewrite); the sealed
 baseline carries no markers, passes the file caps (§5) and is committed as
 the initial curation baseline. From then on P7 curation owns every update;
-`beer_0b_intake` is re-run only as a deliberate drift audit. Steps, the nine
-files and the near-greenfield variant (thin extraction, the interview
-carries the weight): [beer_0b_intake/SKILL.md](skills/beer_0b_intake/SKILL.md).
+`beer_0b_intake` is re-run only as a deliberate drift audit. Steps and the nine
+files: [beer_0b_intake/SKILL.md](skills/beer_0b_intake/SKILL.md). A repo
+without code has nothing to extract; it is stood up by `beer_0c_bootstrap`,
+which seeds the same baseline from its stack decisions.
 
 **Timing:** AS EARLY AS POSSIBLE — while the codebase is small the intake
 is cheap; from then on the curated docs grow with every PROJ (P7 curation)

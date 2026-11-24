@@ -1,6 +1,6 @@
 ---
 name: beer_intake
-description: "Bootstrap the curated context baseline for a brownfield (or near-greenfield) repo: scan the code and draft ALL curated docs with per-statement provenance markers, interview the developer through every gap/assumption/inconsistency, reconcile via the checkpoint loop, then seal as the initial curation baseline commit. Use when: (1) a repo has code but no curated docs/ baseline (docs/PRODUCT.md missing), (2) an explicit drift audit of the curated docs is requested, (3) a near-greenfield project needs its baseline before the first PROJ. Not for: per-PROJ documentation (use beer_documentation), ongoing doc updates (P7 curation owns those), plan approval (use beer_executing-large-model, which runs Checkpoint 1)."
+description: "Bootstrap the curated context baseline for a brownfield repo (existing code): scan the code and draft ALL curated docs with per-statement provenance markers, interview the developer through every gap/assumption/inconsistency, reconcile via the checkpoint loop, then seal as the initial curation baseline commit. Use when: (1) a repo has code but no curated docs/ baseline (docs/PRODUCT.md missing), (2) an explicit drift audit of the curated docs is requested. Not for: a new repo without code (use beer_bootstrap), per-PROJ documentation (use beer_documentation), ongoing doc updates (P7 curation owns those), plan approval (use beer_executing-large-model, which runs Checkpoint 1)."
 ---
 
 # Intake — Bootstrap the Curated Context Baseline
@@ -89,7 +89,7 @@ the same way — deltas, not rewrites.
 
 When routed by `beer_handoff-refinement`, use its [workspace contract](../beer_2e_handoff-refinement/references/workspace-contract.md). This lifecycle is per code repository, independent of incoming features. Reuse a complete team-accepted baseline at its recorded commit; check visible intake branches/PRs and coordinate with their owner before starting another. Resume incomplete/interrupted intake even when `docs/PRODUCT.md` already exists, preserving the interview, merge and seal rules below. Missing documents alone do not authorize overwriting existing ones. A new handoff never triggers a fresh intake or drift audit; suspected drift requires an explicit audit request.
 
-Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beer_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them, and the code stays the current truth. Coordination-only repositories are exempt from application intake. A planned code repository runs intake once its checkout exists; until then it stays blocked.
+Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beer_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them, and the code stays the current truth. Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beer_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
 
 At handoff, report the local seal commit/check evidence separately from any accepted team revision and its review evidence. An unmerged PR or local seal is not team acceptance. Return those facts to workspace onboarding with a copyable next-session prompt; do not update feature state or auto-run intake in another repo. These team rules add no PR gate to standalone linear intake.
 
@@ -144,9 +144,8 @@ While drafting, collect every detected **inconsistency** (e.g. "errors
 via Result type in ~60% of modules, thrown exceptions in ~40%") into the
 interview queue — never silently pick a winner.
 
-Near-greenfield variant: almost no code → extraction is thin and sourced
-from concept/PRDs; the interview carries the weight. Same files, same
-markers, same path.
+No application code to scan → stop: a new repo is stood up and its baseline
+seeded by `beer_bootstrap` (0c), not by intake.
 
 ### 2. Interview and reconcile (one pass)
 

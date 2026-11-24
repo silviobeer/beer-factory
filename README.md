@@ -18,9 +18,11 @@ review after delivery (CP2).
 
 Before the first PROJ it runs once at the product level: a new product goes
 through `beer_product-vision` (what the product is and is not, plus a numbered
-PROJ map). Every repo then goes through `beer_intake`, which builds the curated
-baseline by extraction and records the stack in `docs/ARCHITECTURE.md`
-§ Stack; a new repo is scaffolded first and runs the same intake.
+PROJ map). A new repo then goes through `beer_bootstrap`, which decides the
+stack into `docs/ARCHITECTURE.md` § Stack, runs the real scaffold, verifies
+build and tests green and seeds the curated baseline. An existing codebase
+goes through `beer_intake` instead, which builds the same baseline by
+extraction.
 
 The baseline has nine files: root `AGENTS.md` and `docs/{PRODUCT,ARCHITECTURE,GUIDELINES,DESIGN-SYSTEM,components,security-baseline,test-conventions,review-checklist}.md`.
 The two UI files are conditional. GUIDELINES holds target-state rules and at most
@@ -49,12 +51,14 @@ flowchart TD
 
   subgraph ONCE["Once per product / repo"]
     VISION["0a · beer_product-vision<br/>defines what the product is and is not,<br/>cuts it into a numbered PROJ map"]
-    INTAKE["0b · beer_intake<br/>builds the curated docs baseline<br/>from a code scan + interview"]
-    VISION -->|full chain, after scaffolding| INTAKE
+    BOOT["0c · beer_bootstrap<br/>new repo: decides the stack, scaffolds,<br/>seeds the curated docs baseline"]
+    INTAKE["0b · beer_intake<br/>existing codebase: builds the baseline<br/>from a code scan + interview"]
+    VISION -->|full chain, new repo| BOOT
   end
 
   GUIDE -->|new build| VISION
   GUIDE -->|existing codebase| INTAKE
+  GUIDE -->|vision done, repo without code| BOOT
   GUIDE -->|baseline exists| CONCEPT
   GUIDE -.->|stakeholder must explain the problem| CLAR
 
@@ -76,6 +80,7 @@ flowchart TD
 
   VISION -.->|discovery track| CONCEPT
   INTAKE --> CONCEPT
+  BOOT --> CONCEPT
   CLAR -.->|confirmed brief| CONCEPT
   CONCEPT -->|UI feature| VC
   VC -->|design system needed| FD --> PROTO
@@ -160,7 +165,8 @@ automatic cross-review calls, or stop-policy exits.
 |------|-------|--------------|
 | 0 | `beer_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
 | 0a | `beer_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into a numbered PROJ map in `<projects>/product-roadmap.md` |
-| 0b | `beer_intake` | Once per repo, a fresh scaffold included: bootstrap the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
+| 0b | `beer_intake` | Once per existing codebase (brownfield): extract the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
+| 0c | `beer_bootstrap` | Once per new repo: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
 | 1a | `beer_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
 | 1 | `beer_concept` | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, allocate PROJ-X, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change |
 | 1b | `beer_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |

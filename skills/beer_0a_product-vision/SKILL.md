@@ -213,10 +213,12 @@ Run `bash scripts/chain check caps` if it is already in the repo; otherwise
 count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
 vision is carrying feature detail — cut it, never raise the cap.
 
-→ NEXT ACTION: scaffold the repo, then run `beer_intake` (0b) on it to record
-`docs/ARCHITECTURE.md` § Stack and the rest of the baseline, then `beer_concept`
-(1) on the recommended first PROJ. On the discovery track (no code, Linear
-handoff) skip the scaffold and `beer_intake` and go straight to `beer_concept`.
+→ NEXT ACTION: `beer_bootstrap` (0c) in the new repo — it decides the stack
+into `docs/ARCHITECTURE.md` § Stack, scaffolds, and seeds the rest of the
+baseline — then `beer_concept` (1) on the recommended first PROJ. When the
+product lands in an existing codebase instead, run `beer_intake` (0b) there.
+On the discovery track (no code, Linear handoff) skip both and go straight to
+`beer_concept`.
 
 ## Revision Round
 
@@ -238,8 +240,9 @@ map by hand:
 Consumed by: `beer_concept` (1) takes one map entry as its scope boundary
 and inherits its siblings and exclusions · `beer_chain-guide` (0) routes by
 `Depends on` and `Status` · every context bundle carries `docs/PRODUCT.md`,
-so implementers know what the product is · `beer_intake` (0b) merges rather than
-overwrites when it later runs on the same repo.
+so implementers know what the product is · `beer_bootstrap` (0c) builds the
+new repo's baseline on it · `beer_intake` (0b) merges rather than overwrites
+when it runs on an existing codebase.
 
 ## Failure Behavior
 

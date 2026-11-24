@@ -110,7 +110,7 @@ Then establish any remaining context that is not already clear from the spec:
 
 - **Who uses this?** — from `docs/PRODUCT.md`; ask only if it is missing
 - **Dark mode?** (yes/no/both)
-- **Which UI stack?** — read `docs/ARCHITECTURE.md` § Stack; the framework, styling, and component library are recorded there by `beer_intake` (0b). Only if that section does not exist (a repo that predates it, or a discovery workspace with no code): detect from `package.json`, otherwise ask — and record the answer in `docs/ARCHITECTURE.md` § Stack, not only in the design language document. The components in step 4 are written in this stack.
+- **Which UI stack?** — read `docs/ARCHITECTURE.md` § Stack; the framework, styling, and component library are recorded there by `beer_bootstrap` (0c) for a new repo or `beer_intake` (0b) for an existing one. Only if that section does not exist (a repo that predates it, or a discovery workspace with no code): detect from `package.json`, otherwise ask — and record the answer in `docs/ARCHITECTURE.md` § Stack, not only in the design language document. The components in step 4 are written in this stack.
 
 Reference the stack from the design language document; do not copy the table. `beer_3_architecture` inherits the same section and documents consequences — nobody re-opens the choice.
 
@@ -272,7 +272,7 @@ Include a short implementation-facing section:
 
 **The components themselves** — implement each catalog entry in the chosen stack, in the project's component directory (for example `src/components/ui/`). Tokens only: no hardcoded hex values, no arbitrary pixel sizes. Every component must be usable without further styling by the consumer.
 
-**`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the chain already reserves for the design system (`beer_0b_intake` lists it and points at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`chain check caps`) and holds rules only — no component inventory, no rationale:
+**`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the chain already reserves for the design system (`beer_0b_intake` and `beer_0c_bootstrap` list it and point at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`chain check caps`) and holds rules only — no component inventory, no rationale:
 
 ```markdown
 # Design System — [Project Name]

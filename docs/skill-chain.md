@@ -15,10 +15,11 @@ translate them. Received product ACs remain verbatim in their original language.
 ```mermaid
 flowchart LR
   S0[0 beer_chain-guide · routes any PROJ state] --> S0A[0a beer_product-vision · new product]
-  S0 --> S0B[0b beer_intake · every repo, fresh scaffold included]
-  S0A -->|full chain, after scaffolding| S0B
+  S0 --> S0B[0b beer_intake · existing codebase]
+  S0A -->|full chain, new repo| S0C[0c beer_bootstrap · new repo: stack, scaffold, baseline]
   S0A -.discovery track.-> S1
   S0B --> S1[1 beer_concept]
+  S0C --> S1
   S0 --> S1
   S0 -.optional.-> S1A[1a beer_clarification · with stakeholder]
   S1A --> S1
@@ -48,10 +49,12 @@ flowchart LR
 
 **Before the first PROJ, once.** A new product runs
 [`beer_product-vision` (0a)](../skills/beer_0a_product-vision/SKILL.md). Every repo
-runs [`beer_intake` (0b)](../skills/beer_0b_intake/SKILL.md), which builds the curated
-baseline by extraction and records `docs/ARCHITECTURE.md` § Stack; a new repo
-is scaffolded first and then runs the same intake. The discovery track skips
-the scaffold and intake because there is no codebase.
+needs its curated baseline: a new repo runs
+[`beer_bootstrap` (0c)](../skills/beer_0c_bootstrap/SKILL.md), which decides the stack
+into `docs/ARCHITECTURE.md` § Stack, runs the approved scaffold until build and
+tests are green and seeds the baseline; an existing codebase runs
+[`beer_intake` (0b)](../skills/beer_0b_intake/SKILL.md), which extracts it. The
+discovery track skips both because there is no codebase.
 
 The chain serves two delivery tracks: the full in-repo build (Steps 1–7) and a **product discovery** track that stops at Step 2 and hands a PRD to a developer via Linear. See [PM / Product Discovery Chain](pm-chain.md).
 
@@ -185,7 +188,8 @@ After decomposition:
 |---|---|---|
 | 0 | beer_chain-guide | Detect current PROJ state and recommend the next step; advise which flow fits a new task |
 | 0a | beer_product-vision | New product: `docs/PRODUCT.md` (what/who/non-goals) + the numbered PROJ map with dependencies |
-| 0b | beer_intake | Every repo, a fresh scaffold included: bootstrap the curated `docs/` baseline by scan + interview, sealed via the checkpoint bootstrap variant |
+| 0b | beer_intake | Existing codebase (brownfield): extract the curated `docs/` baseline by scan + interview, sealed via the checkpoint bootstrap variant |
+| 0c | beer_bootstrap | New repo without code: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline, one bootstrap commit |
 | 1a | beer_clarification (optional) | PM and stakeholder clarify the problem live into a standalone stakeholder brief: job to be done, owner, success factors with baselines and targets, non-goals, constraints, open questions |
 | 1 | beer_concept | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change and hands off to beer_writing-plans |
 | 1b | beer_visual-companion | Explore UI structure before requirements; with open candidate directions, build one approach per candidate and narrow the set |
@@ -268,11 +272,15 @@ and the recovery stages in
 
 Stage 2 adds the bootstrap and the full context system:
 
-- **`beer_intake` (0b), once per repo:** scan → provenance-marked drafts of the
+- **`beer_intake` (0b), once per existing codebase:** scan → provenance-marked drafts of the
   curated docs baseline → developer interview → checkpoint-subskill bootstrap
   reconcile → sealed baseline commit (`chain check intake`; no state.json —
   beer_concept (1) creates one per PROJ). See
   [beer_0b_intake/SKILL.md](../skills/beer_0b_intake/SKILL.md).
+- **`beer_bootstrap` (0c), once per new repo:** stack decision into
+  `docs/ARCHITECTURE.md` § Stack → approved scaffold → build and test green →
+  seeded baseline → `chain check caps --require-baseline` → one bootstrap commit
+  (no state.json). See [beer_0c_bootstrap/SKILL.md](../skills/beer_0c_bootstrap/SKILL.md).
 - **Worker context files:** every story or role worker reads exactly one compiled file named
   by path in its spawn prompt (micro-fixer and explore spawns get none) — nothing is pasted, no hook, no lock — so a
   story's context is bounded by its role's token budget and the plan hash on

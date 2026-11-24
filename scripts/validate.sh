@@ -7,6 +7,7 @@ CORE_SKILLS=(
   beer_0_chain-guide
   beer_0a_product-vision
   beer_0b_intake
+  beer_0c_bootstrap
   beer_1a_clarification
   beer_1_concept
   beer_1b_visual-companion

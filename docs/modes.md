@@ -62,8 +62,8 @@ It refuses in single-repo mode, where there is no workspace to mark.
 
 ## Setting up a mode
 
-**Single repo** — do nothing. Install the skills (`./scripts/install.sh`), run `beer_intake` in the repo, and the
-first PROJ creates `specs/PROJ-<X>-<theme>/`. Commit `specs/` with the code.
+**Single repo** — do nothing. Install the skills (`./scripts/install.sh`), run `beer_intake` in the repo (`beer_bootstrap`
+for a new repo without code), and the first PROJ creates `specs/PROJ-<X>-<theme>/`. Commit `specs/` with the code.
 
 **Multi-repo**
 

@@ -85,7 +85,7 @@ implementers).
     that the current code reaches through one narrow contract, over bending the
     existing code.
 - **Stack is inherited.** A touched repository's `docs/ARCHITECTURE.md` § Stack
-  (recorded by `beer_intake` 0b) is the single source of truth: build on it, don't
+  (recorded by `beer_bootstrap` 0c or `beer_intake` 0b) is the single source of truth: build on it, don't
   restate or re-open it. What spans repositories comes from the system docs.
   Never edit `docs/` or the system docs here — P7 (`beer_documentation`) promotes
   built changes.

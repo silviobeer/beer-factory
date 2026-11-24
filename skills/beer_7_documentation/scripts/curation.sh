@@ -73,7 +73,7 @@ caps() (
       echo "BREACH  $1 missing (required baseline file)"
       BREACH=1
     else
-      echo "WARN    $1 missing — no baseline yet (not a breach; run beer_0b_intake, after 0a for a new product)"
+      echo "WARN    $1 missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)"
     fi
   }
 
