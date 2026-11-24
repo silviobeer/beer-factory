@@ -18,6 +18,7 @@
 // runner shipped next to the installed skills; without one the report says to resume through P8.
 // Exit: 0 ok · 1 render failed · 2 required input missing · 64 usage
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFindings } from "./findings-store.mjs";
@@ -76,6 +77,131 @@ const storySummary = (metadata) => {
     .join(" — ") || "status unknown";
 };
 
+// ---- pr: summary, evidence, merge danger ------------------------------------
+// Inline code that survives any backtick run in the value; newlines collapse so one record stays one line.
+const code = (value) => {
+  const text = String(value).replace(/\s*[\r\n]+\s*/g, " ").trim();
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  return `${fence}${longest ? ` ${text} ` : text}${fence}`;
+};
+
+// Files the PROJ branch changed since its base commit: [{path, add, del}], or null when the diff cannot be read.
+function changedFiles(state) {
+  if (!state.base_sha) return null;
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    let ref = "HEAD";
+    try { if (state.branch) { git(["rev-parse", "--verify", "--quiet", `${state.branch}^{commit}`]); ref = state.branch; } } catch { /* branch not local: HEAD */ }
+    return git(["diff", "--numstat", "--no-renames", "-z", state.base_sha, ref]).split("\0").filter(Boolean).map((entry) => {
+      const [add, del, ...rest] = entry.split("\t");
+      return { path: rest.join("\t"), add: Number(add) || 0, del: Number(del) || 0 };
+    });
+  } catch { return null; }
+}
+
+// Shallow tree of the changed files; above COLLAPSE_AT files, directories below the top level are summed up.
+const COLLAPSE_AT = 25;
+function changedTree(files) {
+  const root = { children: new Map(), add: 0, del: 0, files: 0 };
+  for (const { path, add, del } of files) {
+    const parts = path.split("/");
+    let node = root;
+    root.add += add; root.del += del; root.files++;
+    parts.forEach((part, i) => {
+      if (i === parts.length - 1) { node.children.set(part, { add, del }); return; }
+      if (!node.children.has(part)) node.children.set(part, { children: new Map(), add: 0, del: 0, files: 0 });
+      node = node.children.get(part);
+      node.add += add; node.del += del; node.files++;
+    });
+  }
+  const collapse = files.length > COLLAPSE_AT;
+  const lines = [`${files.length} file${files.length === 1 ? "" : "s"} changed, +${root.add} −${root.del}`];
+  const walk = (node, prefix, depth) => {
+    const entries = [...node.children.entries()].map(([name, child]) => {
+      let label = name, n = child;
+      while (n.children?.size === 1) { // a chain of single-child directories reads as one path
+        const [[key, only]] = n.children;
+        if (!only.children) break;
+        label += `/${key}`; n = only;
+      }
+      return [label, n];
+    }).sort(([a], [b]) => a.localeCompare(b));
+    entries.forEach(([label, n], i) => {
+      const last = i === entries.length - 1;
+      const branch = prefix + (last ? "└── " : "├── ");
+      if (!n.children) lines.push(`${branch}${label}  # +${n.add} −${n.del}`);
+      else if (collapse && depth >= 1) lines.push(`${branch}${label}/  # ${n.files} files, +${n.add} −${n.del}`);
+      else { lines.push(`${branch}${label}/`); walk(n, prefix + (last ? "    " : "│   "), depth + 1); }
+    });
+  };
+  walk(root, "", 0);
+  return lines;
+}
+
+// Diff paths that make a merge harder to undo or wider in reach: a hint for the reviewer, never a verdict.
+const DANGER_SIGNALS = [
+  { key: "migration", oneWay: true, label: "database migration — hard to roll back", test: /(^|\/)(migrations?|migrate)\// },
+  { key: "contract", label: "API contract — consumers may break", test: /(^|\/)(api-contracts\.md|openapi[^/]*\.(ya?ml|json))$/i },
+  { key: "dependencies", label: "dependency manifest or lockfile", test: /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.(toml|lock)|requirements[^/]*\.txt|go\.(mod|sum))$/ },
+  { key: "config", label: "pipeline, container or environment config", test: /^\.github\/workflows\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)Dockerfile[^/]*$|(^|\/)\.env\.example$/ },
+];
+const dangerSignals = (files) => DANGER_SIGNALS
+  .map((signal) => ({ ...signal, paths: files.filter((f) => signal.test.test(f.path)).map((f) => f.path) }))
+  .filter((signal) => signal.paths.length > 0);
+
+const DOORS = ["one-way", "two-way"];
+function renderMergeDanger(state, files) {
+  const danger = state.merge_danger;
+  if (danger != null && (typeof danger !== "object" || danger === null || Array.isArray(danger))) throw new Error(".merge_danger must be an object");
+  if (danger?.door !== undefined && !DOORS.includes(danger.door)) throw new Error(`.merge_danger.door must be one-way or two-way, got ${JSON.stringify(danger.door)}`);
+  const signals = files ? dangerSignals(files) : [];
+  const lines = [
+    `- **Door:** ${danger?.door ?? "not assessed"}`,
+    `- **Blast radius:** ${danger?.blast_radius ?? "not assessed"}`,
+  ];
+  const out = [lines.join("\n")];
+  if (danger?.notes) out.push(danger.notes);
+  if (signals.length) {
+    const shown = (paths) => paths.slice(0, 3).map((p) => `\`${p}\``).join(", ") + (paths.length > 3 ? ` (+${paths.length - 3} more)` : "");
+    out.push(["Signals from the diff:", ...signals.map((s) => `- ${s.label}: ${shown(s.paths)}`)].join("\n"));
+    if (danger?.door === "two-way" && signals.some((s) => s.oneWay)) {
+      out.push("⚠ Recorded as two-way, but the diff touches migrations — confirm the rollback path.");
+    }
+  }
+  if (!danger) out.push("_Assess it with `chain state set <X> <theme> .merge_danger …` and re-render._");
+  return out.join("\n\n");
+}
+
+function renderEvidence(state) {
+  const evidence = state.evidence;
+  if (evidence == null || (Array.isArray(evidence) && evidence.length === 0)) return "_no before/after evidence recorded_";
+  if (!Array.isArray(evidence)) throw new Error(".evidence must be an array");
+  return evidence.map((entry, i) => {
+    for (const key of ["claim", "before", "after"]) {
+      if (typeof entry?.[key] !== "string" || !entry[key].trim()) throw new Error(`.evidence[${i}].${key} must be a non-empty string`);
+    }
+    return [`- **${entry.claim.replace(/\s*[\r\n]+\s*/g, " ")}**`,
+      `  - Before: ${code(entry.before)}`,
+      `  - After: ${code(entry.after)}`,
+      ...(entry.ref ? [`  - Evidence: ${code(entry.ref)}`] : [])].join("\n");
+  }).join("\n");
+}
+
+function renderSummaryBody(state, files) {
+  const parts = [state.summary ?? "_no summary recorded in state.json_"];
+  const visual = state.summary_visual;
+  if (visual != null) {
+    if (typeof visual !== "string" || !/^(`{3,}|~{3,})[^\n]*\n[\s\S]*\n(`{3,}|~{3,})\s*$/.test(visual.trim())) {
+      throw new Error(".summary_visual must be one fenced code block");
+    }
+    if (visual.trim().split("\n").length > 40) throw new Error(".summary_visual is longer than 40 lines; pick a smaller view");
+    parts.push(visual.trim());
+  }
+  parts.push(files ? ["```text", ...changedTree(files), "```"].join("\n") : "_changed files unavailable: no readable diff from `base_sha` in state.json_");
+  return parts.join("\n\n");
+}
+
 function pr([projX, theme, templateArg]) {
   if (projX === "--selftest") {
     if (storySummary("complete") !== "complete") throw new Error("string story metadata changed");
@@ -93,6 +219,7 @@ function pr([projX, theme, templateArg]) {
   }
 
   const state = readJson(`${base}/state.json`);
+  const files = changedFiles(state);
   const findings = findingsFor(base);
   const count = (pred) => findings.filter(pred).length;
   const stories = Object.entries(state.waves?.stories ?? {});
@@ -156,7 +283,9 @@ function pr([projX, theme, templateArg]) {
     THEME: theme,
     BRANCH: state.branch ?? `proj/PROJ-${projX}`,
     BASE_SHA: state.base_sha ?? "—",
-    SUMMARY: state.summary ?? "_no summary recorded in state.json_",
+    SUMMARY_BODY: renderSummaryBody(state, files),
+    EVIDENCE: renderEvidence(state),
+    MERGE_DANGER: renderMergeDanger(state, files),
     STORIES: storiesBlock,
     GATE_SUMMARY: gateSummary,
     KNOWN_GAPS: knownGaps,

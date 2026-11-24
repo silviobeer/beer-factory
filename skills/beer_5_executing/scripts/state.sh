@@ -94,6 +94,19 @@ validate() {
     and (($s.degraded // false) | type == "boolean")
     and (($s.context // {}) | type == "object")
     and (($s.cross_review // []) | type == "array")
+    and ($s.summary_visual == null or ($s.summary_visual | type == "string"))
+    and ($s.evidence == null or (
+      ($s.evidence | type == "array")
+      and all($s.evidence[]; type == "object"
+        and (.claim | type == "string") and (.before | type == "string") and (.after | type == "string")
+        and ((has("ref") | not) or (.ref | type == "string")))
+    ))
+    and ($s.merge_danger == null or (
+      ($s.merge_danger | type == "object")
+      and ((($s.merge_danger | has("door")) | not) or (["one-way","two-way"] | index($s.merge_danger.door) != null))
+      and ((($s.merge_danger | has("blast_radius")) | not) or ($s.merge_danger.blast_radius | type == "string"))
+      and ((($s.merge_danger | has("notes")) | not) or ($s.merge_danger.notes | type == "string"))
+    ))
     and ((($s | has("worktree")) | not) or (
       ($s.worktree | type == "object")
       and (["control_path","path","branch","env_link_status","database_mode","dev_port","dependency_install","cleanup_status","cleanup_reason"]

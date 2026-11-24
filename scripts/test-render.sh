@@ -42,6 +42,31 @@ for provider in claude codex; do
   printf '%s\n' '{"source":"debt","severity":"low","status":"deferred","summary":"first | pipe\r\nsecond\rthird\nfourth","file":"src/debt.ts"}' | bash "$CHAIN" findings add 1 demo >/dev/null
   bash "$CHAIN" render pr 1 demo >"$W/multiline-pr.txt"
   grep -qF 'first \| pipe<br>second<br>third<br>fourth |' "$W/multiline-pr.txt" || fail "$provider multiline debt broke its table row"
+  # The summary shows the changed files as a tree and the merge-danger section flags hard-to-undo paths.
+  git -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
+  base="$(git rev-parse HEAD)"
+  mkdir -p src/auth supabase/migrations
+  printf 'a\nb\n' >src/auth/login.ts; printf 'c\n' >supabase/migrations/001_users.sql; printf '{}\n' >package.json
+  git add src supabase package.json; git -c user.name=t -c user.email=t@t commit -q -m change
+  bash "$CHAIN" state set 1 demo .base_sha "\"$base\"" >/dev/null
+  bash "$CHAIN" render pr 1 demo >"$W/diff-pr.txt"
+  grep -qF '3 files changed, +4 −0' "$W/diff-pr.txt" || fail "$provider changed-file total missing"
+  grep -qF '├── src/auth/' "$W/diff-pr.txt" && grep -qF '└── login.ts  # +2 −0' "$W/diff-pr.txt" || fail "$provider changed-file tree missing a file"
+  grep -qF -- '- database migration — hard to roll back: `supabase/migrations/001_users.sql`' "$W/diff-pr.txt" || fail "$provider migration signal missing"
+  grep -qF 'Recorded as two-way, but the diff touches migrations' "$W/diff-pr.txt" || fail "$provider two-way vs migration warning missing"
+  bash "$CHAIN" state set 1 demo .merge_danger '{"door":"one-way","blast_radius":"data"}' >/dev/null
+  bash "$CHAIN" render pr 1 demo >"$W/diff-pr.txt"
+  ! grep -qF 'Recorded as two-way' "$W/diff-pr.txt" || fail "$provider warned although the door is one-way"
+  # A bad door, a bad visual and unfinished evidence fail before a partial body is emitted; the state validator refuses them first.
+  ! bash "$CHAIN" state set 1 demo .merge_danger '{"door":"sideways"}' >/dev/null 2>&1 || fail "$provider state accepted a bad door"
+  ! bash "$CHAIN" state set 1 demo .evidence '[{"claim":"x"}]' >/dev/null 2>&1 || fail "$provider state accepted incomplete evidence"
+  bash "$CHAIN" state set 1 demo .summary_visual '"not fenced"' >/dev/null
+  rc=0; bash "$CHAIN" render pr 1 demo >"$W/bad-visual.txt" 2>"$W/bad-visual.err" || rc=$?
+  [ "$rc" = 1 ] && [ ! -s "$W/bad-visual.txt" ] && grep -q 'summary_visual must be one fenced code block' "$W/bad-visual.err" || fail "$provider unfenced visual was rendered"
+  bash "$CHAIN" state set 1 demo .summary_visual '"```mermaid\nsequenceDiagram\n  A->>B: hi\n```"' >/dev/null
+  bash "$CHAIN" render pr 1 demo >"$W/visual-pr.txt"
+  grep -qF 'sequenceDiagram' "$W/visual-pr.txt" || fail "$provider fenced visual missing"
+  bash "$CHAIN" state set 1 demo .summary_visual null >/dev/null
   # Invalid external inputs fail before emitting a PR body, with a concise diagnostic.
   node --input-type=module <<'JS'
 import fs from 'node:fs';

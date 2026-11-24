@@ -146,7 +146,7 @@ after writing. See the [trap test](../CONCEPT.md#trap-test-and-rule-placement).
 | `<projects>/PROJ-X-theme/findings.json` — the findings ledger | `chain findings` (deduplicates, normalizes severity) | hand edits, raw `jq` writes |
 | `<projects>/PROJ-X-theme/5_progress/quality-*.json` — command evidence of the quality gate | `chain quality` (records command, commit, input fingerprint, exit result, log hash; renders the status block that `chain quality seal` compares with the records) | fabricated evidence |
 
-Reports and the PR body are rendered from these files by `chain render report` and `chain render pr`, never written or edited by hand. The reading side is free: any skill may read the three files.
+Reports and the PR body are rendered from these files by `chain render report` and `chain render pr`, never written or edited by hand. The PR body opens with the three things a reviewer needs to judge the merge: the summary (`.summary`, optional `.summary_visual`, and the tree of changed files computed from `base_sha`), the before/after test evidence (`.evidence`) and the merge danger (`.merge_danger`: one-way or two-way door, blast radius, plus signals the renderer finds in the diff, such as migrations). Free text enters the body only through those `state.json` fields. The reading side is free: any skill may read the three files.
 
 ## Which gate is a script, which a review
 

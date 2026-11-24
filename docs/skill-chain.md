@@ -203,7 +203,7 @@ After decomposition:
 | 5 | beer_executing | Full-procedure alternative for weaker writer models; hosts the checkpoint and setup subskills, the framework scripts and the shared references ([SKILL.md](../skills/beer_5_executing/SKILL.md)) |
 | 6 | beer_qa | Run E2E QA, security, the required opposite-provider seven-persona review (the only persona panel; its standards persona checks the diff against the repo's `docs/GUIDELINES.md` and `AGENTS.md`), simplicity review (what the Step 5 static and mutation gates cannot decide), and mutation-survivor input; strictly read-only finder in framework runs. A compact-track PROJ gets a risk-scaled QA profile (reduced persona panel and probes, escalating to full on any risk signal or Critical/High finding); every other PROJ always gets full QA |
 | 7 | beer_documentation | Curate feature and technical docs, then merge approved AGENTS.md candidates |
-| 8 | beer_delivery | Conflict probe against main, PR body rendered from state.json + findings.json and declared external prerequisites in wave-gate-config.json, bounded CI fix loop, Checkpoint 2 comment reconcile |
+| 8 | beer_delivery | Conflict probe against main, PR body rendered from state.json + findings.json (reviewer-first: summary with changed-file tree, before/after test evidence, merge danger as door and blast radius) and declared external prerequisites in wave-gate-config.json, bounded CI fix loop, Checkpoint 2 comment reconcile |
 
 ## Framework Runs (Agent Workflow, Stage 1 + Stage 2)
 

@@ -34,6 +34,37 @@
       "type": "string",
       "description": "PROJ branch name, e.g. proj/PROJ-3"
     },
+    "summary": {
+      "type": "string",
+      "description": "Run summary, 2-4 sentences, no preamble (chain state set .summary, P8); the one place free text enters the PR body"
+    },
+    "summary_visual": {
+      "type": ["string", "null"],
+      "description": "Optional single fenced code block (at most 40 lines) rendered under the PR summary: pseudocode, call tree, component tree, file tree, mermaid or diff, whichever is the smallest view that makes the point"
+    },
+    "evidence": {
+      "type": ["array", "null"],
+      "description": "Before/after evidence rendered into the PR body (chain state set .evidence, P8). Test or command output only; no screenshots",
+      "items": {
+        "type": "object",
+        "required": ["claim", "before", "after"],
+        "properties": {
+          "claim": { "type": "string", "description": "What the change now does" },
+          "before": { "type": "string", "description": "The exact test or command and its result before the change, e.g. the failing run" },
+          "after": { "type": "string", "description": "The same test or command and its result after the change" },
+          "ref": { "type": "string", "description": "Path of the stored output, relative to the PROJ folder" }
+        }
+      }
+    },
+    "merge_danger": {
+      "type": ["object", "null"],
+      "description": "Reversibility and reach of the merge, rendered into the PR body (chain state set .merge_danger, P8)",
+      "properties": {
+        "door": { "enum": ["one-way", "two-way"], "description": "two-way: cheap to roll back; one-way: destructive or hard to reverse" },
+        "blast_radius": { "type": "string", "description": "One word for the scope of impact, e.g. consumers, layout, billing" },
+        "notes": { "type": "string", "description": "Optional ramifications of the merge, including a semantic-conflict risk against main" }
+      }
+    },
     "worktree": {
       "type": "object",
       "description": "Persistent PROJ-worktree topology. Dependencies are isolated; database and auth infrastructure are deliberately shared.",

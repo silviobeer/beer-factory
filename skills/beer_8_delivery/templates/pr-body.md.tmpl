@@ -1,8 +1,16 @@
 ## {{PROJ}} — {{THEME}}
 
-{{SUMMARY}}
+### Summary
 
-Branch `{{BRANCH}}` from `{{BASE_SHA}}`.
+{{SUMMARY_BODY}}
+
+### Evidence
+
+{{EVIDENCE}}
+
+### Merge Danger
+
+{{MERGE_DANGER}}
 
 ### Built
 
@@ -24,15 +32,20 @@ Branch `{{BRANCH}}` from `{{BASE_SHA}}`.
 
 {{DEGRADATIONS}}
 
-### Worktree isolation
-
-{{WORKTREE_ISOLATION}}
-
-Cleanup: {{WORKTREE_CLEANUP}}
-
 ### 📚 Doc changes
 
 {{DOC_CHANGES}}
+
+<details>
+<summary>Run details</summary>
+
+Branch `{{BRANCH}}` from `{{BASE_SHA}}`.
+
+Worktree isolation: {{WORKTREE_ISOLATION}}
+
+Cleanup: {{WORKTREE_CLEANUP}}
+
+</details>
 
 ---
 _Rendered from `state.json` + `findings.json` by `chain render pr` at {{RENDERED_AT}} — do not edit by hand._

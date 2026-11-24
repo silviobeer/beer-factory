@@ -17,6 +17,8 @@ set_state .waves '{"current":1,"total":2,"stories":{"PROJ-1-PRD-1-US-1":{"title"
 set_state .worktree '{"path":"/nonexistent/wt","control_path":"/nonexistent/repo","branch":"proj/PROJ-1","dependency_install":"installed","database_mode":"shared","env_link_status":"linked","dev_port":3001,"cleanup_status":"retained","cleanup_reason":"ci red"}'
 set_state .pr '{"number":4,"url":"https://example.invalid/pr/4","ci":"green"}'
 set_state .docs_changed '["docs/A.md"]'
+set_state .evidence '[{"claim":"Registering twice is rejected","before":"register.test.ts › rejects duplicate: FAIL (201 != 409)","after":"register.test.ts › rejects duplicate: PASS","ref":"5_progress/ralph-wave-1.json"}]'
+set_state .merge_danger '{"door":"two-way","blast_radius":"signup","notes":"Reverting restores the old endpoint."}'
 set_state .lanes '[{"provider":"claude","role":"writer","phase":"P5","exit_code":1,"output_file":"o.out"}]'
 printf '%s\n' '{"source":"review","severity":"high","summary":"a | pipe","file":"src/a.ts"}' \
   '{"source":"review","severity":"low","summary":"low one","file":"src/b.ts"}' | $CHAIN findings add 1 demo >/dev/null

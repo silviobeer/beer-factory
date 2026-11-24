@@ -97,8 +97,8 @@ it never touches real branches) and read the JSON verdict:
 - `semantic` → ONE bounded resolution attempt using
   `api-contracts.md`/the PROJ architecture as the reference. Resolved →
   commit + re-probe. Unresolved → record the affected files as a risk
-  assessment in state (`.summary` addendum) so it renders into the PR
-  body, and continue to PR creation — the human decides at CP2. A
+  assessment in state (`.merge_danger.notes`, step 3) so it renders into the
+  PR body, and continue to PR creation — the human decides at CP2. A
   semantic conflict is a planning signal; note it for the retrospective.
 
 ### 2. Complete the ledger before rendering
@@ -118,8 +118,32 @@ speaks both. `state.json` (`.pr`), `chain render pr` and this skill keep the
 name PR for it; `.pr.number` is the pull request number or merge request iid.
 
 <HARD-GATE>
-1. Set the run summary in state (the ONE place free text enters):
-   `bash scripts/chain state set <X> <theme> .summary "<2–4 sentences: what was built, notable decisions, semantic-conflict risk note if any>"`
+1. Record the reviewer-facing data in state (the ONLY place free text enters;
+   the three sections below open the PR body, so a reviewer can judge the
+   merge without reading the rest). Use the user's domain language, skip
+   preambles, keep prose brief:
+   - **Summary:** `bash scripts/chain state set <X> <theme> .summary "<2–4 sentences: what was built, notable decisions>"`.
+     The renderer adds the tree of changed files from `base_sha`. Add
+     `.summary_visual` only when one picture says more than the tree: ONE
+     fenced code block of at most 40 lines — the smallest view that makes the
+     point (pseudocode for logic, a call tree for control flow, a component
+     tree for UI structure, a file tree for a broad refactor, mermaid for
+     interaction or data flow, or a `diff`-marked version of one of these when
+     the point is what changes).
+   - **Evidence:** `.evidence` is a JSON array of
+     `{"claim": "…", "before": "<exact test or command and its failing result>", "after": "<the same, passing>", "ref": "<optional path in the PROJ folder>"}`,
+     one entry per behavior change that matters, taken from the TDD red/green
+     runs, the Ralph evidence and QA. Test or command output only: no screenshots
+     in the PR. Nothing to show (a pure refactor) → leave it unset; the PR then
+     says so instead of implying proof.
+   - **Merge Danger:** `.merge_danger` is
+     `{"door": "one-way|two-way", "blast_radius": "<one word>", "notes": "<optional ramifications, semantic-conflict risk from step 1>"}`.
+     Two-way: cheap to roll back. One-way: destructive or hard to reverse
+     (data migrations, dropped columns, removed public API, published
+     artifacts). Blast radius is who or what breaks if it goes wrong
+     (consumers, layout, mobile, billing …). The renderer lists diff signals
+     (migrations, API contracts, dependency manifests, pipeline/env config) and
+     warns when a migration meets `two-way`; weigh them, do not copy them.
    Optionally record doc changes: `bash scripts/chain state set <X> <theme> .docs_changed '["docs/ARCHITECTURE.md", …]'`
 2. `git push -u origin proj/PROJ-<X>`
 3. `bash scripts/chain render pr <X> <theme> > /tmp/pr-body.md`
@@ -279,6 +303,7 @@ Only once the worktree is gone may `done:done` be set for bookkeeping:
 - [ ] Conflict probe verdict handled (`none` reached, or semantic risk rendered into the PR)
 - [ ] Debt harvested + Medium/Low auto-deferred; `open_blocking` = 0
 - [ ] PR body rendered from data; no hand-written or hand-edited description
+- [ ] `.summary`, `.evidence` (or a deliberate none) and `.merge_danger` set before rendering; no "not assessed" in the Merge Danger section
 - [ ] PR created; `.pr` block in state.json
 - [ ] CI green, or bounded fix loop / stop condition recorded truthfully
 - [ ] state.json `P8:done`

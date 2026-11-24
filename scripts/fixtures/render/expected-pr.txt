@@ -1,8 +1,24 @@
 ## PROJ-1 — demo
 
+### Summary
+
 Built things.
 
-Branch `proj/PROJ-1` from `—`.
+_changed files unavailable: no readable diff from `base_sha` in state.json_
+
+### Evidence
+
+- **Registering twice is rejected**
+  - Before: `register.test.ts › rejects duplicate: FAIL (201 != 409)`
+  - After: `register.test.ts › rejects duplicate: PASS`
+  - Evidence: `5_progress/ralph-wave-1.json`
+
+### Merge Danger
+
+- **Door:** two-way
+- **Blast radius:** signup
+
+Reverting restores the old endpoint.
 
 ### Built
 
@@ -29,15 +45,20 @@ Branch `proj/PROJ-1` from `—`.
 
 ⚠ Provider degradation: codex unavailable
 
-### Worktree isolation
-
-dependencies: installed; .env.local: linked; database/auth infrastructure: shared; dev port: 3001
-
-Cleanup: retained — ci red
-
 ### 📚 Doc changes
 
 - docs/A.md
+
+<details>
+<summary>Run details</summary>
+
+Branch `proj/PROJ-1` from `—`.
+
+Worktree isolation: dependencies: installed; .env.local: linked; database/auth infrastructure: shared; dev port: 3001
+
+Cleanup: retained — ci red
+
+</details>
 
 ---
 _Rendered from `state.json` + `findings.json` by `chain render pr` at  — do not edit by hand._
