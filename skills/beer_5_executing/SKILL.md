@@ -12,7 +12,7 @@ description: "Execute implementation plans user-story by user-story in dependenc
 
 **Projects folder.** `<projects>` is the folder that
 `bash @SKILLS_HOME@/beer_chain/scripts/chain projects` prints: the developer's
-`FACTORY_PROJECTS_DIR` when run in `factory-projects` or a repo listed in `FACTORY_PROJECTS_REPOS`, else `specs/` in the current repo. Every artifact path
+`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
 instead of guessing. Commit artifacts in that folder's own repository
