@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// chain check concept <concept-file> [--profile default|hub] [--strict-template] [--json]
+// chain check concept <concept-file> [--profile default|proj] [--strict-template] [--json]
 //
 // Checks the concept template of beer_1_concept/SKILL.md ("Concept Document"): required headings, their order,
-// non-empty sections, the compact-track shape and the direction heading. Profile `hub` adds the
-// `## Open Questions` block (and its rules across the whole PROJ folder). Exit 0: no error (warnings
+// non-empty sections, the compact-track shape and the direction heading. Profile `proj` (a concept inside its
+// PROJ folder) adds the `## Open Questions` block (and its rules across the whole PROJ folder). Exit 0: no error (warnings
 // allowed), 1: at least one error, 2: unreadable input, 64: usage.
 import fs from "node:fs";
 import path from "node:path";
@@ -179,7 +179,7 @@ export function conceptLayout(file) {
 }
 
 function usage() {
-  console.error("usage: validate-concept.mjs <concept-file> [--profile default|hub] [--strict-template] [--json]");
+  console.error("usage: validate-concept.mjs <concept-file> [--profile default|proj] [--strict-template] [--json]");
   return 64;
 }
 
@@ -191,7 +191,7 @@ function main(args) {
     else if (arg === "--json") json = true;
     else if (arg === "--profile" || arg.startsWith("--profile=")) {
       profile = arg === "--profile" ? args[++i] : arg.slice("--profile=".length);
-      if (!["default", "hub"].includes(profile)) { console.error(`unknown profile '${profile ?? ""}' (default or hub)`); return 64; }
+      if (!["default", "proj"].includes(profile)) { console.error(`unknown profile '${profile ?? ""}' (default or proj)`); return 64; }
     } else if (arg.startsWith("--") || file) return usage();
     else file = arg;
   }
@@ -203,12 +203,12 @@ function main(args) {
     return 2;
   }
   const layout = conceptLayout(file);
-  if (profile === "hub" && !layout.standard) {
-    console.error(`${file}:1: profile hub needs the concept at <PROJ-<X>-<theme>>/1_concept/PROJ-<X>-concept.md (it also reads the other documents of the PROJ)`);
+  if (profile === "proj" && !layout.standard) {
+    console.error(`${file}:1: profile proj needs the concept at <PROJ-<X>-<theme>>/1_concept/PROJ-<X>-concept.md (it also reads the other documents of the PROJ)`);
     return 64;
   }
   const { findings, meta } = checkConcept(text, { proj: layout.proj, conceptDir: layout.conceptDir, projDir: layout.projDir, profile, strict });
-  if (profile === "hub") {
+  if (profile === "proj") {
     const rel = `1_concept/${path.basename(file)}`;
     const texts = new Map([[rel, text.replace(/\r\n/g, "\n")]]);
     for (const f of checkOpenQuestions(layout.projDir, layout.proj, { requireConceptBlock: true, texts })) {

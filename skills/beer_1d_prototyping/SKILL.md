@@ -1,6 +1,6 @@
 ---
 name: beer_prototyping
-description: "Create component-based or standalone HTML mockups, a visual sitemap, and a UI implementation handoff before requirements. Keep this skill for existing HTML prototypes without sitemap.json and projects without the prototype hub; beer_fac-prototyping is the default for new hub PROJs. Use after beer_visual-companion and optional beer_frontend-design when: (1) UI flows need to be visualized before requirements and architecture, (2) a page/screen sitemap is needed, (3) stakeholders need visual feedback before user stories are finalized. Not for: requirements, component libraries, technical architecture, or production UI code."
+description: "Create component-based or standalone HTML mockups, a visual sitemap, and a UI implementation handoff before requirements. Use after beer_visual-companion and optional beer_frontend-design when: (1) UI flows need to be visualized before requirements and architecture, (2) a page/screen sitemap is needed, (3) stakeholders need visual feedback before user stories are finalized. Not for: requirements, component libraries, technical architecture, or production UI code."
 ---
 
 # Prototyping: Mockups, Sitemap And Findings
@@ -32,10 +32,6 @@ Create component-based or standalone HTML mockups and a visual sitemap from the 
 For UI features, this skill is required before `beer_requirements-engineer`. Pure backend/API features skip it.
 
 Also create a compact `implementation-handoff.md` so requirements, architecture, planning, and execution can consume the visual decision without interpreting the mockup sources directly.
-
-## Skill Selection
-
-Use `beer_fac-prototyping` by default for new PROJs when `<projects>/app/package.json` and `<projects>/docs/conventions/` both exist. Existing PROJs with a hand-written `1d_prototypes/sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless the user explicitly requests migration; without the hub, use `beer_prototyping`. Apply this selection to every step-1d handoff and its copyable start prompt.
 
 ## Decomposed PROJ Handling
 

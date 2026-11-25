@@ -1,6 +1,6 @@
 // Open Questions of a whole PROJ folder: parse every carrier document, check the item grammar, the PROJ
 // number, ID uniqueness across the PROJ and that the `ref` of every answered question resolves.
-// Shared by `chain check concept --profile hub` and `chain check proto` (byte-identical copies).
+// Used by `chain check concept --profile proj`.
 import fs from "node:fs";
 import path from "node:path";
 import { headingAnchors, parseOpenQuestions } from "./document-parser.mjs";
@@ -23,7 +23,7 @@ export function carrierFiles(projDir, proj) {
   return out;
 }
 
-// -> [{ code, severity: "error", file, line, message }]. With `requireConceptBlock` (profile hub) a concept
+// -> [{ code, severity: "error", file, line, message }]. With `requireConceptBlock` (profile proj) a concept
 // without the block is an error. `texts` (optional) maps a relative path to its text, to avoid re-reading.
 export function checkOpenQuestions(projDir, proj, { requireConceptBlock = false, texts = new Map() } = {}) {
   const findings = [];
@@ -35,7 +35,7 @@ export function checkOpenQuestions(projDir, proj, { requireConceptBlock = false,
     const block = parseOpenQuestions(text);
     if (block.count > 1) add("OQ-BLOCK-DUPLICATE", rel, "more than one `## Open Questions` block", block.blocks[1]);
     if (!block.present) {
-      if (requireConceptBlock && rel === `1_concept/PROJ-${proj}-concept.md`) add("OQ-BLOCK-MISSING", rel, "profile hub: the concept needs a `## Open Questions` block (use the line `None.` when there are no questions)");
+      if (requireConceptBlock && rel === `1_concept/PROJ-${proj}-concept.md`) add("OQ-BLOCK-MISSING", rel, "profile proj: the concept needs a `## Open Questions` block (use the line `None.` when there are no questions)");
       continue;
     }
     for (const stray of block.strayLines) add("OQ-STRAY-LINE", rel, `line in the Open Questions block is neither a question, a comment, a ### heading nor "None.": ${stray.text.slice(0, 60)}`, stray.line);

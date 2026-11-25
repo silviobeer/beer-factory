@@ -305,7 +305,6 @@ After the user chooses a direction:
 - If the user chose to skip knowingly, go to `beer_prototyping` directly and tell it to use greyscale wireframes.
 - Otherwise hand off to `beer_prototyping` in a new session for `brownfield`.
 - The selected layout direction, or the `Carried Forward` candidates, is the required input for `beer_prototyping`.
-- Use `beer_fac-prototyping` by default for new PROJs when `<projects>/app/package.json` and `<projects>/docs/conventions/` both exist. Existing PROJs with a hand-written `1d_prototypes/sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless the user explicitly requests migration; without the hub, use `beer_prototyping`. Apply this selection to every step-1d handoff and its copyable start prompt.
 
 Do NOT invoke `beer_requirements-engineer`, `beer_architecture`, or implementation directly from this skill.
 

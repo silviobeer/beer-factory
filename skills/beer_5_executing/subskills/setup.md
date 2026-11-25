@@ -340,7 +340,7 @@ Commit the manifest and changed helpers/templates with setup. Do not manually ov
 |---|---|
 | `beer_2_requirements-engineer/scripts/validate-prds.mjs`; `beer_3_architecture/scripts/validate-architecture.mjs` | `scripts/` |
 | `beer_4_writing-plans/scripts/validate-wave-plan.mjs`, `document-parser.mjs`; `beer_3_architecture/scripts/architecture-parser.mjs` | `scripts/` |
-| `beer_1_concept/scripts/validate-concept.mjs`, `proj-questions.mjs`; `beer_1d_fac_prototyping/scripts/validate-prototypes.mjs`, `proto-sitemap.mjs`, `sitemap-schema.mjs`, `sitemap.schema.json`, `proto-host.sh` | `scripts/` |
+| `beer_1_concept/scripts/validate-concept.mjs`, `proj-questions.mjs` | `scripts/` |
 | `beer_chain/scripts/chain`, `resolve-inputs.mjs`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs` | `scripts/` |
 | `beer_5_executing/manifests/roles/*.md` | `templates/roles/` |
 | `beer_5_executing/templates/decisions.md.tmpl`, `morning-report.md.tmpl`, `stop-report.md.tmpl` | `templates/` |

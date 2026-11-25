@@ -60,7 +60,7 @@ Concept does **not** own the following. When a question drifts there, record it 
 
 - UI container choice and interactive layout variants (sidepanel, modal, drawer, split view, wizard, dedicated page) → `beer_visual-companion`; beer_concept's sketches stay rough.
 - Visual design language, colors, typography, spacing, style → `beer_frontend-design`.
-- Sitemap, detailed UI states, UI implementation handoff → `beer_prototyping` (`beer_fac-prototyping` in a projects folder with the prototype hub app: `<projects>/app/package.json` and `<projects>/docs/conventions/` both exist).
+- Sitemap, detailed UI states, UI implementation handoff → `beer_prototyping`.
 - User stories, acceptance criteria, detailed edge-case matrices → `beer_requirements-engineer` (on the compact track beer_concept writes the one PRD itself).
 - Architecture, data model, API design, package choices, implementation strategy → `beer_architecture` (likewise on the compact track).
 - Wave plans, tasks, tests, file ownership, production code → `beer_writing-plans`, `beer_executing`.
@@ -399,7 +399,7 @@ Before the user reviews it, check the written concept and fix issues inline; ask
 6. **Contract:** every template section, including `Handoff Readiness`, `Root Cause` and `Experience Per UI`, is filled, and the file is within the 150-line cap (fenced blocks not counted).
 7. **Boundary:** nothing from the [Boundary](#boundary) "does not own" list leaked in; implementation success reads as product constraints or risks, not technical design, and sketches stay rough.
 8. **Experience:** every UI the solution touches is covered from the user's side, each added or changed screen has a breadboard and a fat-marker sketch, and the overview in `Selected Direction` comes before any persona detail.
-9. **Gate:** run `bash @SKILLS_HOME@/beer_chain/scripts/chain check concept <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` (the default profile checks the template headings; in a projects folder with the prototype hub app add `--profile hub`, which also requires a valid `## Open Questions` block) and fix every error.
+9. **Gate:** run `bash @SKILLS_HOME@/beer_chain/scripts/chain check concept <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` with `--profile proj` (the template headings, plus a valid `## Open Questions` block and question IDs unique across the PROJ's documents; `--profile default` checks the headings only, for a concept outside a PROJ folder) and fix every error.
 
 ## Automatic Cross-Review
 In a PROJ, save review findings to `1_concept/findings.json` through
@@ -448,7 +448,7 @@ again. Proceed only after user approval: change Status from `Draft` to
 `Approved concept` and commit. Then:
 
 - Compact track → hand off to `beer_writing-plans` in a new session ([compact track](references/compact-track.md#handoff)).
-- UI feature → hand off to `beer_visual-companion` in a new session; with `Candidate Directions`, include the instruction to prototype each candidate. Use `beer_fac-prototyping` by default for new PROJs when `<projects>/app/package.json` and `<projects>/docs/conventions/` both exist. Existing PROJs with a hand-written `1d_prototypes/sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless the user explicitly requests migration; without the hub, use `beer_prototyping`. Apply this selection to every step-1d handoff and its copyable start prompt. Pure backend/API → hand off to `beer_requirements-engineer` in a new session.
+- UI feature → hand off to `beer_visual-companion` in a new session; with `Candidate Directions`, include the instruction to prototype each candidate. Pure backend/API → hand off to `beer_requirements-engineer` in a new session.
 - If the PROJ depends on an uncreated or unapproved sibling, create or approve that prerequisite first.
 - For a multi-PROJ map, give the next approved PROJ its own concept session; later skills also run per PROJ.
 - Never invoke beer_writing-plans, beer_architecture, beer_executing, QA, documentation, or implementation directly from concept.
