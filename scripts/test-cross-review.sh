@@ -175,6 +175,9 @@ persona_prompts '{}'
 persona_has 'Marcus Weber' 'coupling' || { echo "default Weber focus lost" >&2; exit 1; }
 persona_has 'Greta Gruber' 'GUIDELINES.md' || { echo "Gruber must be told to check GUIDELINES.md" >&2; exit 1; }
 persona_has 'Greta Gruber' 'missing-baseline' || { echo "Gruber must handle a missing rules file" >&2; exit 1; }
+persona_has 'Greta Gruber' 'Feature Envy' || { echo "Gruber lost the smell baseline" >&2; exit 1; }
+persona_has 'Greta Gruber' 'A project rule always wins' || { echo "project rules must override the smell baseline" >&2; exit 1; }
+persona_has 'Greta Gruber' 'Possible <smell>:' || { echo "smells must be reported as judgement calls" >&2; exit 1; }
 ! grep -rq 'machine-checked' "$CASE/personas" || { echo "unconfigured project got machine-checked text" >&2; exit 1; }
 persona_prompts '{"arch_rules_cmd":"npm run arch","complexity_cmd":"npm run cx"}'
 persona_has 'Marcus Weber' 'arch_rules_cmd' || { echo "Weber not told about arch_rules_cmd" >&2; exit 1; }
@@ -184,6 +187,16 @@ persona_has 'Greta Gruber' 'arch_rules_cmd' || { echo "Gruber not told about arc
 persona_has 'Greta Gruber' 'complexity_cmd' || { echo "Gruber not told about complexity_cmd" >&2; exit 1; }
 persona_has 'Elena Rodriguez' 'retrospective' || { echo "retrospective instruction lost" >&2; exit 1; }
 rm -f specs/PROJ-1-test/3-4_plan/wave-gate-config.json
+
+# A persona panel over an empty diff fails before any worker starts; a non-empty one runs.
+panel_diff() { rm -rf "$CASE/personas"; mkdir -p "$CASE/personas"; PATH="$CASE/noclaude:$CASE/cap:$PATH" PERSONA_CAPTURE="$CASE/personas" bash "$SCRIPT" qa 1 test --artifacts artifact.md --author-provider codex --personas "$@" >"$CASE/out" 2>&1; }
+rc=0; panel_diff --diff-base HEAD || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'nothing for the persona panel to review' "$CASE/out" && [ -z "$(ls -A "$CASE/personas")" ] \
+  || { cat "$CASE/out" >&2; echo "empty-diff persona panel must fail before any worker (rc=$rc)" >&2; exit 1; }
+rc=0; panel_diff --diff-base "$BASE_SHA" --diff-paths absent || rc=$?
+[ "$rc" -eq 1 ] && [ -z "$(ls -A "$CASE/personas")" ] || { cat "$CASE/out" >&2; echo "empty scoped diff must fail before any worker (rc=$rc)" >&2; exit 1; }
+panel_diff --diff-base "$BASE_SHA" || { cat "$CASE/out" >&2; echo "non-empty persona panel must run" >&2; exit 1; }
+[ -n "$(ls -A "$CASE/personas")" ] || { echo "non-empty persona panel started no worker" >&2; exit 1; }
 
 # SC-13: an empty change stream can still cover tracked product files.
 PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" qa 1 test --artifacts artifact.md --author-provider claude --diff-base HEAD --diff-paths src >"$CASE/out" 2>&1

@@ -215,7 +215,7 @@ QA has seven release gates:
 - Runtime security: browser and network probes for leaks, auth bypass, injection, authorization, CSRF, and rate-limit risks.
 - UI consistency: component registry, design-system, focus, spacing, typography, and visual regression checks.
 - Simplicity: unnecessary implementation complexity that materially raises defect or maintenance risk.
-- Standards: violations of the project's own rules in `docs/GUIDELINES.md` and `AGENTS.md`, checked rule by rule against the diff by the Gruber persona (the finder's `### Spec vs Standards` list is its best-effort view of the same rules).
+- Standards: violations of the project's own rules in `docs/GUIDELINES.md` and `AGENTS.md`, checked rule by rule against the diff by the Gruber persona, plus its smell baseline as `low` judgement calls (the finder's `### Spec vs Standards` list is its best-effort view of the same rules).
 - Sonar quality input: consume Skill 5 Sonar results when present; never make QA rerun Sonar from scratch.
 - Severity merge: all confirmed Critical/High bugs block release, regardless of which stream found them.
 

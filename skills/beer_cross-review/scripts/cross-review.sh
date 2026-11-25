@@ -82,6 +82,12 @@ for m in ${ALSO_FOCUS[@]+"${ALSO_FOCUS[@]}"}; do
 done
 case "$AUTHOR_PROVIDER" in ""|claude|codex) ;; *) echo "cross-review.sh: --author-provider must be claude or codex" >&2; exit 64 ;; esac
 case "$REQUIRED_PROVIDER" in ""|claude|codex) ;; *) echo "cross-review.sh: --require-provider must be claude or codex" >&2; exit 64 ;; esac
+# The persona panel reviews a diff: a bad base or an empty diff fails here, before any provider probe or worker.
+if [ "$QA_PERSONAS" -eq 1 ] && [ -n "$DIFF_BASE" ]; then
+  git rev-parse --verify "$DIFF_BASE^{commit}" >/dev/null 2>&1 || { echo "cross-review.sh: invalid --diff-base $DIFF_BASE" >&2; exit 1; }
+  ! git diff --quiet --no-ext-diff "$DIFF_BASE..HEAD" ${DIFF_PATHS:+--} "${DIFF_PATHS[@]}" \
+    || { echo "cross-review.sh: no changes between --diff-base $DIFF_BASE and HEAD${DIFF_PATHS:+ in the --diff-paths}; nothing for the persona panel to review (check .base_sha)" >&2; exit 1; }
+fi
 
 resolve() { if [ -f "$1" ]; then echo "$1"; else echo "$SCRIPT_DIR/$2"; fi; }
 STATE_SH="$(resolve scripts/state.sh ../../beer_5_executing/scripts/state.sh)"
@@ -243,7 +249,7 @@ if [ "$QA_PERSONAS" -eq 1 ]; then
   WEBER_FOCUS='Find architecture, coupling, error-handling, testability and duplicate-domain-logic risks.'
   RODRIGUEZ_FOCUS='Find cross-wave coherence, scope-creep and next-PROJ architecture risks.'
   TAKAHASHI_FOCUS='Find YAGNI, abstraction, duplication, dead-path and needless-option risks; include a simplification sketch.'
-  GRUBER_FOCUS='Find violations of the project rules supplied as ground truth (docs/GUIDELINES.md and AGENTS.md) in the diff. Check each rule that touches a changed file, one by one. For every finding quote the violated rule with its source file and heading, and anchor it to the code. Severity: high when the rule protects an interface contract, security or data integrity, or the change spreads recorded Known Debt; medium otherwise; low for purely formal deviations. Do not re-flag recorded Known Debt unless the change spreads it. If no rules file was supplied, emit exactly one `low` finding with category `missing-baseline` saying so, and nothing else.'
+  GRUBER_FOCUS='Find violations of the project rules supplied as ground truth (docs/GUIDELINES.md and AGENTS.md) in the diff. Check each rule that touches a changed file, one by one. For every finding quote the violated rule with its source file and heading, and anchor it to the code. Severity: high when the rule protects an interface contract, security or data integrity, or the change spreads recorded Known Debt; medium otherwise; low for purely formal deviations. Do not re-flag recorded Known Debt unless the change spreads it. If no rules file was supplied, emit one `low` finding with category `missing-baseline` saying so and still apply the smell baseline. Smell baseline (Fowler, Refactoring ch. 3), read against the diff even when the project documents nothing: Mysterious Name, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Message Chains, Refused Bequest. A project rule always wins: where it endorses what a smell would flag, skip the smell. A smell is a judgement call, never a rule violation: severity `low`, category `smell`, summary starting `Possible <smell>:` and naming the fix. Leave speculative abstraction, duplication and pass-through wrappers to the minimalism persona.'
   ARCH_NOTE=' Dependency direction and import layering are machine-checked by the project (arch_rules_cmd); do not re-flag them.'
   cfg_has arch_rules_cmd && { WEBER_FOCUS+="$ARCH_NOTE"; RODRIGUEZ_FOCUS+="$ARCH_NOTE"; }
   cfg_has arch_rules_cmd && GRUBER_FOCUS+=' Dependency direction and import layering are machine-checked by the project (arch_rules_cmd); do not re-flag them.'

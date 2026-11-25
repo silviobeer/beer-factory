@@ -139,8 +139,10 @@ for `qa` or `docs`.
 comma list of the seven personas, by last or first name, case-insensitive: `chen`,
 `weber`, `sharma`, `mueller`, `rodriguez`, `takahashi`, `gruber`. No list runs all seven.
 `gruber` (standards) checks the diff against the project rules passed as `--ground-truth`
-(`docs/GUIDELINES.md`, `AGENTS.md`); without a rules file it reports a `missing-baseline`
-finding and stops. A subset runs in canonical order (the first chosen persona is the
+(`docs/GUIDELINES.md`, `AGENTS.md`), and always against a fixed smell baseline (Fowler) whose
+findings are `low` judgement calls that a project rule overrides; without a rules file it
+also reports a `missing-baseline` finding. With `--diff-base`, a panel over an empty diff
+exits 1 before any provider probe or worker (a wrong `.base_sha` costs nothing). A subset runs in canonical order (the first chosen persona is the
 quota probe), keeps the batching by `resources.max_parallel_commands`, and adds a
 `personas` array to the `.cross_review[]` record (absent = all seven). An unknown or
 empty name exits 64 before any worker starts. `beer_6_qa` § QA Profile chooses the
