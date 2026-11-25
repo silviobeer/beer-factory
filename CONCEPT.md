@@ -256,7 +256,7 @@ The repository's existing pre-PRD flow is preserved unchanged. A PROJ
 starts with `beer_1_concept` (optionally fed by a `beer_1a_clarification`
 stakeholder brief), optionally follows the UI branch
 (`beer_1b_visual-companion` → optional `beer_1c_frontend-design` →
-`beer_1d_prototyping`, or `beer_1d_fac_prototyping` in a projects folder with the prototype hub app → optional `beer_1e_concept-sync`), and then runs
+`beer_1d_prototyping` → optional `beer_1e_concept-sync`), and then runs
 `beer_2_requirements-engineer`. A small, bounded, non-bug change may instead take concept's
 compact track, which also writes the standard PRD and architecture in the same
 session and hands off to `beer_4_writing-plans`. On the product-discovery track it may continue

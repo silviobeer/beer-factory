@@ -27,7 +27,7 @@ flowchart LR
   S1A[1a beer_clarification · PM + stakeholder · optional] --> S1
   S1 --> S1B[1b beer_visual-companion]
   S1B --> S1C[1c beer_frontend-design optional]
-  S1B --> S1D[1d beer_prototyping or beer_fac-prototyping]
+  S1B --> S1D[1d beer_prototyping]
   S1C --> S1D
   S1D -->|prompt iterations + iteration-log| S1D
   S1D --> S1E[1e beer_concept-sync]
@@ -75,7 +75,7 @@ A discovery engagement has no codebase, so there is nothing to scaffold. Open a 
 | 1 | beer_concept | Clarify the problem, open the solution space, then compare directions and write the concept; skip clarification questions answered by a supplied brief; for brownfield, capture the existing state into `0_context/` |
 | 1b | beer_visual-companion | Decide the rough UI shape before mockups |
 | 1c | beer_frontend-design (optional) | Build the design system: tokens, component catalog, and showcase (a standalone `1c_design/component-showcase.html` on this track, with the anchors of the later `/dev/components` route). Only when adopting or defining a design system; otherwise skip and use greyscale wireframes |
-| 1d | beer_prototyping | Build mockups, then iterate by prompting changes directly into the mockups; every concept-affecting change is recorded in `iteration-log.md`. For new PROJs with the prototype hub (`app/package.json` and `docs/conventions/`), `beer_fac-prototyping` is the default, with web and mobile screens and `sitemap.json`. Existing PROJs with hand-written `sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless migration is explicitly requested |
+| 1d | beer_prototyping | Build mockups, then iterate by prompting changes directly into the mockups; every concept-affecting change is recorded in `iteration-log.md`. |
 | 1e | beer_concept-sync | After agreement, reconcile the tracked changes back into the concept and set the delivery track |
 | 2 | beer_requirements-engineer | Produce developer-ready PRDs and pass the required opposite-provider review before handoff |
 | 2b | beer_handoff-package (optional) | Assemble a standalone, zippable package for an external UI/UX expert and/or developers; the chain ends here |
