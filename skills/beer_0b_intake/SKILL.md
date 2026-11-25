@@ -8,12 +8,28 @@ description: "Bootstrap the curated context baseline for a brownfield repo (exis
 **Projects folder.** `<projects>` is the folder that
 `bash @SKILLS_HOME@/beer_chain/scripts/chain projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
-below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
-not given, ask the user which PROJ folder to use (an existing one or a new one)
-instead of guessing. Commit artifacts in that folder's own repository
+below is inside it. Intake runs before any PROJ exists and writes no PROJ folder.
+Commit artifacts in that folder's own repository
 (`git -C <projects> …`), apart from the code.
-Intake works per code repo: `<repo>` is the repo's folder name. When `<projects>`
-is the repo's own `specs/`, drop that level (`specs/intake/`); `chain check intake` looks in the same place.
+
+**One code repo per run.** Run intake inside the checkout of the code repo it
+documents; `<repo>` is the folder name of `git rev-parse --show-toplevel`. Stop
+and ask which code repo is meant when there is no git top level (the top folder
+of a multi-repo workspace, the one with `WORKSPACE.md`), or when it is the checkout
+of `<projects>`, of the system docs or of the factory. Never guess a repo name.
+`bash @SKILLS_HOME@/beer_chain/scripts/chain mode` shows the mode and both folders:
+
+| | Single repo | Multi-repo |
+|---|---|---|
+| Working space `<intake>` (drafts, `decisions.md`) | `specs/intake/` in the repo | `<projects>/intake/<repo>/` |
+| Sealed baseline | the repo's `docs/` and root `AGENTS.md` | the same, in the code repo |
+| System docs entry | none | this repo's entry in the system docs (see [System docs entry](#system-docs-entry-multi-repo)) |
+| Seal commits | one, in the repo | one per repo touched (see Seal step 3) |
+
+`chain check intake` looks for `<intake>` in the same place. The baseline always
+stays in the code repo, also in multi-repo: every later phase reads it from the
+checkout it works in. The system docs (`chain config FACTORY_DOCS_DIR`) describe
+the product across repos and get only this repo's entry.
 
 ## Session Boundary
 
@@ -85,11 +101,33 @@ retires it (recorded in `decisions.md`); new content is appended with
 provenance markers like everything else. The drift-audit variant works
 the same way — deltas, not rewrites.
 
+## System docs entry (multi-repo)
+
+Only when `chain config FACTORY_DOCS_DIR` prints a folder (`<docs>` below).
+Intake also keeps this repo's entry in the repository map of
+`<docs>/ARCHITECTURE.md`, so the product-wide picture knows the repo:
+
+- **Role:** one line, what this repo is responsible for.
+- **Owns:** the data and services it is the source of truth for.
+- **Neighbours:** every repo it talks to, with the contract (API, events, sync,
+  shared database) and the direction.
+- **Baseline:** a link to the repo and its `docs/ARCHITECTURE.md`.
+
+Draft it as `<intake>/system-docs-entry.md`, with provenance markers like
+every baseline draft; its markers and gaps join the interview queue. A neighbour
+contract that the code shows but the system docs contradict is an inconsistency
+for the queue too. Intake adds or updates this repo's entry only: other repos'
+entries and every other system docs page stay untouched, and a contradiction
+in them is recorded in `decisions.md` for the system docs' owner instead. When
+`<docs>/ARCHITECTURE.md` has no repository map, ask the developer where the
+entry goes; never restructure the system docs. A drift audit updates the
+existing entry the same way.
+
 ## External workspace context (optional)
 
 When routed by `beer_handoff-refinement`, use its [workspace contract](../beer_2e_handoff-refinement/references/workspace-contract.md). This lifecycle is per code repository, independent of incoming features. Reuse a complete team-accepted baseline at its recorded commit; check visible intake branches/PRs and coordinate with their owner before starting another. Resume incomplete/interrupted intake even when `docs/PRODUCT.md` already exists, preserving the interview, merge and seal rules below. Missing documents alone do not authorize overwriting existing ones. A new handoff never triggers a fresh intake or drift audit; suspected drift requires an explicit audit request.
 
-Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beer_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them, and the code stays the current truth. Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beer_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
+Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beer_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them into `docs/`, and the code stays the current truth. The only thing intake writes there is this repo's own entry (previous section). Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beer_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
 
 At handoff, report the local seal commit/check evidence separately from any accepted team revision and its review evidence. An unmerged PR or local seal is not team acceptance. Return those facts to workspace onboarding with a copyable next-session prompt; do not update feature state or auto-run intake in another repo. These team rules add no PR gate to standalone linear intake.
 
@@ -99,7 +137,7 @@ At handoff, report the local seal commit/check evidence separately from any acce
 
 - No curated baseline yet (`docs/PRODUCT.md` missing), an existing incomplete/interrupted intake to resume, OR the user
   explicitly asked for a drift audit of the existing baseline.
-- Working space: `<projects>/intake/<repo>/` (drafts + decision log). This is
+- Working space: `<intake>/` (drafts + decision log). This is
   pre-PROJ — there is **NO state.json**; beer_concept (1) creates one per PROJ.
 - Drift audit variant: draft the delta against the existing docs instead
   of from scratch; everything else (interview, checkpoint, seal) is the
@@ -130,9 +168,11 @@ they locate, the prepare subagent judges):
   DESIGN-SYSTEM draft. If no real tokens exist, write a pointer to the
   **beer_frontend-design** skill (1c) instead of inventing a design system.
 
-Draft the nine baseline files into `<projects>/intake/<repo>/` as applicable: the seven
+Draft the nine baseline files into `<intake>/` as applicable: the seven
 core files, including `review-checklist.md`, are always required; the two UI
 files follow the component-directory condition in the output table above.
+With a system docs folder, also draft `system-docs-entry.md`
+(see [System docs entry](#system-docs-entry-multi-repo)).
 Put a provenance marker on EVERY statement:
 
 - `[extracted: <file:line evidence>]` — derived from code/README/git
@@ -159,7 +199,7 @@ blocks — grouped by topic, never as one wall of questions. This is the
 <!-- /only -->
 checkpoint loop (`references/bootstrap-reconcile.md`): every queue item
 (`[gap]`, `[assumed]`, detected inconsistency) ends in exactly one of
-adopt / change / reject / defer, recorded in `<projects>/intake/<repo>/decisions.md`
+adopt / change / reject / defer, recorded in `<intake>/decisions.md`
 (`D-BOOTSTRAP-<NN>` ids, `templates/decisions.md.tmpl` frame) BEFORE the
 next item. The apply subagent cascades each decision into the drafts;
 the orchestrator edits no draft.
@@ -168,7 +208,7 @@ the orchestrator edits no draft.
   statement, wherever it belongs).
 - For inconsistencies: the developer picks the rule going forward; the
   LOSING pattern becomes a **Known Debt** note in the `review-checklist` draft
-  in `<projects>/intake/<repo>/`; the seal step promotes it to `docs/review-checklist.md` —
+  in `<intake>/`; the seal step promotes it to `docs/review-checklist.md` —
   recorded, not silently rewritten.
 - `[assumed]` items the developer confirms lose their marker; corrected
   ones are rewritten from the answer.
@@ -177,17 +217,24 @@ the orchestrator edits no draft.
 
 1. Move the reconciled drafts to their final locations (`docs/*`, root
    `AGENTS.md`) and STRIP all provenance markers — they are working
-   syntax, the sealed baseline never carries them.
+   syntax, the sealed baseline never carries them. With a system docs
+   folder, write the reconciled entry into the repository map of
+   `<docs>/ARCHITECTURE.md`, also without markers.
 2. `bash scripts/chain check intake` (no `scripts/chain` yet: use
    `@SKILLS_HOME@/beer_chain/scripts/chain`, which finds the helpers in the
    installed skills). It verifies the nine baseline files subject to the
    output table’s UI condition: seven core files always exist (including
    `review-checklist.md`), plus both UI files when component directories exist;
-   zero residual markers; `<projects>/intake/<repo>/decisions.md` carries
+   zero residual markers; `<intake>/decisions.md` carries
    `D-BOOTSTRAP` reconcile decisions (undiscussed drafts never seal),
    file caps hold. Red → fix, re-run; NEVER seal past a red check.
-3. Commit: `docs: intake baseline — initial curated docs`
-   (include `<projects>/intake/<repo>/decisions.md`).
+3. Commit, with the message `docs: intake baseline — initial curated docs`:
+   - Single repo: one commit in the repo with `docs/`, root `AGENTS.md`
+     and `specs/intake/`.
+   - Multi-repo: one commit per repository, never one across them: the code
+     repo (`docs/`, root `AGENTS.md`); `git -C <projects> …` for `<intake>/`;
+     with a system docs folder, `git -C <docs> …` for `ARCHITECTURE.md`
+     (message `docs: <repo> repository map entry`). Report every commit.
 
 From here on, P7 curation owns every docs/ update.
 
@@ -198,8 +245,8 @@ context bundles.
 ## Failure Behavior
 
 - The interview cannot proceed (developer unavailable) → leave the
-  marked drafts in `<projects>/intake/<repo>/`, write one line to `<projects>/intake/<repo>/`
-  README noting the open queue — the drafts are resumable; nothing is
-  half-sealed into `docs/`.
+  marked drafts in `<intake>/`, write one line to `<intake>/README.md`
+  noting the open queue — the drafts are resumable; nothing is
+  half-sealed into `docs/` or the system docs.
 - `chain check intake` red → the baseline stays uncommitted; fix and
   re-run. The check is idempotent.

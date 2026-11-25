@@ -6,9 +6,12 @@ roles, point-by-point decisions, cascade) specialised for the intake
 drafts. The generated docs are HYPOTHESES, not truth — the loop turns
 them into a baseline the developer actually stands behind.
 
-- **Input:** the provenance-marked drafts in `<projects>/intake/<repo>/` (all nine
-  baseline files: PRODUCT, ARCHITECTURE, GUIDELINES, DESIGN-SYSTEM,
-  components, review-checklist, security-baseline, test-conventions, root AGENTS.md).
+- **Input:** the provenance-marked drafts in `<intake>/` (the intake
+  working space: `specs/intake/` in single repo, `<projects>/intake/<repo>/`
+  in multi-repo; all nine baseline files: PRODUCT, ARCHITECTURE, GUIDELINES,
+  DESIGN-SYSTEM, components, review-checklist, security-baseline,
+  test-conventions, root AGENTS.md; plus `system-docs-entry.md` when a
+  system docs folder is configured).
 - **Review queue:** every `[gap: ...]`, every `[assumed]`, every
   inconsistency the scan flagged — plus anything the developer wants to
   challenge in the `[extracted: ...]` statements. The prepare subagent
@@ -17,12 +20,12 @@ them into a baseline the developer actually stands behind.
 - **Loop:** identical to CP1 — present point by point, each point ends
   in exactly one of adopt / change (how) / reject (why) / defer,
   recorded BEFORE the next point.
-- **Decision log:** `<projects>/intake/<repo>/decisions.md`, ids `D-BOOTSTRAP-<NN>`,
+- **Decision log:** `<intake>/decisions.md`, ids `D-BOOTSTRAP-<NN>`,
   same `templates/decisions.md.tmpl` frame (checkpoint name:
   `Bootstrap`).
 - **Cascade:** the apply subagent applies every decision to the affected
   draft(s) — a GUIDELINES ruling may also touch ARCHITECTURE or add a
-  Known Debt note in the `review-checklist` draft in `<projects>/intake/<repo>/`; the seal
+  Known Debt note in the `review-checklist` draft in `<intake>/`; the seal
   step promotes it to `docs/review-checklist.md`. No plan validator runs.
 - **Seal:** a git COMMIT of the curated baseline (done by the intake
   skill after `chain check intake` passes) — explicitly NO
