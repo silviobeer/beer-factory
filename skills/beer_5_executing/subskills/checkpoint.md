@@ -246,14 +246,12 @@ Only after the cascade is clean:
    round, or resuming from `CP1:blocked`), then `bash @SKILLS_HOME@/beer_chain/scripts/chain state transition <X> <theme> CP1 approved`
    (the installed helper — the repo copy arrives with P0)
 3. `bash @SKILLS_HOME@/beer_chain/scripts/chain state set <X> <theme> .decision_log <projects>/PROJ-<X>-<theme>/decisions.md`
-4. If `<projects>/product-roadmap.md` exists, set this PROJ's `Status` cell to
-   `building` (the row whose `#` is `<X>`), unless it already reads `building`
-   or `shipped`. This is a plain edit of the roadmap, not of `state.json`. It
-   belongs in this commit on the checkout the checkpoint runs in, not in the
-   PROJ worktree: the status must show on the origin branch the moment the
-   build is approved, and the PROJ branch (created from this commit in P0)
-   inherits it. No roadmap file, no row for this PROJ, or a `dropped` row:
-   change nothing and never add or reorder rows.
+4. The transition to `CP1 approved` also set this PROJ's project status
+   (`.lifecycle` in `state.json`) to `building`; a `shipped` or `dropped` PROJ
+   keeps its status. Nothing to edit by hand. `state.json` is part of the
+   commit of step 5, in the projects folder's repository (`git -C <projects>`),
+   not in the PROJ worktree; the others see the status once that commit is
+   pushed.
 5. Commit: `docs(PROJ-<X>): CP1 approved — decision log + cascaded plan updates`
 
 `CP1:approved` in state.json is the only thing that unlocks P0. Never

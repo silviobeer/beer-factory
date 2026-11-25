@@ -46,7 +46,7 @@ Do NOT propose solutions, scope, UI, or technology, and do NOT define how succes
 - Keep the stakeholder's own wording for the job to be done and the current pain; tidy grammar, not meaning.
 - A vague answer to a decision the stakeholder can make now ("probably", "should be fine") is a non-answer: re-ask with concrete options.
 - A question the stakeholder cannot answer in the session (unknown baseline, someone else decides) does not stall the session: record it under Open Questions with an owner and due date and move on.
-- Inspect `docs/PRODUCT.md` and `<projects>/product-roadmap.md` before the session if they exist, so questions fit the product and contradictions surface live.
+- Inspect `docs/PRODUCT.md` if it exists and the PROJs already opened (`bash @SKILLS_HOME@/beer_chain/scripts/chain projects list`) before the session, so questions fit the product and contradictions surface live.
 
 ## Checklist
 

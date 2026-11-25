@@ -1,6 +1,6 @@
 ---
 name: beer_product-vision
-description: "Establish what a product IS before any feature is designed: interview the product owner into docs/PRODUCT.md (purpose, audience, non-goals, success) and cut the product into a numbered PROJ map in the projects folder's product-roadmap.md. Use when: (1) a new product/project starts and no docs/PRODUCT.md exists, (2) the product direction changed and the map needs a revision round. Not for: a single feature in an existing product (use beer_concept), extracting the baseline from an existing codebase (use beer_intake), stack or scaffold decisions, feature detail."
+description: "Establish what a product IS before any feature is designed: interview the product owner into docs/PRODUCT.md (purpose, audience, non-goals, success) and cut the product into numbered PROJs, each opened as a planned PROJ folder (seed and state.json) in the projects folder. Use when: (1) a new product/project starts and no docs/PRODUCT.md exists, (2) the product direction changed and the cut into PROJs needs a revision round. Not for: a single feature in an existing product (use beer_concept), extracting the baseline from an existing codebase (use beer_intake), stack or scaffold decisions, feature detail."
 ---
 
 # Product Vision — What Are We Building, And In What Order
@@ -50,14 +50,14 @@ This skill is aligned with the Claude variant. In Codex:
   in the conversation and wait for each answer before the next one.
 - Reusable skill assets live under `~/.agents/skills/...` instead of
   `~/.claude/skills/...`.
-- Everything else — the two artifacts, the cap, the map rules, the
+- Everything else — the artifacts, the cap, the rules for the cut, the
   revision round — is identical.
 <!-- /only -->
 
 Both fill `docs/PRODUCT.md`. Neither overwrites the other: if the file
 exists, this is a **revision round** — every existing statement stays unless
-this session explicitly retires it, and the retirement lands in the roadmap
-changelog.
+this session explicitly retires it, and the commit message names the
+retirement.
 
 <HARD-GATE>
 No technology here. Not the framework, not the database, not the hosting.
@@ -124,11 +124,15 @@ large — pieces that only create value together stay one PROJ.
 
 Present the map with dependencies and a recommended first PROJ, with the
 reason. Use temporary labels (`PROJ-A candidate`) until the user approves
-the cut. **Real numbers are allocated only after approval** — the roadmap is
-the record of that approval, which is why the numbers are handed out here
-and not in `beer_concept`.
+the cut. **Real numbers are allocated only after approval**, from
+`bash @SKILLS_HOME@/beer_chain/scripts/chain projects next` (the next free number, read from the PROJ folders; one
+call per PROJ, after the previous folder exists). Run
+`bash @SKILLS_HOME@/beer_chain/scripts/chain projects pull` once before the first call, so that the PROJs others
+opened are counted; if it fails, show its message and let the user decide. The PROJ folders are the
+record of that approval, which is why the numbers are handed out here and
+not in `beer_concept`.
 
-### 3. Write the two artifacts
+### 3. Write the artifacts
 
 **`docs/PRODUCT.md`** — the curated baseline slot. Injected into every
 context bundle, therefore **capped at 30 non-blank lines**
@@ -157,36 +161,37 @@ context bundle, therefore **capped at 30 non-blank lines**
 - <hard constraint, or "none">
 ```
 
-**`<projects>/product-roadmap.md`** — the map. Lives in `<projects>/`, is **not**
-injected into context bundles, therefore costs no token budget and may grow:
+**One `planned` PROJ folder per PROJ of the cut** — `<projects>/PROJ-<X>-<theme>/`
+with a seed and a `state.json`. Not injected into context bundles, so it costs
+no token budget. There is no map file: `bash @SKILLS_HOME@/beer_chain/scripts/chain projects list` prints the map
+(number, theme, project status, `Depends on`, `Waits for`) from the folders.
+
+`0_context/seed.md`:
 
 ```markdown
-# Product Roadmap — <Product>
+# PROJ-<X> Seed — <theme>
 
-Source: `docs/PRODUCT.md` · Numbers allocated here · Status updated by `beer_1_concept`, `beer_5_executing` and `beer_8_delivery`
+Status: seed only (no concept yet). Opened YYYY-MM-DD by product vision. Next step: `beer_concept`.
 
-## Map
-| # | Theme | User outcome (one sentence) | Depends on | Status |
-|---|---|---|---|---|
-| PROJ-1 | auth | A user signs in and stays signed in across devices | — | planned |
-| PROJ-2 | inventory | An owner sees current stock without a spreadsheet | PROJ-1 | planned |
+## User Outcome
+<One sentence: when this PROJ is done.>
 
 ## Boundaries
 Only the edges where scope would otherwise bleed between siblings.
-- PROJ-1 owns sessions and password reset. Roles/permissions are PROJ-4.
-- PROJ-2 owns stock levels. Purchase orders are PROJ-5.
+- Owns sessions and password reset. Roles/permissions are PROJ-4.
 
-## Not Now
-Deliberately deferred, one line of reasoning each — the product-level
-"out of scope".
-- Multi-tenant — one customer first; the data model stays single-tenant
-  until it hurts.
-
-## Changelog
-- YYYY-MM-DD — initial map, N PROJs
+## Open Questions
+None.
 ```
 
-Rules for the map:
+`state.json`, written only through `chain state`:
+
+```bash
+bash @SKILLS_HOME@/beer_chain/scripts/chain state init <X> <theme> planned
+bash @SKILLS_HOME@/beer_chain/scripts/chain state set <X> <theme> .depends_on '["PROJ-1"]'   # only when it waits for another PROJ
+```
+
+Rules for the cut:
 
 - **One sentence of user outcome, no feature list.** The sentence says when
   the PROJ is done, not what is inside it. What is inside is
@@ -196,18 +201,22 @@ Rules for the map:
   across concept documents.
 - **No estimates, no dates.** No skill reads them and they are wrong by the
   time anyone does.
-- **Status:** `planned | concept | building | shipped | dropped`. Set to
-  `concept` by `beer_concept` when it opens the PROJ, to `building` by `beer_executing`
-  (5, CP1 seal, committed on the origin branch), to `shipped` by
-  `beer_delivery` (8) on merge. Everything else is a manual product decision and
-  gets a changelog line.
+- **Project status** (`.lifecycle`): `planned | concept | building | shipped | dropped`.
+  Set to `concept` by `beer_concept` when it opens the PROJ, to `building` by
+  the Checkpoint 1 seal (`beer_executing`, 5), to `shipped` by `beer_delivery` (8)
+  on merge. `dropped` is a manual product decision:
+  `chain state set <X> <theme> .lifecycle dropped`, with the reason in the seed.
+- **Deferred scope** ("not now") is a non-goal: one line under `## Non-Goals`
+  in `docs/PRODUCT.md`. An open product decision goes into the seed it
+  concerns, as an item of `## Open Questions` (format in `beer_concept`).
 
 ### 4. Confirm and commit
 
-Play both files back. Then commit if the workspace is a git repo (it may
+Play `docs/PRODUCT.md` and the list of PROJs back. Then commit if the workspace is a git repo (it may
 not be yet — the files are the durable artifact either way):
 
-`docs: product vision — PRODUCT.md + roadmap (N PROJs)`
+`docs: product vision — PRODUCT.md + N planned PROJs` (the PROJ folders in
+the projects folder's own repository, when that is a different one)
 
 Run `bash scripts/chain check caps` if it is already in the repo; otherwise
 count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
@@ -223,42 +232,44 @@ On the discovery track (no code, Linear handoff) skip both and go straight to
 ## Revision Round
 
 When the product direction changes, re-run this skill instead of editing the
-map by hand:
+PROJ folders by hand:
 
 - Only the changed part is re-interviewed; settled topics are not re-opened.
-- Every change lands in the roadmap `## Changelog` with the date — a PROJ
-  split, a reordering, a dropped PROJ, a retired non-goal.
+- Every change is one commit whose message names it — a PROJ split, a
+  changed dependency, a dropped PROJ, a retired non-goal.
 - A PROJ already `building` or `shipped` is never rewritten. If it turns out
-  wrong, mark it `dropped` with the reason and add its successor as a new
-  numbered entry. Numbers are never reused.
+  wrong, set it to `dropped` with the reason in its seed and open its
+  successor as a new PROJ. Numbers are never reused: a dropped PROJ keeps its
+  folder, which is what keeps its number taken.
 
 ## Output
 
 - `docs/PRODUCT.md` — the curated product baseline (≤30 non-blank lines)
-- `<projects>/product-roadmap.md` — the numbered PROJ map with dependencies
+- `<projects>/PROJ-<X>-<theme>/` per PROJ of the cut — `0_context/seed.md` and
+  `state.json` (project status `planned`, `depends_on`)
 
-Consumed by: `beer_concept` (1) takes one map entry as its scope boundary
+Consumed by: `beer_concept` (1) takes one planned PROJ as its scope boundary
 and inherits its siblings and exclusions · `beer_chain-guide` (0) routes by
-`Depends on` and `Status` · every context bundle carries `docs/PRODUCT.md`,
+`Depends on` and the project status (`chain projects list`) · every context bundle carries `docs/PRODUCT.md`,
 so implementers know what the product is · `beer_bootstrap` (0c) builds the
 new repo's baseline on it · `beer_intake` (0b) merges rather than overwrites
 when it runs on an existing codebase.
 
 ## Failure Behavior
 
-- Non-goals stay vague after two rounds of pushing → write the map anyway,
-  and record the vagueness explicitly in `## Not Now` as an open product
-  decision with an owner. An unrecorded open scope is the expensive one.
-- The user wants to start building immediately → write the map from what is
-  known, mark unsettled entries `planned` with a one-line question in
-  `## Not Now`, and hand off. This skill must never become the blocker; it
+- Non-goals stay vague after two rounds of pushing → open the PROJs anyway,
+  and record the vagueness explicitly as an open question with an owner in
+  the seed it concerns. An unrecorded open scope is the expensive one.
+- The user wants to start building immediately → open the PROJs from what is
+  known, give each unsettled one a one-line open question in its seed, and
+  hand off. This skill must never become the blocker; it
   must only make sure the question was asked once, in writing.
 
 ## Rules
 
 - **Product level only** — technology, screens, and user stories belong to
   other skills, and every one of them here is a future contradiction.
-- **Never overwrite** an existing `docs/PRODUCT.md` or roadmap entry —
-  merge, and record retirements in the changelog.
+- **Never overwrite** an existing `docs/PRODUCT.md` or PROJ seed —
+  merge, and name retirements in the commit message.
 - **Numbers are allocated once** and never reused.
 - **English** — all documentation in English.

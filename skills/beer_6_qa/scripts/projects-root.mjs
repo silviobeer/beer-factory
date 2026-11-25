@@ -1,6 +1,6 @@
 // projects-root.mjs — the projects folder for the Node helpers: FACTORY_PROJECTS_DIR from
 // the factory .env (resolved by factory-env.sh), else `specs` in the repo the helper runs in.
-// It holds one folder per PROJ (PROJ-<X>-<theme>/) and the shared roadmap/clarification files.
+// It holds one folder per PROJ (PROJ-<X>-<theme>/) and the shared clarification and intake files.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";

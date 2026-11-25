@@ -257,9 +257,9 @@ state/helper result; nothing further happens autonomously.
 
 → NEXT ACTION: human reviews and merges the PR (Checkpoint 2 — for
 overnight runs, in the morning from the run summary and the PR body). After the merge,
-set this PROJ's `Status` to `shipped` in `<projects>/product-roadmap.md` if that
-file exists — it is what tells `beer_chain-guide` (0) that dependent PROJs are
-unblocked.
+set this PROJ's project status to `shipped`:
+`bash @SKILLS_HOME@/beer_chain/scripts/chain state set <X> <theme> .lifecycle shipped`, committed in the projects folder —
+it is what tells `beer_chain-guide` (0) that dependent PROJs are unblocked.
 
 ### 6. Checkpoint 2 — reconcile PR review comments (when they arrive)
 

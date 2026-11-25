@@ -49,7 +49,7 @@ bash $CHAIN review architecture <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
     <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md \
     <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-  --ground-truth docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md <projects>/product-roadmap.md \
+  --ground-truth docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md \
   --also-focus concept,requirements \
   --author-provider <current-writer> --persist --round 1
 ```

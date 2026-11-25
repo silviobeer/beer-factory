@@ -50,7 +50,6 @@ A discovery engagement has no codebase, so there is nothing to scaffold. Open a 
 <your-discovery-folder>/            git optional
 ├── docs/PRODUCT.md                 # only if beer_product-vision (0a) ran
 └── <projects>/
-    ├── product-roadmap.md          # only if beer_product-vision (0a) ran
     ├── _clarification/             # <slug>-stakeholder_brief.md (only if beer_clarification (1a) ran)
     └── PROJ-1-<theme>/
         ├── 0_context/              # brownfield: existing-state.md + references/ (only if something already exists)
@@ -70,7 +69,7 @@ A discovery engagement has no codebase, so there is nothing to scaffold. Open a 
 
 | Step | Skill | Purpose on this track |
 |---|---|---|
-| 0a | beer_product-vision (new product only) | Establish what the product is — `docs/PRODUCT.md` (purpose, users, non-goals, success) — and cut it into a numbered PROJ map in `<projects>/product-roadmap.md`. Skip when the engagement is a single feature inside an existing product |
+| 0a | beer_product-vision (new product only) | Establish what the product is — `docs/PRODUCT.md` (purpose, users, non-goals, success) — and cut it into numbered PROJs, each opened as a `planned` PROJ folder (seed and `state.json`; `chain projects list` shows them). Skip when the engagement is a single feature inside an existing product |
 | 1a | beer_clarification (optional) | Sit with the stakeholder and clarify the problem into a standalone `<projects>/_clarification/<slug>-stakeholder_brief.md`; the PM picks it up later for concept |
 | 1 | beer_concept | Clarify the problem, open the solution space, then compare directions and write the concept; skip clarification questions answered by a supplied brief; for brownfield, capture the existing state into `0_context/` |
 | 1b | beer_visual-companion | Decide the rough UI shape before mockups |

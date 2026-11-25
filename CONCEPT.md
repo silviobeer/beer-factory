@@ -47,7 +47,7 @@ cheap shared-checkout middle tier inside the writer lane; gotcha
 channel and gate enforcement given provider-neutral mechanisms;
 P3 authorship and state.sh sequencing specified)*
 *(v0.20: product level above the PROJ — `beer_0a_product-vision`
-(docs/PRODUCT.md + numbered PROJ map in specs/product-roadmap.md) and
+(docs/PRODUCT.md + numbered PROJs, opened as planned PROJ folders) and
 `0c_bootstrap` (stack into docs/ARCHITECTURE.md § Stack as the single
 source of truth, real scaffold verified green, root AGENTS.md +
 CLAUDE.md pointer); the design-system showcase gets a fixed structure
@@ -328,16 +328,20 @@ telemetry (Ralph iterations, gate failures, fix spawns), statusline
 The baseline below is reached by extraction because code exists. On a NEW
 product there is nothing to extract, so the same `docs/PRODUCT.md` slot is
 reached by decision instead: `beer_0a_product-vision` interviews the product
-owner and cuts the product into the numbered PROJ map in
-`specs/product-roadmap.md` — where PROJ numbers are allocated, where
-`beer_chain-guide` reads the order and `beer_1_concept` takes its scope boundary. The
-map is not injected, so it costs no token budget; `docs/PRODUCT.md` keeps its
-cap. The repo is then scaffolded and runs `beer_0b_intake` (near-greenfield),
+owner and cuts the product into numbered PROJs, each opened as a `planned`
+PROJ folder (`0_context/seed.md` and `state.json`). The folders are the only
+record of the numbers (`chain projects next`); `chain projects list` gives
+`beer_chain-guide` the order and status, and `beer_1_concept` takes the seed as its
+scope boundary. Seeds are not injected, so they cost no token budget;
+`docs/PRODUCT.md` keeps its cap. The new repo then runs `beer_0c_bootstrap`,
 which records `docs/ARCHITECTURE.md` § Stack — the single source of truth
 for technology, inherited by `beer_3_architecture`, which never re-opens the
-choice — and writes root `AGENTS.md`, merging the `docs/PRODUCT.md` that
-`0a` wrote instead of overwriting it. Procedure:
-[beer_0a_product-vision/SKILL.md](skills/beer_0a_product-vision/SKILL.md).
+choice — runs the approved scaffold until build and tests are green, and
+seeds root `AGENTS.md`, the `CLAUDE.md` pointer and the remaining baseline
+files on top of the `docs/PRODUCT.md` that `0a` wrote. A bootstrapped repo
+never runs intake; intake is for code that already exists. Procedures:
+[beer_0a_product-vision/SKILL.md](skills/beer_0a_product-vision/SKILL.md),
+[beer_0c_bootstrap/SKILL.md](skills/beer_0c_bootstrap/SKILL.md).
 
 ### First Run (Bootstrap) — Skill `beer_0b_intake`
 
@@ -825,8 +829,8 @@ docs/                          ← LONG-LIVED, curated, injectable
 ├── DESIGN-SYSTEM.md           ← tokens, scales, patterns, do/don't (capped)
 └── components.md              ← component registry (GENERATED from the code)
 
-specs/product-roadmap.md       ← PROJ map: outcome, Depends on, Status
-                                 (NOT injected — costs no context budget)
+specs/PROJ-<X>-<theme>/state.json ← project status and Depends on of every PROJ
+                                 (chain projects list; NOT injected)
 
 specs/PROJ-<X>-<theme>/        ← PROJ artifacts
 ├── 0_context/                 ← existing-state inputs when applicable
