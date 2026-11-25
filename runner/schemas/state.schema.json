@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SkillChain run state",
-  "description": "State machine for one PROJ run, at specs/PROJ-<X>-<theme>/state.json. Written ONLY via chain state (beer_5_executing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
+  "description": "State of one PROJ (project status and the state machine of its run), at <projects>/PROJ-<X>-<theme>/state.json. Written ONLY via chain state (beer_5_executing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
   "type": "object",
   "required": ["proj", "theme", "phase", "status", "updated_at"],
   "properties": {
@@ -14,9 +14,18 @@
       "type": "string",
       "description": "Theme slug from the specs folder name, e.g. payments"
     },
+    "lifecycle": {
+      "enum": ["planned", "concept", "building", "shipped", "dropped"],
+      "description": "Project status: what the PROJ is for the product. chain state init writes planned or concept, the transition to CP1:approved sets building, beer_delivery sets shipped on merge; dropped is a product decision. Absent in a state.json from before this field (chain projects list then shows the value the run implies)."
+    },
+    "depends_on": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^PROJ-[0-9]+$" },
+      "description": "PROJs that must be shipped before this one starts; chain projects list reports the ones still open as waits_for."
+    },
     "phase": {
       "enum": ["CP1", "P0", "P5", "P6", "P7", "P8", "done"],
-      "description": "Current phase. state.json is created by beer_concept (1) at CP1:pending; the beer_5_executing checkpoint subskill approves CP1."
+      "description": "Current phase. state.json is created with the PROJ folder (beer_product-vision for a planned PROJ, beer_concept otherwise) at CP1:pending; the beer_5_executing checkpoint subskill approves CP1."
     },
     "status": {
       "enum": ["pending", "running", "approved", "blocked", "done"],

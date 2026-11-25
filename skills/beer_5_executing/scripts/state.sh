@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # state.sh — the SOLE write path to <projects>/PROJ-<X>-<theme>/state.json (<projects>: chain projects).
 #
-# state.json is the machine-readable state machine of a PROJ run
+# state.json is the machine-readable state of a PROJ: its project status (.lifecycle,
+# .depends_on) from the day the folder exists, and the state machine of its run
 # (CONCEPT.md §5); progress.md stays the human-readable view. Agents and
 # scripts never edit state.json with ad-hoc jq — every read/write goes
 # through this helper so writes are validated and transitions stay legal.
 #
 # Usage:
-#   state.sh init       <proj-x> <theme>                  create minimal state.json (phase CP1, pending); idempotent
+#   state.sh init       <proj-x> <theme> [planned|concept]
+#                                                         create minimal state.json (phase CP1, pending; .lifecycle as
+#                                                         given, default concept); idempotent
 #   state.sh get        <proj-x> <theme> <jq-path>        print a value, e.g. state.sh get 3 payments .phase
 #   state.sh set        <proj-x> <theme> <jq-path> <json> set a value (JSON or bare string); .phase/.status refused — use transition
 #   state.sh append     <proj-x> <theme> <jq-path> <json> append one element to an array (created when absent), atomically; refuses
@@ -23,6 +26,12 @@
 # Status:  pending -> running -> done|approved|blocked; blocked -> running (resume)
 #          'approved' is legal only in CP1. Next phase opens only from done/approved.
 #
+# Project status (.lifecycle): planned | concept | building | shipped | dropped — what the PROJ is
+# for the product, next to where its run stands. init writes planned or concept; the transition
+# to CP1:approved moves planned/concept to building; shipped, dropped and a later concept are
+# written with `set <proj-x> <theme> .lifecycle <value>`. .depends_on lists the PROJs that must be
+# shipped first, e.g. `set 3 payments .depends_on '["PROJ-1"]'`. `chain projects list` reads both.
+#
 # Exit codes:
 #   0  ok
 #   1  validation failed / illegal transition (nothing written)
@@ -35,13 +44,14 @@ PHASES=(CP1 P0 P5 P6 P7 P8 done)
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  state.sh init       <proj-x> <theme>
+  state.sh init       <proj-x> <theme> [planned|concept]
   state.sh get        <proj-x> <theme> <jq-path>
   state.sh set        <proj-x> <theme> <jq-path> <json-value>
   state.sh append     <proj-x> <theme> <jq-path> <json-element>
   state.sh transition <proj-x> <theme> <phase> <status> [--reason <text>]   (--reason only with status blocked)
   state.sh show       <proj-x> <theme>
 Phases: CP1 P0 P5 P6 P7 P8 done · Status: pending running approved blocked done
+Project status (.lifecycle, via set): planned concept building shipped dropped
 Exit: 0 ok · 1 invalid/illegal · 2 state.json missing · 64 usage
 EOF
   exit 64
@@ -83,6 +93,8 @@ validate() {
     and (["CP1","P0","P5","P6","P7","P8","done"] | index($s.phase) != null)
     and (["pending","running","approved","blocked","done"] | index($s.status) != null)
     and (($s.status != "approved") or ($s.phase == "CP1"))
+    and ((($s | has("lifecycle")) | not) or (["planned","concept","building","shipped","dropped"] | index($s.lifecycle) != null))
+    and (($s.depends_on // []) | type == "array" and all(.[]; type == "string" and test("^PROJ-[0-9]+$")))
     and (($s.lanes // []) | type == "array")
     and (($s.history // []) | type == "array")
     and (($s.authorship // {}) | type == "object")
@@ -153,21 +165,25 @@ require_state() { [ -f "$STATE" ] || { echo "state.sh: $STATE missing (create it
 
 case "$CMD" in
   init)
+    [ $# -le 1 ] || usage
+    LIFECYCLE="${1:-concept}"
+    case "$LIFECYCLE" in planned|concept) ;; *) fail "init takes planned or concept, not '$LIFECYCLE'" ;; esac
     [ -d "$BASE" ] || fail "$BASE does not exist — wrong proj/theme?"
     lock_state
     if [ -f "$STATE" ]; then
       echo "state.sh: $STATE already exists — init is a no-op"
       exit 0
     fi
-    jq -n --arg proj "PROJ-${PROJ}" --arg theme "$THEME" --arg now "$NOW" '{
+    jq -n --arg proj "PROJ-${PROJ}" --arg theme "$THEME" --arg now "$NOW" --arg lifecycle "$LIFECYCLE" '{
       proj: $proj, theme: $theme,
+      lifecycle: $lifecycle,
       phase: "CP1", status: "pending",
       updated_at: $now,
       degraded: false,
       lanes: [], authorship: {}, history: []
     }' >"$STATE"
     validate "$STATE" || { rm -f "$STATE"; fail "initial state invalid (bug)"; }
-    echo "state.sh: created $STATE (CP1:pending)"
+    echo "state.sh: created $STATE ($LIFECYCLE, CP1:pending)"
     ;;
 
   get)
@@ -239,6 +255,8 @@ case "$CMD" in
     fi
     [ "$legal" -eq 1 ] || fail "illegal transition ${FROM_PHASE}:${FROM_STATUS} -> ${TO_PHASE}:${TO_STATUS}"
 
+    # The approved build shows as building (.lifecycle, in the write below); shipped and dropped stay.
+
     # Entering 'blocked' records the stop in .stops (append-only; .stop keeps only the latest).
     # Without --reason the cause is taken from a .stop written since the last stop (callers that
     # still set .stop first); otherwise it is null and chain timeline reports it as not recorded.
@@ -252,6 +270,8 @@ case "$CMD" in
     fi
     write ".phase = \$tp | .status = \$ts
            | .history += [{from: (\$fp + \":\" + \$fs), to: (\$tp + \":\" + \$ts), at: \$now}]
+           | (.lifecycle // \"concept\") as \$lc
+           | (if \$tp == \"CP1\" and \$ts == \"approved\" and (\$lc == \"planned\" or \$lc == \"concept\") then .lifecycle = \"building\" else . end)
            | ${STOPS_FILTER}" \
       --arg tp "$TO_PHASE" --arg ts "$TO_STATUS" \
       --arg fp "$FROM_PHASE" --arg fs "$FROM_STATUS" \

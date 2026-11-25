@@ -13,7 +13,7 @@ const inventory = [
   ["beer_3_architecture/scripts/architecture-parser.mjs", "scripts/architecture-parser.mjs"],
   ...["validate-concept.mjs", "proj-questions.mjs"].map(name => [`beer_1_concept/scripts/${name}`, `scripts/${name}`]),
   ...["validate-prototypes.mjs", "proto-sitemap.mjs", "sitemap-schema.mjs", "sitemap.schema.json", "proto-host.sh"].map(name => [`beer_1d_fac_prototyping/scripts/${name}`, `scripts/${name}`]),
-  ...["chain", "factory-env.sh"].map(name => [`beer_chain/scripts/${name}`, `scripts/${name}`]),
+  ...["chain", "factory-env.sh", "projects.sh"].map(name => [`beer_chain/scripts/${name}`, `scripts/${name}`]),
   ...["render.mjs", "integration-status.mjs", "compile-context.mjs", "story-slice.mjs", "state.sh", "preflight.sh", "env-local.sh", "projects-root.mjs", "compat.sh", "worktree.sh", "migration-drift-check.sh", "sync-framework.mjs"].map(name => [`beer_5_executing/scripts/${name}`, `scripts/${name}`]),
   ...["backend-implementer", "explore", "frontend-implementer", "implementer", "micro-fixer", "reviewer"].map(name => [`beer_5_executing/manifests/roles/${name}.md`, `templates/roles/${name}.md`]),
   ...["decisions", "morning-report", "stop-report"].map(name => [`beer_5_executing/templates/${name}.md.tmpl`, `templates/${name}.md.tmpl`]),
