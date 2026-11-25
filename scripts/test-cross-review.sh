@@ -8,16 +8,16 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
 # Instruction contracts: supported UI baseline and sealed-language migration.
 for provider in codex claude; do
-  qa="$ROOT/skills/beer_6_qa/SKILL.md"
+  qa="$ROOT/skills/beerfac_6_qa/SKILL.md"
   grep -q 'Discover the documented component-review surface and supported themes' "$qa"
   ! grep -q '/dev/components' "$qa"
-  for skill in beer_2_requirements-engineer beer_2b_handoff-package beer_2c_review-reconcile beer_3_architecture beer_4_writing-plans beer_5_executing beer_5b_executing-large-model beer_6_qa beer_7_documentation beer_8_delivery; do
+  for skill in beerfac_2_requirements-engineer beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_writing-plans beerfac_5_executing beerfac_5b_executing-large-model beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
     file="$ROOT/skills/$skill/SKILL.md"
     grep -q 'Before CP1 approval' "$file"
     grep -q 'verbatim; a newer language policy alone must not reopen approval' "$file"
   done
 done
-SCRIPT="$ROOT/skills/beer_cross-review/scripts/cross-review.sh"
+SCRIPT="$ROOT/skills/beerfac_cross-review/scripts/cross-review.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 
@@ -105,7 +105,7 @@ rc=0; PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" docs 1
 # Manual rounds beyond the automatic limit work before and after state exists.
 run_review 4000 --round 4 >"$CASE/out" 2>&1
 mkdir -p specs/PROJ-1-test
-bash "$ROOT/skills/beer_chain/scripts/chain" state init 1 test >/dev/null
+bash "$ROOT/skills/beerfac_chain/scripts/chain" state init 1 test >/dev/null
 for round in 4 100; do
   run_review 4000 --round "$round" --persist >"$CASE/out" 2>&1
   [ "$(jq -r '.cross_review[-1].round' specs/PROJ-1-test/state.json)" -eq "$round" ]

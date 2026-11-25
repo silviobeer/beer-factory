@@ -170,10 +170,10 @@ BREACH  src/other/agent.md 101/100 lines — curate: shrink before sealing
 --- stderr
 ❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ### caps empty repo warns (exit 0)
-WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
-WARN    docs/ARCHITECTURE.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
-WARN    AGENTS.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
-WARN    docs/review-checklist.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
+WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
+WARN    docs/ARCHITECTURE.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
+WARN    AGENTS.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
+WARN    docs/review-checklist.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
 ✓ curation caps ok
 --- stderr
 ### caps empty repo require-baseline (exit 1)
@@ -184,7 +184,7 @@ BREACH  docs/review-checklist.md missing (required baseline file)
 --- stderr
 ❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ### caps missing product warns (exit 0)
-WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
+WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
@@ -214,7 +214,7 @@ OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
-WARN    docs/review-checklist.md missing — no baseline yet (not a breach; run beer_0b_intake on existing code, beer_0c_bootstrap after 0a for a new repo)
+WARN    docs/review-checklist.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 ✓ curation caps ok

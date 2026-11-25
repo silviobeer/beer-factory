@@ -7,23 +7,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-chain-refs: $*" >&2; exit 1; }
 
-mkdir -p "$TMP/skills/beer_chain/scripts" "$TMP/skills/beer_5_executing/scripts" "$TMP/skills/beer_6_qa/scripts" "$TMP/docs"
-cp "$ROOT/skills/beer_chain/scripts/chain" "$TMP/skills/beer_chain/scripts/chain"
-touch "$TMP/skills/beer_5_executing/scripts/state.sh" "$TMP/skills/beer_6_qa/scripts/findings.mjs" "$TMP/README.md"
-DOC="$TMP/skills/beer_5_executing/SKILL.md"
+mkdir -p "$TMP/skills/beerfac_chain/scripts" "$TMP/skills/beerfac_5_executing/scripts" "$TMP/skills/beerfac_6_qa/scripts" "$TMP/docs"
+cp "$ROOT/skills/beerfac_chain/scripts/chain" "$TMP/skills/beerfac_chain/scripts/chain"
+touch "$TMP/skills/beerfac_5_executing/scripts/state.sh" "$TMP/skills/beerfac_6_qa/scripts/findings.mjs" "$TMP/README.md"
+DOC="$TMP/skills/beerfac_5_executing/SKILL.md"
 
 check() { node "$ROOT/scripts/check-chain-refs.mjs" "$TMP" >"$TMP/out" 2>&1; }
 accepts() { printf '%s\n' "$2" >"$DOC"; check || { cat "$TMP/out" >&2; fail "rejected valid prose: $1"; }; }
 rejects() { printf '%s\n' "$3" >"$DOC"; if check; then fail "accepted: $1"; fi; grep -qF -- "$2" "$TMP/out" || { cat "$TMP/out" >&2; fail "wrong reason for: $1 (wanted '$2')"; }; }
 
 accepts "chain verbs"            'Run `bash scripts/chain state get 1 x .phase`, then `chain gate wave 2 1 x` and `chain findings add 1 x`.'
-accepts "script names in a table" '| `beer_5_executing/scripts/state.sh`, `findings.mjs` | `scripts/` |'
+accepts "script names in a table" '| `beerfac_5_executing/scripts/state.sh`, `findings.mjs` | `scripts/` |'
 accepts "retired backup path"    'Review `scripts/plan.mjs.pre-split` before removing the backup.'
 accepts "new document gates"     'Run `chain check prds input`, then `chain check architecture arch input`.'
 accepts "plain prose"            'Nothing here calls a helper.'
 rejects "script name in prose"   "names script 'state.sh'"          'Run `bash scripts/state.sh get 1 x`.'
 rejects "bare script name"       "names script 'findings.mjs'"          'Findings go through `findings.mjs`.'
-rejects "removed skill copy"     "beer_6_qa/scripts/gone.sh does not exist" 'See `beer_6_qa/scripts/gone.sh`.'
+rejects "removed skill copy"     "beerfac_6_qa/scripts/gone.sh does not exist" 'See `beerfac_6_qa/scripts/gone.sh`.'
 rejects "unknown project script" "scripts/gone.sh does not exist"    'Run `bash scripts/gone.sh`.'
 rejects "unknown verb"           "'chain bogus' is not a chain verb"  'Run `chain bogus x`.'
 rejects "unknown sub"            "'chain check nope' is not in the dispatcher table" 'Run `chain check nope`.'
@@ -46,6 +46,6 @@ printf 'Nothing here.\n' >"$DOC"
 printf 'Only `chain state` is described.\n' >"$TMP/docs/how-it-works.md"
 if check; then fail "accepted a how-it-works page that misses verbs"; fi
 grep -qF "does not mention 'chain worktree'" "$TMP/out" || { cat "$TMP/out" >&2; fail "page coverage reported the wrong verbs"; }
-bash "$TMP/skills/beer_chain/scripts/chain" --list | awk -F'|' '{ printf "`chain %s%s%s`\n", $1, ($2 == "" ? "" : " "), $2 }' >"$TMP/docs/how-it-works.md"
+bash "$TMP/skills/beerfac_chain/scripts/chain" --list | awk -F'|' '{ printf "`chain %s%s%s`\n", $1, ($2 == "" ? "" : " "), $2 }' >"$TMP/docs/how-it-works.md"
 check || { cat "$TMP/out" >&2; fail "rejected a page that mentions every verb"; }
 echo "test-chain-refs: ok"

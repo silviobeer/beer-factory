@@ -80,4 +80,4 @@ None.
 Order appears on the device after creation.
 
 ## Next Step
-- UI feature: beer_visual-companion
+- UI feature: beerfac_visual-companion

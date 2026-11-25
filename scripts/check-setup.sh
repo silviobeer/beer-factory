@@ -64,7 +64,7 @@ legacy="${CODEX_HOME:-$HOME/.codex}/skills"
 codex_dest="${AGENTS_HOME:-$HOME/.agents}/skills"
 if [ -d "$legacy" ] && [ "$(cd "$legacy" && pwd -P)" != "$( (cd "$codex_dest" 2>/dev/null && pwd -P) || echo "$codex_dest")" ]; then
   legacy_found=""
-  for skill in "$ROOT/skills"/* $UNPREFIXED_SKILLS; do # the old folder predates the beer_ prefix
+  for skill in "$ROOT/skills"/* $UNPREFIXED_SKILLS; do # the old folder predates the beerfac_ prefix
     if [ -d "$legacy/$(basename "$skill")" ]; then legacy_found="$legacy_found $(basename "$skill")"; fi
   done
   if [ -n "$legacy_found" ]; then

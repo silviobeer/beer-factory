@@ -73,10 +73,10 @@ farm; setup bare; run
 
 # Older installs left the Codex chain in ~/.codex/skills: listed and removed with the rest, foreign skills stay.
 farm; setup
-mkdir -p "$H/.codex/skills/mine2"; for skill in beer_0_chain-guide beer_5_executing; do mkdir -p "$H/.codex/skills/$skill"; done
+mkdir -p "$H/.codex/skills/mine2"; for skill in beerfac_0_chain-guide beerfac_5_executing; do mkdir -p "$H/.codex/skills/$skill"; done
 run y
 [ "$rc" = 0 ] || fail "legacy cleanup should exit 0, got $rc: $(cat "$TMP/err")"
-[ ! -e "$H/.codex/skills/beer_0_chain-guide" ] && [ ! -e "$H/.codex/skills/beer_5_executing" ] || fail "legacy Codex copies left"
+[ ! -e "$H/.codex/skills/beerfac_0_chain-guide" ] && [ ! -e "$H/.codex/skills/beerfac_5_executing" ] || fail "legacy Codex copies left"
 [ -d "$H/.codex/skills/mine2" ] || fail "foreign skill in the legacy folder removed"
 grep -q "removed $((total * 2 + 1 + 2)) skill folders" "$TMP/out" || fail "legacy removal count wrong: $(cat "$TMP/out")"
 
@@ -85,6 +85,6 @@ farm; setup bare
 mkdir -p "$H/.codex" "$H/.agents"; HOME="$H" AGENTS_HOME="$H/.codex" bash "$ROOT/scripts/install-codex.sh" >/dev/null
 ln -s "$H/.codex/skills" "$H/.agents/skills"
 run n
-[ "$(grep -c "/beer_5_executing$" "$TMP/err")" = 1 ] || fail "symlinked folders listed twice: $(cat "$TMP/err")"
+[ "$(grep -c "/beerfac_5_executing$" "$TMP/err")" = 1 ] || fail "symlinked folders listed twice: $(cat "$TMP/err")"
 
 echo "test-uninstall: ok"

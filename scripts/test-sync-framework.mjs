@@ -18,7 +18,7 @@ try {
     const target = path.join(temp, `${provider}-project`);
     fs.mkdirSync(target);
     assert.equal(spawnSync("git", ["init", "-q", target]).status, 0);
-    const script = path.join(skills, "beer_5_executing/scripts/sync-framework.mjs");
+    const script = path.join(skills, "beerfac_5_executing/scripts/sync-framework.mjs");
     const run = (...args) => spawnSync(process.execPath, [script, "--target", target, ...args], { encoding: "utf8" });
     const ok = (...args) => { const result = run(...args); assert.equal(result.status, 0, result.stderr); return result; };
     const bad = (pattern, ...args) => { const result = run(...args); assert.equal(result.status, 1); assert.match(result.stderr, pattern); };
@@ -27,7 +27,7 @@ try {
     assert.equal(fs.existsSync(manifest), false);
     ok(); ok("--check");
     const permissionFile = path.join(target, "scripts/state.sh");
-    const permissionSource = path.join(skills, "beer_5_executing/scripts/state.sh");
+    const permissionSource = path.join(skills, "beerfac_5_executing/scripts/state.sh");
     const permissionMode = fs.statSync(permissionSource).mode & 0o777;
     fs.chmodSync(permissionFile, permissionMode ^ 0o032);
     ok("--check");
@@ -46,28 +46,29 @@ try {
     fs.mkdirSync(lock); bad(/already locked/); assert.equal(fs.existsSync(lock), true); fs.rmdirSync(lock);
     const before = fs.readFileSync(manifest, "utf8");
     ok(); assert.equal(fs.readFileSync(manifest, "utf8"), before, "idempotent manifest");
-    // Manifests from before CP1/P0 moved into 5_executing, and from before the beer_ prefix, must upgrade, not conflict.
+    // Manifests from before CP1/P0 moved into 5_executing, and from before the beerfac_ prefix (unprefixed or beer_), must upgrade, not conflict.
     const legacy = JSON.parse(before);
     legacy.files["scripts/state.sh"].source = "4b_setup/scripts/state.sh";
     legacy.files["templates/decisions.md.tmpl"].source = "4a_checkpoint/templates/decisions.md.tmpl";
     legacy.files["scripts/chain"].source = "5_executing/scripts/chain"; // before chain moved into its own skill
-    legacy.files["scripts/findings.mjs"].source = "6_qa/scripts/findings.mjs"; // before the beer_ prefix
+    legacy.files["scripts/findings.mjs"].source = "6_qa/scripts/findings.mjs"; // before any prefix
+    legacy.files["scripts/render.mjs"].source = "beer_5_executing/scripts/render.mjs"; // the old beer_ prefix
     fs.writeFileSync(manifest, JSON.stringify(legacy, null, 2) + "\n");
-    const stateSource = path.join(skills, "beer_5_executing/scripts/state.sh");
+    const stateSource = path.join(skills, "beerfac_5_executing/scripts/state.sh");
     const stateOriginal = fs.readFileSync(stateSource);
     fs.appendFileSync(stateSource, "\n# upstream after the move\n");
     ok(); assert.equal(fs.readFileSync(path.join(target, "scripts/state.sh"), "utf8"), fs.readFileSync(stateSource, "utf8"));
-    assert.equal(JSON.parse(fs.readFileSync(manifest, "utf8")).files["scripts/state.sh"].source, "beer_5_executing/scripts/state.sh");
+    assert.equal(JSON.parse(fs.readFileSync(manifest, "utf8")).files["scripts/state.sh"].source, "beerfac_5_executing/scripts/state.sh");
     fs.writeFileSync(stateSource, stateOriginal); ok();
     assert.equal(fs.readFileSync(manifest, "utf8"), before, "legacy manifest migrated");
-    const source = path.join(skills, "beer_5_executing/scripts/wave-gate.sh");
+    const source = path.join(skills, "beerfac_5_executing/scripts/wave-gate.sh");
     const local = path.join(target, "scripts/wave-gate.sh");
     fs.appendFileSync(source, "\n# upstream v2\n");
     bad(/refresh required/, "--check");
     ok(); assert.equal(fs.readFileSync(local, "utf8"), fs.readFileSync(source, "utf8"));
     fs.appendFileSync(local, "\n# project adaptation\n");
     const adapted = fs.readFileSync(local, "utf8");
-    fs.appendFileSync(path.join(skills, "beer_5_executing/scripts/state.sh"), "\n# new helper\n");
+    fs.appendFileSync(path.join(skills, "beerfac_5_executing/scripts/state.sh"), "\n# new helper\n");
     const untouched = fs.readFileSync(path.join(target, "scripts/state.sh"), "utf8");
     bad(/no files changed/);
     assert.equal(fs.readFileSync(path.join(target, "scripts/state.sh"), "utf8"), untouched, "conflict must prevent partial updates");
@@ -124,7 +125,7 @@ try {
       assert.ok(fs.readFileSync(newPath, "utf8").endsWith("// adaptation\n"));
       assert.equal(fs.readFileSync(backup, "utf8"), edited);
       fs.unlinkSync(backup);
-      fs.copyFileSync(path.join(skills, "beer_4_writing-plans/scripts/validate-wave-plan.mjs"), newPath);
+      fs.copyFileSync(path.join(skills, "beerfac_4_writing-plans/scripts/validate-wave-plan.mjs"), newPath);
       ok();
     }
     installOld(); fs.writeFileSync(backup, "existing backup");
@@ -135,7 +136,7 @@ try {
     installOld();
     fs.appendFileSync(path.join(target, "scripts/state.sh"), "\n# local edit\n");
     unchangedAfterFailure(/no files changed/); assert.equal(fs.existsSync(backup), false);
-    fs.copyFileSync(path.join(skills, "beer_5_executing/scripts/state.sh"), path.join(target, "scripts/state.sh"));
+    fs.copyFileSync(path.join(skills, "beerfac_5_executing/scripts/state.sh"), path.join(target, "scripts/state.sh"));
     ok(); fs.unlinkSync(backup);
     // Names from before consolidation are unknown copies, never silently adopted.
     installOld();
@@ -156,7 +157,7 @@ try {
     }
     ok("--check"); assert.equal(fs.readFileSync(backup, "utf8"), oldBytes);
     fs.unlinkSync(backup);
-    for (const [name, owner] of [["validate-wave-plan.mjs", "beer_4_writing-plans"], ["story-slice.mjs", "beer_5_executing"]]) fs.copyFileSync(path.join(skills, owner, "scripts", name), path.join(target, "scripts", name));
+    for (const [name, owner] of [["validate-wave-plan.mjs", "beerfac_4_writing-plans"], ["story-slice.mjs", "beerfac_5_executing"]]) fs.copyFileSync(path.join(skills, owner, "scripts", name), path.join(target, "scripts", name));
     ok();
     bad(/not a managed path/, "--adopt", "../outside");
     bad(/cannot adopt/, "--check", "--adopt", "scripts/wave-gate.sh");
@@ -172,7 +173,7 @@ try {
     const templates = path.join(target, "templates");
     fs.renameSync(templates, templates + "-real"); fs.symlinkSync(templates + "-real", templates);
     bad(/symlink/); fs.unlinkSync(templates); fs.renameSync(templates + "-real", templates);
-    fs.unlinkSync(path.join(skills, "beer_5_executing/scripts/state.sh"));
+    fs.unlinkSync(path.join(skills, "beerfac_5_executing/scripts/state.sh"));
     bad(/ENOENT/); assert.equal(fs.existsSync(manifest), false);
     console.log(`${provider}: helper synchronization, upgrades, adaptation conflicts, adoption and path protection passed`);
   }

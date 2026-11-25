@@ -4,18 +4,18 @@
 # with @SKILLS_HOME@ / <!-- only:<provider> --> over listing it here.
 
 # --- intentional: provider adaptation notes ("In Codex: no AskUserQuestion tool ...") ---
-codex beer_0a_product-vision/SKILL.md 2
-codex beer_0b_intake/SKILL.md 2
-codex beer_8_delivery/SKILL.md 1
-codex beer_6_qa/SKILL.md 1
-codex beer_5_executing/SKILL.md 3
-codex beer_5_executing/subskills/checkpoint.md 1
+codex beerfac_0a_product-vision/SKILL.md 2
+codex beerfac_0b_intake/SKILL.md 2
+codex beerfac_8_delivery/SKILL.md 1
+codex beerfac_6_qa/SKILL.md 1
+codex beerfac_5_executing/SKILL.md 3
+codex beerfac_5_executing/subskills/checkpoint.md 1
 
 # --- intentional: Claude project files (.claude/settings.json) are real artifacts of the project, not of the Codex install ---
-codex beer_5_executing/subskills/setup.md 5
-codex beer_5_executing/references/unattended-handoff.md 5
-claude beer_5_executing/references/unattended-handoff.md 2
+codex beerfac_5_executing/subskills/setup.md 5
+codex beerfac_5_executing/references/unattended-handoff.md 5
+claude beerfac_5_executing/references/unattended-handoff.md 2
 
 # --- intentional: one sentence names both providers' skill folders (a path probe or a doc list) ---
-claude beer_2e_handoff-refinement/SKILL.md 1
-codex beer_2e_handoff-refinement/SKILL.md 1
+claude beerfac_2e_handoff-refinement/SKILL.md 1
+codex beerfac_2e_handoff-refinement/SKILL.md 1

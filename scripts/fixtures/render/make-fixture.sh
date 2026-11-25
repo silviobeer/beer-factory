@@ -3,7 +3,7 @@
 # Blocked at P5, degraded, retained worktree, one legacy "gap" story (shown as a plain status, never as a known gap), one deferred finding, one external prerequisite.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-CHAIN="bash $ROOT/skills/beer_chain/scripts/chain"
+CHAIN="bash $ROOT/skills/beerfac_chain/scripts/chain"
 cd "$1"
 git init -q
 mkdir -p specs/PROJ-1-demo/3-4_plan specs/PROJ-1-demo/5_progress/lanes

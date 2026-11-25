@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { copyPackage, inventory, extractRanges, checkLinks, sourceStatus } from '../skills/beer_2e_handoff-refinement/scripts/package-tools.mjs';
+import { copyPackage, inventory, extractRanges, checkLinks, sourceStatus } from '../skills/beerfac_2e_handoff-refinement/scripts/package-tools.mjs';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'refinement-package-'));
 try {
   const source = path.join(temp, 'source'), copy = path.join(temp, 'copy'); fs.mkdirSync(source);

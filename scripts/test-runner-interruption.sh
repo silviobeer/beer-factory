@@ -17,7 +17,7 @@ fail() { echo "runner-interruption: $*" >&2; exit 1; }
 mkdir -p "$CASE/repo/scripts" "$CASE/repo/bin"
 cd "$CASE/repo"
 git init -q -b main; git config user.name Test; git config user.email test@example.invalid
-cp "$ROOT/skills/beer_chain/scripts/chain" scripts/; for f in state.sh compat.sh; do cp "$ROOT/skills/beer_5_executing/scripts/$f" scripts/; done
+cp "$ROOT/skills/beerfac_chain/scripts/chain" scripts/; for f in state.sh compat.sh; do cp "$ROOT/skills/beerfac_5_executing/scripts/$f" scripts/; done
 chmod +x scripts/*
 git add -A; git commit -qm base
 mkdir -p specs/PROJ-91-interrupted

@@ -102,10 +102,10 @@ async function conceptGateTests({ provider, skills, chains, temp }) {
   const edit = (file, fn) => fs.writeFileSync(file, fn(fs.readFileSync(file, "utf8")));
 
   // 0. the shared parser: pure, and the same module in every copy
-  for (const relative of ["beer_1_concept/scripts/document-parser.mjs", "beer_2_requirements-engineer/scripts/document-parser.mjs"]) {
+  for (const relative of ["beerfac_1_concept/scripts/document-parser.mjs", "beerfac_2_requirements-engineer/scripts/document-parser.mjs"]) {
     assert.doesNotMatch(fs.readFileSync(path.join(skills, relative), "utf8"), /node:(?:fs|child_process)|process\.|console\./, `${relative} must stay a pure reader`);
   }
-  const parser = await import(pathToFileURL(path.join(skills, "beer_4_writing-plans/scripts/document-parser.mjs")));
+  const parser = await import(pathToFileURL(path.join(skills, "beerfac_4_writing-plans/scripts/document-parser.mjs")));
   const oq = parser.parseOpenQuestions;
   assert.equal(oq("# T\n\n## Scope\nx\n").present, false);
   assert.equal(oq("## Open Questions About The Existing State\n- [ ] Q-1-01 · ask: ux · x?\n").present, false, "only the exact heading is the block");
@@ -151,7 +151,7 @@ async function conceptGateTests({ provider, skills, chains, temp }) {
     return g.json;
   };
   const drop = (heading) => (t) => t.replace(new RegExp(`\n## ${heading}\n[\\s\\S]*?(?=\n## )`), "");
-  const compactBullets = (t) => t.replace(/## Handoff Readiness\n- Delivery track: full chain \(in-repo build\)/, "## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n- Authored via: concept compact track").replace("- UI feature: beer_visual-companion", "- Hand off to beer_writing-plans in a new session.");
+  const compactBullets = (t) => t.replace(/## Handoff Readiness\n- Delivery track: full chain \(in-repo build\)/, "## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n- Authored via: concept compact track").replace("- UI feature: beerfac_visual-companion", "- Hand off to beerfac_writing-plans in a new session.");
   concept("valid concept, default profile", null, { warnings: [] });
   concept("valid concept, proj profile", null, { profile: "proj", warnings: [] });
   concept("valid concept, strict template", null, { strict: true, warnings: [] });
@@ -186,7 +186,7 @@ async function conceptGateTests({ provider, skills, chains, temp }) {
   concept("compact track", (f) => edit(f, compactBullets), { profile: "proj", warnings: [] });
   concept("compact track: extra bullet", (f) => edit(f, (t) => compactBullets(t).replace("- Authored via: concept compact track", "- Authored via: concept compact track\n- Reviewed: yes")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
   concept("compact track: wrong delivery track", (f) => edit(f, (t) => compactBullets(t).replace("full chain (in-repo build)", "discovery (Linear handoff)")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
-  concept("compact track: Next Step is not beer_writing-plans", (f) => edit(f, (t) => compactBullets(t).replace("Hand off to beer_writing-plans in a new session.", "UI feature: beer_visual-companion")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
+  concept("compact track: Next Step is not beerfac_writing-plans", (f) => edit(f, (t) => compactBullets(t).replace("Hand off to beerfac_writing-plans in a new session.", "UI feature: beerfac_visual-companion")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
   concept("without the marker the compact rules do not apply", (f) => edit(f, (t) => t.replace("- Delivery track: full chain (in-repo build)", "- Delivery track: discovery (Linear handoff)\n- Concept reconciled with mockups: yes")), { warnings: [] });
 
   // profile proj: Open Questions
@@ -256,7 +256,7 @@ try {
     assert.equal(spawnSync("git", ["init", "-q", project]).status, 0);
     const installed = path.join(temp, `${provider}-installed`, "skills");
     fs.cpSync(skills, installed, { recursive: true });
-    const sync = spawnSync(process.execPath, [path.join(installed, "beer_5_executing/scripts/sync-framework.mjs"), "--target", project], { encoding: "utf8" });
+    const sync = spawnSync(process.execPath, [path.join(installed, "beerfac_5_executing/scripts/sync-framework.mjs"), "--target", project], { encoding: "utf8" });
     assert.equal(sync.status, 0, sync.stderr);
     const directory = path.join(project, "2_PRDs"); fs.mkdirSync(directory);
     const file = path.join(directory, "PROJ-1-PRD-1-profile.md");
@@ -265,7 +265,7 @@ try {
     const reset = () => { fs.writeFileSync(file, prd); fs.writeFileSync(second, prd.replaceAll("PRD-1", "PRD-2")); fs.writeFileSync(arch, architecture); };
     reset();
     for (const record of ["PROJ-1-PRD-1-profile-review-decisions.md", "PROJ-1-round-01-review-decisions.md", "review-changelog.md"]) fs.writeFileSync(path.join(directory, record), "not a PRD"); // 2c's records
-    for (const chain of [path.join(skills, "beer_chain/scripts/chain"), path.join(installed, "beer_chain/scripts/chain"), path.join(project, "scripts/chain")]) {
+    for (const chain of [path.join(skills, "beerfac_chain/scripts/chain"), path.join(installed, "beerfac_chain/scripts/chain"), path.join(project, "scripts/chain")]) {
       const run = (kind, args, status, pattern) => {
         const result = spawnSync("bash", [chain, "check", kind, ...args], { encoding: "utf8" });
         assert.equal(result.status, status, `${kind} ${args}: ${result.stderr}`);
@@ -366,9 +366,9 @@ try {
         const result = spawnSync("bash", [chain, ...args], { cwd: project, encoding: "utf8" }); assert.equal(result.status, status, result.stderr);
       }
     }
-    await conceptGateTests({ provider, skills, chains: [path.join(skills, "beer_chain/scripts/chain"), path.join(installed, "beer_chain/scripts/chain"), path.join(project, "scripts/chain")], temp });
+    await conceptGateTests({ provider, skills, chains: [path.join(skills, "beerfac_chain/scripts/chain"), path.join(installed, "beerfac_chain/scripts/chain"), path.join(project, "scripts/chain")], temp });
     // Pure modules expose only readers: no filesystem, process, child process or CLI side effects.
-    for (const relative of ["beer_4_writing-plans/scripts/document-parser.mjs", "beer_3_architecture/scripts/architecture-parser.mjs"]) {
+    for (const relative of ["beerfac_4_writing-plans/scripts/document-parser.mjs", "beerfac_3_architecture/scripts/architecture-parser.mjs"]) {
       const source = fs.readFileSync(path.join(skills, relative), "utf8");
       assert.doesNotMatch(source, /node:(?:fs|child_process)|process\.|console\./);
       const module = await import(pathToFileURL(path.join(skills, relative)));
@@ -392,7 +392,7 @@ try {
         const embeddedCloser = 'AC-1: First\n  ~~~~\nRemaining source.';
         const collision = `## ${id}: Example\n- [ ] ${ac}:\n~~~~external-ac\n${embeddedCloser}\n~~~~\n\n## ${nextId}: Next\n- [ ] ${nextId}-AC-1: Second criterion.\n`;
         assert.notEqual(module.parseStories(collision)[0].acs[0].text, embeddedCloser);
-        const { checkExternalStories } = await import(pathToFileURL(path.join(skills, 'beer_2e_handoff-refinement/scripts/resolve-inputs.mjs')));
+        const { checkExternalStories } = await import(pathToFileURL(path.join(skills, 'beerfac_2e_handoff-refinement/scripts/resolve-inputs.mjs')));
         const pinned = { acs: [{ id: ac, story: id, text: embeddedCloser, kind: 'product', source: 'source' }], questions: [], responses: [], engineeringStories: [], team: {}, dependencies: [], prototype: {}, repository: 'ui' };
         assert.throws(() => checkExternalStories(pinned, module.parseStories(collision)), /differs from pinned wording/);
         const safe = collision.replace('~~~~external-ac', '~~~~~external-ac').replace('\n~~~~\n\n##', '\n~~~~~\n\n##');

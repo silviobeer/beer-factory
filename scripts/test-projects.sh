@@ -9,7 +9,7 @@ unset FACTORY_PROJECTS_DIR
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-projects: $*" >&2; exit 1; }
-CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
 chain() { bash "$CHAIN" "$@"; }
 
 repo="$TMP/repo"; mkdir -p "$repo"; git init -q "$repo"; cd "$repo"

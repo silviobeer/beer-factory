@@ -6,8 +6,8 @@ set -euo pipefail
 export FACTORY_ENV=/dev/null
 unset FACTORY_FORGE
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPAT="$ROOT/skills/beer_5_executing/scripts/compat.sh"
-DELIVERY="$ROOT/skills/beer_8_delivery/scripts/delivery.sh"
+COMPAT="$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
+DELIVERY="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok - $*"; }

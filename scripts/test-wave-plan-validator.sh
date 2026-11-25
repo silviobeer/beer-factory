@@ -5,7 +5,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
 FIXTURES="$ROOT/scripts/fixtures/wave-plan-validator"
-VALIDATOR="$ROOT/skills/beer_4_writing-plans/scripts/validate-wave-plan.mjs"
+VALIDATOR="$ROOT/skills/beerfac_4_writing-plans/scripts/validate-wave-plan.mjs"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 
@@ -23,7 +23,7 @@ run_validator() { node "$VALIDATOR" "$CASE/plan" "$CASE"; }
 # The dispatcher accepts a plan directory, never a PROJ-number/theme selector.
 for provider in codex claude; do
   rc=0
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" check plan 6 varianten-finden) >"$CASE/output" 2>&1 || rc=$?
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" check plan 6 varianten-finden) >"$CASE/output" 2>&1 || rc=$?
   [ "$rc" -eq 1 ] || { echo "$provider: invalid plan selector returned $rc" >&2; exit 1; }
   grep -qF '<projects>/PROJ-<X>-<theme>/3-4_plan' "$CASE/output" || { cat "$CASE/output" >&2; exit 1; }
   grep -qF 'not a PROJ number and theme' "$CASE/output" || { cat "$CASE/output" >&2; exit 1; }
@@ -440,7 +440,7 @@ run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "list citat
 
 prepare_repeat_case 3
 run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "3-wave repeat fixture failed validation" >&2; exit 1; }
-grep -F "$REPEAT_NOTE 1, 2, 3 without reuse_passed — consider reuse_passed plus inputs (beer_4_writing-plans/references/wave-gate-config.md)" "$CASE/output" >/dev/null \
+grep -F "$REPEAT_NOTE 1, 2, 3 without reuse_passed — consider reuse_passed plus inputs (beerfac_4_writing-plans/references/wave-gate-config.md)" "$CASE/output" >/dev/null \
   || { cat "$CASE/output" >&2; echo "missing repeat note for a 3-wave regression" >&2; exit 1; }
 
 prepare_repeat_case 2

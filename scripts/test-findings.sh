@@ -121,6 +121,6 @@ run_suite() {
   [[ "$rc" -eq 64 ]] || fail "$label: harvest without a theme returned $rc, expected 64"
 }
 
-run_suite "$ROOT/skills/beer_6_qa/scripts/findings.mjs" shared
+run_suite "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" shared
 
 echo 'findings behavior tests: PASS'

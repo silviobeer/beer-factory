@@ -10,7 +10,7 @@ export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default 
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS="$ROOT/skills"
-source "$SKILLS/beer_5_executing/scripts/compat.sh"
+source "$SKILLS/beerfac_5_executing/scripts/compat.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "p7-runner-gate: $*" >&2; exit 1; }
@@ -22,8 +22,8 @@ git init -q -b main; git config user.email t@local; git config user.name t
 for d in PRODUCT ARCHITECTURE GUIDELINES DESIGN-SYSTEM security-baseline test-conventions; do printf '# %s\n- one line\n' "$d" >"docs/$d.md"; done
 printf '# Components\n- Button\n' >docs/components.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beer_chain/scripts/chain beer_5_executing/scripts/render.mjs beer_5_executing/scripts/state.sh beer_5_executing/scripts/compat.sh beer_5_executing/scripts/compile-context.mjs beer_5_executing/scripts/document-parser.mjs beer_5_executing/scripts/resolve-inputs.mjs beer_5_executing/scripts/integration-status.mjs beer_5_executing/scripts/architecture-parser.mjs \
-         beer_6_qa/scripts/findings.mjs beer_6_qa/scripts/findings-store.mjs beer_6_qa/scripts/projects-root.mjs beer_chain/scripts/factory-env.sh beer_7_documentation/scripts/curation.sh; do
+for s in beerfac_chain/scripts/chain beerfac_5_executing/scripts/render.mjs beerfac_5_executing/scripts/state.sh beerfac_5_executing/scripts/compat.sh beerfac_5_executing/scripts/compile-context.mjs beerfac_5_executing/scripts/document-parser.mjs beerfac_5_executing/scripts/resolve-inputs.mjs beerfac_5_executing/scripts/integration-status.mjs beerfac_5_executing/scripts/architecture-parser.mjs \
+         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_chain/scripts/factory-env.sh beerfac_7_documentation/scripts/curation.sh; do
   cp "$SKILLS/$s" scripts/
 done
 chmod +x scripts/*.sh scripts/chain
@@ -39,7 +39,7 @@ for t in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 do
 done
 
 # Two writer stubs: one seals WITHOUT any cross-review evidence, one records a
-# docs cross-review round (as the real beer_documentation skill would) first.
+# docs cross-review round (as the real beerfac_documentation skill would) first.
 write_stub_writer() { # <with-evidence: 0|1>
   if [ "$1" -eq 1 ]; then
     cat >bin/claude <<'EOF'

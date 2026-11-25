@@ -11,7 +11,7 @@ fail() { echo "test-render: $*" >&2; exit 1; }
 norm() { sed -E "s/[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?//g; s#$ROOT/runner#@RUNNER@#g"; }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
   W="$TMP/$provider"; mkdir -p "$W"; (cd "$W" && bash "$FIX/make-fixture.sh" "$W")
   cd "$W"
   bash "$CHAIN" render pr 1 demo | norm | cmp - "$FIX/expected-pr.txt" || fail "$provider pr body differs"

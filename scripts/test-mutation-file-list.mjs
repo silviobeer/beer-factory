@@ -38,7 +38,7 @@ console.log('Mutants: 5'); console.log('Survivors: 0');
     const config = { mutation_cmd: 'node wrapper.mjs', timeouts: { mutation_seconds: 10 } };
     const save = () => write(`${base}/3-4_plan/wave-gate-config.json`, JSON.stringify(config));
     save(); commit();
-    const script = path.join(root, 'skills/beer_5_executing/scripts/quality.mjs');
+    const script = path.join(root, 'skills/beerfac_5_executing/scripts/quality.mjs');
     const call = (env = {}) => spawnSync(process.execPath, [script, '1', 'test', 'run', 'mutation'], {
       cwd, encoding: 'utf8', env: { ...process.env, CHANGED_FILES: 'wrong legacy scope', CHANGED_FILES_FILE: '/wrong/inherited/path', ...env }
     });

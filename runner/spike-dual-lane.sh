@@ -158,7 +158,7 @@ wait "$pid1" 2>/dev/null; wait "$pid2" 2>/dev/null
 # --- ledger guarantees (deterministic, no LLM) ----------------------------
 step "ledger guarantees: concurrent adds + reopen-on-re-report"
 LWORK="$(mktemp -d)"
-CHAIN="$REPO_ROOT/skills/beer_chain/scripts/chain"
+CHAIN="$REPO_ROOT/skills/beerfac_chain/scripts/chain"
 mkdir -p "$LWORK/specs/PROJ-96-spike"
 (
   cd "$LWORK"
@@ -196,8 +196,8 @@ step "runner mechanics: stubbed writer failure -> peer cancelled, run parked"
 RWORK="$(mktemp -d)"
 STUB="$RWORK/stub-bin"
 mkdir -p "$STUB" "$RWORK/repo/specs/PROJ-98-spike" "$RWORK/repo/scripts"
-cp "$REPO_ROOT/skills/beer_chain/scripts/chain" "$REPO_ROOT/skills/beer_5_executing/scripts/state.sh" "$RWORK/repo/scripts/"
-cp "$REPO_ROOT/skills/beer_6_qa/scripts/findings.mjs" "$RWORK/repo/scripts/findings.mjs"
+cp "$REPO_ROOT/skills/beerfac_chain/scripts/chain" "$REPO_ROOT/skills/beerfac_5_executing/scripts/state.sh" "$RWORK/repo/scripts/"
+cp "$REPO_ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$RWORK/repo/scripts/findings.mjs"
 cat >"$STUB/claude" <<'STUBEOF'
 #!/bin/sh
 # stub writer lane: mimics a lane that starts the phase, then crashes

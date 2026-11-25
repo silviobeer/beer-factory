@@ -3,8 +3,8 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-HELPER="$ROOT/skills/beer_5_executing/scripts/worktree.sh"
-source "$ROOT/skills/beer_5_executing/scripts/compat.sh"
+HELPER="$ROOT/skills/beerfac_5_executing/scripts/worktree.sh"
+source "$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
 TEST_DIR=$(mktemp -d)
 children=()
 cleanup() {

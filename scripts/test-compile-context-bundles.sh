@@ -9,7 +9,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/skills/beer_5_executing"
+SKILL="$ROOT/skills/beerfac_5_executing"
 . "$ROOT/scripts/lib-rendered.sh"
 . "$ROOT/scripts/lib-portable.sh"
 COMPILE="$SKILL/scripts/compile-context.mjs"
@@ -25,12 +25,12 @@ const root = process.argv[2];
 for (const provider of ["codex", "claude"]) {
   const base = `${root}/${provider}/skills`;
   const home = provider === "codex" ? "~/.agents/skills" : "~/.claude/skills"; // the provider's default skills folder
-  const installed = `bash ${home}/beer_chain/scripts/chain render context check <X> <theme> --roles-dir ${home}/beer_5_executing/manifests/roles`;
-  for (const file of ["beer_4_writing-plans/SKILL.md", "beer_5_executing/subskills/checkpoint.md"]) {
+  const installed = `bash ${home}/beerfac_chain/scripts/chain render context check <X> <theme> --roles-dir ${home}/beerfac_5_executing/manifests/roles`;
+  for (const file of ["beerfac_4_writing-plans/SKILL.md", "beerfac_5_executing/subskills/checkpoint.md"]) {
     assert.ok(readFileSync(`${base}/${file}`, "utf8").includes(installed), `${provider}/${file}: pre-P0 check must explicitly use installed roles`);
   }
-  const setup = readFileSync(`${base}/beer_5_executing/subskills/setup.md`, "utf8");
-  const sync = setup.indexOf(`bash ${home}/beer_chain/scripts/chain sync`);
+  const setup = readFileSync(`${base}/beerfac_5_executing/subskills/setup.md`, "utf8");
+  const sync = setup.indexOf(`bash ${home}/beerfac_chain/scripts/chain sync`);
   const localCheck = setup.indexOf("bash scripts/chain render context check <X> <theme>\n");
   const compile = setup.indexOf("bash scripts/chain render context compile <X> <theme>");
   assert.ok(sync >= 0 && localCheck > sync && compile > localCheck, `${provider}/setup: check synchronized project roles without an override before compile`);
@@ -580,7 +580,7 @@ node --input-type=module - "$ROOT" "$A" <<'JS'
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-const { validateArchitecture } = await import(pathToFileURL(`${process.argv[2]}/skills/beer_3_architecture/scripts/validate-architecture.mjs`));
+const { validateArchitecture } = await import(pathToFileURL(`${process.argv[2]}/skills/beerfac_3_architecture/scripts/validate-architecture.mjs`));
 const text = readFileSync(process.argv[3], "utf8").replace("- PROJ-1-PRD-1: invoices", "- PROJ-1-PRD-1: invoices\n- PROJ-1-PRD-2: exports");
 const prds = ["PROJ-1-PRD-1", "PROJ-1-PRD-2"];
 validateArchitecture(text, process.argv[3], prds);

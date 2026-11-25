@@ -12,7 +12,7 @@ try {
     const base = 'specs/PROJ-1-test', progress = `${base}/5_progress`;
     const write = (name, value) => fs.writeFileSync(path.join(cwd, name), value);
     const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
-    const chain = path.join(root, 'skills/beer_chain/scripts/chain');
+    const chain = path.join(root, 'skills/beerfac_chain/scripts/chain');
     let qualityEnv = process.env;
     const call = (...args) => spawnSync('bash', [chain, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
     const ok = (...args) => { const r = call(...args); assert.equal(r.status, 0, r.stderr); return r.stdout; };
@@ -83,8 +83,8 @@ try {
     config.coverage_cmd = 'mkdir -p coverage; echo lcov > coverage/lcov.info; echo "# tests 2"';
     config.sonar_cmd = 'true'; saveConfig(); commit(); ok('run', 'coverage'); bad('run', 'sonar');
     fs.mkdirSync(path.join(cwd, 'scripts'));
-    fs.copyFileSync(path.join(root, 'skills/beer_5_executing/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
-    fs.copyFileSync(path.join(root, 'skills/beer_5_executing/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_5_executing/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_5_executing/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
     config.auth_budget = { preflight_cmd: 'true' };
     config.phase_commands = [{ label: 'auth', phase: 'quality', auth_consuming: true, command: `(test -e /dev/fd/8 || test -d "$(git rev-parse --git-common-dir)/skillchain-shared-resources.lock.d") && echo called >> ${progress}/auth-calls.log && echo "# tests 1"` }];
     saveConfig(); commit(); ok('run', 'test:auth');
@@ -219,7 +219,7 @@ try {
 
     // The seal runs in a plain environment but the commands ran with .env.local sourced: the seal loads it the same way.
     write('.env.local', '# comment\nA_KEY="quoted value"\nB_KEY=\'single\'\nBARE\n');
-    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beer_5_executing/scripts/env-local.sh'), 'bash', chain, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beerfac_5_executing/scripts/env-local.sh'), 'bash', chain, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
     sourced('run', 'build'); sourced('run', 'lint'); sourced('run', 'sonar'); sourced('sonar-issues', issuesFile()); sourced('review', `${progress}/review.md`); sourced('check');
     bad('check'); // a plain environment is a different environment ...
     assert.equal(seal().status, 0, seal().stderr); // ... which the seal reproduces from .env.local

@@ -18,7 +18,7 @@ new_repo() { # name -> $REPO with main holding app.txt and package-lock.json
 probe() { (cd "$REPO" && bash "$CHAIN" check conflicts 1 demo "$@"); }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
 
   new_repo "$provider-none"
   git_in checkout -q proj/PROJ-1; printf 'feature\n' >"$REPO/new.txt"; git_in add -A; git_in commit -qm feat; git_in checkout -q main

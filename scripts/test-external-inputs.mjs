@@ -7,8 +7,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { resolveInputs } from '../skills/beer_2e_handoff-refinement/scripts/resolve-inputs.mjs';
-import { integrationStatus, sharedInputFingerprint } from '../skills/beer_2e_handoff-refinement/scripts/integration-status.mjs';
+import { resolveInputs } from '../skills/beerfac_2e_handoff-refinement/scripts/resolve-inputs.mjs';
+import { integrationStatus, sharedInputFingerprint } from '../skills/beerfac_2e_handoff-refinement/scripts/integration-status.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 import { renderedRoot } from './lib-rendered.mjs';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'external-inputs-'));
@@ -49,7 +49,7 @@ try {
     assert.throws(() => resolveInputs(base, { allowBlocked: true }), /sibling refinement project/);
     fs.rmdirSync(path.join(base, '2b_handoff'));
     const skills = path.join(renderedRoot(), provider, 'skills');
-    const chain = path.join(skills, 'beer_chain/scripts/chain');
+    const chain = path.join(skills, 'beerfac_chain/scripts/chain');
     const run = (args, ok = true, cwd = repo) => {
       const result = spawnSync('bash', [chain, ...args], { cwd, encoding: 'utf8' });
       assert.equal(result.status === 0, ok, `${args.join(' ')}\n${result.stdout}\n${result.stderr}`);

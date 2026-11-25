@@ -84,4 +84,4 @@ Dropped options and superseded decisions: `PROJ-904-direction-log.md`. Not input
 Order appears on the device after creation.
 
 ## Next Step
-- UI feature: beer_visual-companion
+- UI feature: beerfac_visual-companion

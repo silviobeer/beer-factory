@@ -26,10 +26,10 @@ evidence-gated; "scripts ship with skills" convention + inventory §7)*
 *(v0.14: deterministic output layer — "LLM decides, scripts render":
 script specifications with input/output/exit contracts, template
 inventory, JSON schemas validated on write)*
-*(v0.15: `beer_0b_intake` fully specified as a collaborative skill —
+*(v0.15: `beerfac_0b_intake` fully specified as a collaborative skill —
 extraction with provenance markers + developer interview for gaps,
 assumptions, and code inconsistencies; near-greenfield variant)*
-*(v0.16: cross-model review — skill `beer_cross-review`: Codex CLI as an
+*(v0.16: cross-model review — skill `beerfac_cross-review`: Codex CLI as an
 adversarial SECOND model for the P3/P4 pre-mortems and the P7
 curated-docs review; pattern borrowed from grill-me-codex, not adopted
 as a plugin; findings → ledger, blocking per §8)*
@@ -46,26 +46,26 @@ cost reconciled via model tiering per role; Mode 2 restored as the
 cheap shared-checkout middle tier inside the writer lane; gotcha
 channel and gate enforcement given provider-neutral mechanisms;
 P3 authorship and state.sh sequencing specified)*
-*(v0.20: product level above the PROJ — `beer_0a_product-vision`
+*(v0.20: product level above the PROJ — `beerfac_0a_product-vision`
 (docs/PRODUCT.md + numbered PROJs, opened as planned PROJ folders) and
 `0c_bootstrap` (stack into docs/ARCHITECTURE.md § Stack as the single
 source of truth, real scaffold verified green, root AGENTS.md +
 CLAUDE.md pointer); the design-system showcase gets a fixed structure
 and a drift gate)*
-*(v0.21: focused `beer_bugfixing` workflow outside the feature chain;
+*(v0.21: focused `beerfac_bugfixing` workflow outside the feature chain;
 opposite-provider review expanded to required Requirements and seven-persona
 QA gates plus automatic concept/architecture/plan reviews; Codex → Claude
 hardened with auth preflight, isolated validated structured output, a
 conservative default input cap with explicit diff omissions, and handling of Claude's 10 MB stdin
 ceiling)*
-*(v0.22: `4a_checkpoint` and `4b_setup` folded into `beer_5_executing` as
+*(v0.22: `4a_checkpoint` and `4b_setup` folded into `beerfac_5_executing` as
 subskills (`subskills/checkpoint.md`, `subskills/setup.md`) run in
 subagents; the orchestrator keeps the CP user dialogue; execution helpers
-deduplicated into `beer_5_executing/scripts/`; document validators live with their
+deduplicated into `beerfac_5_executing/scripts/`; document validators live with their
 producing skills (2–4), sharing pure readers with the execution context compiler; § references below use the new
 names, the roadmap and version notes keep the historical ones;
-`beer_5b_executing-large-model` becomes the default Step 5 and runner P5 skill,
-`beer_5_executing` the full-procedure alternative for weaker writer models)*
+`beerfac_5b_executing-large-model` becomes the default Step 5 and runner P5 skill,
+`beerfac_5_executing` the full-procedure alternative for weaker writer models)*
 
 *(v0.23: role-based rule placement — trap test, nine baseline files, reviewer-only
 checklist and post-writing self-review access; capped project Traps)*
@@ -93,8 +93,8 @@ to be corrected by their owning skill.
 - Infrastructure is rudimentary at first (CI optional), the codebase will
   potentially become large → do the intake bootstrap NOW while it is
   cheap; context budgets and curation are designed for growth.
-- 5b (`beer_5b_executing-large-model`) stays lean: shared rules live once in
-  `beer_5_executing/references/`, both skills point to them, 5b is updated
+- 5b (`beerfac_5b_executing-large-model`) stays lean: shared rules live once in
+  `beerfac_5_executing/references/`, both skills point to them, 5b is updated
   rather than regenerated from 5, and `validate.sh` caps it (350 lines)
   and rejects orphaned references.
 
@@ -111,7 +111,7 @@ from Jira, where Teklens creates/enriches them (TODO, Stage 3; adds
 status/PR-link sync-back). Downstream, both modes are identical. The human
 intervenes at exactly two points: approving architecture + plan, and
 merging the PR. Both checkpoints run as a structured reconcile loop
-(checkpoint subskill of `beer_5_executing`): feedback is collected point by point, recorded in a
+(checkpoint subskill of `beerfac_5_executing`): feedback is collected point by point, recorded in a
 decision log, and written back into all affected artifacts in a cascade.
 Everything in between runs autonomously; on defined stop conditions the
 run is parked in a controlled way (rescue branch, stop report), and every
@@ -136,7 +136,7 @@ into stage-local findings ledgers aggregated per PROJ with a single fix queue;
 Medium/Low findings are automatically deferred as marked debt instead
 of prompting the user. Requirements, QA evidence, pre-mortems, and curated
 docs additionally pass provider-opposite adversarial review via
-`beer_cross-review`: Claude
+`beerfac_cross-review`: Claude
 reviews Codex-authored artifacts and Codex reviews Claude-authored
 artifacts. Joint artifacts receive independent reviews from both lanes
 before reconciliation, so an authoring model never grades its own work
@@ -166,7 +166,7 @@ every PROJ keeps them current and small.
 ```
                HUMAN ◇ CP1                                    HUMAN ◇ CP2
            approve arch + plan                            PR review + merge
-           (beer_5_executing checkpoint:                      (reconcile loop for
+           (beerfac_5_executing checkpoint:                      (reconcile loop for
             reconcile + decision log)                     comments, via gh or glab)
                   │                                                ▲
                   │                                                │
@@ -191,7 +191,7 @@ every PROJ keeps them current and small.
 ```
 
 **Where we stand:** All concept questions are decided (§11). Next step:
-Stage 1 of the roadmap (§10) — phase runner, `beer_8_delivery`, findings
+Stage 1 of the roadmap (§10) — phase runner, `beerfac_8_delivery`, findings
 ledger, autonomy policy. Then the bootstrap (Stage 2) while the codebase
 is still small.
 
@@ -245,30 +245,30 @@ merge requests fully automatically — with exactly two human checkpoints.
 
 ## 2. Process Overview
 
-Once per product, before any PROJ: a new product runs `beer_0a_product-vision`
+Once per product, before any PROJ: a new product runs `beerfac_0a_product-vision`
 (what the product is and is not, plus the numbered PROJ map that allocates
-PROJ numbers and their order). A new repo then runs `beer_0c_bootstrap`,
+PROJ numbers and their order). A new repo then runs `beerfac_0c_bootstrap`,
 which decides the stack into `docs/ARCHITECTURE.md` § Stack, runs the real
 scaffold verified green and seeds the curated baseline; an existing codebase
-runs `beer_0b_intake` instead, which extracts the same baseline.
+runs `beerfac_0b_intake` instead, which extracts the same baseline.
 
 The repository's existing pre-PRD flow is preserved unchanged. A PROJ
-starts with `beer_1_concept` (optionally fed by a `beer_1a_clarification`
+starts with `beerfac_1_concept` (optionally fed by a `beerfac_1a_clarification`
 stakeholder brief), optionally follows the UI branch
-(`beer_1b_visual-companion` → optional `beer_1c_frontend-design` →
-`beer_1d_prototyping` → optional `beer_1e_concept-sync`), and then runs
-`beer_2_requirements-engineer`. A small, bounded, non-bug change may instead take concept's
+(`beerfac_1b_visual-companion` → optional `beerfac_1c_frontend-design` →
+`beerfac_1d_prototyping` → optional `beerfac_1e_concept-sync`), and then runs
+`beerfac_2_requirements-engineer`. A small, bounded, non-bug change may instead take concept's
 compact track, which also writes the standard PRD and architecture in the same
-session and hands off to `beer_4_writing-plans`. On the product-discovery track it may continue
-through `beer_2b_handoff-package` and `beer_2c_review-reconcile`, then stops; P3–P8
+session and hands off to `beerfac_4_writing-plans`. On the product-discovery track it may continue
+through `beerfac_2b_handoff-package` and `beerfac_2c_review-reconcile`, then stops; P3–P8
 never run. Only a full-chain PROJ enters P2d/P3 below. Existing generated
 `2b_handoff/` package runs remain immutable and are unrelated to the
-`beer_8_delivery` skill.
+`beerfac_8_delivery` skill.
 
 ```
         ONCE PER PRODUCT (new build)     |  ONCE PER REPO
-        0a beer_product-vision      ───▶  |  new repo:      0c beer_bootstrap (§ Stack, scaffold, seeded baseline)
-                                          |  existing code: 0b beer_intake (extracted baseline + § Stack)
+        0a beerfac_product-vision      ───▶  |  new repo:      0c beerfac_bootstrap (§ Stack, scaffold, seeded baseline)
+                                          |  existing code: 0b beerfac_intake (extracted baseline + § Stack)
               │
         EXISTING PRE-PRD FLOW (preserved)
         concept → UI exploration/mockups when needed → requirements
@@ -290,7 +290,7 @@ never run. Only a full-chain PROJ enters P2d/P3 below. Existing generated
   ┌───────────▼───────────┐
   │ P4  PLANNING          │  waves, dependencies, contracts, gate config
   └───────────┬───────────┘
-              ▼ ◇ CHECKPOINT 1 (human, via beer_5_executing checkpoint subskill):
+              ▼ ◇ CHECKPOINT 1 (human, via beerfac_5_executing checkpoint subskill):
                 reconcile loop → decision log → cascade updates
                 into artifacts → state.json "approved" unlocks P0
   ┌───────────────────────┐
@@ -323,27 +323,27 @@ telemetry (Ralph iterations, gate failures, fix spawns), statusline
 
 ## 3. Brownfield Model
 
-### Greenfield Counterpart — Skill `beer_0a_product-vision`
+### Greenfield Counterpart — Skill `beerfac_0a_product-vision`
 
 The baseline below is reached by extraction because code exists. On a NEW
 product there is nothing to extract, so the same `docs/PRODUCT.md` slot is
-reached by decision instead: `beer_0a_product-vision` interviews the product
+reached by decision instead: `beerfac_0a_product-vision` interviews the product
 owner and cuts the product into numbered PROJs, each opened as a `planned`
 PROJ folder (`0_context/seed.md` and `state.json`). The folders are the only
 record of the numbers (`chain projects next`); `chain projects list` gives
-`beer_chain-guide` the order and status, and `beer_1_concept` takes the seed as its
+`beerfac_chain-guide` the order and status, and `beerfac_1_concept` takes the seed as its
 scope boundary. Seeds are not injected, so they cost no token budget;
-`docs/PRODUCT.md` keeps its cap. The new repo then runs `beer_0c_bootstrap`,
+`docs/PRODUCT.md` keeps its cap. The new repo then runs `beerfac_0c_bootstrap`,
 which records `docs/ARCHITECTURE.md` § Stack — the single source of truth
-for technology, inherited by `beer_3_architecture`, which never re-opens the
+for technology, inherited by `beerfac_3_architecture`, which never re-opens the
 choice — runs the approved scaffold until build and tests are green, and
 seeds root `AGENTS.md`, the `CLAUDE.md` pointer and the remaining baseline
 files on top of the `docs/PRODUCT.md` that `0a` wrote. A bootstrapped repo
 never runs intake; intake is for code that already exists. Procedures:
-[beer_0a_product-vision/SKILL.md](skills/beer_0a_product-vision/SKILL.md),
-[beer_0c_bootstrap/SKILL.md](skills/beer_0c_bootstrap/SKILL.md).
+[beerfac_0a_product-vision/SKILL.md](skills/beerfac_0a_product-vision/SKILL.md),
+[beerfac_0c_bootstrap/SKILL.md](skills/beerfac_0c_bootstrap/SKILL.md).
 
-### First Run (Bootstrap) — Skill `beer_0b_intake`
+### First Run (Bootstrap) — Skill `beerfac_0b_intake`
 
 The first run on an existing product starts with a one-time intake,
 owned by a dedicated skill. Its core principle: **extraction and
@@ -363,9 +363,9 @@ inconsistencies point by point through the checkpoint loop (§4; the
 losing pattern becomes a known-debt note, not a rewrite); the sealed
 baseline carries no markers, passes the file caps (§5) and is committed as
 the initial curation baseline. From then on P7 curation owns every update;
-`beer_0b_intake` is re-run only as a deliberate drift audit. Steps and the nine
-files: [beer_0b_intake/SKILL.md](skills/beer_0b_intake/SKILL.md). A repo
-without code has nothing to extract; it is stood up by `beer_0c_bootstrap`,
+`beerfac_0b_intake` is re-run only as a deliberate drift audit. Steps and the nine
+files: [beerfac_0b_intake/SKILL.md](skills/beerfac_0b_intake/SKILL.md). A repo
+without code has nothing to extract; it is stood up by `beerfac_0c_bootstrap`,
 which seeds the same baseline from its stack decisions.
 
 **Timing:** AS EARLY AS POSSIBLE — while the codebase is small the intake
@@ -408,7 +408,7 @@ from.
 
 **Mode A — local repo PRDs (DEFAULT for now):** PRDs are written
 directly into the repo, as today — via Skill 2
-(`beer_2_requirements-engineer`) or by hand. No import step, no sync-back;
+(`beerfac_2_requirements-engineer`) or by hand. No import step, no sync-back;
 the files in `specs/PROJ-<X>-<theme>/2_PRDs/` simply ARE the snapshot. **The new
 chain is tested in this mode first.**
 
@@ -481,7 +481,7 @@ serves the implementing agents.
    merges and deploys.
 3. **Pre-mortem:** automated review (the-fool modes: devil's advocate,
    pre-mortem, evidence audit) against architecture + PRDs, PLUS a cross-model
-   pass via `beer_cross-review` (below). Authorship is explicit:
+   pass via `beerfac_cross-review` (below). Authorship is explicit:
    `state.json` assigns ONE provider as the delta author
    (framework.config; alternates per PROJ by default). The non-author
    lane starts from the same bounded input in parallel and produces an
@@ -490,12 +490,12 @@ serves the implementing agents.
    non-author then delivers the blocking critique.
 4. **Derive contracts:** interfaces between soon-to-be-parallel stories are
    pinned down before execution, not guessed by implementers. The architecture
-   names the boundary; `beer_writing-plans` (P4) writes
+   names the boundary; `beerfac_writing-plans` (P4) writes
    `specs/PROJ-<X>-<theme>/api-contracts.md` with one `## Wave N: <interface>`
    section per wave once it knows which stories run in parallel — the bundle
    compiler injects only the running wave's sections.
 
-### Cross-Model Review Skill `beer_cross-review` (new)
+### Cross-Model Review Skill `beerfac_cross-review` (new)
 
 Same-model review is an echo chamber: the model that made the
 decisions, wrote the code, and curated the docs will grade its own
@@ -552,14 +552,14 @@ in the morning report and PR body — the invariant that survives degradation
 is that the gate is never satisfied by the authoring model, except the
 seven-persona QA fallback, which runs on the strongest Claude model even when it
 is the author's and is flagged degraded. Routing, that fallback and the output-integrity rules are in
-[beer_cross-review/SKILL.md](skills/beer_cross-review/SKILL.md#routing-and-output-integrity);
+[beerfac_cross-review/SKILL.md](skills/beerfac_cross-review/SKILL.md#routing-and-output-integrity);
 the pinned writer/review models in
 [runner/README.md](runner/README.md#invariants-the-runner-owns).
 
-### Focused Bug Repair Skill `beer_bugfixing` (optional)
+### Focused Bug Repair Skill `beerfac_bugfixing` (optional)
 
 Reported defects do not need a feature PROJ, new PRDs, architecture, or wave
-plans unless diagnosis reveals feature-sized scope. `beer_bugfixing` owns one defect
+plans unless diagnosis reveals feature-sized scope. `beerfac_bugfixing` owns one defect
 from normalized intake through safe baseline checks, deterministic or real-
 browser reproduction, code-root-cause analysis, and explicit test-escape
 analysis. Standalone evidence is written to
@@ -584,14 +584,14 @@ a recorded explanation of why the previous tests missed the defect.
   processes never write the same checkout together in any mode.
 - NEW: pre-mortem review of the wave plans (unsafe ordering, weak AC
   commands, missing contracts) — the-fool modes PLUS the cross-model
-  pass via `beer_cross-review`, which makes the old vague "have another
+  pass via `beerfac_cross-review`, which makes the old vague "have another
   model look it over" literal and structured.
-- Then ◇ Checkpoint 1 — handled by beer_executing's checkpoint subskill (below).
+- Then ◇ Checkpoint 1 — handled by beerfac_executing's checkpoint subskill (below).
 
-### Checkpoint Subskill (`beer_5_executing/subskills/checkpoint.md`)
+### Checkpoint Subskill (`beerfac_5_executing/subskills/checkpoint.md`)
 
 Checkpoints are not a "looks good? yes/no" question but a structured
-reconcile loop (generalizing the proven `beer_2c_review-reconcile` pattern):
+reconcile loop (generalizing the proven `beerfac_2c_review-reconcile` pattern):
 present a compact review package instead of raw artifacts, walk it point
 by point, close every point as `adopt` / `change (how)` / `reject (why)` /
 `defer` in a durable decision log, cascade each change through ALL affected
@@ -602,13 +602,13 @@ already clean auto-adopts (fast path); anything a human had to judge gets
 the full loop. The work runs in subagents (prepare → apply) while the
 conversation stays with the calling orchestrator, because subagents cannot
 reach the user. The same loop serves three call sites — CP1 (Step 5 lead),
-the bootstrap checkpoint of `beer_0b_intake` (§3) and CP2 in `beer_8_delivery`
+the bootstrap checkpoint of `beerfac_0b_intake` (§3) and CP2 in `beerfac_8_delivery`
 (PR comments classified `fix now` / `debt` / `reject with rationale`;
 principle-level feedback becomes an AGENTS.md/GUIDELINES candidate).
 Procedure and variants:
-[checkpoint.md](skills/beer_5_executing/subskills/checkpoint.md).
+[checkpoint.md](skills/beerfac_5_executing/subskills/checkpoint.md).
 
-### P0 — Setup (`beer_5_executing/subskills/setup.md`; replaces the FIRST-ACTION block from Skill 5)
+### P0 — Setup (`beerfac_5_executing/subskills/setup.md`; replaces the FIRST-ACTION block from Skill 5)
 
 Once per PROJ, fully automatic, in one subagent spawned by the Step 5 lead
 (or the runner's P0 lane); scripts run the checks, with bounded judgment for
@@ -625,13 +625,13 @@ controlled red gate; suggest static-check commands; write the ground file
 (validated assumptions `docs/` does not already state);
 compile the worker files for every wave once — delivered by path in each
 spawn prompt, no hook, canonical for both providers; seal `P0:done` with a
-second setup commit. Procedure: [setup.md](skills/beer_5_executing/subskills/setup.md);
+second setup commit. Procedure: [setup.md](skills/beerfac_5_executing/subskills/setup.md);
 the sequence diagram and the worker-file layout in
 [how-it-works.md](docs/how-it-works.md#p0-one-setup-run); lock diagnosis
 and worker handover in
-[worker-lifecycle.md](skills/beer_5_executing/references/worker-lifecycle.md);
+[worker-lifecycle.md](skills/beerfac_5_executing/references/worker-lifecycle.md);
 the guarded post-merge worktree cleanup in
-[beer_8_delivery/SKILL.md](skills/beer_8_delivery/SKILL.md#5-seal-the-autonomous-part).
+[beerfac_8_delivery/SKILL.md](skills/beerfac_8_delivery/SKILL.md#5-seal-the-autonomous-part).
 
 ### P5 — Execution (= Skill 5, loop per wave)
 
@@ -673,11 +673,11 @@ The wave gate certifies the current wave plus its declared regressions —
 not every earlier AC — and structure is judged by tools that fail
 (optional `complexity_cmd` / `arch_rules_cmd`), not by a cleaner agent. The
 checks, their order, evidence reuse and the config keys are defined once in
-the [Wave Completion Gate](skills/beer_5_executing/SKILL.md#wave-completion-gate)
-and the [gate-config contract](skills/beer_4_writing-plans/references/wave-gate-config.md);
+the [Wave Completion Gate](skills/beerfac_5_executing/SKILL.md#wave-completion-gate)
+and the [gate-config contract](skills/beerfac_4_writing-plans/references/wave-gate-config.md);
 the four recovery stages in
 [Wave-Scoped Outer Ralph](docs/executing-skill.md#wave-scoped-outer-ralph);
-the quality gate in the [Quality Gate reference](skills/beer_5_executing/references/quality-gate.md).
+the quality gate in the [Quality Gate reference](skills/beerfac_5_executing/references/quality-gate.md).
 
 ### P6 — QA (= Skill 6, reorganized around the ledger)
 
@@ -729,10 +729,10 @@ debt section in the PR — not mid-run.
    through the approval pipeline, `docs/components.md` regenerated
    (`chain render registry`, never hand-edited), folder `agent.md` files
    curated. Procedure:
-   [beer_7_documentation/SKILL.md § 7](skills/beer_7_documentation/SKILL.md#7-curated-context-curation--p7-gates-framework-runs).
+   [beerfac_7_documentation/SKILL.md § 7](skills/beerfac_7_documentation/SKILL.md#7-curated-context-curation--p7-gates-framework-runs).
 3. **Two gates:** FORM — `chain check caps` (all caps defined once in the
-   header of [curation.sh](skills/beer_7_documentation/scripts/curation.sh))
-   checks size; TRUTH — a `beer_cross-review` of the docs delta against the PROJ
+   header of [curation.sh](skills/beerfac_7_documentation/scripts/curation.sh))
+   checks size; TRUTH — a `beerfac_cross-review` of the docs delta against the PROJ
    diff (§4) checks factual accuracy, stale claims and cap-gaming. Critical/High
    findings BLOCK P7 (up to three automatic re-review rounds, manual rounds
    unlimited); Medium/Low → debt per §8.
@@ -880,7 +880,7 @@ work, the security baseline only where server code is touched), the
 wave's compiled PROJ-architecture view and own-wave contracts, the ground
 file, and the verbatim story slice under `## Your Story` — enforced by
 the compiler, so the matrix lives in exactly one place:
-[manifests/roles/](skills/beer_5_executing/manifests/roles/); the
+[manifests/roles/](skills/beerfac_5_executing/manifests/roles/); the
 section order of a compiled file in
 [how-it-works.md](docs/how-it-works.md#what-a-worker-file-contains). The
 minimalism rules are part of the implementer role manifests (§7) and so
@@ -906,7 +906,7 @@ follows the reading protocol below and is never injected.
   exceeds its manifest budget (~2–7k tokens) → condense first, then start.
 - File caps (PRODUCT.md "half a page" and the per-file line limits, all
   defined once in the header of
-  [curation.sh](skills/beer_7_documentation/scripts/curation.sh);
+  [curation.sh](skills/beerfac_7_documentation/scripts/curation.sh);
   `chain check caps --help` prints them) are checked as a hard gate in the
   P7 curation — otherwise the curated docs grow unnoticed until every
   session gets more expensive.
@@ -914,7 +914,7 @@ follows the reading protocol below and is never injected.
 **Never injected:** whole PRDs, wave plans of other stories,
 progress.md, complete SKILL.md texts (today's biggest waste in
 Skill 5 — granular `references/` instead of whole skills). New skills
-(`beer_8_delivery` etc.) keep their SKILL.md lean and move detail into
+(`beerfac_8_delivery` etc.) keep their SKILL.md lean and move detail into
 `references/` that only the relevant phase loads.
 
 ### agent.md Protocol (Layer 4)
@@ -1109,7 +1109,7 @@ progress.md/state.json. Auth is checked too (`gh auth status` or `glab auth stat
   persistent PROJ worktree, against the whole assembled diff — so it covers
   every wave's cumulative changes; no wave gate runs it. The same run feeds
   the quality-gate CLI/API stream (issues, coverage, duplication) via the
-  `beer_sonar-cli` skill.
+  `beerfac_sonar-cli` skill.
 - **Environment: SonarQube Cloud, already set up** (org, token, project
   config present) — the P0 preflight only verifies auth instead of doing
   setup.
@@ -1118,7 +1118,7 @@ progress.md/state.json. Auth is checked too (`gh auth status` or `glab auth stat
   gate fails closed wherever the project is Sonar-configured. Survivors of
   the bounded fix rounds are carried forward to QA, never blocking. Gate
   order, preflight, rounds and evidence:
-  [quality-gate.md](skills/beer_5_executing/references/quality-gate.md).
+  [quality-gate.md](skills/beerfac_5_executing/references/quality-gate.md).
 
 ### Claude + Codex CLI Adapters
 - `claude -p` and `codex exec` are first-class phase lanes. The runner
@@ -1134,7 +1134,7 @@ progress.md/state.json. Auth is checked too (`gh auth status` or `glab auth stat
   is hard (it hosts the chain). `codex` missing or unauthenticated does
   NOT block: the run enters degraded single-provider mode — Mode 1's
   peer lane and all cross-reviews (the seven-persona QA fallback excepted, see
-  `beer_cross-review/SKILL.md`) fall back to the strongest Claude model
+  `beerfac_cross-review/SKILL.md`) fall back to the strongest Claude model
   that is not the author's (rank `fable opus sonnet`; it must differ from the
   writer's model), recorded in `state.json` and
   flagged in the morning report and PR body.
@@ -1148,7 +1148,7 @@ The minimalism rules are chain-owned and byte-identical across providers:
   manifest — reuse before writing, listed dependencies only, no abstraction
   without a second current user, no scaffolding for later, no silent
   fallbacks, and never minimized validation/security/accessibility.
-- **`micro-fixer`** and `beer_bugfixing`: trace the flow before the smallest
+- **`micro-fixer`** and `beerfac_bugfixing`: trace the flow before the smallest
   diff; grep every caller and fix once where they all route through.
 - **Debt markers:** the `debt:` comment convention (ceiling + upgrade path);
   `chain findings harvest` records them as deferred debt findings.
@@ -1245,9 +1245,9 @@ PROJ-local failure lets the next PROJ start while an environment failure
 (env/tools) ends the whole run. The stop policy is in
 [runner/README.md](runner/README.md#invariants-the-runner-owns), the report
 frame in
-[stop-report.md.tmpl](skills/beer_5_executing/templates/stop-report.md.tmpl),
+[stop-report.md.tmpl](skills/beerfac_5_executing/templates/stop-report.md.tmpl),
 the guarded cleanup in
-[beer_8_delivery/SKILL.md](skills/beer_8_delivery/SKILL.md#5-seal-the-autonomous-part).
+[beerfac_8_delivery/SKILL.md](skills/beerfac_8_delivery/SKILL.md#5-seal-the-autonomous-part).
 
 ### Morning Report
 
@@ -1266,7 +1266,7 @@ on the retained PROJ branch and in the PR body. The file is rendered at run
 end only when neither applies, and otherwise on demand. A stopped run always
 renders its stop report; notification failure never loses state. Handoff
 and launch:
-[unattended-handoff.md](skills/beer_5_executing/references/unattended-handoff.md).
+[unattended-handoff.md](skills/beerfac_5_executing/references/unattended-handoff.md).
 
 ---
 
@@ -1282,7 +1282,7 @@ and launch:
 | Minimalism ladder in implementer prompts | only the Ken review at PROJ end (Ken stays as the net) |
 | Folder agent.md with protocol + curation | agent.md per feature only, without curation |
 | Docs + curation BEFORE the PR (P7 before P8) | docs after the merge point |
-| P8 beer_delivery skill | missing entirely |
+| P8 beerfac_delivery skill | missing entirely |
 | 2 declarative checkpoints + autonomy policy | scattered "ask the user" spots |
 | Stop report + morning report | abort without a defined parked state |
 | state.json + statusline | only progress.md, resume via guessing |
@@ -1311,13 +1311,13 @@ agent-browser smoke tests.
    ledger, schemas/helpers, and the **host-neutral dual-lane phase
    runner**. The release gate launches `claude -p` and `codex exec`
    concurrently, proves provider attribution/read-only peer review,
-   and verifies timeout/cancellation. Update `beer_chain-guide` and Skill 5
+   and verifies timeout/cancellation. Update `beerfac_chain-guide` and Skill 5
    to route to this runner; remove every `autonomous-execution`
    reference. With these dependencies in the same stage, the existing
    full-chain flow can run unattended without compact roulette. The
    discovery track remains outside the runner.
 2. **Stage 2 — bootstrap & full context system (now, while cheap):**
-   `beer_0b_intake` skill (scan & draft with provenance markers → developer
+   `beerfac_0b_intake` skill (scan & draft with provenance markers → developer
    interview → reconcile via `4a_checkpoint` → seal; see §3), extend
    `4a_checkpoint` from the Stage 1 minimum to bootstrap reuse, extend
    `4b_setup` with the context compiler (one file per worker; the first
@@ -1325,9 +1325,9 @@ agent-browser smoke tests.
    the path in the spawn prompt replaces them; manifest schema following
    the claude-skills frontmatter taxonomy),
    the minimalism rules in the role manifests (§7), agent.md protocol +
-   P7 curation, and the symmetric `beer_cross-review` mechanism. The current
+   P7 curation, and the symmetric `beerfac_cross-review` mechanism. The current
    producing skills now wire automatic concept/architecture/plan reviews and
-   required Requirements/P6/P7 gates. The optional focused `beer_bugfixing` workflow
+   required Requirements/P6/P7 gates. The optional focused `beerfac_bugfixing` workflow
    is also built outside the numbered chain.
 3. **Stage 3:** P3 runner rework (baseline/delta) and deeper pre-mortem
    orchestration. The skill-level cross-review handoffs already exist; this
@@ -1363,16 +1363,16 @@ agent-browser smoke tests.
 | Sonar | SonarQube Cloud, already set up (org/token/project) |
 | Execution mode | paired Claude + Codex lanes are the DEFAULT (one writer, one read-only peer); Mode 2 (shared-checkout team inside the writer lane, file-disjoint waves) as the cheap middle tier; Mode 3 (worktree writer processes + merge gate) opt-in, built only on telemetry evidence (Stage 4). Cost stays bounded via model tiering per role |
 | Parallelism cap | 3 (applies to Modes 2/3; framework.config, adjustable via telemetry) |
-| Skill numbering | dock on: `beer_0a_product-vision`, `beer_0b_intake`, `2d_prd-import`, `beer_cross-review`, `beer_8_delivery`; CP1 + P0 are subskills of `beer_5_executing` |
+| Skill numbering | dock on: `beerfac_0a_product-vision`, `beerfac_0b_intake`, `2d_prd-import`, `beerfac_cross-review`, `beerfac_8_delivery`; CP1 + P0 are subskills of `beerfac_5_executing` |
 | PRD source | TWO modes, downstream identical. Mode A (DEFAULT): PRDs written directly into the repo (existing structure) — the new chain is tested in this mode first. Mode B (TODO, Stage 3): Jira import, created/enriched via Teklens (teklens.ai); local snapshot = working truth per run; Jira keys in commits/PRs; sync-back |
 | PRD ownership | PM PRDs are raw input: developers enrich with technical stories, re-cut into buildable PRDs (in Jira for Mode B), and OWN the selection of the story set sent into the agentic loop — the framework checks AC quality, not scope |
 | Morning report | one-line summary + best-effort notification at run end; file in `specs/` rendered on demand (or at run end when P8 left neither an open PR nor a removed worktree) |
 | Minimalism ladder | six `## Minimal by default` rules in the implementer role manifests (plus two micro-fixer rules), chain-owned and byte-identical across providers (§7) |
 | Context pack manifest | schema following the claude-skills frontmatter taxonomy, defined when building the compiler (Stage 2) |
-| Cross-model review | symmetric provider-opposite review via our thin `beer_cross-review`: Claude-authored → Codex, Codex-authored → authenticated isolated Claude with validated structured output, joint → both independently; required for Requirements/P6/P7 and automatic on saved concept/architecture/plan outputs; conservative default input cap, explicit diff omissions and Claude 10 MB stdin failure; any permitted model-opposite fallback is flagged, and same-model review never satisfies the gate (the seven-persona QA fallback excepted, see §4); findings → ledger, blocking per §8 |
-| Focused bug repair | `beer_bugfixing` stays outside the feature chain: reproduce first (real browser for UI), trace code cause + test escape, prove a regression test red before the fix, dispatch a micro-fixer, and stop after at most three Ralph repair attempts; CodeRabbit/Sonar are proportional existing gates, not new dependencies |
-| Structure quality | Gate-driven, no "cleaner" agent: a check that fails beats a prompt that dilutes. Optional project-supplied `complexity_cmd` / `arch_rules_cmd` are wave-gate checks whose failures take the Outer Ralph recovery path; thresholds live in the tool's config, absent = skipped, and reviewers do not re-flag what the tool measures. Contract: [wave-gate-config.md](skills/beer_4_writing-plans/references/wave-gate-config.md) |
-| Test quality | Optional `mutation_cmd` runs once per PROJ in the Quality Gate, scoped to the feature diff. Late is safe because survivors only get tests-only fix rounds, which cannot change production code; structure must be early because it compounds. Survivors are carried forward like Sonar's; QA assigns severity. Contract: [quality-gate.md](skills/beer_5_executing/references/quality-gate.md) |
+| Cross-model review | symmetric provider-opposite review via our thin `beerfac_cross-review`: Claude-authored → Codex, Codex-authored → authenticated isolated Claude with validated structured output, joint → both independently; required for Requirements/P6/P7 and automatic on saved concept/architecture/plan outputs; conservative default input cap, explicit diff omissions and Claude 10 MB stdin failure; any permitted model-opposite fallback is flagged, and same-model review never satisfies the gate (the seven-persona QA fallback excepted, see §4); findings → ledger, blocking per §8 |
+| Focused bug repair | `beerfac_bugfixing` stays outside the feature chain: reproduce first (real browser for UI), trace code cause + test escape, prove a regression test red before the fix, dispatch a micro-fixer, and stop after at most three Ralph repair attempts; CodeRabbit/Sonar are proportional existing gates, not new dependencies |
+| Structure quality | Gate-driven, no "cleaner" agent: a check that fails beats a prompt that dilutes. Optional project-supplied `complexity_cmd` / `arch_rules_cmd` are wave-gate checks whose failures take the Outer Ralph recovery path; thresholds live in the tool's config, absent = skipped, and reviewers do not re-flag what the tool measures. Contract: [wave-gate-config.md](skills/beerfac_4_writing-plans/references/wave-gate-config.md) |
+| Test quality | Optional `mutation_cmd` runs once per PROJ in the Quality Gate, scoped to the feature diff. Late is safe because survivors only get tests-only fix rounds, which cannot change production code; structure must be early because it compounds. Survivors are carried forward like Sonar's; QA assigns severity. Contract: [quality-gate.md](skills/beerfac_5_executing/references/quality-gate.md) |
 | P6 QA/fix ownership | Skill 6 is a strictly read-only finder. The P6 phase controller deduplicates and verifies findings, dispatches tier-0 fix lanes, and requires fresh provider-opposite QA re-verification; three failed Critical/High repair attempts trigger the stop policy |
 
 New questions arise during the detailed planning of each stage and are

@@ -21,12 +21,12 @@ cd "$FIX"
 git init -q -b main; git config user.email t@local; git config user.name t
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' >docs/ARCHITECTURE.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beer_chain/scripts/chain beer_5_executing/scripts/render.mjs beer_5_executing/scripts/state.sh beer_5_executing/scripts/compat.sh beer_chain/scripts/factory-env.sh beer_5_executing/scripts/compile-context.mjs beer_5_executing/scripts/document-parser.mjs beer_5_executing/scripts/resolve-inputs.mjs beer_5_executing/scripts/integration-status.mjs beer_5_executing/scripts/architecture-parser.mjs \
-         beer_6_qa/scripts/findings.mjs beer_6_qa/scripts/findings-store.mjs beer_6_qa/scripts/projects-root.mjs beer_cross-review/scripts/cross-review.sh beer_cross-review/scripts/review-with-claude.sh \
-         beer_cross-review/scripts/review-with-codex.sh; do
+for s in beerfac_chain/scripts/chain beerfac_5_executing/scripts/render.mjs beerfac_5_executing/scripts/state.sh beerfac_5_executing/scripts/compat.sh beerfac_chain/scripts/factory-env.sh beerfac_5_executing/scripts/compile-context.mjs beerfac_5_executing/scripts/document-parser.mjs beerfac_5_executing/scripts/resolve-inputs.mjs beerfac_5_executing/scripts/integration-status.mjs beerfac_5_executing/scripts/architecture-parser.mjs \
+         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
+         beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/
 done
-cp "$SKILLS/beer_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beer_5_executing/templates/{morning,stop}-report.md.tmpl templates/
+cp "$SKILLS/beerfac_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beerfac_5_executing/templates/{morning,stop}-report.md.tmpl templates/
 chmod +x scripts/*.sh scripts/chain
 git add -A; git commit -qm base
 chain() { bash scripts/chain "$@"; }
@@ -132,7 +132,7 @@ rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key docs-d
 rc=0; review qa 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider claude --joint --personas weber >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 64 ] || die "--personas must stay invalid with --joint (rc=$rc)"
 
-# Panel escalation (beer_6_qa § QA Profile): a fast panel that exits 3 is followed by one more call for the skipped personas.
+# Panel escalation (beerfac_6_qa § QA Profile): a fast panel that exits 3 is followed by one more call for the skipped personas.
 # Persona-aware stub: only the persona named in PANEL_HIGH reports a high finding, everyone else is clean.
 PSTUB="$CASE/panel-stub"; mkdir -p "$PSTUB"
 cat >"$PSTUB/claude" <<'EOS'

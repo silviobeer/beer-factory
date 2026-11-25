@@ -17,11 +17,11 @@ autonomous middle: plan approval before execution starts (CP1) and PR
 review after delivery (CP2).
 
 Before the first PROJ it runs once at the product level: a new product goes
-through `beer_product-vision` (what the product is and is not, plus a numbered
-PROJ map). A new repo then goes through `beer_bootstrap`, which decides the
+through `beerfac_product-vision` (what the product is and is not, plus a numbered
+PROJ map). A new repo then goes through `beerfac_bootstrap`, which decides the
 stack into `docs/ARCHITECTURE.md` § Stack, runs the real scaffold, verifies
 build and tests green and seeds the curated baseline. An existing codebase
-goes through `beer_intake` instead, which builds the same baseline by
+goes through `beerfac_intake` instead, which builds the same baseline by
 extraction.
 
 The baseline has nine files: root `AGENTS.md` and `docs/{PRODUCT,ARCHITECTURE,GUIDELINES,DESIGN-SYSTEM,components,security-baseline,test-conventions,review-checklist}.md`.
@@ -36,9 +36,9 @@ implementers read it by path only during self-review after writing. See the
 The chain runs in one of two modes, decided by your factory `.env`: **single repo** keeps its artifacts in `specs/` and its
 system docs in `docs/` inside the code repo (the default, no setup), **multi-repo** keeps them in a separate
 `factory-projects` repo and a `docs` repo shared by several code repos (set up in your factory `.env`). In both
-modes every code repo keeps its own curated baseline in `docs/` (`beer_bootstrap` for a new repo, `beer_intake` for existing code). Run
+modes every code repo keeps its own curated baseline in `docs/` (`beerfac_bootstrap` for a new repo, `beerfac_intake` for existing code). Run
 `chain mode` in a repo to see which one applies and why, and `chain workspace init` to mark a multi-repo top folder with a `WORKSPACE.md`; [docs/modes.md](docs/modes.md) explains both and how to
-set them up. The `beer_setup` skill (`/beer_setup`) does the setup for either mode: it picks the mode with you, checks out
+set them up. The `beerfac_setup` skill (`/beerfac_setup`) does the setup for either mode: it picks the mode with you, checks out
 the repos it needs, writes the settings and names the next skill per code repo.
 
 ## The Chain
@@ -49,12 +49,12 @@ flowchart TD
   classDef opt stroke-dasharray:5 5
   classDef mech fill:#e0e7ff,stroke:#4338ca,color:#000
 
-  GUIDE["0 · beer_chain-guide<br/>reads project and PROJ state,<br/>recommends the next step at any stage"]
+  GUIDE["0 · beerfac_chain-guide<br/>reads project and PROJ state,<br/>recommends the next step at any stage"]
 
   subgraph ONCE["Once per product / repo"]
-    VISION["0a · beer_product-vision<br/>defines what the product is and is not,<br/>cuts it into a numbered PROJ map"]
-    BOOT["0c · beer_bootstrap<br/>new repo: decides the stack, scaffolds,<br/>seeds the curated docs baseline"]
-    INTAKE["0b · beer_intake<br/>existing codebase: builds the baseline<br/>from a code scan + interview"]
+    VISION["0a · beerfac_product-vision<br/>defines what the product is and is not,<br/>cuts it into a numbered PROJ map"]
+    BOOT["0c · beerfac_bootstrap<br/>new repo: decides the stack, scaffolds,<br/>seeds the curated docs baseline"]
+    INTAKE["0b · beerfac_intake<br/>existing codebase: builds the baseline<br/>from a code scan + interview"]
     VISION -->|full chain, new repo| BOOT
   end
 
@@ -65,19 +65,19 @@ flowchart TD
   GUIDE -.->|stakeholder must explain the problem| CLAR
 
   subgraph PLANNING["Steps 1–4 · one user-started session per skill, handed off by copyable prompt"]
-    CLAR["1a · beer_clarification<br/>clarifies the problem live with<br/>the stakeholder into a brief"]:::opt
-    CONCEPT["1 · beer_concept<br/>root cause, solution directions,<br/>experience per UI with sketches; allocates PROJ-X"]
+    CLAR["1a · beerfac_clarification<br/>clarifies the problem live with<br/>the stakeholder into a brief"]:::opt
+    CONCEPT["1 · beerfac_concept<br/>root cause, solution directions,<br/>experience per UI with sketches; allocates PROJ-X"]
     subgraph UI["UI branch · required for UI features"]
-      VC["1b · beer_visual-companion<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
-      FD["1c · beer_frontend-design<br/>design system: tokens,<br/>components, showcase"]:::opt
-      PROTO["1d · beer_prototyping<br/>sitemap, component or HTML mockups,<br/>implementation handoff;<br/>stakeholder iteration narrows to one direction"]
-      SYNC["1e · beer_concept-sync<br/>feeds iterated mockups and the<br/>chosen direction back into the concept"]:::opt
+      VC["1b · beerfac_visual-companion<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
+      FD["1c · beerfac_frontend-design<br/>design system: tokens,<br/>components, showcase"]:::opt
+      PROTO["1d · beerfac_prototyping<br/>sitemap, component or HTML mockups,<br/>implementation handoff;<br/>stakeholder iteration narrows to one direction"]
+      SYNC["1e · beerfac_concept-sync<br/>feeds iterated mockups and the<br/>chosen direction back into the concept"]:::opt
     end
-    REQ["2 · beer_requirements-engineer<br/>writes PRDs: user stories,<br/>acceptance criteria, edge cases"]
-    HP["2b · beer_handoff-package<br/>immutable dated package for external<br/>UI/UX experts and developers"]:::opt
-    RR["2c · beer_review-reconcile<br/>resolves review gaps point by point,<br/>updates PRDs, concept and mockups"]:::opt
-    ARCH["3 · beer_architecture<br/>PROJ-level technical design<br/>across all PRDs"]
-    WP["4 · beer_writing-plans<br/>splits stories into dependency-ordered<br/>waves + wave-gate config"]
+    REQ["2 · beerfac_requirements-engineer<br/>writes PRDs: user stories,<br/>acceptance criteria, edge cases"]
+    HP["2b · beerfac_handoff-package<br/>immutable dated package for external<br/>UI/UX experts and developers"]:::opt
+    RR["2c · beerfac_review-reconcile<br/>resolves review gaps point by point,<br/>updates PRDs, concept and mockups"]:::opt
+    ARCH["3 · beerfac_architecture<br/>PROJ-level technical design<br/>across all PRDs"]
+    WP["4 · beerfac_writing-plans<br/>splits stories into dependency-ordered<br/>waves + wave-gate config"]
   end
 
   VISION -.->|discovery track| CONCEPT
@@ -90,7 +90,7 @@ flowchart TD
   PROTO -->|concept affected or candidates open| SYNC --> REQ
   PROTO --> REQ
   CONCEPT -->|backend / API only| REQ
-  CONCEPT -.->|compact track: small bounded change,<br/>beer_concept also writes PRD + architecture| WP
+  CONCEPT -.->|compact track: small bounded change,<br/>beerfac_concept also writes PRD + architecture| WP
   REQ -->|full chain| ARCH --> WP
   REQ -.->|discovery: Linear handoff| DEV(["external experts / developer via Linear"])
   REQ -.->|on request, either track| HP
@@ -99,7 +99,7 @@ flowchart TD
   RR -.->|reconciled PRDs| REQ
   RR -.->|new dated run| HP
 
-  subgraph STEP5["Step 5 · 5b beer_executing-large-model (default) / 5 beer_executing (full procedure)"]
+  subgraph STEP5["Step 5 · 5b beerfac_executing-large-model (default) / 5 beerfac_executing (full procedure)"]
     CP1{{"CP1 · plan approval<br/>human reconciles architecture and plans<br/>point by point, or auto-approves<br/>when cross-reviews are clean"}}:::human
     P0["P0 · setup (one subagent, no questions)<br/>worktree, helper sync, preflight,<br/>proves a gate rejects a planted defect,<br/>compiles worker files"]
     MODE{"run mode?"}
@@ -141,14 +141,14 @@ flowchart TD
   XR -.->|clean records enable the fast path| CP1
 
   subgraph OPTIONAL["Optional skills · outside the main flow"]
-    VIBE["beer_vibecoder<br/>exploratory spike with a live<br/>journal → concept seed"]
-    RD["beer_debt-collector_code<br/>deep architecture drift and<br/>refactor discovery run"]
-    TD["beer_debt-collector_tests<br/>faster, leaner test suite with<br/>approved work packages"]
-    BUG["beer_bugfixing<br/>reproduce, fix and prove a<br/>reported bug with a regression test"]
+    VIBE["beerfac_vibecoder<br/>exploratory spike with a live<br/>journal → concept seed"]
+    RD["beerfac_debt-collector_code<br/>deep architecture drift and<br/>refactor discovery run"]
+    TD["beerfac_debt-collector_tests<br/>faster, leaner test suite with<br/>approved work packages"]
+    BUG["beerfac_bugfixing<br/>reproduce, fix and prove a<br/>reported bug with a regression test"]
     SONAR["sonar-cli<br/>SonarQube setup, analysis<br/>runs, issue triage"]
-    SUPA["beer_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
-    SETUP["beer_setup<br/>prepares a repo or multi-repo folder:<br/>mode, checkouts, .env, WORKSPACE.md"]
-    UPD["beer_update-chain<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
+    SUPA["beerfac_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
+    SETUP["beerfac_setup<br/>prepares a repo or multi-repo folder:<br/>mode, checkouts, .env, WORKSPACE.md"]
+    UPD["beerfac_update-chain<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
   end
 
   VIBE -.->|chain-input.md| CONCEPT
@@ -166,33 +166,33 @@ automatic cross-review calls, or stop-policy exits.
 
 | Step | Skill | What it does |
 |------|-------|--------------|
-| 0 | `beer_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
-| 0a | `beer_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into numbered PROJs, each opened as a `planned` PROJ folder (`0_context/seed.md`, `state.json`) |
-| 0b | `beer_intake` | Once per existing codebase (brownfield): extract the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
-| 0c | `beer_bootstrap` | Once per new repo: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
-| 1a | `beer_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
-| 1 | `beer_concept` | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, allocate PROJ-X, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change |
-| 1b | `beer_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
-| 1c | `beer_frontend-design` (opt) | Design system — tokens, component catalog, showcase page |
-| 1d | `beer_prototyping` (UI req.) | HTML sitemap + component-based or standalone HTML mockups + implementation handoff; narrows carried-forward candidates to one |
-| 1e | `beer_concept-sync` (opt) | Reconcile iterated mockups and the chosen candidate direction back into the concept |
-| 2 | `beer_requirements-engineer` | PRDs: user stories, acceptance criteria, edge cases, required opposite-provider review before handoff |
-| 2b | `beer_handoff-package` (opt) | Standalone zippable package for external experts |
-| 2c | `beer_review-reconcile` (opt) | Resolve PRD review gaps point by point |
-| 3 | `beer_architecture` | How the PROJ is built on the current system: system docs first, all PRDs and earlier specs checked against the code, a verdict on whether the current architecture fits (otherwise a decoupled new module or service), deep-module design guidelines, eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost) run in parallel subagents, a Release Plan from merge to production when the PROJ needs one, repositories touched, PROJ-level tech decisions; hands off to a new Step 4 session after cross-review |
-| 4 | `beer_writing-plans` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
-| 5 | `beer_executing` | Full-procedure Step 5 for weaker writer models; hosts the CP1 `checkpoint` and P0 `setup` subskills and the framework scripts that `5b` uses too |
-| 5b | `beer_executing-large-model` | **Default Step 5**: CP1 + P0 through the `beer_5_executing` subskills, then the waves with the same gates, state, and QA handoff as `beer_executing`, procedure replaced by intent and invariants |
-| 6 | `beer_qa` | End-to-end QA plus the required opposite-provider seven-persona review (including a standards check of the diff against the repo's `docs/GUIDELINES.md` and `AGENTS.md`); read-only finder in framework runs, findings into the ledger. Fast-track PROJs get a risk-scaled QA profile (shallower, not more lenient): a reduced persona panel unless a risk signal or a Critical/High finding escalates to full |
-| 7 | `beer_documentation` | Human docs + curation of the long-lived `docs/` baseline behind form and truth gates |
-| 8 | `beer_delivery` | Conflict probe, PR with rendered body, CI fix loop, CP2 comment reconcile |
+| 0 | `beerfac_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
+| 0a | `beerfac_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into numbered PROJs, each opened as a `planned` PROJ folder (`0_context/seed.md`, `state.json`) |
+| 0b | `beerfac_intake` | Once per existing codebase (brownfield): extract the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
+| 0c | `beerfac_bootstrap` | Once per new repo: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
+| 1a | `beerfac_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
+| 1 | `beerfac_concept` | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, allocate PROJ-X, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change |
+| 1b | `beerfac_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
+| 1c | `beerfac_frontend-design` (opt) | Design system — tokens, component catalog, showcase page |
+| 1d | `beerfac_prototyping` (UI req.) | HTML sitemap + component-based or standalone HTML mockups + implementation handoff; narrows carried-forward candidates to one |
+| 1e | `beerfac_concept-sync` (opt) | Reconcile iterated mockups and the chosen candidate direction back into the concept |
+| 2 | `beerfac_requirements-engineer` | PRDs: user stories, acceptance criteria, edge cases, required opposite-provider review before handoff |
+| 2b | `beerfac_handoff-package` (opt) | Standalone zippable package for external experts |
+| 2c | `beerfac_review-reconcile` (opt) | Resolve PRD review gaps point by point |
+| 3 | `beerfac_architecture` | How the PROJ is built on the current system: system docs first, all PRDs and earlier specs checked against the code, a verdict on whether the current architecture fits (otherwise a decoupled new module or service), deep-module design guidelines, eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost) run in parallel subagents, a Release Plan from merge to production when the PROJ needs one, repositories touched, PROJ-level tech decisions; hands off to a new Step 4 session after cross-review |
+| 4 | `beerfac_writing-plans` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
+| 5 | `beerfac_executing` | Full-procedure Step 5 for weaker writer models; hosts the CP1 `checkpoint` and P0 `setup` subskills and the framework scripts that `5b` uses too |
+| 5b | `beerfac_executing-large-model` | **Default Step 5**: CP1 + P0 through the `beerfac_5_executing` subskills, then the waves with the same gates, state, and QA handoff as `beerfac_executing`, procedure replaced by intent and invariants |
+| 6 | `beerfac_qa` | End-to-end QA plus the required opposite-provider seven-persona review (including a standards check of the diff against the repo's `docs/GUIDELINES.md` and `AGENTS.md`); read-only finder in framework runs, findings into the ledger. Fast-track PROJs get a risk-scaled QA profile (shallower, not more lenient): a reduced persona panel unless a risk signal or a Critical/High finding escalates to full |
+| 7 | `beerfac_documentation` | Human docs + curation of the long-lived `docs/` baseline behind form and truth gates |
+| 8 | `beerfac_delivery` | Conflict probe, PR with rendered body, CI fix loop, CP2 comment reconcile |
 
 A bare number is a main-line step; a letter suffix is a variant at the same
 stage — `1b`–`1e` are a sequence inside the UI branch, `2b`/`2c`
 optional forks after Step 2 (`2b` packages PRDs for external experts on
 either track; `2c` runs when a developer review returns gaps and
-reconciles them back into PRDs, concept and mockups), `0a`/`0b` entry paths, and beer_concept's compact track, which replaces steps 2–3 for a small change. Checkpoint 1 and P0 setup are
-subskills in `beer_5_executing/subskills/`, not steps of their own; `5b` is the
+reconciles them back into PRDs, concept and mockups), `0a`/`0b` entry paths, and beerfac_concept's compact track, which replaces steps 2–3 for a small change. Checkpoint 1 and P0 setup are
+subskills in `beerfac_5_executing/subskills/`, not steps of their own; `5b` is the
 default Step 5 and `5` its full-procedure fallback. Skills with no number are not steps (see below). Inside
 `<projects>/PROJ-<X>-<theme>/`, each subfolder carries the number of the skill
 that writes it.
@@ -215,7 +215,7 @@ responsibilities:
 - **Refinement location — shared coordination:** shared package, decision, dependency and integration records, plus shared engineering analysis as agreed by the team. A separate refinement repo is optional; the prototype repo or a production repo works equally, with the refinement project as a sibling of the product project (`<projects>/PROJ-<X>-<theme>-refinement/`), never inside it.
 - **Production repos — Engineering:** scoped, pinned refinement inputs and readiness records alongside architecture, implementation plans, tests and PRs, with execution state owned by each repo.
 
-Start with optional `beer_handoff-refinement` (2e): it finds or records the coordination
+Start with optional `beerfac_handoff-refinement` (2e): it finds or records the coordination
 location, identifies each code repository's baseline status, then inspects the
 immutable product package against code, records engineering constraints, and
 prepares questions for the product team.
@@ -257,7 +257,7 @@ and ledger, never hand-written.
 - The runner's invariants, pinned models, degraded mode and stop policy:
   [runner/README.md](runner/README.md#invariants-the-runner-owns).
 - The unattended handoff question and launch block:
-  [unattended-handoff.md](skills/beer_5_executing/references/unattended-handoff.md).
+  [unattended-handoff.md](skills/beerfac_5_executing/references/unattended-handoff.md).
 - The full model and rationale: `CONCEPT.md`. Its Stage 3+ (P3 runner rework,
   deeper pre-mortem orchestration, Jira import, optional per-story worktree
   parallelism) is not built yet; the producing-skill cross-review handoffs
@@ -265,28 +265,28 @@ and ledger, never hand-written.
 
 ## Outside the Chain
 
-`beer_cross-review` is not a chain step and is never routed to directly: the
+`beerfac_cross-review` is not a chain step and is never routed to directly: the
 producing skills invoke it automatically on their saved outputs, and the
 provider opposite the author tries to break the artifact (Claude-authored →
 Codex, Codex-authored → Claude; QA runs seven isolated discipline reviewers).
 Review rounds, severity gates and the loudly flagged degraded fallback are
-defined in [skills/beer_cross-review/SKILL.md](skills/beer_cross-review/SKILL.md#routing-and-output-integrity);
+defined in [skills/beerfac_cross-review/SKILL.md](skills/beerfac_cross-review/SKILL.md#routing-and-output-integrity);
 the model rank the runner pins for review lanes is in
 [runner/README.md](runner/README.md#invariants-the-runner-owns).
 
 ## Optional Skills
 
 ```text
-beer_2e_handoff-refinement
-beer_bugfixing
+beerfac_2e_handoff-refinement
+beerfac_bugfixing
 chain
-beer_debt-collector_code
-beer_debt-collector_tests
+beerfac_debt-collector_code
+beerfac_debt-collector_tests
 sonar-cli
-beer_setup
-beer_supabase-local-dev
-beer_update-chain
-beer_vibecoder
+beerfac_setup
+beerfac_supabase-local-dev
+beerfac_update-chain
+beerfac_vibecoder
 ```
 
 Each sits outside the main 0–8 flow — a standalone repair workflow, an

@@ -6,7 +6,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 [ "$(uname)" = Linux ] || { echo "portability (shim userland): skipped, not Linux (a Mac runs the suites on its real BSD userland)"; exit 0; }
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-COMPAT="$ROOT/skills/beer_5_executing/scripts/compat.sh"
+COMPAT="$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 fail() { echo "portability test: $*" >&2; exit 1; }
 

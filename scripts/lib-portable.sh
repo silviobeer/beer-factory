@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Source from a test script: the GNU conveniences the tests lean on, in a form that also runs on a
-# BSD userland (macOS). Production helpers use skills/beer_5_executing/scripts/compat.sh instead.
+# BSD userland (macOS). Production helpers use skills/beerfac_5_executing/scripts/compat.sh instead.
 # scripts/check-portability.sh rejects the GNU-only forms these helpers replace.
 
 # sed_i <script> <file>… — edit each file in place (GNU and BSD `sed -i` disagree on its argument).

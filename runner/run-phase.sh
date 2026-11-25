@@ -40,8 +40,8 @@ export SKILLCHAIN_RUNNER_MANAGED=1
 
 RUNNER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_ARGS=("$@")
-# Developer settings: the beer_chain skill's loader, installed (<skills>/beer_chain/scripts) or in this repo (skills/beer_chain/scripts).
-for _factory_env in "$RUNNER_DIR/../../beer_chain/scripts/factory-env.sh" "$RUNNER_DIR/../skills/beer_chain/scripts/factory-env.sh"; do
+# Developer settings: the beerfac_chain skill's loader, installed (<skills>/beerfac_chain/scripts) or in this repo (skills/beerfac_chain/scripts).
+for _factory_env in "$RUNNER_DIR/../../beerfac_chain/scripts/factory-env.sh" "$RUNNER_DIR/../skills/beerfac_chain/scripts/factory-env.sh"; do
   if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; break; fi
 done
 
@@ -84,7 +84,7 @@ if [ "$WRITER_MODEL" = "$REVIEW_MODEL" ]; then
   exit 64
 fi
 
-skill_file() { # <skill> <relative-path> -> first existing copy: chain checkout layout, then the installed layout (runner shipped to <skills>/beer_5_executing/runner)
+skill_file() { # <skill> <relative-path> -> first existing copy: chain checkout layout, then the installed layout (runner shipped to <skills>/beerfac_5_executing/runner)
   local c
   for c in "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../../$1/$2"; do
     [ -e "$c" ] && { echo "$c"; return 0; }
@@ -92,14 +92,14 @@ skill_file() { # <skill> <relative-path> -> first existing copy: chain checkout 
   return 1
 }
 
-COMPAT="$(skill_file beer_5_executing scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
+COMPAT="$(skill_file beerfac_5_executing scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
 [ -f "$COMPAT" ] || { echo "run-phase.sh: compat.sh not found (skill tree or scripts/)" >&2; exit 1; }
 source "$COMPAT"
 
 # chain: per helper, the repo copy first (P0 setup installs it), then the skill tree. Pinned
 # absolute at start, so a later cd (re-entering the PROJ worktree, removing it) cannot lose it.
 CHAIN_REPO=""; [ -x scripts/chain ] && CHAIN_REPO="$(abspath scripts/chain)"
-CHAIN_SKILL="$(skill_file beer_chain scripts/chain || true)"
+CHAIN_SKILL="$(skill_file beerfac_chain scripts/chain || true)"
 [ -n "$CHAIN_REPO$CHAIN_SKILL" ] || { echo "run-phase.sh: chain not found (scripts/chain or skill tree)" >&2; exit 1; }
 # The skill-tree chain gets the project's scripts/ dir, so a project copy of any helper (also a customized one
 # in a repo that has no scripts/chain yet) is still preferred over the installed one, as before.
@@ -136,11 +136,11 @@ phase_index() {
 
 phase_skill() { # skill loaded by the writer lane
   case "$1" in
-    P0) echo "setup — the P0 subskill of executing (beer_5_executing/subskills/setup.md)" ;;
-    P5) echo "${SKILLCHAIN_P5_SKILL:-executing-large-model (beer_5b_executing-large-model)}" ;; # weaker writer models: "beer_executing (beer_5_executing)"
+    P0) echo "setup — the P0 subskill of executing (beerfac_5_executing/subskills/setup.md)" ;;
+    P5) echo "${SKILLCHAIN_P5_SKILL:-executing-large-model (beerfac_5b_executing-large-model)}" ;; # weaker writer models: "beerfac_executing (beerfac_5_executing)"
     P6) echo "p6-controller" ;;
-    P7) echo "beer_documentation (beer_7_documentation)" ;;
-    P8) echo "beer_delivery (beer_8_delivery)" ;;
+    P7) echo "beerfac_documentation (beerfac_7_documentation)" ;;
+    P8) echo "beerfac_delivery (beerfac_8_delivery)" ;;
     *) return 1 ;;
   esac
 }
@@ -483,7 +483,7 @@ run_p6() {
   local ts finder_out finder_prompt finder_pid finder_start tree_before tree_after
   ts="$(date +%Y%m%d-%H%M%S)"
   finder_out="$LANE_DIR/P6-${PEER}-finder-${ts}.out"
-  render_prompt peer "Load and execute the QA skill beer_qa (beer_6_qa) READ-ONLY for ${BASE}: find bugs, do not fix anything. Emit each finding as one JSON line on stdout ({\"source\":\"qa\",\"severity\":...,\"summary\":...}); the runner ingests them into the ledger — you must not write files or run mutating commands." finder_prompt
+  render_prompt peer "Load and execute the QA skill beerfac_qa (beerfac_6_qa) READ-ONLY for ${BASE}: find bugs, do not fix anything. Emit each finding as one JSON line on stdout ({\"source\":\"qa\",\"severity\":...,\"summary\":...}); the runner ingests them into the ledger — you must not write files or run mutating commands." finder_prompt
   tree_before="$(tree_snapshot)"
   step "P6 finder lane (sequential, before controller): $PEER — output $finder_out"
   launch_lane "$PEER" peer "$finder_prompt" "$finder_out"

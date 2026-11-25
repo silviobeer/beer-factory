@@ -65,14 +65,14 @@ for skill in "$RENDERED"/*; do
 done
 
 # The phase runner ships next to its skill, so unattended runs work in any project.
-rm -rf "${DEST:?}/beer_5_executing/runner"
-cp -R "$ROOT/runner" "$DEST/beer_5_executing/runner"
-rm -f "$DEST"/beer_5_executing/runner/spike-*.sh
+rm -rf "${DEST:?}/beerfac_5_executing/runner"
+cp -R "$ROOT/runner" "$DEST/beerfac_5_executing/runner"
+rm -f "$DEST"/beerfac_5_executing/runner/spike-*.sh
 
 echo "Installed $LABEL skills to $DEST"
 
 # The developer's settings stay in this checkout's gitignored .env (template: .env.example). A global
-# install links it next to the skills folder, where factory-env.sh and beer_update-chain find the checkout
+# install links it next to the skills folder, where factory-env.sh and beerfac_update-chain find the checkout
 # (not check-setup's reference copy, which only renders for comparison).
 if [ -z "$PROJECT" ] && [ -z "${SKILLCHAIN_SKILLS_HOME:-}" ]; then
   LINK="$(dirname "$DEST")/factory.env"
@@ -90,7 +90,7 @@ if [ "$PROVIDER" = codex ] && [ -z "$PROJECT" ]; then
   LEGACY="${CODEX_HOME:-$HOME/.codex}/skills"
   if [ -d "$LEGACY" ] && [ "$(cd "$LEGACY" && pwd -P)" != "$(cd "$DEST" && pwd -P)" ]; then
     legacy_found=""
-    for skill in "$ROOT/skills"/* $UNPREFIXED_SKILLS; do # the old folder predates the beer_ prefix
+    for skill in "$ROOT/skills"/* $UNPREFIXED_SKILLS; do # the old folder predates the beerfac_ prefix
       [ -d "$LEGACY/$(basename "$skill")" ] && legacy_found="$legacy_found $(basename "$skill")"
     done
     if [ -n "$legacy_found" ]; then

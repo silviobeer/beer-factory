@@ -10,7 +10,7 @@ unset FACTORY_ENV FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-factory-env: $*" >&2; exit 1; }
-CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
 H="$TMP/home"; mkdir -p "$H/.claude" "$H/.agents"
 config() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR \
   HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" "$@" bash "$CHAIN" config; }
@@ -65,10 +65,10 @@ mkrepo web https://gitlab.com/acme-group/Web-App.git
 mkrepo factory git@gitlab.com:acme-group/factory.git
 mkrepo lab git@gitlab.com:acme-group/frontend-lab.git
 mkrepo noorigin
-mkdir -p "$projects/sub" "$TMP/plain/deep" "$TMP/factory/skills/beer_chain"
+mkdir -p "$projects/sub" "$TMP/plain/deep" "$TMP/factory/skills/beerfac_chain"
 top() { (cd "$TMP/$1" && git rev-parse --show-toplevel); }
 proj_in() { local dir="$1"; shift; (cd "$dir" && env "$@" FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects); }
-for d in "$TMP/web" "$TMP/factory" "$TMP/factory/skills/beer_chain" "$TMP/lab" "$TMP/noorigin" "$TMP/plain/deep" "$projects/sub"; do
+for d in "$TMP/web" "$TMP/factory" "$TMP/factory/skills/beerfac_chain" "$TMP/lab" "$TMP/noorigin" "$TMP/plain/deep" "$projects/sub"; do
   [ "$(proj_in "$d")" = "$projects" ] || fail "the configured projects folder must be used in $d: $(proj_in "$d")"
 done
 [ "$(proj_in "$TMP/lab" FACTORY_PROJECTS_DIR=/from-shell)" = /from-shell ] || fail "a FACTORY_PROJECTS_DIR from the shell must win over the file"
@@ -84,7 +84,7 @@ mkdir -p "$TMP/lab/specs/PROJ-8-local" "$projects/PROJ-8-shared"
 (cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" state init 8 shared >/dev/null) || fail "state init from another repo failed"
 [ -f "$projects/PROJ-8-shared/state.json" ] || fail "the state helper did not write into the configured projects folder"
 [ ! -e "$TMP/lab/specs/PROJ-8-local/state.json" ] || fail "the state helper wrote into the repo's own specs/"
-[ "$(cd "$TMP/factory/skills/beer_chain" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects list | awk '$1 == "PROJ-8" { print $2 }')" = shared ] \
+[ "$(cd "$TMP/factory/skills/beerfac_chain" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects list | awk '$1 == "PROJ-8" { print $2 }')" = shared ] \
   || fail "chain projects list must read the configured folder from any repo"
 (cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" timeline --all >/dev/null 2>&1) || fail "timeline (Node) failed from another repo"
 

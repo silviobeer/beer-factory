@@ -13,7 +13,7 @@ Ownership boundary — never blur it:
 - You (controller): dedupe, verify, dispatch fixes, re-verify, decide.
 
 For a PROJ with `external-handoff.json`, use the resolved product baseline,
-approved responses and engineering constraints described in beer_handoff-refinement's
+approved responses and engineering constraints described in beerfac_handoff-refinement's
 `references/input-contract.md`. Keep received files immutable. A product decision
 is not a repair task or auto-deferred debt: record the question in the separate
 product-feedback exchange and stop its affected scope until an explicit product
@@ -29,7 +29,7 @@ QA completion does not certify shared integration across repositories.
    `bash scripts/chain findings stats <X> <theme>` and the fix queue with
    `bash scripts/chain findings queue <X> <theme>` (open Critical/High, clustered by file).
    On the first entry for this finder report, run QA's opposite-provider
-   persona panel on it (`beer_6_qa` § Required Persona Cross-Review, `--persist
+   persona panel on it (`beerfac_6_qa` § Required Persona Cross-Review, `--persist
    --round 1`, artifact `bash scripts/chain state get <X> <theme> .qa.finder_report`)
    before triage; its findings join the same ledger.
 2. **Verifier batches:** spawn read-only verifier agents per cluster to

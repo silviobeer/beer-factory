@@ -73,19 +73,19 @@ has_line "1 problem(s): run ./scripts/install.sh to fix them."
 mv "$CO/scripts/requirements.sh.bak" "$CO/scripts/requirements.sh"
 
 # A pull changes a skill: that folder is flagged for both providers, until each is reinstalled.
-echo "pulled change" >>"$CO/skills/beer_6_qa/SKILL.md"
+echo "pulled change" >>"$CO/skills/beerfac_6_qa/SKILL.md"
 run
 [ "$rc" = 1 ] || fail "changed skill should exit 1, got $rc"
-has_line "  ✗ claude: changed in this checkout: beer_6_qa"; has_line "  ✗ codex: changed in this checkout: beer_6_qa"
+has_line "  ✗ claude: changed in this checkout: beerfac_6_qa"; has_line "  ✗ codex: changed in this checkout: beerfac_6_qa"
 HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CO/scripts/install-claude.sh" >/dev/null
 run
-has_line "  ✓ claude: $total skills match"; has_line "  ✗ codex: changed in this checkout: beer_6_qa"
+has_line "  ✓ claude: $total skills match"; has_line "  ✗ codex: changed in this checkout: beerfac_6_qa"
 HOME="$H" AGENTS_HOME="$H/.agents" bash "$CO/scripts/install-codex.sh" >/dev/null
 run; [ "$rc" = 0 ] || fail "reinstalling should clear the changed skill: $(cat "$TMP/out")"
 
 # A pull adds a skill; a retired folder lingers.
 mkdir -p "$CO/skills/zz_new"; echo '---' >"$CO/skills/zz_new/SKILL.md"
-mkdir -p "$H/.claude/skills/4b_setup" "$H/.claude/skills/1_concept" # folded away; named before the beer_ prefix
+mkdir -p "$H/.claude/skills/4b_setup" "$H/.claude/skills/1_concept" # folded away; named before the beerfac_ prefix
 run
 [ "$rc" = 1 ] || fail "new and retired skills should exit 1, got $rc"
 has_line "  ✗ codex: new in this checkout, not installed: zz_new"
@@ -100,7 +100,7 @@ rm -rf "$H"; mkdir -p "$H"; run
 has_line "  ✗ claude: not installed in $H/.claude/skills"; has_line "  ✗ codex: not installed in $H/.agents/skills"
 
 # Old Codex copies in ~/.codex/skills (a second folder): warned, not a problem.
-install_all; mkdir -p "$H/.codex/skills/beer_0_chain-guide"; run
+install_all; mkdir -p "$H/.codex/skills/beerfac_0_chain-guide"; run
 [ "$rc" = 0 ] || fail "old Codex copies must only warn, got $rc: $(cat "$TMP/out")"
 has_line "  ! codex: old chain copies in $H/.codex/skills"
 rm -rf "$H/.codex"

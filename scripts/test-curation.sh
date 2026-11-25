@@ -102,9 +102,9 @@ transcript() {
 }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
   bash "$CHAIN" check caps --help | grep -q 'curation.sh caps' || fail "$provider: caps --help prints no usage"
-  CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
   R="$TMP/repo"; baseline
   printf '## Traps\n' >docs/GUIDELINES.md
   for i in $(seq 1 11); do printf '  - Trap %s\n    - nested detail\n' "$i" >>docs/GUIDELINES.md; done

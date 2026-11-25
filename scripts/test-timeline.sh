@@ -7,7 +7,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-timeline: $*" >&2; exit 1; }
-CHAIN="bash $ROOT/skills/beer_chain/scripts/chain"
+CHAIN="bash $ROOT/skills/beerfac_chain/scripts/chain"
 NOW=2026-11-02T18:00:00+00:00
 
 cd "$TMP"; git init -q; git config user.email t@example.invalid; git config user.name t

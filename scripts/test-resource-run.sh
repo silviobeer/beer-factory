@@ -3,7 +3,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-source "$ROOT/skills/beer_5_executing/scripts/compat.sh"
+source "$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
 export SKILLCHAIN_MEMINFO_FILE="$TMP/mem" SKILLCHAIN_PSI_FILE="$TMP/psi" SKILLCHAIN_CGROUP_DIR="$TMP/cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP/locks"
 mkdir "$SKILLCHAIN_CGROUP_DIR"
 printf 'MemAvailable: 4194304 kB\n' >"$SKILLCHAIN_MEMINFO_FILE"
@@ -82,7 +82,7 @@ root,tmp=map(pathlib.Path,sys.argv[1:])
 config=tmp/'daemon-config';config.write_text('{"resources":{"wait_seconds":0,"max_parallel_commands":1}}')
 pidfile=tmp/'daemon-pid'
 receiptfile=tmp/'daemon-receipt'
-helper=str(root/'skills/beer_5_executing/scripts/compat.sh')
+helper=str(root/'skills/beerfac_5_executing/scripts/compat.sh')
 zombie=os.fork()
 if zombie==0: os._exit(0)
 try:
@@ -107,7 +107,7 @@ finally:
 PY
 
 ln -s "$SKILLCHAIN_RESOURCE_LOCK_DIR" "$TMP/unsafe-locks"
-expect77 env SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP/unsafe-locks" bash -c 'source "$1"; resource_run "$2" unsafe touch "$3"' _ "$ROOT/skills/beer_5_executing/scripts/compat.sh" "$TMP/config" "$TMP/unsafe-launched"
+expect77 env SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP/unsafe-locks" bash -c 'source "$1"; resource_run "$2" unsafe touch "$3"' _ "$ROOT/skills/beerfac_5_executing/scripts/compat.sh" "$TMP/config" "$TMP/unsafe-launched"
 [[ ! -e "$TMP/unsafe-launched" ]]
 resource_run "$TMP/config" nested resource_run "$TMP/config" nested-child true
 # Stock macOS has no flock: nested commands share the live mkdir owner lease.
@@ -139,7 +139,7 @@ record = tmp / 'resistant-pids'
 config = tmp / 'cancel-config'
 config.write_text('{"resources":{"wait_seconds":0,"max_parallel_commands":1}}')
 sibling = subprocess.Popen(['sleep', '30'], start_new_session=True)
-outer = subprocess.Popen(['bash','-c','source "$1"; resource_run "$2" resistant python3 "$3" "$4"', '_', str(root/'skills/beer_5_executing/scripts/compat.sh'),str(config),str(fixture),str(record)], start_new_session=True)
+outer = subprocess.Popen(['bash','-c','source "$1"; resource_run "$2" resistant python3 "$3" "$4"', '_', str(root/'skills/beerfac_5_executing/scripts/compat.sh'),str(config),str(fixture),str(record)], start_new_session=True)
 pids=[]
 def running(pid):
  result=subprocess.run(['ps','-p',str(pid),'-o','stat='],capture_output=True,text=True)
@@ -160,7 +160,7 @@ try:
   time.sleep(.05)
  assert not any(running(p) for p in pids), f'owned process survived: {pids}'
  assert sibling.poll() is None, 'unrelated sibling was terminated'
- subprocess.run(['bash','-c','source "$1"; resource_run "$2" released true','_',str(root/'skills/beer_5_executing/scripts/compat.sh'),str(config)],check=True,timeout=5)
+ subprocess.run(['bash','-c','source "$1"; resource_run "$2" released true','_',str(root/'skills/beerfac_5_executing/scripts/compat.sh'),str(config)],check=True,timeout=5)
 finally:
  for pid in [outer.pid,sibling.pid]:
   try: os.killpg(pid,signal.SIGKILL)

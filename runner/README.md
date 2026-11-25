@@ -6,14 +6,14 @@ state between phases ONLY via `<projects>/PROJ-<X>-<theme>/state.json` and
 files on disk. No conversation history crosses a phase boundary.
 
 `scripts/install-claude.sh` / `install-codex.sh` copy this directory to
-`<skills>/beer_5_executing/runner/`, where Step 5's unattended handoff finds it
+`<skills>/beerfac_5_executing/runner/`, where Step 5's unattended handoff finds it
 (override with `SKILLCHAIN_RUNNER=<path>/run-phase.sh`).
 
 ## Contents
 
 | File | Purpose |
 |---|---|
-| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beer_5b_executing-large-model` by default; `SKILLCHAIN_P5_SKILL="beer_executing (beer_5_executing)"` swaps in the full-procedure skill for weaker writer models |
+| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_5b_executing-large-model` by default; `SKILLCHAIN_P5_SKILL="beerfac_executing (beerfac_5_executing)"` swaps in the full-procedure skill for weaker writer models |
 | `spike-dual-lane.sh` | Stage 1 release gate: concurrent lanes, read-only enforcement, JSONL capture, attribution, kill-tree cancellation |
 | `spike-stage2.sh` | Stage 2 release gate: live smoke of the Claude and Codex review adapters against a planted factual error (real CLI calls; the deterministic checks run in `scripts/test-*.sh` under `validate.sh`) |
 | `prompts/lane-prompt.md.tmpl` | generic lane prompt (role rules, state discipline) |
@@ -33,11 +33,11 @@ not seal P5 or unlock the next wave. See the
 
 ```bash
 # Step 5 starts this for you when you answer its one question after P0:done ("unattended"),
-# detached: setsid nohup ... > <log> 2>&1 &   (see beer_5_executing/references/unattended-handoff.md)
+# detached: setsid nohup ... > <log> 2>&1 &   (see beerfac_5_executing/references/unattended-handoff.md)
 # by hand, after CP1 was approved via the Step 5 checkpoint subskill (state.json = CP1:approved):
 runner/run-phase.sh auto <proj-x> <theme>            # P0 → P5 → P6 → P7 → P8
 # morning: read the run's one-line summary and the PR body, then review the PR (CP2)
-# optional cross-PROJ overview: bash ~/.claude/skills/beer_chain/scripts/chain render report morning
+# optional cross-PROJ overview: bash ~/.claude/skills/beerfac_chain/scripts/chain render report morning
 ```
 
 Single phase / resume after a stop:

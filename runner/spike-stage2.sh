@@ -28,7 +28,7 @@ mkdir -p "$FIX"/{docs,src,scripts}
 cd "$FIX"
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' > docs/ARCHITECTURE.md
 printf '// retry forever, NO backoff, NO dead-letter handling\nmodule.exports = () => {};\n' > src/queue.js
-for s in beer_chain/scripts/chain beer_cross-review/scripts/review-with-claude.sh beer_cross-review/scripts/review-with-codex.sh; do
+for s in beerfac_chain/scripts/chain beerfac_cross-review/scripts/review-with-claude.sh beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/
 done
 

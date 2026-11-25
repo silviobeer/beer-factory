@@ -7,8 +7,8 @@ work in and your factory `.env`.
 | | **Single repo** | **Multi-repo** |
 |---|---|---|
 | Artifacts (`<projects>`) | `specs/` inside the code repo | the `factory-projects` repo, one `PROJ-<X>-<theme>/` folder per PROJ |
-| Curated baseline of a repo (`beer_intake`, `beer_bootstrap` for a new repo) | `docs/` and `AGENTS.md` inside the code repo | the same: every code repo keeps its own `docs/` and `AGENTS.md` |
-| System docs (current state of the product) | the repo's `docs/` | the separate `docs` repo (`FACTORY_DOCS_DIR`), across repos; `beer_intake` writes each repo's entry in its repository map |
+| Curated baseline of a repo (`beerfac_intake`, `beerfac_bootstrap` for a new repo) | `docs/` and `AGENTS.md` inside the code repo | the same: every code repo keeps its own `docs/` and `AGENTS.md` |
+| System docs (current state of the product) | the repo's `docs/` | the separate `docs` repo (`FACTORY_DOCS_DIR`), across repos; `beerfac_intake` writes each repo's entry in its repository map |
 | Commits | artifacts and code share one repo and one history | artifacts commit in `factory-projects` (`git -C <projects> …`), code in the code repo; the intake seal commits in each repo it touched |
 | One PROJ touches | one repo | several repos at once: one PROJ folder, the code branches live in each repo |
 | Setup | nothing: the default | `.env` with `FACTORY_PROJECTS_DIR` and `FACTORY_DOCS_DIR` |
@@ -29,7 +29,7 @@ the shell for that session.
 ## Which mode am I in?
 
 ```bash
-bash ~/.claude/skills/beer_chain/scripts/chain mode
+bash ~/.claude/skills/beerfac_chain/scripts/chain mode
 ```
 
 prints the mode for the repo you are standing in, where its artifacts and system docs are, and why:
@@ -52,7 +52,7 @@ elsewhere; relative folders in the `.env` resolve against it.
 Make that folder recognisable, for people and for an agent started in it:
 
 ```bash
-bash ~/.claude/skills/beer_chain/scripts/chain workspace init
+bash ~/.claude/skills/beerfac_chain/scripts/chain workspace init
 ```
 
 writes `WORKSPACE.md` into the workspace folder: it says "multi-repo workspace", lists every
@@ -64,12 +64,12 @@ It refuses in single-repo mode, where there is no workspace to mark.
 
 ## Setting up a mode
 
-The `beer_setup` skill (`/beer_setup`) walks through either mode: it detects the repositories, recommends a mode,
+The `beerfac_setup` skill (`/beerfac_setup`) walks through either mode: it detects the repositories, recommends a mode,
 clones or creates the `factory-projects` and `docs` checkouts, writes the `.env` with `chain config set` and
 `chain config unset`, runs `chain workspace init`, verifies with `chain mode` in every repo and names the next
 skill per code repo. The steps below are what it does, for doing it by hand.
 
-**Single repo** — do nothing. Install the skills (`./scripts/install.sh`), run `beer_intake` in the repo (`beer_bootstrap`
+**Single repo** — do nothing. Install the skills (`./scripts/install.sh`), run `beerfac_intake` in the repo (`beerfac_bootstrap`
 for a new repo without code), and the first PROJ creates `specs/PROJ-<X>-<theme>/`. Commit `specs/` with the code.
 
 **Multi-repo**
@@ -79,9 +79,9 @@ for a new repo without code), and the first PROJ creates `specs/PROJ-<X>-<theme>
 2. In your factory `.env` set `FACTORY_PROJECTS_DIR` and `FACTORY_DOCS_DIR` (`chain config set <KEY> <folder>`).
 3. Run `chain mode` in a code repo and in `factory-projects` to confirm `multi-repo`.
 4. Run `chain workspace init` once to mark the top folder.
-5. Run `beer_intake` inside each code repo, never in the top folder: it writes the repo's `docs/` baseline, its
+5. Run `beerfac_intake` inside each code repo, never in the top folder: it writes the repo's `docs/` baseline, its
    drafts and decisions to `factory-projects/intake/<repo>/`, and the repo's entry in the repository map of
-   the `docs` repo's `ARCHITECTURE.md`. A new code repo without code runs `beer_bootstrap` instead: it scaffolds the
+   the `docs` repo's `ARCHITECTURE.md`. A new code repo without code runs `beerfac_bootstrap` instead: it scaffolds the
    repo, seeds the same baseline and adds the same repository map entry.
 
 Switching later: set or unset `FACTORY_PROJECTS_DIR`. Existing PROJ folders are not moved; move them (and their git

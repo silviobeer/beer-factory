@@ -7,7 +7,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 export SKILLCHAIN_POLL_SECONDS=0.1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REF="$ROOT/skills/beer_5_executing/references/in-session-driver.md"
+REF="$ROOT/skills/beerfac_5_executing/references/in-session-driver.md"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "in-session-driver: $*" >&2; exit 1; }
@@ -21,7 +21,7 @@ block stop   >"$CASE/stop.sh";   [ -s "$CASE/stop.sh" ]   || die 'stop block mis
 
 # --- fixture: a PROJ sitting at P5:running (quality gate passed) -----------
 mkdir -p "$CASE/repo/scripts" "$CASE/repo/specs/PROJ-1-demo/5_progress" "$CASE/bin"
-cp "$ROOT/skills/beer_chain/scripts/chain" "$ROOT/skills/beer_5_executing/scripts/state.sh" "$ROOT/skills/beer_5_executing/scripts/compat.sh" "$ROOT/skills/beer_6_qa/scripts/findings.mjs" "$ROOT/skills/beer_6_qa/scripts/findings-store.mjs" "$ROOT/skills/beer_6_qa/scripts/projects-root.mjs" "$ROOT/skills/beer_chain/scripts/factory-env.sh" "$CASE/repo/scripts/"
+cp "$ROOT/skills/beerfac_chain/scripts/chain" "$ROOT/skills/beerfac_5_executing/scripts/state.sh" "$ROOT/skills/beerfac_5_executing/scripts/compat.sh" "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" "$ROOT/skills/beerfac_chain/scripts/factory-env.sh" "$CASE/repo/scripts/"
 cd "$CASE/repo"
 S="bash scripts/chain state"
 $S init 1 demo >/dev/null
@@ -103,7 +103,7 @@ git init -q . && git config user.email t@example.invalid && git config user.name
 printf 'qa report\n' >artifact.md; printf 'x\n' >a.txt; git add -A >/dev/null; git commit -qm base
 : >"$CASE/personas.log"
 PATH="$CASE/bin:$PATH" PERSONA_LOG="$CASE/personas.log" \
-  bash "$ROOT/skills/beer_chain/scripts/chain" review qa 1 demo --artifacts artifact.md \
+  bash "$ROOT/skills/beerfac_chain/scripts/chain" review qa 1 demo --artifacts artifact.md \
   --author-provider claude --personas --round 1 >"$CASE/cr.out" 2>&1 || { cat "$CASE/cr.out" >&2; die 'persona review failed'; }
 starts="$(grep -c '|start ' "$CASE/personas.log")"
 [ "$starts" = 7 ] || die "expected 7 persona workers, got $starts"

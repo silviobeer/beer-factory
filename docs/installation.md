@@ -34,7 +34,7 @@ install them and asks before running anything:
 The CLI of your repository host (`gh` or `glab`) is a prerequisite whichever skills you run. The host is
 `FACTORY_FORGE` (`github` or `gitlab`), else the host of `origin`. Sign in once with `gh auth login` (or
 `glab auth login`): P0 preflight stops without an authenticated CLI, delivery (Step 8) opens a GitHub pull request or
-GitLab merge request and polls its CI, and `beer_handoff-refinement` (2e) uses it to check and create the
+GitLab merge request and polls its CI, and `beerfac_handoff-refinement` (2e) uses it to check and create the
 coordination repository.
 
 An old bash, or tools without a supported package manager, stay manual. Any
@@ -46,7 +46,7 @@ With everything present it runs both installers below. Then, if `sonar` or
 `sonar-scanner` is missing, it offers the
 optional [Sonar CLIs](#sonar-clis-optional-per-project) the same way. The
 per-provider installers stay
-available for single-provider machines and for `beer_update-chain`.
+available for single-provider machines and for `beerfac_update-chain`.
 
 ## Settings (`.env`)
 
@@ -63,7 +63,7 @@ overwrites an existing `.env`. The per-provider installers do not create it.
 | `FACTORY_PROJECTS_DIR`: the `factory-projects` checkout; every skill writes its artifacts there, one `PROJ-<X>-<theme>/` folder per PROJ. Set: multi-repo mode, the folder is used in every repo and folder the skills and scripts run in. Unset: single-repo mode, `specs/` in the current repo. A repo that still keeps PROJs in its own `specs/` runs with `FACTORY_PROJECTS_DIR=specs` in the shell for that session (see [modes.md](modes.md)) | `factory-projects` in `.env.example` |
 | `FACTORY_WORKSPACE_DIR`: the top folder of a multi-repo workspace, where the code repos, `factory-projects` and `docs` sit side by side and `chain workspace init` writes `WORKSPACE.md`. The other relative folders resolve against it, so the factory checkout can live anywhere. A relative value resolves against the folder that holds the factory checkout | unset in `.env.example`: the folder that holds the factory checkout |
 | `FACTORY_FORGE`: the repository host delivery and the preflight talk to, `github` (`gh`) or `gitlab` (`glab`). Unset: taken from the host of `origin` (`github` in the installer and the setup check) | unset in `.env.example` |
-| `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beer_intake`, `beer_concept` and `beer_architecture` read it; `beer_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
+| `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beerfac_intake`, `beerfac_concept` and `beerfac_architecture` read it; `beerfac_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
 
 A global install links the checkout's `.env` as `~/.claude/factory.env` and
 `~/.agents/factory.env` (or under `CLAUDE_HOME`/`AGENTS_HOME`), so edits apply
@@ -73,7 +73,7 @@ relative folder is resolved against the workspace folder (`FACTORY_WORKSPACE_DIR
 else the folder that holds the factory checkout), so the `.env.example` values
 point at the `factory-projects` and `docs` checkouts next to the code repos.
 `chain projects` prints the projects folder in effect. `chain config set <KEY> <value>` writes one setting into the
-`.env` behind the link and `chain config unset <KEY>` comments it out; the `beer_setup` skill uses them to set up a
+`.env` behind the link and `chain config unset <KEY>` comments it out; the `beerfac_setup` skill uses them to set up a
 repo or multi-repo folder. `chain config` prints what is in effect (`chain config FACTORY_DOCS_DIR` one value);
 `FACTORY_ENV=<file>` uses another file, and `FACTORY_ENV=/dev/null` none (the
 tests do). `uninstall.sh` removes the links; the `.env` stays.
@@ -95,7 +95,7 @@ The skills go either to your user folders (**global**, the default) or into a si
 
 Run in a terminal without a flag, `install.sh` asks which of the two you want (after the
 prerequisite check); piped or non-interactive runs install globally. The per-provider
-installers never ask, because `beer_update-chain` runs them unattended.
+installers never ask, because `beerfac_update-chain` runs them unattended.
 
 The skills' own commands are written with the folder they were installed into: a project
 install runs the project's copy, and a custom `CLAUDE_HOME`/`AGENTS_HOME` is named in the
@@ -237,7 +237,7 @@ It changes nothing and reports:
   checkout: skills changed or added since the last install, retired folders
   still installed, or no install at all. Other skills in those directories are
   ignored. Retired folders include the names from before every skill got the
-  `beer_` prefix (`1_concept`, `chain`, ...): the next install removes them, so
+  `beerfac_` prefix (`1_concept`, `chain`, ...) and the old `beer_` names: the next install removes them, so
   no skill is listed twice.
 
 It exits 1 when anything needs fixing; `./scripts/install.sh`
@@ -285,7 +285,7 @@ From the repository root:
 ```
 
 It lists the skill folders it found and asks before removing them: every
-skill this repository ships (plus the retired ones, `RETIRED_SKILLS` in `scripts/requirements.sh`, which include the names from before the `beer_` prefix) in
+skill this repository ships (plus the retired ones, `RETIRED_SKILLS` in `scripts/requirements.sh`, which include the names from before the `beerfac_` prefix, unprefixed or with `beer_`) in
 `~/.claude/skills/` and `~/.agents/skills/` (or `CLAUDE_HOME`/`AGENTS_HOME`), and
 the old `~/.codex/skills/` when it holds copies from an earlier installer. It
 matches by name, so your other skills and the directories themselves stay.
@@ -300,9 +300,9 @@ Codex, the toolchain, the Sonar CLIs, and helper copies already synced into proj
 
 The core chain (steps 0 to 8) is one installation unit. Both installers copy every
 skill folder and the runner; there is no per-skill selection and no dependency
-resolution. The early skills lean on the shared helpers in `beer_5_executing`
-(`scripts/chain` and friends), and `beer_5b_executing-large-model` requires
-`beer_5_executing` alongside it. Copying single folders by hand is unsupported unless
+resolution. The early skills lean on the shared helpers in `beerfac_5_executing`
+(`scripts/chain` and friends), and `beerfac_5b_executing-large-model` requires
+`beerfac_5_executing` alongside it. Copying single folders by hand is unsupported unless
 you also copy the folders they document as dependencies.
 
 Framework helpers in a project are versioned snapshots of the installed skills.
@@ -310,8 +310,8 @@ P0 and every implementation start/resume run the installed synchronizer before
 workers start:
 
 ```bash
-bash ~/.agents/skills/beer_chain/scripts/chain sync
-# Claude: bash ~/.claude/skills/beer_chain/scripts/chain sync
+bash ~/.agents/skills/beerfac_chain/scripts/chain sync
+# Claude: bash ~/.claude/skills/beerfac_chain/scripts/chain sync
 ```
 
 Run from the PROJ worktree root, or pass `--target /path/to/worktree`.
@@ -331,13 +331,13 @@ the installers to obtain new releases. Sync compares with those installed files,
 not a remote branch, and never silently discards project-specific adaptations.
 
 - Existing skill folders with the same names are overwritten.
-- The `beer_update-chain` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
+- The `beerfac_update-chain` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
 - The installed folders are copies, not Git repositories. To update another
   machine, pull this skill-chain repository there and run both installers
   again; do not try to push from `~/.claude/skills/` or `~/.agents/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core chain and its `beer_cross-review` mechanism are installed, along with the optional receiving step `beer_2e_handoff-refinement`, and the documented optional skills: `beer_chain` (the helper entry point every skill calls), `beer_bugfixing`, `beer_debt-collector_code`, `beer_debt-collector_tests`, `beer_setup`, `beer_sonar-cli`, `beer_supabase-local-dev`, `beer_update-chain`, and `beer_vibecoder`.
+- The 0-to-8 core chain and its `beerfac_cross-review` mechanism are installed, along with the optional receiving step `beerfac_2e_handoff-refinement`, and the documented optional skills: `beerfac_chain` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update-chain`, and `beerfac_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates
@@ -394,4 +394,4 @@ config changes also change the complete gate-config fingerprint. Preserve
 historical certificates as historical evidence. A deliberate test split updates
 plan, command and route mappings together and requires fresh affected checks.
 For fixture isolation, browser lifecycle and incremental parallelism, follow the
-[execution reference](../skills/beer_5_executing/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).
+[execution reference](../skills/beerfac_5_executing/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).

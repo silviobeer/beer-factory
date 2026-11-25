@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SkillChain run state",
-  "description": "State of one PROJ (project status and the state machine of its run), at <projects>/PROJ-<X>-<theme>/state.json. Written ONLY via chain state (beer_5_executing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
+  "description": "State of one PROJ (project status and the state machine of its run), at <projects>/PROJ-<X>-<theme>/state.json. Written ONLY via chain state (beerfac_5_executing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
   "type": "object",
   "required": ["proj", "theme", "phase", "status", "updated_at"],
   "properties": {
@@ -16,7 +16,7 @@
     },
     "lifecycle": {
       "enum": ["planned", "concept", "building", "shipped", "dropped"],
-      "description": "Project status: what the PROJ is for the product. chain state init writes planned or concept, the transition to CP1:approved sets building, beer_delivery sets shipped on merge; dropped is a product decision. Absent in a state.json from before this field (chain projects list then shows the value the run implies)."
+      "description": "Project status: what the PROJ is for the product. chain state init writes planned or concept, the transition to CP1:approved sets building, beerfac_delivery sets shipped on merge; dropped is a product decision. Absent in a state.json from before this field (chain projects list then shows the value the run implies)."
     },
     "depends_on": {
       "type": "array",
@@ -25,7 +25,7 @@
     },
     "phase": {
       "enum": ["CP1", "P0", "P5", "P6", "P7", "P8", "done"],
-      "description": "Current phase. state.json is created with the PROJ folder (beer_product-vision for a planned PROJ, beer_concept otherwise) at CP1:pending; the beer_5_executing checkpoint subskill approves CP1."
+      "description": "Current phase. state.json is created with the PROJ folder (beerfac_product-vision for a planned PROJ, beerfac_concept otherwise) at CP1:pending; the beerfac_5_executing checkpoint subskill approves CP1."
     },
     "status": {
       "enum": ["pending", "running", "approved", "blocked", "done"],
@@ -37,7 +37,7 @@
     },
     "base_sha": {
       "type": "string",
-      "description": "Commit the PROJ branch was cut from (set by the beer_5_executing setup subskill)"
+      "description": "Commit the PROJ branch was cut from (set by the beerfac_5_executing setup subskill)"
     },
     "branch": {
       "type": "string",
@@ -92,7 +92,7 @@
     },
     "decision_log": {
       "type": "string",
-      "description": "Path to decisions.md written by the beer_5_executing checkpoint subskill"
+      "description": "Path to decisions.md written by the beerfac_5_executing checkpoint subskill"
     },
     "degraded": {
       "type": "boolean",
@@ -147,7 +147,7 @@
     },
     "preflight": {
       "type": "object",
-      "description": "Result block written by chain check preflight (beer_5_executing setup subskill)",
+      "description": "Result block written by chain check preflight (beerfac_5_executing setup subskill)",
       "properties": {
         "at": { "type": "string" },
         "ok": { "type": "boolean" },

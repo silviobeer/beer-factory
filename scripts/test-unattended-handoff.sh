@@ -5,7 +5,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REF="$ROOT/skills/beer_5_executing/references/unattended-handoff.md"
+REF="$ROOT/skills/beerfac_5_executing/references/unattended-handoff.md"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "unattended-handoff: $*" >&2; exit 1; }
@@ -18,7 +18,7 @@ block probe  >"$CASE/probe.sh";  [ -s "$CASE/probe.sh" ]  || die 'probe block mi
 block launch >"$CASE/launch.sh"; [ -s "$CASE/launch.sh" ] || die 'launch block missing'
 
 cd "$CASE"
-STATE="$ROOT/skills/beer_chain/scripts/chain state"
+STATE="$ROOT/skills/beerfac_chain/scripts/chain state"
 mkdir -p specs/PROJ-1-demo
 bash $STATE init 1 demo >/dev/null
 for p in "CP1 running" "CP1 approved" "P0 running" "P0 done"; do bash $STATE transition 1 demo $p >/dev/null; done
@@ -101,17 +101,17 @@ out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -q '^runner: NOT FOUND'
 CLAUDE_HOME="$CASE/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
 AGENTS_HOME="$CASE/codexhome" bash "$ROOT/scripts/install-codex.sh" >/dev/null
 for h in "$CASE/.claude" "$CASE/codexhome"; do
-  [ -x "$h/skills/beer_5_executing/runner/run-phase.sh" ] \
-    && [ -d "$h/skills/beer_5_executing/runner/prompts" ] || die "installer must ship the runner into $h"
-  ls "$h"/skills/beer_5_executing/runner/spike-*.sh >/dev/null 2>&1 && die 'spikes are dev-only and must not be installed'
+  [ -x "$h/skills/beerfac_5_executing/runner/run-phase.sh" ] \
+    && [ -d "$h/skills/beerfac_5_executing/runner/prompts" ] || die "installer must ship the runner into $h"
+  ls "$h"/skills/beerfac_5_executing/runner/spike-*.sh >/dev/null 2>&1 && die 'spikes are dev-only and must not be installed'
 done
 out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -qx 'runner: ok' || die "installed runner must be found: $out"
 # The runner finds its helpers in both layouts (chain checkout and installed copy), outside any project scripts/.
 eval "$(sed -n '/^skill_file() {/,/^}/p' "$ROOT/runner/run-phase.sh")"
-for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beer_5_executing/runner" "$CASE/codexhome/skills/beer_5_executing/runner"; do
-  for f in "beer_chain scripts/chain" "beer_5_executing scripts/state.sh" "beer_5_executing scripts/worktree.sh" "beer_6_qa scripts/findings.mjs" "beer_6_qa scripts/findings-store.mjs" "beer_6_qa scripts/projects-root.mjs" "beer_chain scripts/factory-env.sh" "beer_7_documentation scripts/curation.sh" "beer_8_delivery scripts/delivery.sh"; do
+for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beerfac_5_executing/runner" "$CASE/codexhome/skills/beerfac_5_executing/runner"; do
+  for f in "beerfac_chain scripts/chain" "beerfac_5_executing scripts/state.sh" "beerfac_5_executing scripts/worktree.sh" "beerfac_6_qa scripts/findings.mjs" "beerfac_6_qa scripts/findings-store.mjs" "beerfac_6_qa scripts/projects-root.mjs" "beerfac_chain scripts/factory-env.sh" "beerfac_7_documentation scripts/curation.sh" "beerfac_8_delivery scripts/delivery.sh"; do
     [ -f "$(skill_file $f)" ] || die "runner at $RUNNER_DIR cannot resolve helper: $f"
   done
 done
-mkdir "$CASE/empty" && (cd "$CASE/empty" && bash "$CASE/.claude/skills/beer_5_executing/runner/run-phase.sh" P5 1 demo 2>&1 | grep -q 'chain not found') && die 'installed runner must find chain in the skill tree'
+mkdir "$CASE/empty" && (cd "$CASE/empty" && bash "$CASE/.claude/skills/beerfac_5_executing/runner/run-phase.sh" P5 1 demo 2>&1 | grep -q 'chain not found') && die 'installed runner must find chain in the skill tree'
 echo "unattended-handoff: ok"

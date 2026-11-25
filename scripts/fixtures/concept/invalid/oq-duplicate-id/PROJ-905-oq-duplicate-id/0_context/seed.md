@@ -1,6 +1,6 @@
 # PROJ-905 Seed — oq-duplicate-id
 
-Status: seed only (no concept yet). Opened 2026-11-01. Next step: `beer_concept`.
+Status: seed only (no concept yet). Opened 2026-11-01. Next step: `beerfac_concept`.
 
 ## Feature Seed
 Office staff create work orders on the web; technicians should see the same order on their device without a second entry.

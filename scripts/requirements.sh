@@ -25,13 +25,16 @@ REQ_BASH=4.4
 NVM_VERSION=v0.40.5
 SONAR_SCANNER_VERSION=8.2.0.6438
 
-# Folder names from before every skill got the beer_ prefix. An install that still has them would
+# Folder names from before every skill got the beerfac_ prefix. An install that still has them would
 # list each skill twice, so they count as retired.
 UNPREFIXED_SKILLS="0_chain-guide 0a_product-vision 0b_intake 1_concept 1a_clarification 1b_visual-companion 1c_frontend-design 1d_fac_prototyping 1d_prototyping 1e_concept-sync 2_requirements-engineer 2b_handoff-package 2c_review-reconcile 2e_handoff-refinement 3_architecture 4_writing-plans 5_executing 5b_executing-large-model 6_qa 7_documentation 8_delivery bugfixing chain cross-review refactor-dreamer sonar-cli supabase-local-dev update-chain vibecoder"
+# Folder names from before the prefix became beerfac_ (the beer_ prefix). An install that still has them
+# would list each skill twice, so they count as retired.
+BEER_PREFIXED_SKILLS="beer_0a_product-vision beer_0b_intake beer_0c_bootstrap beer_0_chain-guide beer_1a_clarification beer_1b_visual-companion beer_1c_frontend-design beer_1_concept beer_1d_prototyping beer_1e_concept-sync beer_2b_handoff-package beer_2c_review-reconcile beer_2e_handoff-refinement beer_2_requirements-engineer beer_3_architecture beer_4_writing-plans beer_5b_executing-large-model beer_5_executing beer_6_qa beer_7_documentation beer_8_delivery beer_bugfixing beer_chain beer_cross-review beer_debt-collector_code beer_debt-collector_tests beer_setup beer_sonar-cli beer_supabase-local-dev beer_update-chain beer_vibecoder"
 # Every skill folder an earlier version of this repository shipped and this one does not (renamed, folded
 # into another, or removed). The single list: the installers remove them, uninstall.sh removes them and
 # check-setup.sh reports them. A skill that is renamed or removed here gets its old name added.
-RETIRED_SKILLS="0_process-guide 0c_bootstrap 1_brainstorming 1d_ui-mockup 1f_fast-track-spec 2a_frontend-design 2b_ui-mockup 2d_delivery-workspace 3a_cross-review 4a_checkpoint 4b_setup delivery-workspace handoff-refinement vibe-spike fac-start $UNPREFIXED_SKILLS inv-0a_product-vision inv-0b_intake inv-0_chain-guide inv-1a_clarification inv-1b_visual-companion inv-1c_frontend-design inv-1_concept inv-1d_fac_prototyping inv-1d_prototyping inv-1e_concept-sync inv-2b_handoff-package inv-2c_review-reconcile inv-2e_handoff-refinement inv-2_requirements-engineer inv-3_architecture inv-4_writing-plans inv-5b_executing-large-model inv-5_executing inv-6_qa inv-7_documentation inv-8_delivery inv-bugfixing inv-chain inv-cross-review inv-refactor-dreamer inv-sonar-cli inv-supabase-local-dev inv-update-chain inv-vibecoder beer_1d_fac_prototyping beer_refactor-dreamer"
+RETIRED_SKILLS="0_process-guide 0c_bootstrap 1_brainstorming 1d_ui-mockup 1f_fast-track-spec 2a_frontend-design 2b_ui-mockup 2d_delivery-workspace 3a_cross-review 4a_checkpoint 4b_setup delivery-workspace handoff-refinement vibe-spike fac-start $UNPREFIXED_SKILLS inv-0a_product-vision inv-0b_intake inv-0_chain-guide inv-1a_clarification inv-1b_visual-companion inv-1c_frontend-design inv-1_concept inv-1d_fac_prototyping inv-1d_prototyping inv-1e_concept-sync inv-2b_handoff-package inv-2c_review-reconcile inv-2e_handoff-refinement inv-2_requirements-engineer inv-3_architecture inv-4_writing-plans inv-5b_executing-large-model inv-5_executing inv-6_qa inv-7_documentation inv-8_delivery inv-bugfixing inv-chain inv-cross-review inv-refactor-dreamer inv-sonar-cli inv-supabase-local-dev inv-update-chain inv-vibecoder beer_1d_fac_prototyping beer_refactor-dreamer $BEER_PREFIXED_SKILLS"
 
 NL='
 '

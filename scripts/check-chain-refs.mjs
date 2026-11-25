@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
-const rows = execFileSync("bash", [path.join(root, "skills/beer_chain/scripts/chain"), "--list"], { encoding: "utf8" })
+const rows = execFileSync("bash", [path.join(root, "skills/beerfac_chain/scripts/chain"), "--list"], { encoding: "utf8" })
   .trim().split("\n").map(line => line.split("|"));
 const routed = [...new Set(rows.map(([, , script]) => script))];
 const hasRow = (verb, sub) => rows.some(r => r[0] === verb && r[1] === sub);

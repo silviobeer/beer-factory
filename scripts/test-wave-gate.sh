@@ -95,10 +95,10 @@ run_suite() {
   [[ $(wc -c <"$CASE_LOG") -eq 1 ]] || fail "$LABEL: blocked test ran or independent AC was skipped"
   expect_rc 76 run_gate
   ! grep -q 'Gate — PASSED' "$CASE/specs/PROJ-1-test/5_progress/PROJ-1-progress.md" || fail "$LABEL: blocked wave certified"
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" state init 1 test >/dev/null)
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" render pr 1 test) >"$TMP/$PLATFORM-pr-body"
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" render report stop 1 test --reason "external prerequisite") >/dev/null
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" render report morning) >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" state init 1 test >/dev/null)
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render pr 1 test) >"$TMP/$PLATFORM-pr-body"
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render report stop 1 test --reason "external prerequisite") >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render report morning) >/dev/null
   for report in "$TMP/$PLATFORM-pr-body" "$CASE/specs/PROJ-1-test/5_progress/stop-report.md" "$CASE"/specs/morning-report-*.md; do
     grep -q 'specialist sign-off of revision abc' "$report" || fail "$LABEL: prerequisite missing from $report"
     grep -q 'product owner at 2026-09-08T10:00:00Z' "$report" || fail "$LABEL: decision metadata missing from $report"
@@ -167,7 +167,7 @@ EOF
   printf 'out/\n' >>"$CASE/.gitignore"
   config=$(default_config | jq '.build_cmd="mkdir -p out; echo output > out/build" | .build_artifacts=["out"]')
   write_config "$config"; commit_case; run_gate >"$GATE_OUT" 2>&1
-  (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$ROOT/skills/beer_chain/scripts/chain" quality 1 test run build) >"$GATE_OUT" 2>&1
+  (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$ROOT/skills/beerfac_chain/scripts/chain" quality 1 test run build) >"$GATE_OUT" 2>&1
   grep -q 'reused build' "$GATE_OUT" || fail "$LABEL: PROJ gate did not reuse valid wave build"
 
   for failure in build-failure review-failure build-timeout review-timeout; do
@@ -449,7 +449,7 @@ EOF
 
   case_dir coderabbit-archive
   config=$(default_config | jq '.waves["1"].advisory_severities=["high","low"]')
-  write_config "$config"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$config"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   CR_FIXTURE="$TMP/$PLATFORM-coderabbit.jsonl"; export CR_FIXTURE
   printf '%s\n' \
     '{"type":"status","message":"reviewing"}' \
@@ -498,15 +498,15 @@ EOF
   unset CR_FIXTURE
 
   case_dir ledger-cumulative
-  write_config "$(default_config)"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"high","summary":"earlier blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings add 1 test) >/dev/null
+  write_config "$(default_config)"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  printf '%s\n' '{"source":"review","severity":"high","summary":"earlier blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
   expect_fail run_gate; grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: earlier ledger blocker did not block a zero-finding review"
   grep -q 'already in the ledger' "$GATE_OUT" && [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: ledger blocker was not caught in the pre-checks, before the AC stage"
 
   case_dir ledger-deferred
-  config=$(default_config); write_config "$config"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"coderabbit","severity":"major","summary":"same defect","file":"src/a.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings add 1 test) >/dev/null
-  id=$(jq -r '.findings[0].id' "$CASE/specs/PROJ-1-test/5_progress/findings.json"); (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings set-status 1 test "$id" deferred) >/dev/null
+  config=$(default_config); write_config "$config"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  printf '%s\n' '{"source":"coderabbit","severity":"major","summary":"same defect","file":"src/a.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
+  id=$(jq -r '.findings[0].id' "$CASE/specs/PROJ-1-test/5_progress/findings.json"); (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings set-status 1 test "$id" deferred) >/dev/null
   CR_FIXTURE="$TMP/$PLATFORM-coderabbit-deferred.jsonl"; export CR_FIXTURE
   printf '%s\n' '{"type":"finding","severity":"major","fileName":"src/a.ts","codegenInstructions":"same defect"}' >"$CR_FIXTURE"
   run_gate >/dev/null || fail "$LABEL: deferred re-report incorrectly blocked"
@@ -570,20 +570,20 @@ EOF
   ! grep -q 'Gate — PASSED' "$CASE/specs/PROJ-1-test/5_progress/PROJ-1-progress.md" || fail "$LABEL: failed build certified"
 
   case_dir coderabbit-disabled-ledger
-  write_config "$(default_config | jq '.coderabbit={enabled:false}')"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"low","summary":"earlier finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings add 1 test) >/dev/null
+  write_config "$(default_config | jq '.coderabbit={enabled:false}')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  printf '%s\n' '{"source":"review","severity":"low","summary":"earlier finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: open ledger finding did not block while CodeRabbit is disabled"
   [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: ledger blocker was not caught before the AC stage while CodeRabbit is disabled"
 
   # advisory_severities is independent of CodeRabbit: honored when present even while it is off, strict when absent.
   case_dir advisory-without-coderabbit
-  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"low","summary":"old low finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings add 1 test) >/dev/null
+  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  printf '%s\n' '{"source":"review","severity":"low","summary":"old low finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
   expect_rc 0 env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   case_dir advisory-without-coderabbit-high
-  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"high","summary":"old high finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings add 1 test) >/dev/null
+  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  printf '%s\n' '{"source":"review","severity":"high","summary":"old high finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: non-advisory finding did not block while CodeRabbit is disabled"
   case_dir advisory-not-an-array
@@ -1296,7 +1296,7 @@ review_range_suite() {
   range_case() { # <name> [jq filter for the config]
     case_dir "$1"; P="$CASE/specs/PROJ-1-test/5_progress"
     write_config "$(default_config | jq "${2:-.}")"
-    cp "$ROOT/skills/beer_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"
+    cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >>"$CR_ARGS_LOG"' \
       '[[ -z "${CR_INJECT:-}" ]] || printf "%s\n" "$CR_INJECT" | node scripts/findings.mjs add 1 test --wave 1 >/dev/null' \
       '[[ -z "${CR_SLEEP:-}" ]] || sleep "$CR_SLEEP"' '[[ -z "${CR_FIXTURE:-}" ]] || command cat "$CR_FIXTURE"' 'exit "${CR_RC:-0}"' >"$CASE/bin/coderabbit"
@@ -1392,7 +1392,7 @@ review_range_suite() {
   expect_fail run_gate
   grep -q 'already in the ledger' "$GATE_OUT" && [[ "$(calls)" -eq 1 ]] || fail "$LABEL: open blocking finding did not stop the retry before any narrow review"
   id=$(jq -r '.findings[0].id' "$P/findings.json")
-  (cd "$CASE" && bash "$ROOT/skills/beer_chain/scripts/chain" findings set-status 1 test "$id" fixed) >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings set-status 1 test "$id" fixed) >/dev/null
   git -C "$CASE" add -A; git -C "$CASE" commit -qm 'ledger: fixed'; expect_rc 0 run_gate
   [[ "$(calls)" -eq 2 && "$(last_base)" == "$h1" ]] || fail "$LABEL: retry after the fix was not a fix-diff review"
   jq -e '.findings|length==1 and .[0].status=="fixed"' "$P/findings.json" >/dev/null || fail "$LABEL: earlier finding lost from the ledger"
@@ -1433,7 +1433,7 @@ review_range_suite() {
   unset CR_ARGS_LOG CR_FIXTURE
 }
 
-[[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$ROOT/skills/beer_5_executing/scripts/wave-gate.sh" shared
-review_range_suite "$ROOT/skills/beer_5_executing/scripts/wave-gate.sh" shared
+[[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$ROOT/skills/beerfac_5_executing/scripts/wave-gate.sh" shared
+review_range_suite "$ROOT/skills/beerfac_5_executing/scripts/wave-gate.sh" shared
 
 echo 'wave-gate behavior tests: PASS'

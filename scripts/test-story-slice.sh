@@ -3,7 +3,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SLICE="$ROOT/skills/beer_5_executing/scripts/story-slice.mjs"
+SLICE="$ROOT/skills/beerfac_5_executing/scripts/story-slice.mjs"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 

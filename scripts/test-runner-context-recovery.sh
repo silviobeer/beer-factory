@@ -6,7 +6,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/skills/beer_5_executing"
+SKILL="$ROOT/skills/beerfac_5_executing"
 . "$ROOT/scripts/lib-portable.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
@@ -14,7 +14,7 @@ die() { echo "runner-context-recovery: $*" >&2; exit 1; }
 cd "$CASE"
 BASE="specs/PROJ-1-demo"
 mkdir -p "$BASE/3-4_plan" "$BASE/5_progress/lanes" scripts templates/roles
-cp "$SKILL/scripts/projects-root.mjs" "$ROOT/skills/beer_chain/scripts/factory-env.sh" "$SKILL/scripts/compile-context.mjs" "$SKILL/scripts/document-parser.mjs" "$SKILL/scripts/resolve-inputs.mjs" "$SKILL/scripts/architecture-parser.mjs" "$SKILL/scripts/state.sh" "$SKILL/scripts/compat.sh" "$ROOT/skills/beer_chain/scripts/chain" scripts/
+cp "$SKILL/scripts/projects-root.mjs" "$ROOT/skills/beerfac_chain/scripts/factory-env.sh" "$SKILL/scripts/compile-context.mjs" "$SKILL/scripts/document-parser.mjs" "$SKILL/scripts/resolve-inputs.mjs" "$SKILL/scripts/architecture-parser.mjs" "$SKILL/scripts/state.sh" "$SKILL/scripts/compat.sh" "$ROOT/skills/beerfac_chain/scripts/chain" scripts/
 cp "$SKILL/manifests/roles/backend-implementer.md" templates/roles/
 bash scripts/chain state init 1 demo >/dev/null
 node --input-type=module <<'JS'

@@ -12,7 +12,7 @@ export FACTORY_ENV=/dev/null # the developer's factory .env must not change the 
 export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$ROOT/skills/beer_cross-review/scripts/review-with-claude.sh"
+SCRIPT="$ROOT/skills/beerfac_cross-review/scripts/review-with-claude.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 

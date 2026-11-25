@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Moved: the chain dispatcher lives in the beerfac_chain skill (<skills>/beerfac_chain/scripts/chain).
+# This forwarder keeps calls to the old path working until they are gone.
+exec bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../beerfac_chain/scripts/chain" "$@"

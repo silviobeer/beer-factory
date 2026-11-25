@@ -10,23 +10,23 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-chain-dispatcher: $*" >&2; exit 1; }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beer_chain/scripts/chain"
+  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
   [ -x "$CHAIN" ] || fail "$provider chain is missing or not executable"
   mapfile -t rows < <(bash "$CHAIN" --list)
   [ "${#rows[@]}" -ge 20 ] || fail "$provider table looks truncated (${#rows[@]} rows)"
 
   # 1. source tree and installed tree (what install-*.sh produces): every row resolves to a file
   inst="$TMP/$provider-installed"; mkdir -p "$inst"
-  cp -R "$ROOT/skills" "$inst/skills"; cp -R "$ROOT/runner" "$inst/skills/beer_5_executing/runner"
+  cp -R "$ROOT/skills" "$inst/skills"; cp -R "$ROOT/runner" "$inst/skills/beerfac_5_executing/runner"
   # 2. synchronized repo: everything the sync inventory copies sits flat next to chain
   repo="$TMP/$provider-repo"; mkdir -p "$repo"; git init -q "$repo"
-  node "$inst/skills/beer_5_executing/scripts/sync-framework.mjs" --target "$repo" >/dev/null || fail "$provider sync failed"
+  node "$inst/skills/beerfac_5_executing/scripts/sync-framework.mjs" --target "$repo" >/dev/null || fail "$provider sync failed"
   [ -x "$repo/scripts/chain" ] || fail "$provider sync did not install an executable scripts/chain"
 
   for row in "${rows[@]}"; do
     IFS='|' read -r verb sub script kind lead <<<"$row"
     [ -n "$verb" ] && [ -n "$script" ] && [ -n "$kind" ] || fail "malformed row: $row"
-    for entry in "source:$CHAIN" "installed:$inst/skills/beer_chain/scripts/chain"; do
+    for entry in "source:$CHAIN" "installed:$inst/skills/beerfac_chain/scripts/chain"; do
       where="$(bash "${entry#*:}" --where "$verb" $sub)" || fail "$provider ${entry%%:*}: '$verb $sub' does not resolve"
       [ -f "$where" ] && [ "$(basename "$where")" = "$script" ] || fail "$provider ${entry%%:*}: '$verb $sub' -> $where, expected $script"
     done
@@ -60,22 +60,22 @@ done
 
 # 5. CHAIN_SCRIPTS_DIR: a project's own (customized) copy wins over the installed one; others still resolve from the tree
 proj="$TMP/project"; mkdir -p "$proj/scripts"; printf 'echo custom-ledger "$@"\n' >"$proj/scripts/findings.mjs"
-rc=0; got="$(cd "$proj" && CHAIN_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beer_chain/scripts/chain" --where findings)"
+rc=0; got="$(cd "$proj" && CHAIN_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beerfac_chain/scripts/chain" --where findings)"
 [ "$got" = "$proj/scripts/findings.mjs" ] || fail "CHAIN_SCRIPTS_DIR copy not preferred: $got"
-got="$(cd "$proj" && CHAIN_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beer_chain/scripts/chain" --where state)"
-case "$got" in */beer_5_executing/scripts/state.sh) ;; *) fail "helper missing in CHAIN_SCRIPTS_DIR must fall back to the tree: $got" ;; esac
+got="$(cd "$proj" && CHAIN_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beerfac_chain/scripts/chain" --where state)"
+case "$got" in */beerfac_5_executing/scripts/state.sh) ;; *) fail "helper missing in CHAIN_SCRIPTS_DIR must fall back to the tree: $got" ;; esac
 # the phase runner passes its project's scripts/ dir: a customized helper in a repo WITHOUT scripts/chain stays selected
 (
   cd "$proj"; printf 'echo custom-worktree "$@"\n' >scripts/worktree.sh
   cp -R "$ROOT/skills" "$TMP/sp ace"   # a skill tree path with a space must survive the runner's loops
-  CHAIN_REPO=""; CHAIN_SKILL="$TMP/sp ace/beer_chain/scripts/chain"
+  CHAIN_REPO=""; CHAIN_SKILL="$TMP/sp ace/beerfac_chain/scripts/chain"
   eval "$(sed -n '/^chain_has() {/,/^}/p;/^chain() {/,/^}/p' "$ROOT/runner/run-phase.sh")"
   [ "$(chain worktree locate 1)" = "custom-worktree locate 1" ] || { echo "runner chain() ignored the project copy" >&2; exit 1; }
   chain_has worktree || { echo "chain_has lost the project copy" >&2; exit 1; }
 ) || fail "runner project-copy preference"
 
-# The old installed path forwards to the beer_chain skill.
-[ "$(bash "$ROOT/skills/beer_5_executing/scripts/chain" --where state)" = "$(bash "$ROOT/skills/beer_chain/scripts/chain" --where state)" ] \
-  || fail "beer_5_executing/scripts/chain does not forward to the beer_chain skill"
+# The old installed path forwards to the beerfac_chain skill.
+[ "$(bash "$ROOT/skills/beerfac_5_executing/scripts/chain" --where state)" = "$(bash "$ROOT/skills/beerfac_chain/scripts/chain" --where state)" ] \
+  || fail "beerfac_5_executing/scripts/chain does not forward to the beerfac_chain skill"
 
 echo "test-chain-dispatcher: ok"

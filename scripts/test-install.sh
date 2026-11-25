@@ -160,7 +160,7 @@ grep -q '^apt-get install -y jq$' "$LOG" || fail "jq not installed: $(cat "$LOG"
 [ -x "$TMP/home/.local/bin/codex" ] || fail "codex standalone installer not run"
 grep -qx 'codex-installer non_interactive=1' "$LOG" || fail "codex installer could prompt: $(cat "$LOG")"
 for provider in claude codex; do
-  [ -f "$TMP/home/.${provider/codex/agents}/skills/beer_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed after accepting"
+  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed after accepting"
 done
 grep -q 'newly installed: claude codex; start each once to sign in' "$TMP/err" || fail "sign-in reminder missing"
 
@@ -206,7 +206,7 @@ farm codex node; run y
 [ "$rc" = 0 ] || fail "nvm install should exit 0, got $rc: $(cat "$TMP/err")"
 grep -q "^nvm install --lts$" "$LOG" && grep -q "^nvm alias default lts/\*$" "$LOG" || fail "nvm not driven: $(cat "$LOG")"
 [ -x "$TMP/home/.local/bin/codex" ] || fail "codex not installed by its standalone installer: $(cat "$LOG")"
-[ -f "$TMP/home/.agents/skills/beer_0_chain-guide/SKILL.md" ] || fail "skills not installed after nvm"
+[ -f "$TMP/home/.agents/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "skills not installed after nvm"
 
 # macOS with Homebrew: Codex is the Homebrew cask, not the standalone installer.
 darwin_farm() { farm "$@" apt-get; cp "$FAKES/brew" "$BIN/brew"; rm -f "$BIN/uname"; cp "$FAKES/uname-darwin" "$BIN/uname"; } # rm first: the farm's uname is a link to the real one
@@ -238,8 +238,8 @@ farm; SEED_RETIRED=1_brainstorming run
 [ "$rc" = 0 ] || fail "full install should exit 0, got $rc: $(cat "$TMP/err")"
 ! grep -q 'Run them now' "$TMP/err" || fail "prompted with nothing missing"
 for provider in claude codex; do
-  [ -f "$TMP/home/.${provider/codex/agents}/skills/beer_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed"
-  [ -d "$TMP/home/.${provider/codex/agents}/skills/beer_5_executing/runner" ] || fail "$provider runner not installed"
+  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed"
+  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_5_executing/runner" ] || fail "$provider runner not installed"
 done
 ! grep -q 'plugin' "$LOG" || fail "a fresh install must never run a plugin command: $(cat "$LOG")"
 ! grep -q 'newly installed' "$TMP/err" || fail "sign-in reminder without new installs"

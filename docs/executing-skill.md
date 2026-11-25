@@ -4,7 +4,7 @@
 
 CP1 repeats `chain check prds`, `chain check architecture` and `chain check plan` before approval, including after cascaded edits. Malformed inputs return to the owning skill. Existing approved P5 runs retain the context compiler's legacy fallbacks.
 
-The beer_executing skill is Step 5 in the 0-to-8 chain. It turns the wave plans from Step 4 into working code, one PROJ at a time, with deterministic verification once per wave and hard gates between waves.
+The beerfac_executing skill is Step 5 in the 0-to-8 chain. It turns the wave plans from Step 4 into working code, one PROJ at a time, with deterministic verification once per wave and hard gates between waves.
 
 Its main job is orchestration. When delegation is available, workers own every code, test, and fix edit. The lead owns decomposition, dispatch, integration, deterministic verification, gates, commits, and operational records. Disjoint work runs concurrently; dependencies and overlapping ownership run serially. Local editing is only a visible fallback when delegation is unavailable or prohibited.
 
@@ -12,9 +12,9 @@ Its main job is orchestration. When delegation is available, workers own every c
 
 ```mermaid
 flowchart LR
-  S4[4 beer_writing-plans] --> S5[5 beer_executing]
-  S5 --> S6[6 beer_qa]
-  S6 --> S7[7 beer_documentation]
+  S4[4 beerfac_writing-plans] --> S5[5 beerfac_executing]
+  S5 --> S6[6 beerfac_qa]
+  S6 --> S7[7 beerfac_documentation]
 ```
 
 Inputs:
@@ -56,7 +56,7 @@ The loop is intentionally continuous. A green wave gate is the signal to start t
 
 ## Preflight
 
-Before implementation starts, P0 prepares the environment because later gates depend on specific tools and config: a persistent sibling worktree on `proj/PROJ-X` (P5–P8 execute there) with its own dependencies and a linked `.env.local`, the synchronized framework helpers, the CodeRabbit config, the tool and auth preflight, and `BASE_SHA`. The development database and hosted-auth budget stay shared across worktrees, so migrations and auth-consuming commands run under the common lock, and on a Supabase project every wave gate re-checks the shared DB's applied migrations against this worktree's `supabase/migrations/`, since the lock does not stop a sibling worktree from advancing the schema in between. The worktree contract is in [P0 step 1](../skills/beer_5_executing/subskills/setup.md#1-persistent-proj-worktree--base_sha), the tool list and migration-drift check in [P0 step 4](../skills/beer_5_executing/subskills/setup.md#4-tool--auth-preflight), the whole P0 sequence in [How the Chain Works](how-it-works.md#p0-one-setup-run).
+Before implementation starts, P0 prepares the environment because later gates depend on specific tools and config: a persistent sibling worktree on `proj/PROJ-X` (P5–P8 execute there) with its own dependencies and a linked `.env.local`, the synchronized framework helpers, the CodeRabbit config, the tool and auth preflight, and `BASE_SHA`. The development database and hosted-auth budget stay shared across worktrees, so migrations and auth-consuming commands run under the common lock, and on a Supabase project every wave gate re-checks the shared DB's applied migrations against this worktree's `supabase/migrations/`, since the lock does not stop a sibling worktree from advancing the schema in between. The worktree contract is in [P0 step 1](../skills/beerfac_5_executing/subskills/setup.md#1-persistent-proj-worktree--base_sha), the tool list and migration-drift check in [P0 step 4](../skills/beerfac_5_executing/subskills/setup.md#4-tool--auth-preflight), the whole P0 sequence in [How the Chain Works](how-it-works.md#p0-one-setup-run).
 
 `progress.md` is the short-term memory and proof log for the whole PROJ. If it is missing, execution stops and creates it before continuing.
 
@@ -92,7 +92,7 @@ Use it sparingly. Good entries describe project-wide behavior that future implem
 
 Each PROJ is split into numbered waves by Step 4. Each wave contains one or more user stories. One story is one worker; the lead splits a story only when its plan header declares `Split: contract` (backend and frontend workers against `api-contracts.md`) or `Split: fan-out` (same-shaped units over disjoint files). An oversized story without such a marker is a planning defect for Step 4, not a runtime decision.
 
-This page describes the full-procedure `beer_5_executing`. The chain's default Step 5 is `beer_5b_executing-large-model`, with the same inputs, outputs, and gates and less procedure; `beer_5_executing` remains the choice for weaker writer models. Rules both skills share (finding triage, test-evidence rules) live once in `references/`; 5b only points to them and is size-capped. See [skill-chain.md](skill-chain.md#step-roles).
+This page describes the full-procedure `beerfac_5_executing`. The chain's default Step 5 is `beerfac_5b_executing-large-model`, with the same inputs, outputs, and gates and less procedure; `beerfac_5_executing` remains the choice for weaker writer models. Rules both skills share (finding triage, test-evidence rules) live once in `references/`; 5b only points to them and is size-capped. See [skill-chain.md](skill-chain.md#step-roles).
 
 Before a wave starts:
 
@@ -106,9 +106,9 @@ git tag "wave-${WAVE}-start-PROJ-${PROJ}"
 
 The wave base tag scopes the CodeRabbit review inside the wave gate. Without the tag or `WAVE_BASE_SHA`, the gate fails.
 
-A story worker's role comes from the plan's `Agent Type` column, never from the lead's judgment, and each worker reads exactly one compiled file (`context/workers/wave-<N>/<US-ID>.md`, a fix worker `context/roles/wave-<N>/<role>.md`) named by path in its spawn prompt; nothing is pasted. What that file contains and how the role manifests fill it is described in [What a worker file contains](how-it-works.md#what-a-worker-file-contains) and compiled by [P0 step 6](../skills/beer_5_executing/subskills/setup.md#6-worker-context-compile-worker-files-ground-file). The lead adds only what the file lacks (execution mode, ownership and lock rules, a prior-wave summary); the worker's report starts with `Brief: <US-ID>`.
+A story worker's role comes from the plan's `Agent Type` column, never from the lead's judgment, and each worker reads exactly one compiled file (`context/workers/wave-<N>/<US-ID>.md`, a fix worker `context/roles/wave-<N>/<role>.md`) named by path in its spawn prompt; nothing is pasted. What that file contains and how the role manifests fill it is described in [What a worker file contains](how-it-works.md#what-a-worker-file-contains) and compiled by [P0 step 6](../skills/beerfac_5_executing/subskills/setup.md#6-worker-context-compile-worker-files-ground-file). The lead adds only what the file lacks (execution mode, ownership and lock rules, a prior-wave summary); the worker's report starts with `Brief: <US-ID>`.
 
-Parallel waves run several independent stories at once; the lead owns file ownership, the dev server, the shared-resource schedule and every worker stop or replacement. Single-story waves do not need team overhead. Migrations and auth-consuming commands run under `chain worktree with-shared-lock` (exclusive by default; a lock timeout is infrastructure failure, exit 73). Worker status, handover, the shared and exclusive lock modes and their diagnostics are defined once in the [worker lifecycle and resource guide](../skills/beer_5_executing/references/worker-lifecycle.md) and [P0 step 1](../skills/beer_5_executing/subskills/setup.md#1-persistent-proj-worktree--base_sha).
+Parallel waves run several independent stories at once; the lead owns file ownership, the dev server, the shared-resource schedule and every worker stop or replacement. Single-story waves do not need team overhead. Migrations and auth-consuming commands run under `chain worktree with-shared-lock` (exclusive by default; a lock timeout is infrastructure failure, exit 73). Worker status, handover, the shared and exclusive lock modes and their diagnostics are defined once in the [worker lifecycle and resource guide](../skills/beerfac_5_executing/references/worker-lifecycle.md) and [P0 step 1](../skills/beerfac_5_executing/subskills/setup.md#1-persistent-proj-worktree--base_sha).
 
 ## TDD Task Loop
 
@@ -154,9 +154,9 @@ bash scripts/chain gate wave --ac-only <N> <X> <theme>
 
 This AC-only pass uses the gate's timeout, auth-budget, pacing, and rate-limit controls and writes its results directly to `ralph-wave-<N>.json`. It collects every ordinary AC failure so disjoint repairs can be batched (a closing `✗ Round failed: …` line lists every red AC with its log, and a line says when static checks were not evaluated because ACs are red), while infrastructure and auth-budget exhaustion still fail fast. It exits before regressions, build, CodeRabbit, browser smoke, component registry, progress certification, and next-wave tagging.
 
-Evidence binds each canonical AC ID, task, exact command, test files, selected-test count, and committed `HEAD`; a pass is reused only on the same `HEAD` and gate-config fingerprint, and every correction commit invalidates it. The reuse and sharing rules are in [Outer Ralph](../skills/beer_5_executing/SKILL.md#4-wave-scoped-outer-ralph-ac-verification).
+Evidence binds each canonical AC ID, task, exact command, test files, selected-test count, and committed `HEAD`; a pass is reused only on the same `HEAD` and gate-config fingerprint, and every correction commit invalidates it. The reuse and sharing rules are in [Outer Ralph](../skills/beerfac_5_executing/SKILL.md#4-wave-scoped-outer-ralph-ac-verification).
 
-An AC that waits for an authorized external prerequisite keeps its command and test files and declares `external_dependency`; its read-only check decides whether the AC runs or is recorded as `blocked_external` (exit 76), which neither certifies the wave nor unlocks the next one and is not a waiver. The key's fields, the checker's exit codes and the replanning rule are in the [gate-config contract](../skills/beer_4_writing-plans/references/wave-gate-config.md#judgment-rules).
+An AC that waits for an authorized external prerequisite keeps its command and test files and declares `external_dependency`; its read-only check decides whether the AC runs or is recorded as `blocked_external` (exit 76), which neither certifies the wave nor unlocks the next one and is not a waiver. The key's fields, the checker's exit codes and the replanning rule are in the [gate-config contract](../skills/beerfac_4_writing-plans/references/wave-gate-config.md#judgment-rules).
 
 Recovery has exactly four stages:
 
@@ -179,7 +179,7 @@ bash scripts/chain gate wave <N> <PROJ-X> <theme>
 
 It proves, in one script run, the wave's ACs, the declared targeted regressions, the optional static checks, the browser smoke, the component registry, the build and the CodeRabbit review; it never runs Sonar. A regression suite covers only the shared behavior the wave touches (broad hosted-auth and browser suites belong in the `quality`/CI/nightly phases), and declared test files above 800 lines get an advisory warning, not a failure.
 
-If the script exits non-zero, execution stops at that gate: a missing external prerequisite (exit 76) waits for readiness, lock contention (exit 73) needs resource diagnosis, and code corrections go to a follow-up worker before the rerun. On success the script appends the canonical passed block to `progress.md`, which proves the current wave plus its declared regressions, not that earlier waves' ACs were rerun. Legacy string AC entries are rejected; such a plan goes back to Writing Plans for the structured metadata and a new approval. The checks, their order, evidence reuse and the config keys are defined once in the [Wave Completion Gate](../skills/beer_5_executing/SKILL.md#wave-completion-gate) and the [gate-config contract](../skills/beer_4_writing-plans/references/wave-gate-config.md).
+If the script exits non-zero, execution stops at that gate: a missing external prerequisite (exit 76) waits for readiness, lock contention (exit 73) needs resource diagnosis, and code corrections go to a follow-up worker before the rerun. On success the script appends the canonical passed block to `progress.md`, which proves the current wave plus its declared regressions, not that earlier waves' ACs were rerun. Legacy string AC entries are rejected; such a plan goes back to Writing Plans for the structured metadata and a new approval. The checks, their order, evidence reuse and the config keys are defined once in the [Wave Completion Gate](../skills/beerfac_5_executing/SKILL.md#wave-completion-gate) and the [gate-config contract](../skills/beerfac_4_writing-plans/references/wave-gate-config.md).
 
 ## Build Policy
 
@@ -192,7 +192,7 @@ If a build fails, a fix worker gets the verbatim compiler output and the failing
 
 ## Gate speed without weaker evidence
 
-Three mechanisms shorten repeated gate runs; none skips a suite whose result could differ. Results are reused only for identical committed code, where "identical" is a content fingerprint of the tree without the PROJ's generated artifacts, so an evidence-, ledger-, state- or context-only commit does not force a rerun. Passed static checks (`complexity_cmd`, `arch_rules_cmd`) are reused the same way for identical code, config, command and wave base; a failed check is never cached. A regression that declares `reuse_passed: true` plus `inputs` is also skipped in a later wave when those inputs (and the root lockfiles, `package.json`, `tsconfig*`, test-runner config and Node version) are unchanged since it last passed; the final wave always runs it fresh. Regressions that share a `parallel_group` run side by side within `resources.max_parallel_commands`. The gate also fails in seconds, before any test stage, on verdicts the committed code and the ledger already decide. Details and the plan author's responsibilities are in `beer_4_writing-plans/references/wave-gate-config.md`.
+Three mechanisms shorten repeated gate runs; none skips a suite whose result could differ. Results are reused only for identical committed code, where "identical" is a content fingerprint of the tree without the PROJ's generated artifacts, so an evidence-, ledger-, state- or context-only commit does not force a rerun. Passed static checks (`complexity_cmd`, `arch_rules_cmd`) are reused the same way for identical code, config, command and wave base; a failed check is never cached. A regression that declares `reuse_passed: true` plus `inputs` is also skipped in a later wave when those inputs (and the root lockfiles, `package.json`, `tsconfig*`, test-runner config and Node version) are unchanged since it last passed; the final wave always runs it fresh. Regressions that share a `parallel_group` run side by side within `resources.max_parallel_commands`. The gate also fails in seconds, before any test stage, on verdicts the committed code and the ledger already decide. Details and the plan author's responsibilities are in `beerfac_4_writing-plans/references/wave-gate-config.md`.
 
 ## CodeRabbit and Smoke Tests
 
@@ -208,7 +208,7 @@ After all waves pass, the quality gate checks the assembled feature diff from `B
 
 Its streams are an integration code review, the PROJ build, the declared `quality`-phase tests and lint, optional mutation hardening, and coverage followed by one Sonar scan at PROJ end (no wave gate runs Sonar). Every command runs through `chain quality`, which records its evidence under `5_progress/quality-*` and renders the `### Gate Status` block in `progress.md`; `chain quality seal` reads only those records, so hand-edited status never passes.
 
-The lead verifies findings before fixing them and batches confirmed review and Sonar findings into shared recovery rounds. Sonar and mutation survivors are carried forward after their bounded loops and never block or stop the run; every other gate item escalates after three fix attempts. Gate order, commands, Sonar preflight and skip reasons, carry-forward rules, evidence semantics and the exit criteria are defined once in the [Quality Gate reference](../skills/beer_5_executing/references/quality-gate.md).
+The lead verifies findings before fixing them and batches confirmed review and Sonar findings into shared recovery rounds. Sonar and mutation survivors are carried forward after their bounded loops and never block or stop the run; every other gate item escalates after three fix attempts. Gate order, commands, Sonar preflight and skip reasons, carry-forward rules, evidence semantics and the exit criteria are defined once in the [Quality Gate reference](../skills/beerfac_5_executing/references/quality-gate.md).
 
 ## Handoff to Skill 6
 
@@ -242,7 +242,7 @@ Escalate when:
 
 ## What Makes the Skill Strict
 
-The beer_executing skill is strict because every transition has proof:
+The beerfac_executing skill is strict because every transition has proof:
 
 - TDD proves implementation tasks.
 - One bounded Inner Ralph self-review covers task-level spec and code review.
