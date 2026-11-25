@@ -16,7 +16,7 @@ Once the direction is selected, draft the stories (Given/When/Then), their ACs, 
 
 ## Fit gate
 
-Decide after the clarity confirmation and before the PROJ number is allocated; present the verdict and get explicit confirmation. The compact track holds only if **all** are true:
+Decide after the closing round's clarity question and before the concept is finished; present the verdict and get explicit confirmation. The compact track holds only if **all** are true:
 
 - One PRD: the Feature Granularity split test yields one unit.
 - At most 5 stories.

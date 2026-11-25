@@ -212,8 +212,8 @@ export function resolveStories(text, planFile) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Markdown headings, anchors and the `## Open Questions` block (formats: PROJ conventions of the
-// prototype hub). Pure readers like the functions above: text in, data out, no I/O.
+// Markdown headings, anchors and the `## Open Questions` block (item format: beer_1_concept/SKILL.md,
+// "Open Questions"). Pure readers like the functions above: text in, data out, no I/O.
 // ---------------------------------------------------------------------------------------------
 
 // GitHub-style slug of rendered heading text: drop a trailing `{#anchor}`, link syntax, `*` and
@@ -264,15 +264,18 @@ export function headingAnchors(text) {
 
 // The closed list of `ask:` roles of an open question.
 export const OPEN_QUESTION_ROLES = ["product-owner", "stakeholder", "customer-success", "developer", "ux", "qa", "security", "ops"];
+// The closed list of the optional `via:` field: how the question gets resolved.
+export const OPEN_QUESTION_VIAS = ["research", "prototype", "grill", "task"];
 
 // The `## Open Questions` block of one document. The heading must match exactly: `slice(text, "Open
 // Questions")` would also take `## Open Questions About The Existing State`.
 // Returns { present, count, blocks, items, strayLines, none, noneLine }:
 //   count      number of blocks (a second one is a finding of the caller)
-//   items      one record per question of the FIRST block: { line, raw, box, id, proj, nn, role, text,
-//              answered, date, ref, anchor, problems }; `problems` lists { code, message } for the grammar
-//              rules (OQ-MALFORMED-LINE, OQ-BAD-ID, OQ-MISSING-ASK, OQ-UNKNOWN-ROLE, OQ-MISSING-TEXT,
-//              OQ-ANSWERED-INCOMPLETE); the checks that need the PROJ number or other files are the caller's
+//   items      one record per question of the FIRST block: { line, raw, box, id, proj, nn, role, via, text,
+//              answered, date, ref, anchor, problems }; `via` is null when the optional field is absent;
+//              `problems` lists { code, message } for the grammar rules (OQ-MALFORMED-LINE, OQ-BAD-ID,
+//              OQ-MISSING-ASK, OQ-UNKNOWN-ROLE, OQ-UNKNOWN-VIA, OQ-MISSING-TEXT, OQ-ANSWERED-INCOMPLETE);
+//              the checks that need the PROJ number or other files are the caller's
 //   strayLines lines that are neither item, continuation, comment, `###` heading nor `None.` (every line of
 //              a fenced code block inside the block counts)
 //   none       the block holds the line `None.`
@@ -308,7 +311,7 @@ export function parseOpenQuestions(text) {
 
 const SEPARATOR = " · ";
 function parseQuestionItem(raw) {
-  const item = { line: raw.line, raw: raw.text, box: null, id: null, proj: null, nn: null, role: null, text: null, answered: false, date: null, ref: null, anchor: null, problems: [] };
+  const item = { line: raw.line, raw: raw.text, box: null, id: null, proj: null, nn: null, role: null, via: null, text: null, answered: false, date: null, ref: null, anchor: null, problems: [] };
   const problem = (code, message) => item.problems.push({ code, message });
   const box = raw.text.match(/^- \[(.)\] (.*)$/);
   if (!box || !" x".includes(box[1])) { problem("OQ-MALFORMED-LINE", "checkbox must be `[ ]` or `[x]` (lower-case x)"); return item; }
@@ -334,9 +337,15 @@ function parseQuestionItem(raw) {
   item.role = role;
   if (!role) problem("OQ-MISSING-ASK", `${item.id}: empty ask role`);
   else if (!OPEN_QUESTION_ROLES.includes(role)) problem("OQ-UNKNOWN-ROLE", `${item.id}: role "${role}" is not in the closed list (${OPEN_QUESTION_ROLES.join(", ")})`);
-  item.text = parts[2]?.trim() ?? "";
+  let next = 2;
+  if (/^via:/.test(parts[2] ?? "")) {
+    item.via = parts[2].replace(/^via:\s*/, "").trim();
+    if (!OPEN_QUESTION_VIAS.includes(item.via)) problem("OQ-UNKNOWN-VIA", `${item.id}: via "${item.via}" is not in the closed list (${OPEN_QUESTION_VIAS.join(", ")})`);
+    next = 3;
+  }
+  item.text = parts[next]?.trim() ?? "";
   if (!item.text) problem("OQ-MISSING-TEXT", `${item.id}: missing question text`);
-  const tail = parts.slice(3);
+  const tail = parts.slice(next + 1);
   if (item.answered) {
     const answered = tail[0]?.match(/^answered: (\d{4}-\d{2}-\d{2})$/);
     const ref = tail[1]?.match(/^ref: (\S.*)$/);

@@ -96,6 +96,19 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
     }
   }
 
+  // Problem And Goal opens with the job to be done and the problem (newer template rule: warning, an error
+  // with --strict-template).
+  const problemH = h2.find((h) => h.title === "Problem And Goal");
+  const problemLines = problemH ? sectionLines(lines, problemH) : [];
+  const jobs = problemLines.filter((l) => /^- \*\*Job to be done:\*\*/.test(l));
+  const problemBullet = problemLines.find((l) => /^- \*\*Problem:\*\*/.test(l));
+  if (problemH) {
+    const shape = (message) => add("CONCEPT-PROBLEM-SHAPE", strict ? "error" : "warning", message, problemH.line);
+    if (jobs.length !== 1) shape(`need exactly one \`- **Job to be done:** When <situation>, <who> wants <goal>, so that <benefit>.\` (found ${jobs.length})`);
+    else if (!/^- \*\*Job to be done:\*\* When .+ wants .+ so that \S/.test(jobs[0])) shape("the job to be done must read `When <situation>, <who> wants <goal>, so that <benefit>.`");
+    if (!problemBullet || !/^- \*\*Problem:\*\* \S/.test(problemBullet)) shape("need one `- **Problem:** <what stops them today>`");
+  }
+
   const status = h2.find((h) => h.title === "Status");
   let statusText = null;
   if (status) {
@@ -125,9 +138,9 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
 
   // What the manifest takes from the concept (profile independent).
   const deliveryLine = handoffLines.map((l) => l.match(/^- Delivery track:\s*(.*\S)\s*$/)).find(Boolean);
-  const problem = h2.find((h) => h.title === "Problem And Goal");
   const seed = h2.find((h) => h.title === "Feature Seed");
-  const summary = (problem && firstParagraph(sectionLines(lines, problem))) || (seed && firstParagraph(sectionLines(lines, seed))) || null;
+  const bulletText = (l) => l?.replace(/^- \*\*[^*]+:\*\*\s*/, "").trim() || null;
+  const summary = bulletText(problemBullet) || (problemH && firstParagraph(problemLines)) || (seed && firstParagraph(sectionLines(lines, seed))) || null;
   const meta = {
     title: h1[0]?.title ?? null,
     displayTitle: h1m ? h1m[2].trim() : null,
@@ -135,6 +148,7 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
     status: statusText == null ? null : /^Approved concept\b/.test(statusText) ? "approved" : /^Draft\b/.test(statusText) ? "draft" : "unknown",
     statusText,
     summary,
+    job: bulletText(jobs[0]),
     deliveryTrack: deliveryLine ? deliveryLine[1] : null,
     compactTrack,
     direction: selected ? "selected" : candidates ? "candidates" : null,

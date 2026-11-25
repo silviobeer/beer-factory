@@ -13,7 +13,9 @@ Work orders created on the web appear on the technician's device.
 - Existing system: web app with an orders list, mobile app with an orders list.
 
 ## Problem And Goal
-Technicians re-enter orders that office staff already created. Goal: one entry, visible on both.
+- **Job to be done:** When an order comes in, a technician wants to see it on site without typing it again, so that the work starts with the right data.
+- **Problem:** Technicians re-enter orders that office staff already created, which costs time and introduces typos.
+- **Goal:** One entry, visible on both.
 
 ## Root Cause
 Orders are created in two places because the device has no way to receive web orders offline-first.

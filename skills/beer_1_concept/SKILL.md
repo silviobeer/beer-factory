@@ -22,7 +22,12 @@ skill, including a prerequisite or another PROJ, in this session. Internal
 helpers and cross-review remain in this session. `/compact` is not a new session.
 End with a copyable start prompt naming the next skill, workspace, PROJ (if any),
 actual input artifact paths and any blockers. The next session reads those
-artifacts rather than relying on chat history. Do not create a separate session-context file.
+artifacts rather than relying on chat history. Do not create a separate session-context file:
+the [draft concept](#draft-concept) is the session's memory.
+A concept may take more than one session (see the [discovery-size check](#project-decomposition-gate)).
+When the PROJ's concept already exists with Status `Draft`, resume it instead of starting over: read the
+draft and its direction log, recompute the design-tree frontier from `Not Yet Specified`, the open
+`## Open Questions` items and the unfilled sections, and continue at the first unfinished checklist item.
 If blocked, name the owning skill and issue in the prompt; do not claim readiness.
 If the track is complete, report completion without inventing a next step.
 
@@ -42,10 +47,10 @@ Do NOT fill gaps with assumptions. If you catch yourself thinking "I assume the 
 </HARD-GATE>
 
 <HARD-GATE>
-A vague "yes" is not clarification. Answers like "yes", "looks fine", "should work", "probably", "I think so", or "mostly" are non-answers when a concrete decision is needed. Re-ask with specific alternatives.
+A vague "yes" is not clarification. An answer only counts when it points at one concrete decision. "Yes" (or "yes to Q1-Q3") to a numbered question whose recommended answer you stated is concrete: it accepts that recommendation. "Yes", "looks fine", "should work", "probably", "I think so", or "mostly" given to a whole section, a summary, or a question without a stated recommendation are non-answers. Re-ask with specific alternatives.
 </HARD-GATE>
 
-Ask one question per response unless the user explicitly asks for a checklist or wants to move fast; [Clarifying Questions](#clarifying-questions) run in rounds instead. Inspect the project instead of asking when it can answer. Prefer multiple-choice questions when helpful; ask open-ended when options would bias useful context.
+Ask in numbered rounds as in [Clarifying Questions](#clarifying-questions), each question with your recommended answer; the [root-cause interview](references/root-cause-interview.md) does the same, starting from a chain you drafted yourself. Inspect the project instead of asking when it can answer. Prefer multiple-choice questions when helpful; ask open-ended when options would bias useful context.
 
 ## Boundary
 
@@ -69,28 +74,24 @@ Create a task for each item and complete them in order:
 1. **Explore project context** - spawn one Explore agent (read-only) with the question list below and keep only its ≤300-token answer in this context: which personas and roles (`docs/PRODUCT.md`, `docs/GLOSSARY.md` if present) the seed concerns; existing behavior that already covers part of the need, with file references; the project's fronts and contract, tenancy and security rules (`docs/ARCHITECTURE.md`, `docs/GUIDELINES.md`, the security guidelines); the current state of the systems the seed touches from the system docs, when `bash @SKILLS_HOME@/beer_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder; current routes/screens, components and registry (`docs/components.md`), API/schema entry points, deployment constraints (runtime, storage, env vars, cron, serverless limits), PROJs that touch the same area (`<projects>/PROJ-*/1_concept/*-concept.md` titles + Scope sections only), recent commits touching the area. The concept session itself reads only `docs/PRODUCT.md`, the roadmap entry, and the stakeholder brief if one exists. Never read `docs/TECHNICAL.md`, `docs/PROJECT.md` or `docs/architecture/*` whole. On the discovery track, write the answer to `0_context/existing-state.md` for later skills; for an existing product without a local codebase, run [Brownfield Context Intake](#brownfield-context-intake-discovery-track) instead or in addition.
 2. **Clarify the problem** - see [Clarification](#clarification): the root-cause interview, then the problem statement the user confirms.
 3. **Open the solution space** - see [Opening](#opening). First iteration only; nothing below may narrow the space before this step.
-4. **Run the decomposition gate** - see [Project Decomposition Gate](#project-decomposition-gate). If `<projects>/product-roadmap.md` exists, the cut and the PROJ number are already decided there: take the entry's user outcome, `Depends on`, and boundaries as given, and set its `Status` to `concept`. Only decompose further if this single entry turns out to be more than one PROJ — then split it in the roadmap too, with a changelog line.
-5. **Approve project boundary** - explicit user approval for one PROJ or the multi-PROJ map before feature intake.
-6. **Choose processing order** - for a multi-PROJ map, confirm whether to write only the first concept or all concepts in dependency order.
-7. **Collect feature-concept intake** - see [Intake](#intake).
-8. **Research if needed** - browse only for current, niche, regulated, or unfamiliar technical/domain context.
-9. **Clarifying questions** - in rounds until the design tree in [Clarifying Questions](#clarifying-questions) is empty.
-10. **Converge on approaches** - see [Exploration](#exploration), starting from the options kept alive in Opening.
-11. **Assumption playback** - read back every assumption and wait for confirmation or correction.
-12. **Devil's-Advocate pass** - 3-5 weaknesses, risks, or tensions, each resolved or explicitly accepted.
-13. **Explicit clarity confirmation** - ask exactly: "From your perspective, is everything now clear, or are there still unclear or open points?" Only an unambiguous answer ("everything is clear", "nothing is unclear anymore") lets you proceed; anything vague or partial sends you back to clarification.
-14. **Present the feature concept** - in [template](#concept-document) order, scaled to complexity; ask for approval after each section when the concept is large or nuanced. Describe the experience on every UI the solution touches, with [sketches](references/sketches.md) for screens it adds or changes; name the existing screens they build on (look them up in the code). Do not over-specify implementation.
-14b. **Choose the track** - run the [compact track](references/compact-track.md) fit gate and get the user's confirmation; any failed criterion keeps the full track.
-15. **Allocate PROJ-X and theme slug** - scan `<projects>/PROJ-*/`, pick the next free integer (or the roadmap's number), agree on a kebab-case theme. Only after the boundary is approved.
-16. **Create PROJ folder and state** - create `<projects>/PROJ-<X>-<theme>/1_concept/`, then run `bash @SKILLS_HOME@/beer_chain/scripts/chain state init <X> <theme>`. Write captured brownfield context to `0_context/` now. The new file stays `CP1:pending`; only the Step 5 checkpoint subskill may approve it.
-17. **Write the concept doc, direction log, and self-review** - see [Concept Document](#concept-document), [Direction Log](#direction-log), and [Self-Review](#self-review); on the compact track also the PRD and architecture ([compact track](references/compact-track.md)); commit.
-18. **Automatic cross-review** - see [Cross-Review](#automatic-cross-review); the compact track runs its own combined review instead.
-19. **User reviews the written concept** - see [User Review And Transition](#user-review-and-transition).
-20. **Repeat or transition** - next approved PROJ of the map, or hand off.
+4. **Run the decomposition gate** - see [Project Decomposition Gate](#project-decomposition-gate), including the discovery-size check. If `<projects>/product-roadmap.md` exists, the cut and the PROJ number are already decided there: take the entry's user outcome, `Depends on`, and boundaries as given, and set its `Status` to `concept`. Only decompose further if this single entry turns out to be more than one PROJ — then split it in the roadmap too, with a changelog line.
+7. **Allocate PROJ-X and theme slug** - scan `<projects>/PROJ-*/`, pick the next free integer (or the roadmap's number), agree on a kebab-case theme. Only after the boundary is approved.
+8. **Create PROJ folder, state and draft concept** - create `<projects>/PROJ-<X>-<theme>/1_concept/`, then run `bash @SKILLS_HOME@/beer_chain/scripts/chain state init <X> <theme>`. Write captured brownfield context to `0_context/` now. Then write the [draft concept](#draft-concept) and the [direction log](#direction-log) with what is settled so far (the dropped Opening options go to the log), and commit. The new file stays `CP1:pending`; only the Step 5 checkpoint subskill may approve it.
+9. **Collect feature-concept intake** - see [Intake](#intake).
+10. **Research if needed** - hand facts that decisions wait on to research subagents, see [Research](#research).
+11. **Clarifying questions** - in rounds until the design tree in [Clarifying Questions](#clarifying-questions) is empty; write each settled decision into the draft when it is settled.
+12. **Converge on approaches** - see [Exploration](#exploration), starting from the options kept alive in Opening.
+13. **Closing round** - one last round of the design tree: the unconfirmed assumptions and the devil's-advocate weaknesses, then the clarity question; see [Closing Round](#closing-round).
+14. **Present the feature concept** - in [template](#template) order, scaled to complexity, from the draft; ask for approval after each section when the concept is large or nuanced. Describe the experience on every UI the solution touches, with [sketches](references/sketches.md) for screens it adds or changes; name the existing screens they build on (look them up in the code). Do not over-specify implementation.
+15. **Choose the track** - run the [compact track](references/compact-track.md) fit gate and get the user's confirmation; any failed criterion keeps the full track.
+16. **Finish the concept doc, direction log, and self-review** - see [Concept Document](#concept-document), [Direction Log](#direction-log), and [Self-Review](#self-review); on the compact track also the PRD and architecture ([compact track](references/compact-track.md)); commit.
+17. **Automatic cross-review** - see [Cross-Review](#automatic-cross-review); the compact track runs its own combined review instead.
+18. **User reviews the written concept** - see [User Review And Transition](#user-review-and-transition); Status becomes `Approved concept` only on the user's approval.
+19. **Repeat or transition** - next approved PROJ of the map, or hand off.
 
 ## Brownfield Context Intake (Discovery Track)
 
-The discovery track usually has no codebase to scan. When the work extends something that already exists — a live product, design system, brand, domain vocabulary — capture it so it is not lost. Skip this for greenfield discovery and for the full in-repo chain (the repo scan covers it). Gather the references during context discovery, before the decomposition gate; write the files once the PROJ number and theme are approved (checklist step 15).
+The discovery track usually has no codebase to scan. When the work extends something that already exists — a live product, design system, brand, domain vocabulary — capture it so it is not lost. Skip this for greenfield discovery and for the full in-repo chain (the repo scan covers it). Gather the references during context discovery, before the decomposition gate; write the files once the PROJ number and theme are approved (checklist step 7).
 
 Ask what exists and gather: **existing surfaces** (live URLs or screenshots), **design system/brand** (Figma/Storybook/styleguide links, colors, fonts, component library, UI screenshot), **vocabulary** (domain terms that must not be renamed, with spelling), and **constraints and invariants** (rules, integrations, behaviors to preserve). You may fetch a provided URL and read provided screenshots; record only what the user confirms or a reference clearly shows.
 
@@ -122,9 +123,15 @@ Write to `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md` (references i
 
 ## Clarification
 
-Treat the seed as a symptom: its idea is one candidate answer to a problem nobody has written down yet. Find the original problem with the [root-cause interview](references/root-cause-interview.md) and write its problem statement and root cause. Before exploring solutions, also establish the problem owner (and deputy if relevant), job to be done, current pain, outcome/adoption/guardrail success factors with known baselines and targets, non-goals, and constraints. Keep success factors in business terms; measurement implementation belongs later. Do not choose scope, solution direction, UI, or technology in this pass.
+Treat the seed as a symptom: its idea is one candidate answer to a problem nobody has written down yet. The first result of the whole skill is the **job and the problem**, carved out so sharply that everything after it can be checked against them:
 
-Use a stakeholder brief from `beer_clarification` (1a, `<projects>/_clarification/<slug>-stakeholder_brief.md`) or another user-provided clarification artifact as the source when it covers these points. Record its path or link in the concept and skip questions it answers. If no artifact exists, gather the missing facts conversationally and preserve them in `Problem And Goal`, `Success Criteria`, `Out Of Scope` and `Data, Permissions, And Constraints`. Do not require a separate brief file or gate record.
+- **Job to be done:** `When <situation>, <who> wants <goal>, so that <benefit>.` One job per PROJ, in the user's terms, with no product, screen or feature in it. Two jobs that do not share a situation and a benefit are a [decomposition](#project-decomposition-gate) signal; a stakeholder brief's job is taken over in its wording.
+- **Problem:** what stops them from getting the job done today, in one or two sentences, with no solution in it ("there is no X" is a missing solution, not a problem; say what goes wrong without X).
+- **Goal:** what is true when the job gets done well, in the job's terms (the measurable signals go to `Success Criteria`).
+
+Find them with the [root-cause interview](references/root-cause-interview.md), which also writes the root cause. Before exploring solutions, also establish the problem owner (and deputy if relevant), current pain, outcome/adoption/guardrail success factors with known baselines and targets, non-goals, and constraints. Keep success factors in business terms; measurement implementation belongs later. Do not choose scope, solution direction, UI, or technology in this pass.
+
+Use a stakeholder brief from `beer_clarification` (1a, `<projects>/_clarification/<slug>-stakeholder_brief.md`) or another user-provided clarification artifact as the source when it covers these points. Record its path or link in the concept and skip questions it answers. If no artifact exists, propose the missing points yourself in the same rounds (a baseline or target nobody knows is left out or recorded as an assumption, not asked for again) and preserve them in `Problem And Goal`, `Success Criteria`, `Out Of Scope` and `Data, Permissions, And Constraints`. Do not require a separate brief file or gate record.
 
 A stakeholder brief from `beer_clarification` was confirmed by the stakeholder, usually without the PM who now runs concept being able to re-ask them:
 
@@ -139,7 +146,7 @@ A stakeholder brief from `beer_clarification` was confirmed by the stakeholder, 
 
 The first iteration of a concept opens possibilities before it closes them. The seed usually arrives with a solution already implied; treat that solution as one option, not the default.
 
-Right after clarification, before scope, intake, appetite, or any recommendation, present 3-6 ways to deliver the job to be done that differ in kind, not variants of one idea; a deliberate combination of two counts as its own option. Draw from the classes that apply: change the existing product or workflow instead of adding to it; a process, policy, or content change with no software; buy, integrate, or reuse an existing tool; a manual or concierge version; a full product feature; automation; doing nothing (and what that costs). Include at least one option that breaks a stated constraint, to expose which constraints are real.
+Right after clarification, before scope, intake, appetite, or any recommendation, present 3-6 ways to get the confirmed job done that differ in kind, not variants of one idea; a deliberate combination of two counts as its own option. Draw from the classes that apply: change the existing product or workflow instead of adding to it; a process, policy, or content change with no software; buy, integrate, or reuse an existing tool; a manual or concierge version; a full product feature; automation; doing nothing (and what that costs). Include at least one option that breaks a stated constraint, to expose which constraints are real.
 
 Span the whole range, from options attached to the current product state (an existing screen, module, setting or workflow, extended or reconfigured) to options that bring something new to the system: a new module, a new screen, or a new way to interact with it (a new channel, notification, device, integration or automation). Do not drop an option only because it does not fit today's structure, and take a new-module or new-screen idea the user proposes as seriously as an extension; name for each what it would add to the product, so Exploration can weigh it. For each: the idea in one line, what it bets on, and what choosing it would teach us. Do not rank, recommend, or prune for feasibility yet.
 
@@ -190,6 +197,8 @@ Recommended first PROJ: <theme>, because <reason>.
 
 Ask: "Does this project split match your intent, or should any of these be merged, removed, renamed, or reordered?" A vague yes is not enough while boundaries are unresolved; re-ask with concrete merge/remove/reorder options.
 
+**Discovery-size check.** A second, separate question: can this one PROJ's concept be decided in one session? Splitting by user outcome does not help when one coherent outcome is still unclear: the root cause holds, but several decisions hang on facts nobody has yet (a stakeholder, a vendor answer, a measurement), or the design tree is too wide to settle in one sitting. Then plan the concept over several sessions instead of forcing it: name the destination (the confirmed problem statement and the boundary), write the [draft concept](#draft-concept) early with the sharp open decisions as `## Open Questions` items and the rest under `Not Yet Specified`, and end each session at a clean point with a resume prompt for `beer_concept` on the same PROJ (see [Session Boundary](#session-boundary)). Settle one cluster of decisions per session; do not push the user to decide questions whose answers they do not have yet. When the way is already clear, skip this.
+
 After approval: allocate real PROJ numbers only now; one folder and concept per PROJ; process concepts one at a time in dependency order if the user wants all of them now; each concept fills `Decomposition Context` (original seed, approved map, this PROJ's role, siblings and boundaries, dependencies and order, scope assigned elsewhere); a PROJ blocked by another gets the next step "wait for PROJ-<X>". If the user rejects decomposition, record why the broader scope is acceptable as one PROJ under `Risks And Trade-Offs`.
 
 ## Intake
@@ -204,9 +213,13 @@ Collect before converging, not all up front: inspect the project first, take pro
 
 **Shaping, to choose a direction rather than inflate scope (YAGNI):** concept emphasis (MVP slice, UX, feasibility, decomposition, risk reduction), implementation appetite (tactical change, solid MVP, extensible foundation, high polish), risk tolerance (conservative, balanced, experimental), decision priority (speed, correctness, UX, maintainability, cost, compliance, extensibility).
 
+## Research
+
+Research is for facts from outside the working directory that a decision waits on: current, niche, regulated or unfamiliar technical or domain context, a third-party API, a vendor's terms. Phrase each as one precise question and give it to its own subagent with a fresh context (several run in parallel), and keep asking the rest of the frontier meanwhile; only the questions downstream of it wait. The subagent returns the answer with its sources; record the fact where the decision that needed it lands, citing the source. A research question still unanswered at the end of the session becomes an `## Open Questions` item with `via: research`.
+
 ## Clarifying Questions
 
-Grill the surviving directions until you and the user share one understanding. Map the open decisions as a **design tree**: every decision branches into the ones that hang off it. Work in **rounds**: the frontier is every open decision whose prerequisites are settled; ask the whole frontier in one message, numbered, each with your recommended answer, then wait. A question that depends on another still open in this round waits for a later one.
+Grill the surviving directions until you and the user share one understanding. Map the open decisions as a **design tree**: every decision branches into the ones that hang off it. Work in **rounds**: the frontier is every open decision whose prerequisites are settled; ask the whole frontier in one message, numbered, each with your recommended answer, then wait. A question that depends on another still open in this round waits for a later one. Word each question so that "yes" accepts your recommendation (see the HARD-GATE above). In the text the user reads, call a question by its title, not only by its number or `Q-<X>-<nn>` ID.
 
 ```
 ❓ **Q1** - **<title>**: <question, with choices when they help>
@@ -214,7 +227,11 @@ Grill the surviving directions until you and the user share one understanding. M
 ➡️ <your recommended answer and why>
 ```
 
-Facts are yours, decisions are the user's: look up anything the docs or code can answer (or send an Explore agent) instead of asking; only questions downstream of that lookup wait. If an answer shows the direction no longer solves the confirmed problem, go back to [Exploration](#exploration). Cover only gaps the clarification source and intake left open:
+Facts are yours, decisions are the user's: look up anything the docs or code can answer (or send an Explore or [research](#research) agent) instead of asking; only questions downstream of that lookup wait. Never answer the user's side of a decision yourself. If an answer shows the direction no longer solves the confirmed problem, go back to [Exploration](#exploration).
+
+After every round, write what it settled into the draft concept (the section it belongs to, or `Assumptions Confirmed`), turn an area in `Not Yet Specified` that became sharp into a question, and move what turned out to lie past the boundary to `Out Of Scope`. A question the user cannot answer now, because it needs someone else, a prototype or a task first, becomes an `## Open Questions` item with its `via:` instead of blocking the round.
+
+Cover only gaps the clarification source and intake left open:
 
 - **Success criteria:** make unclear outcomes, adoption, guardrails, baselines, or targets concrete.
 - **Scope:** define in, out, and later without silently changing clarified non-goals.
@@ -226,19 +243,32 @@ Facts are yours, decisions are the user's: look up anything the docs or code can
 
 Converge from the options kept alive in [Opening](#opening) so the first plausible idea does not win by inertia. Deepen or combine survivors as intake and clarifying questions sharpen the picture; do not quietly fall back to the seed's implied solution. When stuck, pivot internally through 3-5 lenses (UX, feasibility, existing-system fit, data ownership, security/privacy, operations, edge cases, cost/latency/runtime, extensibility, what is not being built) — not as a questionnaire. For UI features, identify UI tensions for `beer_visual-companion`; never choose the container.
 
-Then propose 2-3 approaches, each with what it is, best fit, trade-offs, scope impact, and main risks, compared in one table on: solves the root cause (fully / partly), personas served, fronts touched, compatibility risk for existing contracts, security and tenancy, offline behavior where clients work offline, effort, and reversibility (rules from `docs/ARCHITECTURE.md`, `docs/GUIDELINES.md` and the security guidelines). Always keep the smallest possible change (configuration, process, documentation or an existing feature) in the comparison, and when a survivor introduces a new module, screen or way to interact, compare what it adds to the product (new surface to learn, maintain and support) against what it solves, not only its effort. Lead with your recommendation and why, accounting for project context, goals, success criteria, constraints, and out-of-scope boundaries.
+Then propose 2-3 approaches, each with what it is, best fit, trade-offs, scope impact, and main risks, compared in one table on: gets the job done and solves the root cause (fully / partly), personas served, fronts touched, compatibility risk for existing contracts, security and tenancy, offline behavior where clients work offline, effort, and reversibility (rules from `docs/ARCHITECTURE.md`, `docs/GUIDELINES.md` and the security guidelines). Always keep the smallest possible change (configuration, process, documentation or an existing feature) in the comparison, and when a survivor introduces a new module, screen or way to interact, compare what it adds to the product (new surface to learn, maintain and support) against what it solves, not only its effort. Lead with your recommendation and why, accounting for project context, goals, success criteria, constraints, and out-of-scope boundaries.
 
 **Decide by prototype:** for a UI feature, the user may keep two or more approaches open instead of choosing one here (each one costs a prototype, so rarely more than three), so that the choice is made on wireframes and prototypes. The set narrows stage by stage: the user may cut it again inside concept (for example after discussing it with the stakeholder), `beer_visual-companion` may carry several forward, and `beer_prototyping` ends with one. Record them under `Candidate Directions` in place of `Selected Direction`, each with what it is, what it bets on, scope impact, and main risks; everything else in the concept (problem, users, success criteria, scope boundary, constraints) must hold for every candidate, with per-candidate differences noted inline. A pure backend/API feature has no prototype step and must select one direction here.
 
 While beer_concept runs, the concept holds only the live set: whenever the user drops a candidate, rewrite `Candidate Directions` to the survivors and append the dropped one to the direction log in the same edit; do not leave it in the concept as a rejected option. From `beer_visual-companion` on, `layout-decision.md` defines the live set; the concept's `Candidate Directions` stays as beer_concept left it until `beer_concept-sync` collapses it to the selected direction, and no later stage treats it as the live set.
 
-**Assumption playback:** "I derived the following assumptions from your answers. Please confirm or correct each one:" followed by a numbered list. Separate confirmed inputs (stated by the user or found in the project), assumptions (need confirmation), and open questions. Corrections trigger follow-up questions, not silent re-derivation.
+## Closing Round
 
-**Devil's-Advocate pass:** list 3-5 weaknesses or tensions, for example an undefined threshold behind "fast", a support recovery path excluded by out-of-scope, concurrent edits without conflict behavior, or durable background work on a serverless target. The user resolves each or accepts it as a conscious risk.
+The design tree is empty when every branch was visited and nothing is silently assumed. The closing round checks the second half in one last round, in the same ❓/➡️ format:
+
+- **Assumptions:** every assumption you made that the user has not confirmed yet, one question each, with your reading as the recommendation ("I read X as Y; yes?"). Confirmed inputs (stated by the user or found in the project) are not asked again.
+- **Devil's advocate:** 3-5 weaknesses or tensions of the chosen direction, for example an undefined threshold behind "fast", a support recovery path excluded by out-of-scope, concurrent edits without conflict behavior, or durable background work on a serverless target. Each question offers: resolve it (how), or accept it as a conscious risk (it goes to `Risks And Trade-Offs`).
+
+A correction or a resolution that opens new decisions sends you back to [Clarifying Questions](#clarifying-questions), not into silent re-derivation. When the round is settled and written into the draft, ask exactly: "From your perspective, is everything now clear, or are there still unclear or open points?" Only an unambiguous answer ("everything is clear", "nothing is unclear anymore") lets you proceed; anything vague or partial sends you back to clarification.
 
 ## Concept Document
 
-Write after approval. The template is the output contract: downstream skills must be able to proceed from it without repeating discovery.
+The template is the output contract: downstream skills must be able to proceed from it without repeating discovery. It starts as the draft (checklist step 8) and becomes the approved concept at step 18.
+
+### Draft Concept
+
+Write the draft as soon as the PROJ folder exists, so that no decision lives only in the chat (a `/compact`, a crash or the next session would lose it). Status `Draft`. Fill what is settled (feature seed, decomposition context, problem and goal, root cause) and grow it after every round; a section with nothing settled yet stays empty. Put each decision in exactly one place: its section in the concept, or the direction log once it is dropped or superseded. Commit the draft when it is created and before the session ends (`docs(PROJ-<X>): draft concept for <theme>`). If the user abandons the PROJ, set `bash @SKILLS_HOME@/beer_chain/scripts/chain state set <X> <theme> .lifecycle dropped` and log why in the direction log.
+
+While the draft is open it carries one extra section, `## Not Yet Specified`, right before `## Open Questions`: in-scope areas you can see coming but cannot yet phrase as a precise question, written as loosely as you can see them. Fog or question? The test is whether you can state the question precisely now, not whether you can answer it now: a sharp question, even a blocked one, is an `## Open Questions` item; an area you cannot phrase yet stays in `Not Yet Specified`. Do not cut it into question-sized pieces early: one area may become several questions, or none. It only holds work inside the boundary; what lies beyond it is `Out Of Scope`. The approved concept has no `Not Yet Specified` section: by then every area has become a question, a decision, or `Later` / `Out Of Scope`.
+
+### Template
 
 ```markdown
 # PROJ-<X> Concept - <theme>
@@ -265,9 +295,12 @@ Approved concept
 - Clarification brief: <path | captured in this concept>; problem owner / deputy: <if known>
 
 ## Problem And Goal
+- **Job to be done:** When <situation>, <who> wants <goal>, so that <benefit>.
+- **Problem:** <what stops them today; no solution in it>
+- **Goal:** <what is true when the job gets done well>
 
 ## Root Cause
-<the "why" chain from symptom to cause, each step with evidence or marked as an assumption; interview notes quoted with the speaker's role>
+<the "why" chain from symptom to cause, each step with its source (seed, brief, what the user said, code path, doc) or visibly marked as a guess>
 
 ## Primary Users And Scenarios
 
@@ -280,6 +313,7 @@ Approved concept
 ### Out Of Scope
 <the no-gos: what is deliberately left out>
 ### Later
+<good ideas past this PROJ's boundary: they come back only as a new PROJ (or a new concept iteration), never as unfinished work of this one>
 
 ## Selected Direction
 <open with an overview of the solution as a whole: what it is, its parts and how they fit, in plain words, before any persona>
@@ -314,7 +348,7 @@ Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input
 ## Assumptions Confirmed
 
 ## Open Questions
-<unresolved product decisions as `- [ ] Q-<X>-<nn> · ask: <role> · <question>` items; the line `None.` when there are none>
+<unresolved product decisions as `- [ ] Q-<X>-<nn> · ask: <role> · via: <how> · <question>` items (`via:` optional); the line `None.` when there are none>
 
 ## Risks And Trade-Offs
 
@@ -330,7 +364,7 @@ Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input
 - Compact track: beer_writing-plans
 ```
 
-**Open Questions.** Write every unresolved product decision as one item of the `## Open Questions` block, so that nobody has to guess what is still open. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`; the separator is the middle dot U+00B7 with one space on each side, `<nn>` has at least two digits starting at `01`, and `<role>` is exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. IDs are unique within the PROJ, never reused and never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block. Other repos need not read the block; the prototype hub does (`<projects>/docs/conventions/open-questions.md`). The lines count toward the cap below.
+**Open Questions.** Write every unresolved product decision as one item of the `## Open Questions` block, so that nobody has to guess what is still open. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`; the separator is the middle dot U+00B7 with one space on each side, `<nn>` has at least two digits starting at `01`, and `<role>` is exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. Add the optional field `· via: <how> ·` after the role to say how the question gets resolved, one of `research` (a fact a subagent can look up outside the repo), `prototype` (a reaction to a rough artifact; on the full track `beer_visual-companion` or `beer_prototyping` takes it), `grill` (a conversation with the role that decides) or `task` (work that must happen first, such as access or a data export, before anyone can decide). IDs are unique within the PROJ, never reused and never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block. Other repos need not read the block; the prototype hub does (`<projects>/docs/conventions/open-questions.md`). The lines count toward the cap below.
 
 Keep it product-level and decision-rich, written from the user's side; no PRDs, architecture, or implementation plan. At approval set `Delivery track` to `full chain (in-repo build)` by default, or `discovery (Linear handoff)` when the user says the PRD goes to an external developer. Cap: 150 lines, not counting fenced blocks (sketches and diagrams). Commit with `feat(PROJ-<X>): add concept for <theme>`. Git is optional on the discovery track: without a repository, skip the commit (or suggest an optional `git init` for a history of concept and mockup iterations); the file itself is the durable artifact.
 
@@ -356,9 +390,10 @@ A decision later replaced during mockup iteration is logged the same way, with `
 
 Before the user reviews it, check the written concept and fix issues inline; ask the user when a fix needs unconfirmed information:
 
-1. **Placeholders:** no `TBD`, `TODO`, empty sections, or vague words standing in for decisions. `Candidate Directions` is the one allowed open decision, and only for a UI feature.
-2. **Consistency:** direction, scope, users, success criteria, and risks do not contradict each other.
-3. **Scope:** focused enough for one PROJ, or decomposed with map, siblings, dependencies, and excluded sibling scope documented.
+1. **Placeholders:** no `TBD`, `TODO`, empty sections, or vague words standing in for decisions, and no `Not Yet Specified` section left: each area in it became a question, a decision, or `Later` / `Out Of Scope`. `Candidate Directions` is the one allowed open decision, and only for a UI feature.
+2. **Consistency:** direction, scope, users, success criteria, and risks do not contradict each other, and each traces back to the job: the direction gets it done, every in-scope item serves it, every success criterion measures it.
+2b. **Job and problem:** `Problem And Goal` opens with exactly one `Job to be done` in the `When …, … wants …, so that ….` form and one `Problem`, neither naming a product, screen or feature; a reader who sees only these two lines knows what the PROJ is for.
+3. **Scope:** focused enough for one PROJ, or decomposed with map, siblings, dependencies, and excluded sibling scope documented; `Later` holds nothing this PROJ still needs to reach its success criteria.
 4. **Ambiguity:** requirements cannot be read in materially different ways; key terms are defined and disputed scenarios settled.
 5. **Coverage:** success criteria, out of scope, and users/scenarios are explicit; every dropped option is in the direction log and none lingers in the concept; confirmed assumptions are recorded; unresolved assumptions are not hidden.
 6. **Contract:** every template section, including `Handoff Readiness`, `Root Cause` and `Experience Per UI`, is filled, and the file is within the 150-line cap (fenced blocks not counted).
@@ -409,7 +444,8 @@ Ask:
 
 Apply requested changes, self-review and check the cap again, then automatically
 run cross-review on the revised concept in the same turn before presenting it
-again. Proceed only after user approval. Then:
+again. Proceed only after user approval: change Status from `Draft` to
+`Approved concept` and commit. Then:
 
 - Compact track → hand off to `beer_writing-plans` in a new session ([compact track](references/compact-track.md#handoff)).
 - UI feature → hand off to `beer_visual-companion` in a new session; with `Candidate Directions`, include the instruction to prototype each candidate. Use `beer_fac-prototyping` by default for new PROJs when `<projects>/app/package.json` and `<projects>/docs/conventions/` both exist. Existing PROJs with a hand-written `1d_prototypes/sitemap.html` and no `sitemap.json` keep `beer_prototyping` unless the user explicitly requests migration; without the hub, use `beer_prototyping`. Apply this selection to every step-1d handoff and its copyable start prompt. Pure backend/API → hand off to `beer_requirements-engineer` in a new session.

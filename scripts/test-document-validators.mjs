@@ -120,6 +120,9 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   const block = oq("# T\n\n## Open Questions\n<!-- c -->\n### G\n- [ ] Q-17-01 · ask: ux · One\n  more text\n- [x] Q-17-02 · ask: qa · Two · answered: 2026-11-14 · ref: 1_concept/a.md#b\nstray\n\n## Next\n- [ ] Q-17-09 · ask: ux · not in the block\n");
   assert.equal(block.count, 1); assert.equal(block.items.length, 2); assert.equal(block.strayLines.length, 1); assert.equal(block.strayLines[0].line, 9);
   assert.deepEqual(block.items.map((i) => [i.id, i.line, i.role, i.answered, i.text, i.date, i.ref, i.anchor, i.problems.length]), [["Q-17-01", 6, "ux", false, "One more text", null, null, "q-17-01", 0], ["Q-17-02", 8, "qa", true, "Two", "2026-11-14", "1_concept/a.md#b", "q-17-02", 0]]);
+  const via = oq("## Open Questions\n- [ ] Q-1-01 · ask: ux · via: prototype · Which?\n- [x] Q-1-02 · ask: qa · via: research · Fact? · answered: 2026-11-14 · ref: withdrawn\n- [ ] Q-1-03 · ask: ux · via: guess · x?\n- [ ] Q-1-04 · ask: ux · via: task\n").items;
+  assert.deepEqual(via.map((i) => [i.via, i.text, i.ref, i.problems.map((p) => p.code)]), [["prototype", "Which?", null, []], ["research", "Fact?", "withdrawn", []], ["guess", "x?", null, ["OQ-UNKNOWN-VIA"]], ["task", "", null, ["OQ-MISSING-TEXT"]]], "optional via field");
+  assert.equal(block.items[0].via, null, "via is optional");
   assert.equal(oq("## Open Questions\n```\n- [ ] Q-1-01 · ask: ux · fenced\n```\n").items.length, 0, "a fenced line is a stray line, not an item");
   assert.equal(oq("```\n## Open Questions\n```\n").present, false);
   assert.equal(oq("## Open Questions\nNone.\n").none, true);
@@ -177,6 +180,12 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   concept("H1 of another PROJ", (f) => edit(f, (t) => t.replace("# PROJ-902 Concept", "# PROJ-77 Concept")), { errors: ["CONCEPT-H1"] });
   concept("no H1", (f) => edit(f, (t) => t.replace("# PROJ-902 Concept - demo-concept\n", "")), { errors: ["CONCEPT-H1"] });
   concept("a heading inside a code fence is not a heading", (f) => edit(f, (t) => t.replace("## Testing Focus", "```md\n## Testing Focus\n```\n\n## Testing Focus")), { warnings: [] });
+  const job = /- \*\*Job to be done:\*\*.*\n/;
+  concept("job to be done missing: warning", (f) => edit(f, (t) => t.replace(job, "")), { warnings: ["CONCEPT-PROBLEM-SHAPE"] });
+  concept("job to be done missing: error with --strict-template", (f) => edit(f, (t) => t.replace(job, "")), { strict: true, errors: ["CONCEPT-PROBLEM-SHAPE"] });
+  concept("two jobs to be done", (f) => edit(f, (t) => t.replace(job, (m) => m + m)), { warnings: ["CONCEPT-PROBLEM-SHAPE"] });
+  concept("job not in the When/wants/so that form", (f) => edit(f, (t) => t.replace(job, "- **Job to be done:** Sync orders.\n")), { warnings: ["CONCEPT-PROBLEM-SHAPE"] });
+  concept("problem missing", (f) => edit(f, (t) => t.replace(/- \*\*Problem:\*\*.*\n/, "")), { warnings: ["CONCEPT-PROBLEM-SHAPE"] });
   concept("status warning", (f) => edit(f, (t) => t.replace("## Status\nApproved concept", "## Status\nReady for review")), { warnings: ["CONCEPT-STATUS"] });
   concept("draft status", (f) => edit(f, (t) => t.replace("## Status\nApproved concept", "## Status\nDraft, waiting for the stakeholder")), { warnings: [] });
   concept("direction log file missing: warning", (f, proj) => fs.rmSync(path.join(proj, "1_concept/PROJ-902-direction-log.md")), { warnings: ["CONCEPT-DIRECTION-LOG-MISSING"] });
@@ -220,12 +229,13 @@ async function prototypeHubTests({ provider, skills, chains, temp }) {
   concept("hub needs the PROJ layout", null, { profile: "hub", warnings: [] });
   // meta
   const meta = concept("meta of a concept", null, { profile: "hub" }).meta;
-  assert.deepEqual({ ...meta }, { title: "PROJ-902 Concept - demo-concept", displayTitle: "demo-concept", proj: 902, status: "approved", statusText: "Approved concept", summary: "Technicians re-enter orders that office staff already created. Goal: one entry, visible on both.", deliveryTrack: "full chain (in-repo build)", compactTrack: false, direction: "selected" });
+  assert.deepEqual({ ...meta }, { title: "PROJ-902 Concept - demo-concept", displayTitle: "demo-concept", proj: 902, status: "approved", statusText: "Approved concept", summary: "Technicians re-enter orders that office staff already created, which costs time and introduces typos.", job: "When an order comes in, a technician wants to see it on site without typing it again, so that the work starts with the right data.", deliveryTrack: "full chain (in-repo build)", compactTrack: false, direction: "selected" });
+  assert.equal(concept("meta: a prose Problem And Goal still gives a summary", (f) => edit(f, (t) => t.replace(/## Problem And Goal\n(?:- [^\n]*\n)+/, "## Problem And Goal\nOld prose problem.\n")), { warnings: ["CONCEPT-PROBLEM-SHAPE"] }).meta.summary, "Old prose problem.");
   const compactMeta = concept("meta of a compact concept", (f) => edit(f, compactBullets)).meta;
   assert.equal(compactMeta.compactTrack, true); assert.equal(compactMeta.deliveryTrack, "full chain (in-repo build)");
   assert.equal(concept("meta: candidates", null, { fixture: ["valid", "concept-candidates"] }).meta.direction, "candidates");
   assert.equal(concept("meta: draft", (f) => edit(f, (t) => t.replace("Approved concept", "Draft")), {}).meta.status, "draft");
-  assert.equal(concept("meta: summary falls back to Feature Seed", (f) => edit(f, (t) => t.replace(/## Problem And Goal\n[^\n]*\n/, "## Problem And Goal\n<!-- later -->\n")), { errors: ["CONCEPT-EMPTY-SECTION"] }).meta.summary, "Work orders created on the web appear on the technician's device.");
+  assert.equal(concept("meta: summary falls back to Feature Seed", (f) => edit(f, (t) => t.replace(/## Problem And Goal\n(?:- [^\n]*\n)+/, "## Problem And Goal\n<!-- later -->\n")), { errors: ["CONCEPT-EMPTY-SECTION"] }).meta.summary, "Work orders created on the web appear on the technician's device.");
   // usage and input errors keep their exit codes
   const badConcept = path.join(work, "no-such-concept.md");
   assert.equal(run(synced, ["check", "concept"]).status, 64);
