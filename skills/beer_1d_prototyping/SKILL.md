@@ -51,6 +51,7 @@ Work one PROJ at a time. If the concept contains `Decomposition Context`:
 - **Interactive when useful:** Demonstrate navigation, overlays, forms, and state changes with small local fixtures, not production business logic.
 - **Question-driven:** Name the open question each mockup round must answer (e.g. "Does the review state fit in the list row?") before building or iterating, and record the answer as a finding. Mockups are decision aids: keep them as the source of the decision and record what was learned, but never port mockup code into production. Show the current state after each simulated action.
 - **Show states:** Include normal, empty, loading, error, and success states where relevant.
+- **Compact, calm UI:** The screen explains itself through structure, labels and states, not text: no intro paragraphs, hints or instructions in product copy. Keep it reduced with dynamic elements (collapsibles, popovers, dialogs, tabs, expandable rows); show detail only on demand.
 - **Review annotations:** Put component reuse and source labels in a separate review area, not inside product buttons, fields, or other product copy.
 
 ## Execution Modes
@@ -109,6 +110,7 @@ Load design references:
 - If the concept or layout decision references a canonical sibling design language, load it too and apply only local `design-delta.md` differences.
 - Check `docs/DESIGN-SYSTEM.md` (the curated design system baseline). If present, reuse its tokens, scales, patterns, and do/don't rules, and read `docs/components.md` for the component inventory.
 - For composed layouts — form, empty/loading/error state, page shell — open the showcase (`/dev/components#pattern-<name>`, or `1c_design/component-showcase.html` before the scaffold) and reuse the actual pattern in component mode, or reproduce it in standalone HTML mode. Do not invent a layout that a pattern already fixes; that is how two screens end up with two different forms.
+- If the project keeps page templates or starter screens, start a matching screen from a copy in `1d_prototypes/` and build only the difference to the concept; never edit the template itself (a change every screen needs is its own design-system change). Label it `Reuse: <Template>` and name it to the user before building.
 
 If no design reference exists, scan:
 
@@ -180,7 +182,7 @@ The sitemap must show:
 - User flows with visual grouping
 - Role mapping for pages where relevant
 
-Use plain HTML/CSS boxes and links. Each sitemap box links to its HTML screen file or documented local component-preview URL and identifies the corresponding source file. Include the preview start instructions for component mode; keep the sitemap itself readable without the server.
+A dialog or panel that is a step of a flow is its own box; an overlay that only shows more of the same screen is a state of that screen. Use plain HTML/CSS boxes and links. Each sitemap box links to its HTML screen file or documented local component-preview URL and identifies the corresponding source file. Include the preview start instructions for component mode; keep the sitemap itself readable without the server.
 
 ### 3. Create Screen Mockups
 
@@ -216,6 +218,8 @@ Code minimalism (HTML-specific primitives below apply only to standalone HTML mo
 - Avoid long resets or utility-class lists.
 
 Before writing, ask yourself: can this mockup be expressed with fewer reusable primitives?
+
+**Look at it yourself, then the UX review.** Before anyone sees the first build, open every screen and state in the browser yourself: remove explanatory text and noise, fold secondary content into dynamic elements, and fix console errors. Then a subagent with a fresh context clicks through the screens and reports overloaded screens and weak patterns with concrete alternatives; decide and apply its findings before showing anything ([references/ux-review.md](references/ux-review.md)). During iteration it runs again only when the user asks for it.
 
 ### 4. Review And Iterate With Stakeholders
 
@@ -355,6 +359,8 @@ Either way, the mockups are required input for user stories, acceptance criteria
 - [ ] Execution mode chosen and justified; screen sources kept in the PROJ folder
 - [ ] Component preview verified in the browser and development entry inaccessible in production, or standalone HTML verified
 - [ ] Mockup created for each screen
+- [ ] Screens viewed and cleaned up by the skill itself: compact, calm, no explanatory text
+- [ ] First build reviewed by the fresh-context UX reviewer; every finding applied or rejected with a reason
 - [ ] Mockups linked to each other
 - [ ] Relevant interactions simulated locally without real backend calls or persistence
 - [ ] Real components reused in component mode; reusable HTML/CSS/JS primitives used in standalone mode
