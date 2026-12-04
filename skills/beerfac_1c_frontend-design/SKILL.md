@@ -369,7 +369,7 @@ The design language document at `<projects>/PROJ-<X>-<theme>/1c_design/design-la
 
 ## Handoff
 
-After the design language is approved, hand off to `beerfac_prototyping` in a new session. Do not invoke `beerfac_requirements-engineer` directly from this skill; requirements must consume the approved mockups.
+After the design language is approved, hand off to `beerfac_prototyping` in a new session. Do not invoke `beerfac_write-prd` directly from this skill; requirements must consume the approved mockups.
 
 ## Rules
 

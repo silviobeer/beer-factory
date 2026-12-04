@@ -45,7 +45,7 @@ flowchart LR
 | 1c | `beerfac_frontend-design` (opt) | Design system |
 | 1d | `beerfac_prototyping` (UI) | Clickable mockups + implementation handoff |
 | 1e | `beerfac_concept-sync` (opt) | Feeds mockup iterations back into the concept |
-| 2 | `beerfac_requirements-engineer` | PRDs: stories, acceptance criteria, edge cases |
+| 2 | `beerfac_write-prd` | PRDs: stories, acceptance criteria, edge cases |
 | 2b | `beerfac_handoff-package` (opt) | Package for external experts |
 | 2c | `beerfac_review-reconcile` (opt) | Resolves PRD review gaps |
 | 3 | `beerfac_architecture` | PROJ-level technical design |

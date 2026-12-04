@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const inventory = [
-  ["beerfac_2_requirements-engineer/scripts/validate-prds.mjs", "scripts/validate-prds.mjs"],
+  ["beerfac_2_write-prd/scripts/validate-prds.mjs", "scripts/validate-prds.mjs"],
   ["beerfac_3_architecture/scripts/validate-architecture.mjs", "scripts/validate-architecture.mjs"],
   ...["validate-wave-plan.mjs", "document-parser.mjs", "resolve-inputs.mjs"].map(name => [`beerfac_4_plan-implementation/scripts/${name}`, `scripts/${name}`]),
   ["beerfac_3_architecture/scripts/architecture-parser.mjs", "scripts/architecture-parser.mjs"],
@@ -42,7 +42,8 @@ function safePath(root, relative) {
 
 // Older manifests name the retired skill folders (before CP1/P0 moved into 5_executing and the dispatcher
 // into its own skill), the folder names from before every skill got a prefix, the old beer_ prefix,
-// and the Step 4/5 folders before 5_executing became 5_implementing and 4_writing-plans 4_plan-implementation.
+// the Step 4/5 folders before 5_executing became 5_implementing and 4_writing-plans 4_plan-implementation,
+// and the Step 2 folder before 2_requirements-engineer became 2_write-prd.
 const currentSource = source => String(source)
   .replace(/^4b_setup\/(scripts|manifests)\//, "5_executing/$1/")
   .replace(/^4a_checkpoint\/(scripts|templates)\//, "5_executing/$1/")
@@ -51,6 +52,7 @@ const currentSource = source => String(source)
   .replace(/^(?!beerfac_)/, "beerfac_")
   .replace(/^beerfac_5_executing\//, "beerfac_5_implementing/")
   .replace(/^beerfac_4_writing-plans\//, "beerfac_4_plan-implementation/")
+  .replace(/^beerfac_2_requirements-engineer\//, "beerfac_2_write-prd/")
   .replace(/^beerfac_chain\/scripts\/chain$/, "beerfac_factory/scripts/factory")
   .replace(/^beerfac_chain\//, "beerfac_factory/");
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");

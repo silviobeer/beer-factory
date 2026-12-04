@@ -14,7 +14,7 @@ Finish this skill's checks, cross-review and user review in this session, then s
 
 Create component-based or standalone HTML mockups and a visual sitemap from the concept and the approved Wireframing decision. This skill is visual and structural only: no technical architecture and no acceptance criteria.
 
-For UI features, this skill is required before `beerfac_requirements-engineer`. Pure backend/API features skip it.
+For UI features, this skill is required before `beerfac_write-prd`. Pure backend/API features skip it.
 
 Also create a compact `implementation-handoff.md` so requirements, architecture, planning, and execution can consume the visual decision without interpreting the mockup sources directly.
 
@@ -330,7 +330,7 @@ After approval:
 
 - If the mockups were iterated and the concept may have drifted (any `iteration-log.md` entry with `Affects concept: yes`), recommend `beerfac_concept-sync` (1e) next so the agreed changes flow back into the concept before requirements.
 - If the concept still lists `Candidate Directions`, recommend `beerfac_concept-sync` (1e) so the direction chosen in `layout-decision.md` lands in the concept. Do not hand off while `layout-decision.md` still lists `Carried Forward`.
-- If nothing affected the concept, recommend `beerfac_requirements-engineer` (2) directly.
+- If nothing affected the concept, recommend `beerfac_write-prd` (2) directly.
 
 Either way, the mockups are required input for user stories, acceptance criteria, and edge cases.
 
@@ -356,7 +356,7 @@ Either way, the mockups are required input for user stories, acceptance criteria
 - [ ] `implementation-handoff.md` includes runtime details and screen/source references
 - [ ] For external component handoff, current screenshots and flow descriptions are available
 - [ ] User reviewed and approved mockups and handoff
-- [ ] Next step recommended: `beerfac_concept-sync` (1e) if concept drifted, else `beerfac_requirements-engineer` (2)
+- [ ] Next step recommended: `beerfac_concept-sync` (1e) if concept drifted, else `beerfac_write-prd` (2)
 
 ## Git Commit Format
 

@@ -17,14 +17,14 @@ Check the accepted baseline for each implementation repo before designing its sc
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
@@ -147,7 +147,7 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X
 ```
 
 A non-zero exit blocks architecture work; return malformed PRDs to
-`beerfac_requirements-engineer` for correction.
+`beerfac_write-prd` for correction.
 
 <!-- only:claude -->
 Ask the user (`AskUserQuestion`) only about open cross-cutting questions, e.g.

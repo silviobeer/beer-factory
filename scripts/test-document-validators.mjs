@@ -102,7 +102,7 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
   const edit = (file, fn) => fs.writeFileSync(file, fn(fs.readFileSync(file, "utf8")));
 
   // 0. the shared parser: pure, and the same module in every copy
-  for (const relative of ["beerfac_1_concept/scripts/document-parser.mjs", "beerfac_2_requirements-engineer/scripts/document-parser.mjs"]) {
+  for (const relative of ["beerfac_1_concept/scripts/document-parser.mjs", "beerfac_2_write-prd/scripts/document-parser.mjs"]) {
     assert.doesNotMatch(fs.readFileSync(path.join(skills, relative), "utf8"), /node:(?:fs|child_process)|process\.|console\./, `${relative} must stay a pure reader`);
   }
   const parser = await import(pathToFileURL(path.join(skills, "beerfac_4_plan-implementation/scripts/document-parser.mjs")));

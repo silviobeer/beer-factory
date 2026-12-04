@@ -1,9 +1,9 @@
 ---
-name: beerfac_requirements-engineer
+name: beerfac_write-prd
 description: "Create detailed feature PRDs with user stories, acceptance criteria, and edge cases after Wireframing, optional Frontend Design, and Prototyping. Use when: (1) an approved concept and optional UI mockups need to become structured PRDs, (2) user stories and acceptance criteria must be written, (3) edge cases must be identified. Not for: UI mockups, writing code, technical design, or debugging."
 ---
 
-# Requirements Engineer
+# Write PRD
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
@@ -13,14 +13,14 @@ This skill authors product-owned sources. An incoming external package routes to
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-

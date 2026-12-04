@@ -11,7 +11,7 @@ CORE_SKILLS=(
   beerfac_1a_clarification
   beerfac_1_concept
   beerfac_1b_wireframing
-  beerfac_2_requirements-engineer
+  beerfac_2_write-prd
   beerfac_1c_frontend-design
   beerfac_1d_prototyping
   beerfac_1e_concept-sync
@@ -149,7 +149,7 @@ for platform in claude codex; do
 done
 for f in beerfac_factory/scripts/factory beerfac_factory/scripts/projects.sh beerfac_5_implementing/scripts/preflight.sh beerfac_5_implementing/scripts/sync-framework.mjs beerfac_5_implementing/templates/decisions.md.tmpl \
          beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs \
-         beerfac_2_requirements-engineer/scripts/validate-prds.mjs beerfac_3_architecture/scripts/validate-architecture.mjs \
+         beerfac_2_write-prd/scripts/validate-prds.mjs beerfac_3_architecture/scripts/validate-architecture.mjs \
          beerfac_1_concept/scripts/validate-concept.mjs \
          beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/story-slice.mjs \
          beerfac_5_implementing/scripts/migration-drift-check.sh \
@@ -175,7 +175,7 @@ check_identical "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" \
 
 # Shared pure readers must match every adjacent import copy.
 check_identical "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-parser.mjs" \
-  "$ROOT/skills/beerfac_2_requirements-engineer/scripts/document-parser.mjs" \
+  "$ROOT/skills/beerfac_2_write-prd/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_3_architecture/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_1_concept/scripts/document-parser.mjs"

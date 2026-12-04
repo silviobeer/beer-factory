@@ -27,7 +27,7 @@ Detect where the user is in the 0-to-8 skill pipeline and tell them what to do n
 | 1c | beerfac_frontend-design (opt) | Visual design language, greenfield or hybrid gaps → `1c_design/design-language.md` |
 | 1d | beerfac_prototyping (UI required) | Sitemap + mockups + `implementation-handoff.md` + `iteration-log.md` in `1d_prototypes/` |
 | 1e | beerfac_concept-sync (opt) | Reconcile iterated mockups and the chosen candidate back into the concept (`Concept Sync Log`, `Handoff Readiness`) |
-| 2 | beerfac_requirements-engineer | PRDs `2_PRDs/PROJ-<X>-PRD-<Y>-<desc>.md`: stories, ACs, edge cases; Linear handoff mode for the discovery track |
+| 2 | beerfac_write-prd | PRDs `2_PRDs/PROJ-<X>-PRD-<Y>-<desc>.md`: stories, ACs, edge cases; Linear handoff mode for the discovery track |
 | 2b | beerfac_handoff-package (opt) | Standalone zippable package for external UI/UX experts and developers → `2b_handoff/YYYY-MM-DD-handoff*/` |
 | 2c | beerfac_review-reconcile (opt) | Resolve PRD review gaps point by point → `2_PRDs/<prd>-review-decisions.md` + `review-changelog.md` |
 | 2e | beerfac_handoff-refinement (opt, receiving side) | Locate or record the team coordination location (`delivery-workspace.json`), refine the received package against code; product questions back, pinned per-repo inputs for Step 3 → `<projects>/PROJ-<X>-<theme>/runs/<YYYY-MM-DD-NN>/` + `external-handoff.json` (in the handoff's source repo a `-refinement` sibling of the product project) |
@@ -49,7 +49,7 @@ Each PROJ has its folder `<projects>/PROJ-<X>-<theme>/`; each subfolder carries 
 Detect which delivery track applies before recommending a next step.
 
 - **Full pipeline (in-repo build):** (new product: product-vision → bootstrap; existing codebase: intake, once) → (clarification) → concept → (UI prep 1b–1e) → requirements → architecture → plans → implementing → QA → docs → delivery. This repo holds the implementation.
-- **Product discovery (Linear handoff):** (beerfac_clarification) → beerfac_concept → beerfac_wireframing → beerfac_prototyping (iterate) → beerfac_concept-sync → beerfac_requirements-engineer → optional beerfac_handoff-package, then stop. The user only does product management and hands a PRD to a developer via Linear and/or an external UI/UX expert. **No code is written here and there is no codebase.** Do not recommend Steps 3–7. When a reviewer returns PRD gaps, recommend `beerfac_review-reconcile` (2c).
+- **Product discovery (Linear handoff):** (beerfac_clarification) → beerfac_concept → beerfac_wireframing → beerfac_prototyping (iterate) → beerfac_concept-sync → beerfac_write-prd → optional beerfac_handoff-package, then stop. The user only does product management and hands a PRD to a developer via Linear and/or an external UI/UX expert. **No code is written here and there is no codebase.** Do not recommend Steps 3–7. When a reviewer returns PRD gaps, recommend `beerfac_review-reconcile` (2c).
 
 A requested external `beerfac_handoff-package` is also available in the full pipeline; it does not switch tracks.
 
@@ -127,11 +127,11 @@ Tell the user the detected state (artifact path) and the next step, in one or tw
 | `docs/PRODUCT.md` + planned PROJs, repo still without code | **beerfac_bootstrap** (`/beerfac_0c_bootstrap`) — stack, scaffold, baseline; then **beerfac_concept** on the first planned PROJ |
 | No PROJ folder | A task was named: [New-Task Triage](#new-task-triage). Otherwise **beerfac_concept** (`/beerfac_1_concept`) — it allocates PROJ-X and the folder. If a stakeholder must still explain the problem, **beerfac_clarification** (`/beerfac_1a_clarification`) first; a `<projects>/_clarification/*-stakeholder_brief.md` no concept cites → `/beerfac_1_concept <brief path>` when confirmed, else list its blocking open questions |
 | Concept, UI feature, nothing further | **beerfac_wireframing** (1b) before design, mockups and PRDs |
-| Concept, backend/API feature | **beerfac_requirements-engineer** (2) |
-| Wireframing exists, no design language/mockups/PRDs | Follow a `## Design System State` decision in `layout-decision.md` ("skip knowingly" → **beerfac_prototyping** with greyscale wireframes). Else greenfield: **beerfac_frontend-design** (1c) → **beerfac_prototyping** (1d) → **beerfac_requirements-engineer** (2); hybrid with gaps: 1c lightly, then 1d, 2; brownfield: 1d, then 2 |
+| Concept, backend/API feature | **beerfac_write-prd** (2) |
+| Wireframing exists, no design language/mockups/PRDs | Follow a `## Design System State` decision in `layout-decision.md` ("skip knowingly" → **beerfac_prototyping** with greyscale wireframes). Else greenfield: **beerfac_frontend-design** (1c) → **beerfac_prototyping** (1d) → **beerfac_write-prd** (2); hybrid with gaps: 1c lightly, then 1d, 2; brownfield: 1d, then 2 |
 | Design language exists, no mockups | **beerfac_prototyping** (1d) — consumes the Wireframing decision and design language |
 | Mockups iterated, concept not synced | **beerfac_concept-sync** (1e) before requirements |
-| Mockups, concept in sync (or no concept-affecting iterations), no PRDs | **beerfac_requirements-engineer** (2); mockups and handoff are required input. Discovery track: Linear handoff mode, the pipeline ends there |
+| Mockups, concept in sync (or no concept-affecting iterations), no PRDs | **beerfac_write-prd** (2); mockups and handoff are required input. Discovery track: Linear handoff mode, the pipeline ends there |
 | Discovery track, PRDs exist | The PRDs go to a developer in Linear; optionally **beerfac_handoff-package** (2b) for external UI/UX or devs. Steps 3–7 do not apply |
 | Discovery track, package assembled | Zip the latest dated run under `2b_handoff/` and share it. Pipeline complete |
 | PRDs, no architecture | **beerfac_architecture** (3) |

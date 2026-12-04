@@ -17,14 +17,14 @@ Preserve source IDs and AC text verbatim; use explicit local story/AC aliases fr
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
@@ -80,14 +80,14 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry
 
 ### 1. Extract stories
 
-Extract every user story and AC verbatim. IDs: story `PROJ-<X>-PRD-<Y>-US-<Z>`, criterion `PROJ-<X>-PRD-<Y>-US-<Z>-AC-<N>` (globally unique; `<N>` is the AC number in the PRD, never a renumbering). The AC wording in the plan is an exact copy of the PRD entry, taken from the word after the checkbox and `AC-<N>:` prefix. `factory check plan` compares it against `2_PRDs/` and fails on any deviation or missing PRD entry, provided `2_PRDs/` exists in the project (without the folder, i.e. a legacy project, it only prints a note and compares nothing); only line endings, trailing whitespace per line and blank lines at the end of the AC are ignored. A multi-line AC runs until the next AC line, a heading, `---` or a label line (`**Smoke Test:**` and the like); indented code blocks belong to the AC. Fix a wrong AC in the PRD (via `beerfac_requirements-engineer`), never in the plan. Check the codebase for relevant files, patterns, and conventions.
+Extract every user story and AC verbatim. IDs: story `PROJ-<X>-PRD-<Y>-US-<Z>`, criterion `PROJ-<X>-PRD-<Y>-US-<Z>-AC-<N>` (globally unique; `<N>` is the AC number in the PRD, never a renumbering). The AC wording in the plan is an exact copy of the PRD entry, taken from the word after the checkbox and `AC-<N>:` prefix. `factory check plan` compares it against `2_PRDs/` and fails on any deviation or missing PRD entry, provided `2_PRDs/` exists in the project (without the folder, i.e. a legacy project, it only prints a note and compares nothing); only line endings, trailing whitespace per line and blank lines at the end of the AC are ignored. A multi-line AC runs until the next AC line, a heading, `---` or a label line (`**Smoke Test:**` and the like); indented code blocks belong to the AC. Fix a wrong AC in the PRD (via `beerfac_write-prd`), never in the plan. Check the codebase for relevant files, patterns, and conventions.
 
 ### 2. Build the dependency graph and waves
 
 All stories from all PRDs go into one graph; cross-PRD edges are allowed. A wave = stories with no mutual dependency whose prerequisites are complete.
 
-- **Vertical stories.** Each story must yield one independently verifiable outcome through every layer it needs. Schema/API/UI are tasks within a story, not separate stories. Backend-only and enabling stories qualify when their contract is testable. A story with no standalone verifiable outcome goes back to `beerfac_requirements-engineer` (plus its PRD cross-review, then re-check affected architecture). Never silently change PRD text.
-- **Wide migrations** without a useful vertical slice: `expand → migrate (bounded batches, explicit blocking edges) → contract`. Missing stories/ACs for those stages go back to `beerfac_requirements-engineer`; never invent plan-only stories. Every wave must still pass its AC and regression gates — if intermediate waves can't stay green, return to `beerfac_architecture` (and its cross-review); never waive the gate.
+- **Vertical stories.** Each story must yield one independently verifiable outcome through every layer it needs. Schema/API/UI are tasks within a story, not separate stories. Backend-only and enabling stories qualify when their contract is testable. A story with no standalone verifiable outcome goes back to `beerfac_write-prd` (plus its PRD cross-review, then re-check affected architecture). Never silently change PRD text.
+- **Wide migrations** without a useful vertical slice: `expand → migrate (bounded batches, explicit blocking edges) → contract`. Missing stories/ACs for those stages go back to `beerfac_write-prd`; never invent plan-only stories. Every wave must still pass its AC and regression gates — if intermediate waves can't stay green, return to `beerfac_architecture` (and its cross-review); never waive the gate.
 - **The plans are the wave shape.** Step 5's lead reads each plan's `## User Stories in this Wave` table and `## Execution` block through `factory render slice` (the table as JSON through `factory check plan --stories <plan>`); never copy the shape into another file.
 - **`**PRDs involved:**` is machine-read.** The context compiler puts only the architecture decisions whose `Affects` names one of these PRDs into the wave's worker files, so list every PRD that owns a story in the wave.
 - Put the dependency analysis into the Wave 1 plan as a reference.
@@ -219,7 +219,7 @@ Then check with fresh eyes what it can't:
 
 1. No TBD/TODO or "What to build" without concrete inputs/outputs; tasks fit in under an hour.
 2. Every story delivers a standalone verifiable outcome. Wide migrations: expand/migrate/contract ordered so each wave stays green.
-3. **Story size:** one story = one worker (its tasks may share files, so they never run in parallel). A story ~2× its siblings or >~6 tasks → own wave, or a valid `Split` (`contract` needs `api-contracts.md`; `fan-out` needs named disjoint file sets). Still too big → `beerfac_requirements-engineer` splits the PRD story (with cross-review), then replan.
+3. **Story size:** one story = one worker (its tasks may share files, so they never run in parallel). A story ~2× its siblings or >~6 tasks → own wave, or a valid `Split` (`contract` needs `api-contracts.md`; `fan-out` needs named disjoint file sets). Still too big → `beerfac_write-prd` splits the PRD story (with cross-review), then replan.
 4. File paths match the project; each wave can run after its predecessors; same-wave stories touching the same file/module are flagged.
 5. Every UI task has `Reuse:`/`Create new:` against a freshly generated registry, with semantic neighbours named (Badge/Chip/Tag, Card/Panel, Drawer/Sheet). Every frontend/full-stack story has UI Implementation Notes and every UI task its handoff constraints.
 6. Every plan has `Execution`, a complete `**PRDs involved:**` line, and every story the empty Post-Wave Notes block.

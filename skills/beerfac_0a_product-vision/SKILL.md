@@ -53,7 +53,7 @@ product interview means deciding it without the architecture.
 <HARD-GATE>
 No feature detail. One sentence of user outcome per PROJ, no user stories,
 no screens, no acceptance criteria. Those belong to `beerfac_concept` (1) and
-`beerfac_requirements-engineer` (2), and a second list of them here would be a
+`beerfac_write-prd` (2), and a second list of them here would be a
 second source of truth that is wrong within a month.
 </HARD-GATE>
 

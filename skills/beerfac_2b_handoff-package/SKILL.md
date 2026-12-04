@@ -1,6 +1,6 @@
 ---
 name: beerfac_handoff-package
-description: "Assemble a standalone, distributable handoff package from discovery artifacts for downstream UI/UX experts and developers. Use after beerfac_requirements-engineer when the concept, mockups, and PRDs must be packaged into one self-contained dated run folder (and ZIP) that external readers can consume without access to the rest of the repo. Produces a delta since the previous handoff, README index, manifest, single-source-of-truth scope/decisions doc, role-split UI and developer handoffs, mode-appropriate visual references."
+description: "Assemble a standalone, distributable handoff package from discovery artifacts for downstream UI/UX experts and developers. Use after beerfac_write-prd when the concept, mockups, and PRDs must be packaged into one self-contained dated run folder (and ZIP) that external readers can consume without access to the rest of the repo. Produces a delta since the previous handoff, README index, manifest, single-source-of-truth scope/decisions doc, role-split UI and developer handoffs, mode-appropriate visual references."
 ---
 
 # Handoff Package — Standalone External Deliverable
@@ -9,14 +9,14 @@ description: "Assemble a standalone, distributable handoff package from discover
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
@@ -34,7 +34,7 @@ This is the terminal step of the product discovery track. It can also produce a 
 
 ## When To Use
 
-- Approved PRDs exist (`beerfac_requirements-engineer` is done), on either delivery track.
+- Approved PRDs exist (`beerfac_write-prd` is done), on either delivery track.
 - The work will be handed to people outside this repo: a UI/UX designer, an external dev team, or a Linear board.
 - A single distributable folder/ZIP is needed, not scattered `<projects>/` files.
 

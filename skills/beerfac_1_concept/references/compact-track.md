@@ -1,12 +1,12 @@
 # Compact Track
 
-For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_plan-implementation` starts next and `beerfac_requirements-engineer` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
+For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_plan-implementation` starts next and `beerfac_write-prd` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
 
 Follow the owners for the parts below; this file adds only what differs.
 
 | Owner | Follow |
 |---|---|
-| [beerfac_requirements-engineer](../../beerfac_2_requirements-engineer/SKILL.md) | [Feature Granularity](../../beerfac_2_requirements-engineer/SKILL.md#feature-granularity), the PRD template (§ 4), the edge-case list (§ 3) |
+| [beerfac_write-prd](../../beerfac_2_write-prd/SKILL.md) | [Feature Granularity](../../beerfac_2_write-prd/SKILL.md#feature-granularity), the PRD template (§ 4), the edge-case list (§ 3) |
 | [architecture](../../beerfac_3_architecture/SKILL.md) | Rules, Inputs (system docs first), System Fit, Library Scan, Module Design, the Output template and Summary rules |
 | [cross-review](../../beerfac_cross-review/SKILL.md) | the reconcile / re-review loop through round 3 |
 

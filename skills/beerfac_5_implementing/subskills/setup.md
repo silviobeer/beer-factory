@@ -338,7 +338,7 @@ Commit the manifest and changed helpers/templates with setup. Do not manually ov
 
 | From (installed skill) | To |
 |---|---|
-| `beerfac_2_requirements-engineer/scripts/validate-prds.mjs`; `beerfac_3_architecture/scripts/validate-architecture.mjs` | `scripts/` |
+| `beerfac_2_write-prd/scripts/validate-prds.mjs`; `beerfac_3_architecture/scripts/validate-architecture.mjs` | `scripts/` |
 | `beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs`, `document-parser.mjs`; `beerfac_3_architecture/scripts/architecture-parser.mjs` | `scripts/` |
 | `beerfac_1_concept/scripts/validate-concept.mjs`, `proj-questions.mjs` | `scripts/` |
 | `beerfac_factory/scripts/factory`, `resolve-inputs.mjs`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs` | `scripts/` |
