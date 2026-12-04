@@ -262,7 +262,7 @@ not every earlier AC — so structure and quality are judged by tools that fail
 back through the existing recovery stages, not by a cleaner agent. An
 authorized `external_dependency` keeps the AC and test and parks the wave as
 `blocked_external` (exit 76) without a certificate. The gate contract is the
-[Wave Completion Gate](../skills/beerfac_5_implementing/SKILL.md#wave-completion-gate),
+[wave gate reference](../skills/beerfac_5_implementing/references/wave-gate.md#wave-gate),
 the config fields and judgment rules are in
 [wave-gate-config.md](../skills/beerfac_4_plan-implementation/references/wave-gate-config.md),
 and the recovery stages in

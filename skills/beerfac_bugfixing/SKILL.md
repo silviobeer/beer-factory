@@ -5,13 +5,7 @@ description: "Reproduce, diagnose, plan, implement, and verify reported software
 
 # Bugfixing
 
-**Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
-`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
-below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
-not given, ask the user which PROJ folder to use (an existing one or a new one)
-instead of guessing. Commit artifacts in that folder's own repository
-(`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
 Fix one reported defect from evidence to verified prevention. A successful run
 does more than make the symptom disappear: it reproduces the failure, identifies

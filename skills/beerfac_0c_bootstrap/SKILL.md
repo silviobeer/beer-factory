@@ -5,25 +5,11 @@ description: "Turn an approved product vision into a running, empty new reposito
 
 # Bootstrap — Stack, Scaffold, Baseline for a New Repo
 
-**Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
-`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Bootstrap
-runs before any PROJ is built and writes no PROJ folder; it only reads the
-`planned` PROJs (`factory projects list`). Commit artifacts in that folder's own
-repository (`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Bootstrap writes no PROJ folder; it only reads the `planned` PROJs (`factory projects list`). Commit artifacts there (`git -C <projects> …`), apart from the code.
 
 ## Session Boundary
 
-Through Step 4, each producing skill runs in its own user-started session.
-Complete this skill's checks, automatic cross-review, reconciliation and required
-user review here, then stop at the handoff. Do not invoke the next producing
-skill, including a prerequisite or another PROJ, in this session. Internal
-helpers and cross-review remain in this session. `/compact` is not a new session.
-End with a copyable start prompt naming the next skill, workspace, PROJ (if any),
-actual input artifact paths and any blockers. The next session reads those
-artifacts rather than relying on chat history. Do not create a separate session-context file.
-If blocked, name the owning skill and issue in the prompt; do not claim readiness.
-If the track is complete, report completion without inventing a next step.
+Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
 
 
 Between "we know what we are building" and "we can build it" sits one step:

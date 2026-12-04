@@ -5,13 +5,7 @@ description: "Resolve a developer or stakeholder review of finished PRDs by goin
 
 # Review Reconcile — Resolve PRD Review Feedback Into The Artifacts
 
-**Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
-`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
-below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
-not given, ask the user which PROJ folder to use (an existing one or a new one)
-instead of guessing. Commit artifacts in that folder's own repository
-(`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
 ## Artifact Language
 
@@ -31,16 +25,7 @@ authorized revision and the owning review; never silently translate them.
 
 ## Session Boundary
 
-Through Step 4, each producing skill runs in its own user-started session.
-Complete this skill's checks, automatic cross-review, reconciliation and required
-user review here, then stop at the handoff. Do not invoke the next producing
-skill, including a prerequisite or another PROJ, in this session. Internal
-helpers and cross-review remain in this session. `/compact` is not a new session.
-End with a copyable start prompt naming the next skill, workspace, PROJ (if any),
-actual input artifact paths and any blockers. The next session reads those
-artifacts rather than relying on chat history. Do not create a separate session-context file.
-If blocked, name the owning skill and issue in the prompt; do not claim readiness.
-If the track is complete, report completion without inventing a next step.
+Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file. When the track is complete, say so instead of inventing a next step.
 
 
 After PRDs are written (and often after they were handed to a developer), a review comes back: a list of gaps, contradictions, ambiguities, and questions on the PRDs. This skill works through that review **point by point**, decides each item with the product owner or defers it to a developer meeting, and reconciles the agreed outcomes back into the PRDs, the concept, and the mockups — so the artifacts again match what was actually decided.

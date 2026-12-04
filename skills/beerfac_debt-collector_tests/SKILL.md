@@ -5,13 +5,7 @@ description: "Collect test debt: analyse a repository's tests and test environme
 
 # Debt collector: tests
 
-**Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
-`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the
-current repo only when no folder is configured). This skill creates no PROJ: its run
-folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the
-*run folder* below). Commit it in that folder's own repository
-(`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). This skill creates no PROJ: its run folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the *run folder* below). Commit it there (`git -C <projects> …`), apart from the code.
 
 Pay down the debt in a repo's tests and test environment. The goal is a suite that
 runs fast and protects the app well, which means the three levers move together:

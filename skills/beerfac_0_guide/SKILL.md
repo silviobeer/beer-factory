@@ -5,28 +5,11 @@ description: "Context-aware guide through the 0-to-8 skill pipeline. Use when: (
 
 # 0-to-8 Pipeline Guide
 
-**Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
-`FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
-below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
-not given, ask the user which PROJ folder to use (an existing one or a new one)
-instead of guessing. Commit artifacts in that folder's own repository
-(`git -C <projects> …`), apart from the code. The factory runs in one of two modes: **single repo** (`<projects>` is
-`specs/` in the code repo) or **multi-repo** (`<projects>` is the `factory-projects` checkout, system docs in a
-separate `docs` repo). `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode` prints which one applies here and why; tell
-the user when it is not what they expect (docs/modes.md).
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code. The factory runs **single repo** (`<projects>` is `specs/` in the code repo) or **multi-repo** (`<projects>` is the `factory-projects` checkout, system docs in a separate `docs` repo); `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode` prints which applies and why. Tell the user when it is not what they expect (docs/modes.md).
 
 ## Session Boundary
 
-Through Step 4, each producing skill runs in its own user-started session.
-Recommend the next skill from the saved artifacts, then stop at the handoff. Do not invoke the next producing
-skill, including a prerequisite or another PROJ, in this session. Internal
-helpers and cross-review remain in this session. `/compact` is not a new session.
-End with a copyable start prompt naming the next skill, workspace, PROJ (if any),
-actual input artifact paths and any blockers. The next session reads those
-artifacts rather than relying on chat history. Do not create a separate session-context file.
-If blocked, name the owning skill and issue in the prompt; do not claim readiness.
-If the track is complete, report completion without inventing a next step.
+Recommend the next skill from the saved artifacts, then stop: do not start it in this session (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. When the track is complete, say so instead of inventing a next step.
 
 
 Detect where the user is in the 0-to-8 skill pipeline and tell them what to do next.
