@@ -34,7 +34,7 @@ setup() { # setup [bare]: both chains installed next to foreign skills
 run() { # run [answer]...: one line per prompt (none: closed stdin); exit code in $rc, output in $TMP/out, $TMP/err
   rc=0
   { if [ $# -gt 0 ]; then printf '%s\n' "$@"; fi; } | env -i PATH="$BIN" HOME="$H" \
-    FAKE_LOG="$LOG" "$(command -v bash)" "$ROOT/scripts/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
+    FAKE_LOG="$LOG" "$(command -v bash)" "$ROOT/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
 }
 sdir() { if [ "$1" = codex ]; then echo "$H/.agents/skills"; else echo "$H/.claude/skills"; fi; } # sdir <provider>
 chain_count() { # chain_count <skills dir>: how many of the repo's skill folders are present

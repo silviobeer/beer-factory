@@ -338,7 +338,7 @@ and exits 1 when `./install.sh` is needed (it can also run from an
 optional local git hook)
 ([details](docs/installation.md#after-pulling-updates)).
 
-To remove it again, run `./scripts/uninstall.sh`: it removes the chain's skill
+To remove it again, run `./uninstall.sh`: it removes the chain's skill
 folders and the links to your `.env`, asking first, and leaves Claude Code, Codex and your
 other skills installed ([details](docs/installation.md#uninstall)).
 

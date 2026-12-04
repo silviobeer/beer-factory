@@ -110,7 +110,7 @@ The Codex documentation lists `~/.agents/skills` as the user-level skills folder
 installer writes there. Earlier versions of this installer used `~/.codex/skills`; Codex
 (checked with 0.167.0) still reads that folder too, so a machine with both would list every skill
 twice. After the first install into the new folder, `install.sh` and `check-setup.sh` point out
-leftovers in `~/.codex/skills`, and `./scripts/uninstall.sh` removes them. `CODEX_HOME` still
+leftovers in `~/.codex/skills`, and `./uninstall.sh` removes them. `CODEX_HOME` still
 moves Codex's own configuration (`config.toml`, sessions), but no longer where the skills go;
 use `AGENTS_HOME` for that. If `~/.agents/skills` is a symlink to `~/.codex/skills`, both names
 reach one directory and nothing is duplicated.
@@ -281,7 +281,7 @@ pinned in the same file, under their own heading.
 From the repository root:
 
 ```bash
-./scripts/uninstall.sh
+./uninstall.sh
 ```
 
 It lists the skill folders it found and asks before removing them: every
@@ -289,7 +289,7 @@ skill this repository ships (plus the retired ones, `RETIRED_SKILLS` in `scripts
 `~/.claude/skills/` and `~/.agents/skills/` (or `CLAUDE_HOME`/`AGENTS_HOME`), and
 the old `~/.codex/skills/` when it holds copies from an earlier installer. It
 matches by name, so your other skills and the directories themselves stay.
-`./scripts/uninstall.sh --project <dir>` does the same for `<dir>/.claude/skills`
+`./uninstall.sh --project <dir>` does the same for `<dir>/.claude/skills`
 and `<dir>/.agents/skills`.
 
 Any answer but `y` (or a non-interactive stdin) keeps them. Claude Code,

@@ -75,11 +75,11 @@ done
 [ ! -e "$TMP/home4" ] || fail "a rejected call installed something"
 
 # --- uninstall --project removes only the project's chain folders ---
-printf 'y\n' | env HOME="$H3" bash "$ROOT/scripts/uninstall.sh" --project "$P" >/dev/null 2>&1 || fail "uninstall --project failed"
+printf 'y\n' | env HOME="$H3" bash "$ROOT/uninstall.sh" --project "$P" >/dev/null 2>&1 || fail "uninstall --project failed"
 [ ! -e "$P/.claude/skills/beerfac_5_executing" ] && [ ! -e "$P/.agents/skills/beerfac_5_executing" ] || fail "uninstall --project left chain folders"
 [ -f "$P/.claude/skills/mine/SKILL.md" ] || fail "uninstall --project removed a foreign skill"
 [ -f "$H/.claude/skills/beerfac_5_executing/SKILL.md" ] || fail "uninstall --project touched the global install"
-rc=0; env HOME="$H3" bash "$ROOT/scripts/uninstall.sh" --project "$TMP/does-not-exist" >/dev/null 2>&1 || rc=$?
+rc=0; env HOME="$H3" bash "$ROOT/uninstall.sh" --project "$TMP/does-not-exist" >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "uninstall --project <missing> should exit 2, got $rc"
 
 # --- install.sh rejects bad scope arguments before it touches anything ---

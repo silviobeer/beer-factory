@@ -68,7 +68,7 @@ if [ -d "$legacy" ] && [ "$(cd "$legacy" && pwd -P)" != "$( (cd "$codex_dest" 2>
     if [ -d "$legacy/$(basename "$skill")" ]; then legacy_found="$legacy_found $(basename "$skill")"; fi
   done
   if [ -n "$legacy_found" ]; then
-    echo "  ! codex: old chain copies in $legacy (Codex reads both folders and lists these skills twice); remove them with ./scripts/uninstall.sh:"
+    echo "  ! codex: old chain copies in $legacy (Codex reads both folders and lists these skills twice); remove them with ./uninstall.sh:"
     echo "      $legacy_found"
   fi
 fi

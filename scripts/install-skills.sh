@@ -95,7 +95,7 @@ if [ "$PROVIDER" = codex ] && [ -z "$PROJECT" ]; then
     done
     if [ -n "$legacy_found" ]; then
       echo "install: old chain copies still in $LEGACY:$legacy_found" >&2
-      echo "install: Codex reads both folders and would list these skills twice; run ./scripts/uninstall.sh to remove the old copies." >&2
+      echo "install: Codex reads both folders and would list these skills twice; run ./uninstall.sh to remove the old copies." >&2
     fi
   fi
 fi

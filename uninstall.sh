@@ -8,7 +8,7 @@
 # Keep this file bash-3.2-safe, like install.sh.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$ROOT/scripts/requirements.sh"
 
 project_dir=""

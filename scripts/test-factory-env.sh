@@ -160,7 +160,7 @@ AGENTS_HOME="$inst/.agents" bash "$ROOT/scripts/install-codex.sh" >/dev/null 2>"
 [ "$(cat "$inst/.agents/factory.env")" = mine ] || fail "a real file at the link path was overwritten"
 grep -q 'is a file, not this checkout' "$TMP/err" || fail "a real file at the link path was not reported"
 echo y | env HOME="$H" CLAUDE_HOME="$inst/.claude" AGENTS_HOME="$inst/.agents" CODEX_HOME="$TMP/none" \
-  bash "$ROOT/scripts/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || fail "uninstall failed: $(cat "$TMP/err")"
+  bash "$ROOT/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || fail "uninstall failed: $(cat "$TMP/err")"
 [ ! -L "$inst/.claude/factory.env" ] || fail "uninstall left the factory.env link"
 [ -f "$inst/.agents/factory.env" ] || fail "uninstall removed a file that is not its link"
 grep -q 'removed the factory .env links' "$TMP/out" || fail "link removal not reported: $(cat "$TMP/out")"
