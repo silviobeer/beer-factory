@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# chain check caps / chain check intake: a scenario transcript (exit code plus the full report) is
+# factory check caps / factory check intake: a scenario transcript (exit code plus the full report) is
 # compared with scripts/fixtures/curation/expected.txt, which was recorded from the retired
 # curation-caps.sh and intake-seal-check.sh (now curation.sh caps|seal). `test-curation.sh --record` rewrites that file.
 set -euo pipefail
@@ -22,9 +22,9 @@ baseline() { # nine baseline files: seven required + two conditional UI files; c
   printf 'D-BOOTSTRAP-01 decided\n' >specs/intake/decisions.md
 }
 
-run() { # <label> <chain args…> — one transcript block: label, exit code, stdout, stderr
+run() { # <label> <factory args…> — one transcript block: label, exit code, stdout, stderr
   local label="$1" rc=0; shift
-  bash "$CHAIN" "$@" >"$TMP/out" 2>"$TMP/err" || rc=$?
+  bash "$FACTORY" "$@" >"$TMP/out" 2>"$TMP/err" || rc=$?
   { echo "### $label (exit $rc)"; cat "$TMP/out"; echo "--- stderr"; cat "$TMP/err"; }
 }
 
@@ -102,22 +102,22 @@ transcript() {
 }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
-  bash "$CHAIN" check caps --help | grep -q 'curation.sh caps' || fail "$provider: caps --help prints no usage"
-  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
+  FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
+  bash "$FACTORY" check caps --help | grep -q 'curation.sh caps' || fail "$provider: caps --help prints no usage"
+  FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
   R="$TMP/repo"; baseline
   printf '## Traps\n' >docs/GUIDELINES.md
   for i in $(seq 1 11); do printf '  - Trap %s\n    - nested detail\n' "$i" >>docs/GUIDELINES.md; done
-  if bash "$CHAIN" check caps . >"$TMP/regression.out" 2>&1; then
+  if bash "$FACTORY" check caps . >"$TMP/regression.out" 2>&1; then
     fail "$provider: eleven indented Traps incorrectly pass caps"
   fi
   grep -q 'Traps 11/10 entries' "$TMP/regression.out" || fail "$provider: wrong indented Trap count"
   baseline; printf '## Antipatterns\n' >docs/review-checklist.md
-  if bash "$CHAIN" check intake . >"$TMP/regression.out" 2>&1; then
+  if bash "$FACTORY" check intake . >"$TMP/regression.out" 2>&1; then
     fail "$provider: checklist without Known Debt incorrectly seals"
   fi
   baseline; printf '## Known Debt\n' >docs/review-checklist.md
-  if bash "$CHAIN" check intake . >"$TMP/regression.out" 2>&1; then
+  if bash "$FACTORY" check intake . >"$TMP/regression.out" 2>&1; then
     fail "$provider: checklist without Antipatterns incorrectly seals"
   fi
   transcript >"$TMP/$provider.txt"

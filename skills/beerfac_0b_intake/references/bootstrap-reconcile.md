@@ -1,7 +1,7 @@
 # Intake Bootstrap Reconcile
 
 Reference for `beerfac_0b_intake` step 2. This is the checkpoint loop
-(`beerfac_5_executing/subskills/checkpoint.md`: prepare / orchestrator / apply
+(`beerfac_5_implementing/subskills/checkpoint.md`: prepare / orchestrator / apply
 roles, point-by-point decisions, cascade) specialised for the intake
 drafts. The generated docs are HYPOTHESES, not truth — the loop turns
 them into a baseline the developer actually stands behind.
@@ -28,6 +28,6 @@ them into a baseline the developer actually stands behind.
   Known Debt note in the `review-checklist` draft in `<intake>/`; the seal
   step promotes it to `docs/review-checklist.md`. No plan validator runs.
 - **Seal:** a git COMMIT of the curated baseline (done by the intake
-  skill after `chain check intake` passes) — explicitly NO
-  `chain state init` and NO phase transition. The bootstrap is pre-PROJ:
+  skill after `factory check intake` passes) — explicitly NO
+  `factory state init` and NO phase transition. The bootstrap is pre-PROJ:
   each PROJ's state.json is created later by beerfac_concept (1).

@@ -46,12 +46,12 @@ With everything present it runs both installers below. Then, if `sonar` or
 `sonar-scanner` is missing, it offers the
 optional [Sonar CLIs](#sonar-clis-optional-per-project) the same way. The
 per-provider installers stay
-available for single-provider machines and for `beerfac_update-chain`.
+available for single-provider machines and for `beerfac_update`.
 
 ## Settings (`.env`)
 
 The settings below only matter for **multi-repo** mode; without them every repo runs in single-repo mode
-(artifacts in `specs/`). See [modes.md](modes.md); `chain mode` shows which mode a repo is in.
+(artifacts in `specs/`). See [modes.md](modes.md); `factory mode` shows which mode a repo is in.
 
 Each developer keeps their own settings in a `.env` in their factory checkout.
 The repository ships only the template, `.env.example`; a global
@@ -61,7 +61,7 @@ overwrites an existing `.env`. The per-provider installers do not create it.
 | Setting | Default |
 |---|---|
 | `FACTORY_PROJECTS_DIR`: the `factory-projects` checkout; every skill writes its artifacts there, one `PROJ-<X>-<theme>/` folder per PROJ. Set: multi-repo mode, the folder is used in every repo and folder the skills and scripts run in. Unset: single-repo mode, `specs/` in the current repo. A repo that still keeps PROJs in its own `specs/` runs with `FACTORY_PROJECTS_DIR=specs` in the shell for that session (see [modes.md](modes.md)) | `factory-projects` in `.env.example` |
-| `FACTORY_WORKSPACE_DIR`: the top folder of a multi-repo workspace, where the code repos, `factory-projects` and `docs` sit side by side and `chain workspace init` writes `WORKSPACE.md`. The other relative folders resolve against it, so the factory checkout can live anywhere. A relative value resolves against the folder that holds the factory checkout | unset in `.env.example`: the folder that holds the factory checkout |
+| `FACTORY_WORKSPACE_DIR`: the top folder of a multi-repo workspace, where the code repos, `factory-projects` and `docs` sit side by side and `factory workspace init` writes `WORKSPACE.md`. The other relative folders resolve against it, so the factory checkout can live anywhere. A relative value resolves against the folder that holds the factory checkout | unset in `.env.example`: the folder that holds the factory checkout |
 | `FACTORY_FORGE`: the repository host delivery and the preflight talk to, `github` (`gh`) or `gitlab` (`glab`). Unset: taken from the host of `origin` (`github` in the installer and the setup check) | unset in `.env.example` |
 | `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beerfac_intake`, `beerfac_concept` and `beerfac_architecture` read it; `beerfac_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
 
@@ -72,9 +72,9 @@ are read, a variable already set in your shell wins, and `~/` is expanded. A
 relative folder is resolved against the workspace folder (`FACTORY_WORKSPACE_DIR`,
 else the folder that holds the factory checkout), so the `.env.example` values
 point at the `factory-projects` and `docs` checkouts next to the code repos.
-`chain projects` prints the projects folder in effect. `chain config set <KEY> <value>` writes one setting into the
-`.env` behind the link and `chain config unset <KEY>` comments it out; the `beerfac_setup` skill uses them to set up a
-repo or multi-repo folder. `chain config` prints what is in effect (`chain config FACTORY_DOCS_DIR` one value);
+`factory projects` prints the projects folder in effect. `factory config set <KEY> <value>` writes one setting into the
+`.env` behind the link and `factory config unset <KEY>` comments it out; the `beerfac_setup` skill uses them to set up a
+repo or multi-repo folder. `factory config` prints what is in effect (`factory config FACTORY_DOCS_DIR` one value);
 `FACTORY_ENV=<file>` uses another file, and `FACTORY_ENV=/dev/null` none (the
 tests do). `uninstall.sh` removes the links; the `.env` stays.
 
@@ -95,7 +95,7 @@ The skills go either to your user folders (**global**, the default) or into a si
 
 Run in a terminal without a flag, `install.sh` asks which of the two you want (after the
 prerequisite check); piped or non-interactive runs install globally. The per-provider
-installers never ask, because `beerfac_update-chain` runs them unattended.
+installers never ask, because `beerfac_update` runs them unattended.
 
 The skills' own commands are written with the folder they were installed into: a project
 install runs the project's copy, and a custom `CLAUDE_HOME`/`AGENTS_HOME` is named in the
@@ -123,7 +123,7 @@ From the repository root:
 ./scripts/install-codex.sh
 ```
 
-This copies the bundled chain into:
+This copies the bundled skills into:
 
 ```text
 ~/.agents/skills/
@@ -137,7 +137,7 @@ From the repository root:
 ./scripts/install-claude.sh
 ```
 
-This copies the bundled chain into:
+This copies the bundled skills into:
 
 ```text
 ~/.claude/skills/
@@ -161,7 +161,7 @@ still uses the explicit commands above and replaces matching installed folders.
 The framework helpers run on Linux and macOS. They need bash >= 4.4, `git`, `gh` >= 2.40 or `glab` >= 1.53, `jq` >= 1.7 and Node.js >= 22 (an LTS line); where `timeout` is absent (stock macOS) also `perl`, which ships with macOS.
 
 - **macOS**: `/bin/bash` is 3.2, which is too old. Install a current bash and put it before `/bin` on `PATH`
-  (`chain` and the gates stop with this hint otherwise):
+  (`factory` and the gates stop with this hint otherwise):
 
   ```bash
   brew install bash jq gh
@@ -217,7 +217,7 @@ sonar auth status
 
 The scanner needs `SONAR_TOKEN` (Sonar: My Account → Security; never commit it):
 exported in your environment, or as `SONAR_TOKEN=...` in the control checkout's
-`.env.local`, which `chain worktree` symlinks into every worktree.
+`.env.local`, which `factory worktree` symlinks into every worktree.
 
 ## After pulling updates
 
@@ -294,15 +294,14 @@ and `<dir>/.agents/skills`.
 
 Any answer but `y` (or a non-interactive stdin) keeps them. Claude Code,
 Codex, the toolchain, the Sonar CLIs, and helper copies already synced into projects
-(`chain sync`) are not touched.
+(`factory sync`) are not touched.
 
 ## Notes
 
-The core chain (steps 0 to 8) is one installation unit. Both installers copy every
+The core pipeline (steps 0 to 8) is one installation unit. Both installers copy every
 skill folder and the runner; there is no per-skill selection and no dependency
-resolution. The early skills lean on the shared helpers in `beerfac_5_executing`
-(`scripts/chain` and friends), and `beerfac_5b_executing-large-model` requires
-`beerfac_5_executing` alongside it. Copying single folders by hand is unsupported unless
+resolution. Every skill calls the `factory` command in `beerfac_factory`, and the
+early skills lean on the shared helpers in `beerfac_5_implementing`. Copying single folders by hand is unsupported unless
 you also copy the folders they document as dependencies.
 
 Framework helpers in a project are versioned snapshots of the installed skills.
@@ -310,13 +309,13 @@ P0 and every implementation start/resume run the installed synchronizer before
 workers start:
 
 ```bash
-bash ~/.agents/skills/beerfac_chain/scripts/chain sync
-# Claude: bash ~/.claude/skills/beerfac_chain/scripts/chain sync
+bash ~/.agents/skills/beerfac_factory/scripts/factory sync
+# Claude: bash ~/.claude/skills/beerfac_factory/scripts/factory sync
 ```
 
 Run from the PROJ worktree root, or pass `--target /path/to/worktree`.
 `--check` reports freshness without changing project files. The generated
-`.skillchain-helpers.json` records installed-source and project-file hashes;
+`.factory-helpers.json` records installed-source and project-file hashes;
 commit it with the helpers. Untouched copies update automatically. Existing
 different files without a baseline, local edits, or upstream changes to reviewed
 adaptations require reconciliation. After merging and testing each such file,
@@ -331,20 +330,20 @@ the installers to obtain new releases. Sync compares with those installed files,
 not a remote branch, and never silently discards project-specific adaptations.
 
 - Existing skill folders with the same names are overwritten.
-- The `beerfac_update-chain` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
+- The `beerfac_update` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
 - The installed folders are copies, not Git repositories. To update another
-  machine, pull this skill-chain repository there and run both installers
+  machine, pull this factory repository there and run both installers
   again; do not try to push from `~/.claude/skills/` or `~/.agents/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core chain and its `beerfac_cross-review` mechanism are installed, along with the optional receiving step `beerfac_2e_handoff-refinement`, and the documented optional skills: `beerfac_chain` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update-chain`, and `beerfac_vibecoder`.
+- The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the optional receiving step `beerfac_2e_handoff-refinement`, and the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates
 
 Refresh before starting/resuming implementation, with workers and gates stopped.
-The helper inventory includes the `chain` dispatcher and the helpers behind
-`chain quality`, `chain gate wave` and `chain quality seal`. Commit the synchronized helper set and manifest
+The helper inventory includes the `factory` dispatcher and the helpers behind
+`factory quality`, `factory gate wave` and `factory quality seal`. Commit the synchronized helper set and manifest
 together. If repository-wide lint includes generated framework scripts, extend
 its existing exclusions for newly introduced helpers using the P0 preflight
 inventory; syncing files alone does not change lint configuration.
@@ -356,8 +355,8 @@ also declare the same coverage command as a quality-phase test. Projects without
 these options continue running their existing commands without artifact reuse.
 
 Old markdown-only PROJ gate statuses cannot satisfy the new proof checker.
-Generate current evidence through `chain quality`; do not fabricate or
-copy success records from an earlier run. The [execution guide](executing-skill.md#proj-quality-gate)
+Generate current evidence through `factory quality`; do not fabricate or
+copy success records from an earlier run. The [execution guide](implementing-skill.md#proj-quality-gate)
 describes the commands and invalidation rules. An already-running agent is not
 updated mid-gate; resume with the refreshed skill instructions and helper set.
 
@@ -373,13 +372,13 @@ test harness or copied helpers.
   `check_command` describe a real authorized decision and readiness check.
   An absent prerequisite produces `blocked_external` / exit 76 without
   certifying the wave. Refresh the plan validator and PR renderer too; update
-  the framework checkout used to run `chain render report` for matching
+  the framework checkout used to run `factory render report` for matching
   stop/morning reports.
 - Browser regressions with filtered selection can add `selection_check_cmd`:
   a read-only discovery command using the real selector and printing a positive
   supported test count. It runs before AC verification. Existing suites need
   no automatic file split; files above 800 lines receive an advisory warning.
-- `chain worktree with-shared-lock` remains exclusive. Opt into `--shared` only
+- `factory worktree with-shared-lock` remains exclusive. Opt into `--shared` only
   after proving fixture/actor isolation, using the same lock path in all
   worktrees. Migrations, resets and global changes remain exclusive.
   Auth-consuming gate commands still hold an exclusive outer lock over the
@@ -387,11 +386,11 @@ test harness or copied helpers.
 - Give lock acquisition an explicit `--timeout` that fits inside the enclosing
   process timeout together with the command's execution budget. Preserve exit
   73 and stderr through project wrappers. The gate also recognizes the helper's
-  `SKILLCHAIN_LOCK_TIMEOUT` marker when a wrapper changes the failure exit code.
+  `FACTORY_LOCK_TIMEOUT` marker when a wrapper changes the failure exit code.
 
 Any helper/config/test commit changes HEAD and invalidates AC cache reuse;
 config changes also change the complete gate-config fingerprint. Preserve
 historical certificates as historical evidence. A deliberate test split updates
 plan, command and route mappings together and requires fresh affected checks.
 For fixture isolation, browser lifecycle and incremental parallelism, follow the
-[execution reference](../skills/beerfac_5_executing/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).
+[execution reference](../skills/beerfac_5_implementing/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).

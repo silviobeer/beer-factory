@@ -1,12 +1,12 @@
 ---
 name: beerfac_delivery
-description: "Run P8 delivery for a finished PROJ: probe merge conflicts against main in a throwaway worktree, render the PR body from state.json + findings.json, open the pull request (GitHub) or merge request (GitLab) via gh or glab, poll its CI with a bounded fix loop, and reconcile Checkpoint 2 review comments. Use when: (1) beerfac_documentation (7) is complete and committed on the PROJ branch, (2) CI turned red on an open PROJ PR and needs the bounded fix loop, (3) PR review comments came back and need the CP2 reconcile loop. Not for: implementing stories (use beerfac_executing), QA (use beerfac_qa), writing docs (use beerfac_documentation), plan approval (use beerfac_executing-large-model, which runs Checkpoint 1)."
+description: "Run P8 delivery for a finished PROJ: probe merge conflicts against main in a throwaway worktree, render the PR body from state.json + findings.json, open the pull request (GitHub) or merge request (GitLab) via gh or glab, poll its CI with a bounded fix loop, and reconcile Checkpoint 2 review comments. Use when: (1) beerfac_documentation (7) is complete and committed on the PROJ branch, (2) CI turned red on an open PROJ PR and needs the bounded fix loop, (3) PR review comments came back and need the CP2 reconcile loop. Not for: implementing stories (use beerfac_implementing), QA (use beerfac_qa), writing docs (use beerfac_documentation), plan approval (use beerfac_implementing, which runs Checkpoint 1)."
 ---
 
 # Delivery — P8: Conflict Probe, PR, CI, Checkpoint 2
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -71,7 +71,7 @@ operational records remain lead-owned through their existing commands.
 ## Input
 
 - `<projects>/PROJ-<X>-<theme>/state.json` at `P7:done` (or `P8:*` when resuming)
-- `chain findings list <X> <theme>` — the aggregate of stage-local ledgers (debt section source)
+- `factory findings list <X> <theme>` — the aggregate of stage-local ledgers (debt section source)
 - The PROJ branch `proj/PROJ-<X>` with all commits including docs
 - `.worktree` metadata from P0: dependencies are isolated in the persistent
   PROJ worktree; `.env.local`, development database, hosted-auth limits, and
@@ -81,13 +81,13 @@ operational records remain lead-owned through their existing commands.
 
 ### 0. Gate + phase transition
 
-`bash scripts/chain state get <X> <theme> '.phase + ":" + .status'` must be
+`bash scripts/factory state get <X> <theme> '.phase + ":" + .status'` must be
 `P7:done` (or an interrupted `P8` state when resuming). Then:
-`bash scripts/chain state transition <X> <theme> P8 running`
+`bash scripts/factory state transition <X> <theme> P8 running`
 
 ### 1. Conflict probe against main
 
-Run `bash scripts/chain check conflicts <X> <theme>` (throwaway worktree —
+Run `bash scripts/factory check conflicts <X> <theme>` (throwaway worktree —
 it never touches real branches) and read the JSON verdict:
 
 - `none` → continue.
@@ -103,9 +103,9 @@ it never touches real branches) and read the JSON verdict:
 
 ### 2. Complete the ledger before rendering
 
-1. `bash scripts/chain findings harvest <X> <theme> --stage delivery` — collect `debt:` markers
-2. `bash scripts/chain findings auto-defer <X> <theme>` — open Medium/Low → debt (§8)
-3. `bash scripts/chain findings stats <X> <theme>` — **open_blocking MUST be 0.**
+1. `bash scripts/factory findings harvest <X> <theme> --stage delivery` — collect `debt:` markers
+2. `bash scripts/factory findings auto-defer <X> <theme>` — open Medium/Low → debt (§8)
+3. `bash scripts/factory findings stats <X> <theme>` — **open_blocking MUST be 0.**
    If not, P8 must not deliver: route back to the P6 fix loop; after
    three failed repairs on the same finding it is a stop condition.
 
@@ -113,8 +113,8 @@ it never touches real branches) and read the JSON verdict:
 
 The PR is a GitHub pull request or a GitLab merge request, whichever host
 `origin` is on (`FACTORY_FORGE` overrides; `gh` or `glab` must be signed in).
-Create, view, poll and read it only through `scripts/chain pr create`, `scripts/chain pr view` and `scripts/chain pr comments`, which
-speaks both. `state.json` (`.pr`), `chain render pr` and this skill keep the
+Create, view, poll and read it only through `scripts/factory pr create`, `scripts/factory pr view` and `scripts/factory pr comments`, which
+speaks both. `state.json` (`.pr`), `factory render pr` and this skill keep the
 name PR for it; `.pr.number` is the pull request number or merge request iid.
 
 <HARD-GATE>
@@ -122,7 +122,7 @@ name PR for it; `.pr.number` is the pull request number or merge request iid.
    the three sections below open the PR body, so a reviewer can judge the
    merge without reading the rest). Use the user's domain language, skip
    preambles, keep prose brief:
-   - **Summary:** `bash scripts/chain state set <X> <theme> .summary "<2–4 sentences: what was built, notable decisions>"`.
+   - **Summary:** `bash scripts/factory state set <X> <theme> .summary "<2–4 sentences: what was built, notable decisions>"`.
      The renderer adds the tree of changed files from `base_sha`. Add
      `.summary_visual` only when one picture says more than the tree: ONE
      fenced code block of at most 40 lines — the smallest view that makes the
@@ -144,13 +144,13 @@ name PR for it; `.pr.number` is the pull request number or merge request iid.
      (consumers, layout, mobile, billing …). The renderer lists diff signals
      (migrations, API contracts, dependency manifests, pipeline/env config) and
      warns when a migration meets `two-way`; weigh them, do not copy them.
-   Optionally record doc changes: `bash scripts/chain state set <X> <theme> .docs_changed '["docs/ARCHITECTURE.md", …]'`
+   Optionally record doc changes: `bash scripts/factory state set <X> <theme> .docs_changed '["docs/ARCHITECTURE.md", …]'`
 2. `git push -u origin proj/PROJ-<X>`
-3. `bash scripts/chain render pr <X> <theme> > /tmp/pr-body.md` (its Release plan section is the architecture's `## Release Plan`: the `code` steps listed as shipped, every other step a checkbox for whoever merges and deploys)
-4. `bash scripts/chain pr create proj/PROJ-<X> main "PROJ-<X>: <theme>" /tmp/pr-body.md`
+3. `bash scripts/factory render pr <X> <theme> > /tmp/pr-body.md` (its Release plan section is the architecture's `## Release Plan`: the `code` steps listed as shipped, every other step a checkbox for whoever merges and deploys)
+4. `bash scripts/factory pr create proj/PROJ-<X> main "PROJ-<X>: <theme>" /tmp/pr-body.md`
    It prints `<N> <url>`: the pull request number or merge request iid and its URL. The source
    branch must outlive the merge: the post-merge cleanup verifies the worktree against it.
-5. Record it: `bash scripts/chain state set <X> <theme> .pr '{"number": <N>, "url": "<url>", "ci": "pending"}'`
+5. Record it: `bash scripts/factory state set <X> <theme> .pr '{"number": <N>, "url": "<url>", "ci": "pending"}'`
 
 Never write the PR description by hand and never edit the rendered body
 — fix the data (state/ledger) and re-render instead. Mode B (Jira)
@@ -159,13 +159,13 @@ sync-back is Stage 3 — do not improvise ticket comments.
 
 ### 4. CI polling with a bounded fix loop
 
-Run `bash scripts/chain check ci <pr-number>`:
+Run `bash scripts/factory check ci <pr-number>`:
 
 Record every poll result so the run's CI cycles stay measurable:
-`bash scripts/chain state append <X> <theme> .pr.ci_rounds '{"at":"<iso>","result":"green|red|timeout","failing":["<check>"]}'`
+`bash scripts/factory state append <X> <theme> .pr.ci_rounds '{"at":"<iso>","result":"green|red|timeout","failing":["<check>"]}'`
 (`failing` only on red).
 
-- Exit 0 (green) → `bash scripts/chain state set <X> <theme> .pr.ci green`, continue.
+- Exit 0 (green) → `bash scripts/factory state set <X> <theme> .pr.ci green`, continue.
 - Exit 1 (red) → the script printed every pipeline that did not succeed and, per failed job (the
   "check" below), the
 <!-- only:claude -->
@@ -200,22 +200,22 @@ The P8 seal changes the PR head, so the earlier green result no longer proves
 the final commit. Transition, commit, and push the seal, then poll CI again:
 
 ```bash
-bash scripts/chain state set <X> <theme> .worktree.cleanup_status removed
-bash scripts/chain state set <X> <theme> .worktree.cleanup_reason \
+bash scripts/factory state set <X> <theme> .worktree.cleanup_status removed
+bash scripts/factory state set <X> <theme> .worktree.cleanup_reason \
   '"removed after final CI, upstream-head, and clean-tree verification"'
-bash scripts/chain state transition <X> <theme> P8 done
+bash scripts/factory state transition <X> <theme> P8 done
 git -C <projects> add PROJ-<X>-<theme>/state.json
 git -C <projects> commit -m "chore(PROJ-<X>): seal P8 delivery"
 git -C <projects> push # with <projects> outside the repo, the PR head stays as it was
 FINAL_CI_HEAD=$(git rev-parse HEAD)
-bash scripts/chain check ci <pr-number> 1800 "$FINAL_CI_HEAD"
+bash scripts/factory check ci <pr-number> 1800 "$FINAL_CI_HEAD"
 [ "$(git rev-parse HEAD)" = "$FINAL_CI_HEAD" ]
-[ "$(bash scripts/chain pr view <pr-number> | jq -r .sha)" = "$FINAL_CI_HEAD" ]
+[ "$(bash scripts/factory pr view <pr-number> | jq -r .sha)" = "$FINAL_CI_HEAD" ]
 ```
 
 Only exit 0 from that final poll makes `P8:done` valid. A red/timeout reopens
 delivery work; immediately run
-`scripts/chain worktree retain <X> <theme> "<exact final-CI reason>"` so the
+`scripts/factory worktree retain <X> <theme> "<exact final-CI reason>"` so the
 preserved worktree records why cleanup was refused. Do not claim the previous
 head's CI as evidence for this one.
 
@@ -224,11 +224,11 @@ follow-up can use it. After the human merges, rerun P8 (or `auto`) to repeat
 the exact-head checks and remove the worktree only through the safety helper:
 
 ```bash
-scripts/chain worktree cleanup <X> <theme> --ci-verified-head "$FINAL_CI_HEAD"
+scripts/factory worktree cleanup <X> <theme> --ci-verified-head "$FINAL_CI_HEAD"
 ```
 
 The helper exits 2 without changing `P8:done` while the authoritative
-`chain pr view` state is `opened`; runner-managed P8 treats that as a successful
+`factory pr view` state is `opened`; runner-managed P8 treats that as a successful
 waiting state and prints the post-merge rerun command. Cleanup proceeds only
 when the authoritative state is `merged`.
 
@@ -240,13 +240,13 @@ requires `.pr.ci == "green"`, `P8:done`, authoritative `MERGED` PR state, the se
 upstream commit, and a clean tree. It removes only the registered worktree
 (including its reproducible ignored dependencies and managed env symlink) and
 keeps the branch. On any failed predicate it changes the retained worktree to
-`cleanup_status: "retained"` via `chain state`, records the exact reason, moves a
+`cleanup_status: "retained"` via `factory state`, records the exact reason, moves a
 sealed P8 to `P8:blocked`, and prints the safe P8-resume action. Resume P8 so it
 reseals, pushes, and re-polls the new exact HEAD; a direct cleanup retry against
 the now-dirty retained state is intentionally impossible. Never substitute
 `git worktree remove --force` by hand.
 
-When `SKILLCHAIN_RUNNER_MANAGED=1`, do not call cleanup in the writer lane.
+When `FACTORY_RUNNER_MANAGED=1`, do not call cleanup in the writer lane.
 The runner repeats the final CI poll after the lane exits and performs this
 same guarded cleanup; this avoids deleting the runner's current filesystem
 before it has verified the P8 seal.
@@ -258,15 +258,15 @@ state/helper result; nothing further happens autonomously.
 → NEXT ACTION: human reviews and merges the PR (Checkpoint 2 — for
 overnight runs, in the morning from the run summary and the PR body). After the merge,
 set this PROJ's project status to `shipped`:
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain state set <X> <theme> .lifecycle shipped`, committed in the projects folder —
-it is what tells `beerfac_chain-guide` (0) that dependent PROJs are unblocked.
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .lifecycle shipped`, committed in the projects folder —
+it is what tells `beerfac_guide` (0) that dependent PROJs are unblocked.
 
 ### 6. Checkpoint 2 — reconcile PR review comments (when they arrive)
 
 Apply the reconcile loop of the **checkpoint** subskill
-(`beerfac_5_executing/subskills/checkpoint.md`, CP2 Variant; this skill is its
+(`beerfac_5_implementing/subskills/checkpoint.md`, CP2 Variant; this skill is its
 orchestrator) to the PR comments, via
-`bash scripts/chain pr comments <pr-number>`:
+`bash scripts/factory pr comments <pr-number>`:
 
 1. Classify each comment, point by point: **fix now** / **debt** /
    **reject with rationale**.
@@ -281,7 +281,7 @@ orchestrator) to the PR comments, via
    paths each), verify, commit. Do not push per comment.
 <!-- /only -->
 3. `debt` → `debt:` marker + ledger record
-   (`bash scripts/chain findings add <X> <theme> --stage delivery` with status `deferred`),
+   (`bash scripts/factory findings add <X> <theme> --stage delivery` with status `deferred`),
    reply on the comment with the finding id.
 4. `reject` → reply on the PR with the rationale — never silently ignore.
 5. Append each classification to `<projects>/PROJ-<X>-<theme>/decisions.md`
@@ -296,7 +296,7 @@ Repeat per review round until merge. `state.json` stays `P8:done`; the
 merge itself transitions nothing. After merge, first rerun P8 for the worktree
 cleanup (section 5): the safety helper removes a worktree only from `P8:done`.
 Only once the worktree is gone may `done:done` be set for bookkeeping:
-`bash scripts/chain state transition <X> <theme> done done`.
+`bash scripts/factory state transition <X> <theme> done done`.
 
 ## Completion Checklist
 

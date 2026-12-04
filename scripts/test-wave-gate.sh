@@ -52,16 +52,16 @@ run_suite() {
   GATE="$1"; PLATFORM="$2"
 
   case_dir build-review-resource-pressure
-  export SKILLCHAIN_MEMINFO_FILE="$TMP/$PLATFORM-build-mem" SKILLCHAIN_PSI_FILE="$TMP/$PLATFORM-build-psi" SKILLCHAIN_CGROUP_DIR="$TMP/$PLATFORM-no-cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP/$PLATFORM-resource-locks"
-  printf 'MemAvailable: 4194304 kB\n' >"$SKILLCHAIN_MEMINFO_FILE"
-  printf 'full avg10=0.00\n' >"$SKILLCHAIN_PSI_FILE"
+  export FACTORY_MEMINFO_FILE="$TMP/$PLATFORM-build-mem" FACTORY_PSI_FILE="$TMP/$PLATFORM-build-psi" FACTORY_CGROUP_DIR="$TMP/$PLATFORM-no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP/$PLATFORM-resource-locks"
+  printf 'MemAvailable: 4194304 kB\n' >"$FACTORY_MEMINFO_FILE"
+  printf 'full avg10=0.00\n' >"$FACTORY_PSI_FILE"
   export CR_CALL_LOG="$TMP/$PLATFORM-resource-review"
-  write_config "$(default_config | jq '.resources={wait_seconds:0} | .build_cmd="touch \"$CASE_LOG-build\"" | .waves["1"].regression_commands[0].command += "; printf \"MemAvailable: 100 kB\\n\" > \"$SKILLCHAIN_MEMINFO_FILE\""')"; commit_case
+  write_config "$(default_config | jq '.resources={wait_seconds:0} | .build_cmd="touch \"$CASE_LOG-build\"" | .waves["1"].regression_commands[0].command += "; printf \"MemAvailable: 100 kB\\n\" > \"$FACTORY_MEMINFO_FILE\""')"; commit_case
   expect_rc 77 run_gate
   [[ ! -e "$CASE_LOG-build" && ! -e "$CR_CALL_LOG" ]] || fail "$LABEL: build/reviewer started under memory pressure"
   jq -e '.ralph_status=="infrastructure_failed" and .infrastructure_failure.exit_code==77' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: missing infrastructure evidence"
   [[ ! -e "$CASE/specs/PROJ-1-test/5_progress/quality-build.json" ]] || fail "$LABEL: refused build received quality evidence"
-  unset SKILLCHAIN_MEMINFO_FILE SKILLCHAIN_PSI_FILE SKILLCHAIN_CGROUP_DIR CR_CALL_LOG
+  unset FACTORY_MEMINFO_FILE FACTORY_PSI_FILE FACTORY_CGROUP_DIR CR_CALL_LOG
   case_dir single-capacity-build-review
   export CR_CALL_LOG="$TMP/$PLATFORM-single-review"
   write_config "$(default_config | jq '.resources={max_parallel_commands:1,wait_seconds:0} | .build_cmd="sleep 0.2; true"')"; commit_case
@@ -77,11 +77,11 @@ run_suite() {
   ! grep -q 'Takahashi\|minimalism review' "$GATE_OUT" || fail "$LABEL: retired persona procedure emitted"
 
   case_dir wrapped-lock-timeout
-  write_config "$(default_config | jq '.waves["1"].ac_commands[0].command="echo SKILLCHAIN_LOCK_TIMEOUT pid=123 waited_seconds=1 path=/test-lock >&2; exit 1"')"; commit_case
+  write_config "$(default_config | jq '.waves["1"].ac_commands[0].command="echo FACTORY_LOCK_TIMEOUT pid=123 waited_seconds=1 path=/test-lock >&2; exit 1"')"; commit_case
   expect_rc 73 ac_only_gate
   jq -e '.ralph_status=="infrastructure_failed"' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: lock contention counted as failed AC"
   case_dir lock-wait-is-not-timeout
-  write_config "$(default_config | jq '.waves["1"].ac_commands[0].command="echo SKILLCHAIN_LOCK_WAIT pid=123 >&2; echo SKILLCHAIN_LOCK_ACQUIRED pid=123 >&2; exit 1"')"; commit_case
+  write_config "$(default_config | jq '.waves["1"].ac_commands[0].command="echo FACTORY_LOCK_WAIT pid=123 >&2; echo FACTORY_LOCK_ACQUIRED pid=123 >&2; exit 1"')"; commit_case
   expect_rc 1 ac_only_gate
   jq -e '.commands[0].status=="failed"' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: earlier contention concealed a test failure"
 
@@ -95,10 +95,10 @@ run_suite() {
   [[ $(wc -c <"$CASE_LOG") -eq 1 ]] || fail "$LABEL: blocked test ran or independent AC was skipped"
   expect_rc 76 run_gate
   ! grep -q 'Gate — PASSED' "$CASE/specs/PROJ-1-test/5_progress/PROJ-1-progress.md" || fail "$LABEL: blocked wave certified"
-  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" state init 1 test >/dev/null)
-  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render pr 1 test) >"$TMP/$PLATFORM-pr-body"
-  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render report stop 1 test --reason "external prerequisite") >/dev/null
-  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" render report morning) >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" state init 1 test >/dev/null)
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" render pr 1 test) >"$TMP/$PLATFORM-pr-body"
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" render report stop 1 test --reason "external prerequisite") >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" render report morning) >/dev/null
   for report in "$TMP/$PLATFORM-pr-body" "$CASE/specs/PROJ-1-test/5_progress/stop-report.md" "$CASE"/specs/morning-report-*.md; do
     grep -q 'specialist sign-off of revision abc' "$report" || fail "$LABEL: prerequisite missing from $report"
     grep -q 'product owner at 2026-09-08T10:00:00Z' "$report" || fail "$LABEL: decision metadata missing from $report"
@@ -167,7 +167,7 @@ EOF
   printf 'out/\n' >>"$CASE/.gitignore"
   config=$(default_config | jq '.build_cmd="mkdir -p out; echo output > out/build" | .build_artifacts=["out"]')
   write_config "$config"; commit_case; run_gate >"$GATE_OUT" 2>&1
-  (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$ROOT/skills/beerfac_chain/scripts/chain" quality 1 test run build) >"$GATE_OUT" 2>&1
+  (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$ROOT/skills/beerfac_factory/scripts/factory" quality 1 test run build) >"$GATE_OUT" 2>&1
   grep -q 'reused build' "$GATE_OUT" || fail "$LABEL: PROJ gate did not reuse valid wave build"
 
   for failure in build-failure review-failure build-timeout review-timeout; do
@@ -417,7 +417,7 @@ EOF
   unset WORKTREE_LOCK_LOG
 
   case_dir auth-negative-control
-  config=$(default_config | jq '.auth_budget={"preflight_cmd":"if [[ \"${SKILLCHAIN_AUTH_BUDGET_NEGATIVE_CONTROL:-0}\" == 1 ]]; then printf AUTH_BUDGET_EXHAUSTED; exit 75; fi","exhausted_exit_code":75,"rate_limit_evidence_cmd":"if [[ \"${SKILLCHAIN_AUTH_BUDGET_NEGATIVE_CONTROL:-0}\" == 1 ]]; then printf '\''simulated provider rate-limit evidence\\n'\''; exit 0; fi; exit 1"} | .waves["1"].ac_commands[0].auth_consuming=true')
+  config=$(default_config | jq '.auth_budget={"preflight_cmd":"if [[ \"${FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL:-0}\" == 1 ]]; then printf AUTH_BUDGET_EXHAUSTED; exit 75; fi","exhausted_exit_code":75,"rate_limit_evidence_cmd":"if [[ \"${FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL:-0}\" == 1 ]]; then printf '\''simulated provider rate-limit evidence\\n'\''; exit 0; fi; exit 1"} | .waves["1"].ac_commands[0].auth_consuming=true')
   write_config "$config"; commit_case; WORKTREE_LOCK_LOG="$TMP/$PLATFORM-auth-control-lock"; export WORKTREE_LOCK_LOG
   expect_rc 75 auth_control_gate
   grep -q 'auth budget negative control observed' "$GATE_OUT" || fail "$LABEL: auth negative control did not report the expected infrastructure failure"
@@ -499,14 +499,14 @@ EOF
 
   case_dir ledger-cumulative
   write_config "$(default_config)"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"high","summary":"earlier blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
+  printf '%s\n' '{"source":"review","severity":"high","summary":"earlier blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail run_gate; grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: earlier ledger blocker did not block a zero-finding review"
   grep -q 'already in the ledger' "$GATE_OUT" && [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: ledger blocker was not caught in the pre-checks, before the AC stage"
 
   case_dir ledger-deferred
   config=$(default_config); write_config "$config"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"coderabbit","severity":"major","summary":"same defect","file":"src/a.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
-  id=$(jq -r '.findings[0].id' "$CASE/specs/PROJ-1-test/5_progress/findings.json"); (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings set-status 1 test "$id" deferred) >/dev/null
+  printf '%s\n' '{"source":"coderabbit","severity":"major","summary":"same defect","file":"src/a.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
+  id=$(jq -r '.findings[0].id' "$CASE/specs/PROJ-1-test/5_progress/findings.json"); (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings set-status 1 test "$id" deferred) >/dev/null
   CR_FIXTURE="$TMP/$PLATFORM-coderabbit-deferred.jsonl"; export CR_FIXTURE
   printf '%s\n' '{"type":"finding","severity":"major","fileName":"src/a.ts","codegenInstructions":"same defect"}' >"$CR_FIXTURE"
   run_gate >/dev/null || fail "$LABEL: deferred re-report incorrectly blocked"
@@ -571,7 +571,7 @@ EOF
 
   case_dir coderabbit-disabled-ledger
   write_config "$(default_config | jq '.coderabbit={enabled:false}')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"low","summary":"earlier finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
+  printf '%s\n' '{"source":"review","severity":"low","summary":"earlier finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: open ledger finding did not block while CodeRabbit is disabled"
   [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: ledger blocker was not caught before the AC stage while CodeRabbit is disabled"
@@ -579,11 +579,11 @@ EOF
   # advisory_severities is independent of CodeRabbit: honored when present even while it is off, strict when absent.
   case_dir advisory-without-coderabbit
   write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"low","summary":"old low finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
+  printf '%s\n' '{"source":"review","severity":"low","summary":"old low finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_rc 0 env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   case_dir advisory-without-coderabbit-high
   write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
-  printf '%s\n' '{"source":"review","severity":"high","summary":"old high finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings add 1 test) >/dev/null
+  printf '%s\n' '{"source":"review","severity":"high","summary":"old high finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: non-advisory finding did not block while CodeRabbit is disabled"
   case_dir advisory-not-an-array
@@ -707,7 +707,7 @@ EOF
   config=$(default_config | jq '.frontend={"dev_url":"http://app.test","dev_cmd":"true","readiness":{"path":"/ready","timeout_seconds":2,"interval_seconds":1},"routes":[{"wave":1,"path":"/account","expected_url":"/account","expected_text":"Account","protected":false}]}')
   write_config "$config"; commit_case; BROWSER_FINAL_URL='http://app.test/login'; BROWSER_TEXT=Account; export BROWSER_FINAL_URL BROWSER_TEXT
   expect_fail run_gate; grep -q 'redirected/resolved' "$GATE_OUT" || fail "$LABEL: login redirect passed smoke"
-  [[ ! -e "$BROWSER_STATE_DIR/skillchain-wave-1-route-0" ]] || fail "$LABEL: browser session leaked after failed smoke"
+  [[ ! -e "$BROWSER_STATE_DIR/factory-wave-1-route-0" ]] || fail "$LABEL: browser session leaked after failed smoke"
   unset BROWSER_FINAL_URL BROWSER_TEXT
 
   case_dir auth-state
@@ -732,7 +732,7 @@ EOF
   write_config "$config"; commit_case; BROWSER_STALL_COMMAND=snapshot; export BROWSER_STALL_COMMAND
   expect_fail run_gate
   grep -q 'snapshot failed or timed out' "$GATE_OUT" || fail "$LABEL: stalled snapshot was not bounded"
-  [[ ! -e "$BROWSER_STATE_DIR/skillchain-wave-1-route-0" ]] || fail "$LABEL: browser session leaked after timeout"
+  [[ ! -e "$BROWSER_STATE_DIR/factory-wave-1-route-0" ]] || fail "$LABEL: browser session leaked after timeout"
   unset BROWSER_STALL_COMMAND
 
   case_dir protected-without-auth-coverage
@@ -836,22 +836,22 @@ EOF
   case_dir memory-pressure
   write_config "$(default_config | jq '.resources={wait_seconds:0,min_available_mb:1024}')"; commit_case
   printf 'MemAvailable:     204800 kB\n' >"$TMP/$PLATFORM-meminfo"
-  expect_rc 77 env SKILLCHAIN_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
+  expect_rc 77 env FACTORY_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
   jq -e '.ralph_status=="infrastructure_failed" and .infrastructure_failure.exit_code==77' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: memory pressure not recorded as infrastructure"
   [[ ! -s "$CASE_LOG" ]] || fail "$LABEL: test command started under memory pressure"
   printf 'MemAvailable:    4194304 kB\n' >"$TMP/$PLATFORM-meminfo"
   printf 'some avg10=50.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=35.50 avg60=0.00 avg300=0.00 total=0\n' >"$TMP/$PLATFORM-psi"
-  expect_rc 77 env SKILLCHAIN_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" SKILLCHAIN_PSI_FILE="$TMP/$PLATFORM-psi" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
+  expect_rc 77 env FACTORY_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" FACTORY_PSI_FILE="$TMP/$PLATFORM-psi" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'PSI full avg10=35' "$GATE_OUT" || fail "$LABEL: PSI pressure not reported"
   printf 'full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' >"$TMP/$PLATFORM-psi"
-  expect_rc 0 env SKILLCHAIN_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" SKILLCHAIN_PSI_FILE="$TMP/$PLATFORM-psi" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" --ac-only 1 1 test' _ "$CASE" "$GATE"
+  expect_rc 0 env FACTORY_MEMINFO_FILE="$TMP/$PLATFORM-meminfo" FACTORY_PSI_FILE="$TMP/$PLATFORM-psi" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" --ac-only 1 1 test' _ "$CASE" "$GATE"
 
   # macOS: headroom comes from vm_stat (free + inactive + speculative pages x page size); no PSI there.
   printf 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               5000.\nPages active:                           900000.\nPages inactive:                           3000.\nPages speculative:                        1000.\n' >"$TMP/$PLATFORM-vmstat"
-  expect_rc 77 env SKILLCHAIN_VMSTAT_FILE="$TMP/$PLATFORM-vmstat" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
+  expect_rc 77 env FACTORY_VMSTAT_FILE="$TMP/$PLATFORM-vmstat" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'MemAvailable 140 MiB' "$GATE_OUT" || fail "$LABEL: vm_stat headroom not computed (expected 140 MiB)"
   printf 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                              90000.\nPages inactive:                           3000.\nPages speculative:                        1000.\n' >"$TMP/$PLATFORM-vmstat"
-  expect_rc 0 env SKILLCHAIN_VMSTAT_FILE="$TMP/$PLATFORM-vmstat" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" --ac-only 1 1 test' _ "$CASE" "$GATE"
+  expect_rc 0 env FACTORY_VMSTAT_FILE="$TMP/$PLATFORM-vmstat" bash -c 'cd "$1" && PATH="$1/bin:$PATH" bash "$2" --ac-only 1 1 test' _ "$CASE" "$GATE"
 
   case_dir test-workers-budget
   write_config "$(default_config | jq '.resources={test_workers:2} | .waves["1"].ac_commands[0].command="printf \"Running 1 test\\n1 passed\\n\"; printf %s \"$VITEST_MAX_WORKERS\" >> \"$CASE_LOG\""')"; commit_case
@@ -1392,7 +1392,7 @@ review_range_suite() {
   expect_fail run_gate
   grep -q 'already in the ledger' "$GATE_OUT" && [[ "$(calls)" -eq 1 ]] || fail "$LABEL: open blocking finding did not stop the retry before any narrow review"
   id=$(jq -r '.findings[0].id' "$P/findings.json")
-  (cd "$CASE" && bash "$ROOT/skills/beerfac_chain/scripts/chain" findings set-status 1 test "$id" fixed) >/dev/null
+  (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings set-status 1 test "$id" fixed) >/dev/null
   git -C "$CASE" add -A; git -C "$CASE" commit -qm 'ledger: fixed'; expect_rc 0 run_gate
   [[ "$(calls)" -eq 2 && "$(last_base)" == "$h1" ]] || fail "$LABEL: retry after the fix was not a fix-diff review"
   jq -e '.findings|length==1 and .[0].status=="fixed"' "$P/findings.json" >/dev/null || fail "$LABEL: earlier finding lost from the ledger"
@@ -1433,7 +1433,7 @@ review_range_suite() {
   unset CR_ARGS_LOG CR_FIXTURE
 }
 
-[[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$ROOT/skills/beerfac_5_executing/scripts/wave-gate.sh" shared
-review_range_suite "$ROOT/skills/beerfac_5_executing/scripts/wave-gate.sh" shared
+[[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh" shared
+review_range_suite "$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh" shared
 
 echo 'wave-gate behavior tests: PASS'

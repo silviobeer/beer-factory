@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # risk-check.sh — decide the QA profile (fast|full) for a PROJ, deterministically.
 #
-# Usage: chain check risk <proj-x> <theme> [--base SHA]   (this file: risk-check.sh)
+# Usage: factory check risk <proj-x> <theme> [--base SHA]   (this file: risk-check.sh)
 #   Run from the repo root (or the PROJ worktree). --base overrides state.json .base_sha.
 # Output: line 1 is `fast` or `full`; every further line is `- <reason>`.
 # Exit:   0 a decision was made (read line 1); 64 invalid use; 1 infrastructure error.
@@ -40,7 +40,7 @@ finish() {
 
 # The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
 _factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
-[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_chain/scripts/factory-env.sh"
+[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_factory/scripts/factory-env.sh"
 if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
 DIR="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
@@ -52,10 +52,10 @@ if [ ! -r "$CONCEPT" ]; then full "no readable concept at $CONCEPT"; finish; fi
 # other text (beerfac_concept's compact track dictates two own-line bullets).
 awk '/^#+[[:space:]]/ { in_section = ($0 ~ /^#+[[:space:]]+Handoff Readiness[[:space:]]*$/); next } in_section { gsub(/[`*]/, ""); print }' "$CONCEPT" \
   | grep -Eq '^[[:space:]]*([-+][[:space:]]+)?Authored via:[[:space:]]*(concept compact track|fast-track-spec)[[:space:]]*$' \
-  || { full "no 'Authored via: concept compact track' marker in the concept's Handoff Readiness (full chain PROJ)"; finish; }
+  || { full "no 'Authored via: concept compact track' marker in the concept's Handoff Readiness (full pipeline PROJ)"; finish; }
 
 if [ -z "$BASE_SHA" ]; then
-  STATE_SH="scripts/state.sh"; [ -f "$STATE_SH" ] || STATE_SH="$SCRIPT_DIR/../../beerfac_5_executing/scripts/state.sh"
+  STATE_SH="scripts/state.sh"; [ -f "$STATE_SH" ] || STATE_SH="$SCRIPT_DIR/../../beerfac_5_implementing/scripts/state.sh"
   [ -f "$STATE_SH" ] && [ -f "$DIR/state.json" ] && BASE_SHA="$(bash "$STATE_SH" get "$PROJ" "$THEME" '.base_sha // empty' 2>/dev/null || true)"
 fi
 [ -n "$BASE_SHA" ] || { full "no base commit (state.json .base_sha missing and no --base)"; finish; }

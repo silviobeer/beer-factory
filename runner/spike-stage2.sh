@@ -28,7 +28,7 @@ mkdir -p "$FIX"/{docs,src,scripts}
 cd "$FIX"
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' > docs/ARCHITECTURE.md
 printf '// retry forever, NO backoff, NO dead-letter handling\nmodule.exports = () => {};\n' > src/queue.js
-for s in beerfac_chain/scripts/chain beerfac_cross-review/scripts/review-with-claude.sh beerfac_cross-review/scripts/review-with-codex.sh; do
+for s in beerfac_factory/scripts/factory beerfac_cross-review/scripts/review-with-claude.sh beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/
 done
 
@@ -55,7 +55,7 @@ If (and only if) everything is accurate: {"source":"cross-review","severity":"lo
 EOF
 LIVE_TIMEOUT=300
 if command -v claude >/dev/null 2>&1; then
-  OUT="$(bash scripts/chain review claude --prompt "$LIVE_PROMPT" --model "${CLAUDE_REVIEW_MODEL:-sonnet}" --timeout "$LIVE_TIMEOUT" 2>/dev/null)"
+  OUT="$(bash scripts/factory review claude --prompt "$LIVE_PROMPT" --model "${CLAUDE_REVIEW_MODEL:-sonnet}" --timeout "$LIVE_TIMEOUT" 2>/dev/null)"
   N="$(grep -c '^{' <<<"$OUT" 2>/dev/null || true)"
   [ "${N:-0}" -ge 1 ] && ok "live claude adapter: $N valid JSON line(s) (codex-authored -> claude direction / model-opposite fallback)" \
                       || bad "live claude adapter produced no valid lines"
@@ -63,7 +63,7 @@ else
   bad "claude CLI missing — cannot spike the hard provider"
 fi
 if command -v codex >/dev/null 2>&1 && codex login status >/dev/null 2>&1; then
-  OUT="$(bash scripts/chain review codex --prompt "$LIVE_PROMPT" --timeout "$LIVE_TIMEOUT" 2>/dev/null)"
+  OUT="$(bash scripts/factory review codex --prompt "$LIVE_PROMPT" --timeout "$LIVE_TIMEOUT" 2>/dev/null)"
   N="$(grep -c '^{' <<<"$OUT" 2>/dev/null || true)"
   [ "${N:-0}" -ge 1 ] && ok "live codex adapter: $N valid JSON line(s) (claude-authored -> codex direction)" \
                       || bad "live codex adapter produced no valid lines"

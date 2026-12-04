@@ -1,6 +1,6 @@
 // Open Questions of a whole PROJ folder: parse every carrier document, check the item grammar, the PROJ
 // number, ID uniqueness across the PROJ and that the `ref` of every answered question resolves.
-// Used by `chain check concept --profile proj`.
+// Used by `factory check concept --profile proj`.
 import fs from "node:fs";
 import path from "node:path";
 import { headingAnchors, parseOpenQuestions } from "./document-parser.mjs";

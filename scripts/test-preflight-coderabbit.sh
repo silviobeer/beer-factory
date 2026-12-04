@@ -39,7 +39,7 @@ run_case() {
   esac
   set +e
   OUT=$(cd "$work" && PATH="$work/bin:$FAKE_BIN:$CLEAN_PATH" PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1 \
-    bash "$ROOT/skills/beerfac_5_executing/scripts/preflight.sh" 1 cr 2>&1)
+    bash "$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh" 1 cr 2>&1)
   RC=$?
   set -e
 }

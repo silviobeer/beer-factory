@@ -9,7 +9,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/skills/beerfac_5_executing"
+SKILL="$ROOT/skills/beerfac_5_implementing"
 . "$ROOT/scripts/lib-rendered.sh"
 . "$ROOT/scripts/lib-portable.sh"
 COMPILE="$SKILL/scripts/compile-context.mjs"
@@ -25,14 +25,14 @@ const root = process.argv[2];
 for (const provider of ["codex", "claude"]) {
   const base = `${root}/${provider}/skills`;
   const home = provider === "codex" ? "~/.agents/skills" : "~/.claude/skills"; // the provider's default skills folder
-  const installed = `bash ${home}/beerfac_chain/scripts/chain render context check <X> <theme> --roles-dir ${home}/beerfac_5_executing/manifests/roles`;
-  for (const file of ["beerfac_4_writing-plans/SKILL.md", "beerfac_5_executing/subskills/checkpoint.md"]) {
+  const installed = `bash ${home}/beerfac_factory/scripts/factory render context check <X> <theme> --roles-dir ${home}/beerfac_5_implementing/manifests/roles`;
+  for (const file of ["beerfac_4_plan-implementation/SKILL.md", "beerfac_5_implementing/subskills/checkpoint.md"]) {
     assert.ok(readFileSync(`${base}/${file}`, "utf8").includes(installed), `${provider}/${file}: pre-P0 check must explicitly use installed roles`);
   }
-  const setup = readFileSync(`${base}/beerfac_5_executing/subskills/setup.md`, "utf8");
-  const sync = setup.indexOf(`bash ${home}/beerfac_chain/scripts/chain sync`);
-  const localCheck = setup.indexOf("bash scripts/chain render context check <X> <theme>\n");
-  const compile = setup.indexOf("bash scripts/chain render context compile <X> <theme>");
+  const setup = readFileSync(`${base}/beerfac_5_implementing/subskills/setup.md`, "utf8");
+  const sync = setup.indexOf(`bash ${home}/beerfac_factory/scripts/factory sync`);
+  const localCheck = setup.indexOf("bash scripts/factory render context check <X> <theme>\n");
+  const compile = setup.indexOf("bash scripts/factory render context compile <X> <theme>");
   assert.ok(sync >= 0 && localCheck > sync && compile > localCheck, `${provider}/setup: check synchronized project roles without an override before compile`);
 }
 JS
@@ -118,7 +118,7 @@ cat >"$P/3-4_plan/PROJ-1-wave-1-plan.md" <<'PLAN'
 |---|---|---|---|---|
 | PROJ-1-PRD-1-US-1 | backend | backend-implementer | sonnet | immediately |
 | PROJ-1-PRD-1-US-2 | full-stack | implementer | opus | US-1 merged |
-| PROJ-1-PRD-1-US-3 | full-stack | skillchain-implementer | sonnet | immediately |
+| PROJ-1-PRD-1-US-3 | full-stack | factory-implementer | sonnet | immediately |
 
 ## PROJ-1-PRD-1-US-1: Create invoice
 **Scope:** backend → backend-implementer
@@ -187,7 +187,7 @@ grep -qF 'UI_ONLY_CONSTRAINT' "$F" || die "UI constraints missing from the front
 W="$CTX/workers/wave-1/PROJ-1-PRD-1-US-1.md"
 PLAN1="specs/PROJ-1-demo/3-4_plan/PROJ-1-wave-1-plan.md"
 [ "$(head -1 "$W")" = "Generated from $PLAN1 @ $("${SHA256SUM[@]}" "$PLAN1" | cut -c1-12) · role backend-implementer · wave 1" ] || die "story file header wrong: $(head -1 "$W")"
-bash "$SKILL/scripts/chain" render slice "$PLAN1" PROJ-1-PRD-1-US-1 >"$CASE/slice.out"
+bash "$ROOT/skills/beerfac_factory/scripts/factory" render slice "$PLAN1" PROJ-1-PRD-1-US-1 >"$CASE/slice.out"
 sed '1,/^## Your Story$/d' "$W" | tail -n +2 | cmp - "$CASE/slice.out" || die "story part is not the slice byte for byte"
 [ "$(tail -n +3 "$W" | sed '/^## Your Story$/,$d')" = "$(tail -n +3 "$B")" ] || die "story file role context differs from the role file"
 grep -qF 'STORY_ONE_AC' "$B" && die "story leaked into the role file"
@@ -201,16 +201,16 @@ head -1 "$CTX/workers/wave-1/PROJ-1-PRD-1-US-3.md" | grep -qF 'role implementer'
 grep -qF 'Design system (docs/DESIGN-SYSTEM.md)' "$CTX/workers/wave-1/PROJ-1-PRD-1-US-3.md" || die "implementer file lacks the design system"
 grep -qF 'Security baseline' "$CTX/workers/wave-1/PROJ-1-PRD-1-US-3.md" || die "implementer file lacks the security baseline"
 # agent files: path pointer for roles with an inject list only
-grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt. Lies sie zuerst vollständig. Fehlt der Pfad oder ist die Datei nicht lesbar, brich ab und melde das.' .claude/agents/skillchain-implementer.md \
+grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt. Lies sie zuerst vollständig. Fehlt der Pfad oder ist die Datei nicht lesbar, brich ab und melde das.' .claude/agents/factory-implementer.md \
   || die "implementer agent file lacks the path pointer"
-grep -qF 'Spawn-Prompt' .claude/agents/skillchain-micro-fixer.md && die "micro-fixer agent file got a path pointer"
-grep -qF 'SubagentStart' .claude/agents/skillchain-*.md && die "agent files still mention the hook"
-[ -e .claude/agents/skillchain-explore.md ] && die "explore got an agent file"
+grep -qF 'Spawn-Prompt' .claude/agents/factory-micro-fixer.md && die "micro-fixer agent file got a path pointer"
+grep -qF 'SubagentStart' .claude/agents/factory-*.md && die "agent files still mention the hook"
+[ -e .claude/agents/factory-explore.md ] && die "explore got an agent file"
 [ -e "$CTX/roles/wave-1/micro-fixer.md" ] || [ -e "$CTX/roles/wave-1/explore.md" ] && die "tier 0/explore got a role file"
 [ -z "$(find "$CTX" \( -name 'micro-fixer*' -o -name 'explore*' \))" ] || die "tier 0/explore got a worker or role file"
-# only skillchain-<manifest>.md agent files are written; foreign ones stay byte-identical
+# only factory-<manifest>.md agent files are written; foreign ones stay byte-identical
 "${SHA256SUM[@]}" -c --quiet "$CASE/foreign.sha" || die "compile touched a foreign agent file"
-[ "$(ls .claude/agents | tr '\n' ' ')" = "implementer.md my-agent.md skillchain-backend-implementer.md skillchain-frontend-implementer.md skillchain-implementer.md skillchain-micro-fixer.md skillchain-reviewer.md " ] \
+[ "$(ls .claude/agents | tr '\n' ' ')" = "factory-backend-implementer.md factory-frontend-implementer.md factory-implementer.md factory-micro-fixer.md factory-reviewer.md implementer.md my-agent.md " ] \
   || die "unexpected agent files: $(ls .claude/agents | tr '\n' ' ')"
 
 # role matrix over the file contents; sections are told apart by their titles
@@ -267,7 +267,7 @@ sections "$W2S" "${CORE[@]}" "+$T_DS" "+$T_COMP" "-$T_SEC" "+$T_STORY"
 n=0
 for f in "$CTX"/workers/wave-*/*.md; do
   w="${f#*/workers/wave-}"; w="${w%%/*}"; id="$(basename "$f" .md)"; id="${id%.backend}"; id="${id%.frontend}"
-  bash "$SKILL/scripts/chain" render slice "specs/PROJ-1-demo/3-4_plan/PROJ-1-wave-$w-plan.md" "$id" >"$CASE/slice.out"
+  bash "$ROOT/skills/beerfac_factory/scripts/factory" render slice "specs/PROJ-1-demo/3-4_plan/PROJ-1-wave-$w-plan.md" "$id" >"$CASE/slice.out"
   sed '1,/^## Your Story$/d' "$f" | tail -n +2 | cmp - "$CASE/slice.out" || die "$f: story part is not the slice byte for byte"
   n=$((n+1))
 done
@@ -284,7 +284,7 @@ grep -qF 'Decision 1' "$B" && ! grep -qF 'Decision 2' "$B" && grep -qF 'Decision
 snap >"$CASE/full.snap"
 run compile 1 demo --wave all >/dev/null
 snap | cmp - "$CASE/full.snap" || die "rerun is not byte-identical"
-rm -rf "$CTX" .claude/agents/skillchain-*.md
+rm -rf "$CTX" .claude/agents/factory-*.md
 run compile 1 demo >/dev/null
 snap | cmp - "$CASE/full.snap" || die "a compile from scratch does not reproduce every byte"
 grep -rq 'NEVER-INJECT-MARKER' "$CTX" .claude && die "never-inject violated: PRD or progress.md content in a worker or agent file"
@@ -331,7 +331,7 @@ for name in PROJ-1-PRD-1-US-1 PROJ-1-PRD-1-US-2.backend PROJ-1-PRD-1-US-2.fronte
   [ -s "$CTX/workers/wave-1/$name.md" ] || die "migration: $name has no worker file"
 done
 for role in implementer frontend-implementer backend-implementer reviewer; do
-  grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt' ".claude/agents/skillchain-$role.md" || die "migration: $role agent file lacks the path pointer"
+  grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt' ".claude/agents/factory-$role.md" || die "migration: $role agent file lacks the path pointer"
 done
 cmp -s .claude/settings.json "$CASE/settings.before" || die "compile must leave .claude/settings.json alone"
 snap >"$CASE/migrated.snap"
@@ -448,7 +448,7 @@ cp "$CASE/plan2.bak" "$PLAN2"
 printf '\n```md\n## not a story heading\n```\n' >>"$PLAN1"
 sed_i $'s/$/\r/' "$PLAN1" "$P/3-4_plan/PROJ-1-architecture.md"
 run compile 1 demo --wave 1 >/dev/null || die "CRLF plan failed to compile"
-bash "$SKILL/scripts/chain" render slice "$PLAN1" PROJ-1-PRD-1-US-3 >"$CASE/slice.out"
+bash "$ROOT/skills/beerfac_factory/scripts/factory" render slice "$PLAN1" PROJ-1-PRD-1-US-3 >"$CASE/slice.out"
 sed '1,/^## Your Story$/d' "$CTX/workers/wave-1/PROJ-1-PRD-1-US-3.md" | tail -n +2 | cmp - "$CASE/slice.out" || die "CRLF story part is not the slice byte for byte"
 grep -qF 'Decision 1: Server-side totals' "$B" || die "CRLF architecture lost its decisions"
 restore_plans; cp "$CASE/arch.keep" "$P/3-4_plan/PROJ-1-architecture.md"

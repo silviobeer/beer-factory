@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cross-review.sh — opposite-provider review for chain artifacts.
+# cross-review.sh — opposite-provider review for factory artifacts.
 #
 # Every input is embedded in the prompt (with source line numbers). Reviewers
 # are instructed not to run commands, so the gate does not depend on a CLI
@@ -17,10 +17,10 @@
 #       64 invalid invocation.
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_executing/scripts/compat.sh"; fi
+if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_implementing/scripts/compat.sh"; fi
 # The projects folder from the factory .env; a project synced before factory-env.sh existed
 # uses specs/.
-_factory_env="$_compat_dir/factory-env.sh"; [ -f "$_factory_env" ] || _factory_env="$_compat_dir/../../beerfac_chain/scripts/factory-env.sh"
+_factory_env="$_compat_dir/factory-env.sh"; [ -f "$_factory_env" ] || _factory_env="$_compat_dir/../../beerfac_factory/scripts/factory-env.sh"
 if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,7 +90,7 @@ if [ "$QA_PERSONAS" -eq 1 ] && [ -n "$DIFF_BASE" ]; then
 fi
 
 resolve() { if [ -f "$1" ]; then echo "$1"; else echo "$SCRIPT_DIR/$2"; fi; }
-STATE_SH="$(resolve scripts/state.sh ../../beerfac_5_executing/scripts/state.sh)"
+STATE_SH="$(resolve scripts/state.sh ../../beerfac_5_implementing/scripts/state.sh)"
 LEDGER="$(resolve scripts/findings.mjs ../../beerfac_6_qa/scripts/findings.mjs)"
 TMPL="$(resolve templates/cross-review-prompt.md.tmpl ../templates/cross-review-prompt.md.tmpl)"
 [ -f "$TMPL" ] || { echo "cross-review.sh: prompt template not found" >&2; exit 1; }

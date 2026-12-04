@@ -49,9 +49,9 @@ try {
     assert.throws(() => resolveInputs(base, { allowBlocked: true }), /sibling refinement project/);
     fs.rmdirSync(path.join(base, '2b_handoff'));
     const skills = path.join(renderedRoot(), provider, 'skills');
-    const chain = path.join(skills, 'beerfac_chain/scripts/chain');
+    const factory = path.join(skills, 'beerfac_factory/scripts/factory');
     const run = (args, ok = true, cwd = repo) => {
-      const result = spawnSync('bash', [chain, ...args], { cwd, encoding: 'utf8' });
+      const result = spawnSync('bash', [factory, ...args], { cwd, encoding: 'utf8' });
       assert.equal(result.status === 0, ok, `${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
       return result;
     };
@@ -325,7 +325,7 @@ try {
       ['check', 'plan', technicalPlans], ['render', 'context', 'compile', '1', 'demo'],
       ['render', 'slice', path.join(technicalPlans, 'PROJ-1-wave-1-plan.md'), technicalId],
     ]) {
-      const result = spawnSync('bash', [chain, ...args], { cwd: technicalRepo, encoding: 'utf8' });
+      const result = spawnSync('bash', [factory, ...args], { cwd: technicalRepo, encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr);
     }
     assert.ok(fs.readFileSync(path.join(technicalBase, 'context/workers/wave-1', `${technicalId}.md`), 'utf8').includes('TECHNICAL_BOUNDARY'));

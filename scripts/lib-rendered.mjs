@@ -1,5 +1,5 @@
 // renderedRoot(): a directory holding <provider>/skills for claude and codex, rendered
-// as the installers would (scripts/render-skills.mjs). Reuses SKILLCHAIN_RENDERED from
+// as the installers would (scripts/render-skills.mjs). Reuses FACTORY_RENDERED from
 // validate.sh; otherwise renders once per process into a temp dir.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ let cached;
 
 export function renderedRoot() {
   if (cached) return cached;
-  const shared = process.env.SKILLCHAIN_RENDERED;
+  const shared = process.env.FACTORY_RENDERED;
   if (shared && ['claude', 'codex'].every(p => fs.existsSync(path.join(shared, p, 'skills')))) return (cached = shared);
   cached = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-rendered-'));
   for (const p of ['claude', 'codex']) {

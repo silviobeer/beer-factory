@@ -6,11 +6,11 @@ set -euo pipefail
 export FACTORY_FORGE="${FACTORY_FORGE-gitlab}" # these harnesses fake glab; test-forge.sh covers GitHub
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS="$ROOT/skills"
-source "$SKILLS/beerfac_5_executing/scripts/compat.sh"
+source "$SKILLS/beerfac_5_implementing/scripts/compat.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "p7-runner-gate: $*" >&2; exit 1; }
@@ -22,20 +22,20 @@ git init -q -b main; git config user.email t@local; git config user.name t
 for d in PRODUCT ARCHITECTURE GUIDELINES DESIGN-SYSTEM security-baseline test-conventions; do printf '# %s\n- one line\n' "$d" >"docs/$d.md"; done
 printf '# Components\n- Button\n' >docs/components.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beerfac_chain/scripts/chain beerfac_5_executing/scripts/render.mjs beerfac_5_executing/scripts/state.sh beerfac_5_executing/scripts/compat.sh beerfac_5_executing/scripts/compile-context.mjs beerfac_5_executing/scripts/document-parser.mjs beerfac_5_executing/scripts/resolve-inputs.mjs beerfac_5_executing/scripts/integration-status.mjs beerfac_5_executing/scripts/architecture-parser.mjs \
-         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_chain/scripts/factory-env.sh beerfac_7_documentation/scripts/curation.sh; do
+for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/resolve-inputs.mjs beerfac_5_implementing/scripts/integration-status.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
+         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_factory/scripts/factory-env.sh beerfac_7_documentation/scripts/curation.sh; do
   cp "$SKILLS/$s" scripts/
 done
-chmod +x scripts/*.sh scripts/chain
+chmod +x scripts/*.sh scripts/factory
 git add -A; git commit -qm base
-chain() { bash scripts/chain "$@"; }
-state() { chain state get 96 stage2 '.phase + ":" + .status'; }
+factory() { bash scripts/factory "$@"; }
+state() { factory state get 96 stage2 '.phase + ":" + .status'; }
 
-chain state init 96 stage2 >/dev/null
-chain state set 96 stage2 .base_sha "\"$(git rev-parse HEAD)\"" >/dev/null
+factory state init 96 stage2 >/dev/null
+factory state set 96 stage2 .base_sha "\"$(git rev-parse HEAD)\"" >/dev/null
 # advance the fixture state to P6:done so P7 is the legal next phase
 for t in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 done" "P6 running" "P6 done"; do
-  chain state transition 96 stage2 $t >/dev/null
+  factory state transition 96 stage2 $t >/dev/null
 done
 
 # Two writer stubs: one seals WITHOUT any cross-review evidence, one records a
@@ -44,19 +44,19 @@ write_stub_writer() { # <with-evidence: 0|1>
   if [ "$1" -eq 1 ]; then
     cat >bin/claude <<'EOF'
 #!/bin/sh
-bash scripts/chain state transition 96 stage2 P7 running >/dev/null 2>&1
-CUR="$(bash scripts/chain state get 96 stage2 '.cross_review // []')"
+bash scripts/factory state transition 96 stage2 P7 running >/dev/null 2>&1
+CUR="$(bash scripts/factory state get 96 stage2 '.cross_review // []')"
 UPD="$(printf '%s' "$CUR" | jq -c --arg at "$(date -Iseconds)" '. + [{mode:"docs",round:1,reviewer_provider:"codex",reviewer_model:"codex-default",degraded_fallback:false,findings_added:0,at:$at}]')"
-bash scripts/chain state set 96 stage2 .cross_review "$UPD" >/dev/null 2>&1
-bash scripts/chain state transition 96 stage2 P7 done >/dev/null 2>&1
+bash scripts/factory state set 96 stage2 .cross_review "$UPD" >/dev/null 2>&1
+bash scripts/factory state transition 96 stage2 P7 done >/dev/null 2>&1
 exit 0
 EOF
   else
     cat >bin/claude <<'EOF'
 #!/bin/sh
 # stub P7 writer: seals the phase without running any curation gate
-bash scripts/chain state transition 96 stage2 P7 running >/dev/null 2>&1
-bash scripts/chain state transition 96 stage2 P7 done >/dev/null 2>&1
+bash scripts/factory state transition 96 stage2 P7 running >/dev/null 2>&1
+bash scripts/factory state transition 96 stage2 P7 done >/dev/null 2>&1
 exit 0
 EOF
   fi
@@ -74,8 +74,8 @@ run_p7() { # <out-file>; prints the runner's exit code
   echo "$rc"
 }
 mark_open_xr_fixed() {
-  for id in $(chain findings list 96 stage2 | jq -r '.findings[] | select(.status=="open" and (.source=="cross-review" or ((.sources // []) | index("cross-review")))) | .id'); do
-    chain findings set-status 96 stage2 "$id" fixed deadbeef >/dev/null 2>&1
+  for id in $(factory findings list 96 stage2 | jq -r '.findings[] | select(.status=="open" and (.source=="cross-review" or ((.sources // []) | index("cross-review")))) | .id'); do
+    factory findings set-status 96 stage2 "$id" fixed deadbeef >/dev/null 2>&1
   done
 }
 
@@ -89,7 +89,7 @@ git checkout -q docs/PRODUCT.md
 
 # gate 2: caps green but NO cross-review ever ran -> parked (a skipped review
 # must not look like a clean one)
-chain state transition 96 stage2 P7 running >/dev/null
+factory state transition 96 stage2 P7 running >/dev/null
 rc="$(run_p7 "$CASE/b.out")"
 [ "$rc" -eq 1 ] && [ "$(state)" = "P7:blocked" ] && grep -q "NO docs cross-review" "$CASE/b.out" \
   || die "evidence gate: rc=$rc state=$(state)"
@@ -99,8 +99,8 @@ rc="$(run_p7 "$CASE/b.out")"
 write_stub_writer 1
 for severity in critical high; do
   printf '{"source":"cross-review","severity":"%s","category":"stale-claim-%s","file":"docs/ARCHITECTURE.md","line":2,"provider":"codex","summary":"%s blocking finding"}\n' "$severity" "$severity" "$severity" \
-    | chain findings add 96 stage2 >/dev/null
-  chain state transition 96 stage2 P7 running >/dev/null
+    | factory findings add 96 stage2 >/dev/null
+  factory state transition 96 stage2 P7 running >/dev/null
   rc="$(run_p7 "$CASE/c-$severity.out")"
   [ "$rc" -eq 1 ] && [ "$(state)" = "P7:blocked" ] && grep -q "cross-review finding" "$CASE/c-$severity.out" \
     || die "truth gate ($severity): rc=$rc state=$(state)"
@@ -108,7 +108,7 @@ for severity in critical high; do
 done
 
 # gate 4: evidence + clean ledger + caps green -> phase completes
-chain state transition 96 stage2 P7 running >/dev/null
+factory state transition 96 stage2 P7 running >/dev/null
 rc="$(run_p7 "$CASE/d.out")"
 [ "$rc" -eq 0 ] && [ "$(state)" = "P7:done" ] || die "green path: rc=$rc state=$(state)"
 echo "p7-runner-gate: ok"

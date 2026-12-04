@@ -35,7 +35,7 @@
 #     Print the PR's discussion for the Checkpoint 2 reconcile loop.
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_executing/scripts/compat.sh"; fi
+if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_implementing/scripts/compat.sh"; fi
 
 # Each gate is a subshell function: its own variables, its own EXIT trap, its own exit code.
 probe() (

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# factory-env.sh and `chain config`: the developer's .env is found through the link a global
+# factory-env.sh and `factory config`: the developer's .env is found through the link a global
 # install makes (or FACTORY_ENV, exclusively); only the two folder keys are read, the environment
 # wins, quotes are stripped and ~/ expanded. A global install links this checkout's .env, a
 # project install does not, and uninstall.sh removes the link but never the .env.
@@ -10,10 +10,10 @@ unset FACTORY_ENV FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-factory-env: $*" >&2; exit 1; }
-CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
+FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
 H="$TMP/home"; mkdir -p "$H/.claude" "$H/.agents"
 config() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR \
-  HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" "$@" bash "$CHAIN" config; }
+  HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" "$@" bash "$FACTORY" config; }
 value() { local key="$1"; shift; config "$@" | sed -n "s/^$key=//p"; }
 
 # No .env anywhere: empty values and a hint where the file goes.
@@ -34,10 +34,10 @@ ln -s "$TMP/dev.env" "$H/.claude/factory.env"
 [ "$(value FACTORY_PROJECTS_DIR)" = "$(cd "$TMP/.." && pwd)/factory-projects" ] \
   || fail "relative folder not resolved against the checkout's parent: $(value FACTORY_PROJECTS_DIR)"
 ! grep -qE '^(PATH|CODEX_MODEL)=' <<<"$(config)" || fail "a key other than the two folders was read"
-[ "$(env HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" FACTORY_DOCS_DIR=/from-shell bash "$CHAIN" config FACTORY_DOCS_DIR)" = /from-shell ] \
+[ "$(env HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" FACTORY_DOCS_DIR=/from-shell bash "$FACTORY" config FACTORY_DOCS_DIR)" = /from-shell ] \
   || fail "the environment must win over the .env"
-[ "$(env HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" bash "$CHAIN" config FACTORY_DOCS_DIR)" = "$H/Product/docs" ] || fail "chain config KEY wrong"
-rc=0; env HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CHAIN" config CODEX_MODEL >/dev/null 2>&1 || rc=$?
+[ "$(env HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" bash "$FACTORY" config FACTORY_DOCS_DIR)" = "$H/Product/docs" ] || fail "factory config KEY wrong"
+rc=0; env HOME="$H" CLAUDE_HOME="$H/.claude" bash "$FACTORY" config CODEX_MODEL >/dev/null 2>&1 || rc=$?
 [ "$rc" = 64 ] || fail "a model is no .env setting and should exit 64, got $rc"
 
 # FACTORY_ENV is exclusive: another file wins, /dev/null means no settings at all.
@@ -45,17 +45,17 @@ printf 'FACTORY_DOCS_DIR=/other\n' >"$TMP/other.env"
 [ "$(value FACTORY_DOCS_DIR FACTORY_ENV="$TMP/other.env")" = /other ] || fail "FACTORY_ENV file not used"
 [ -z "$(value FACTORY_DOCS_DIR FACTORY_ENV=/dev/null)" ] || fail "FACTORY_ENV=/dev/null must disable the linked .env"
 
-# The projects folder: `chain projects` prints FACTORY_PROJECTS_DIR, else specs/ of the repo; the
+# The projects folder: `factory projects` prints FACTORY_PROJECTS_DIR, else specs/ of the repo; the
 # record and renderer helpers (bash and Node) write and read the PROJ folders there.
 repo="$TMP/repo"; projects="$TMP/projects"; mkdir -p "$repo" "$projects/PROJ-7-demo"; git -C "$repo" init -q
 printf 'FACTORY_PROJECTS_DIR=%s\n' "$projects" >"$TMP/projects.env"
-[ "$(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects)" = "$projects" ] || fail "chain projects ignores FACTORY_PROJECTS_DIR"
-[ "$(cd "$repo" && FACTORY_ENV=/dev/null bash "$CHAIN" projects)" = "$(cd "$repo" && pwd -P)/specs" ] \
-  || [ "$(cd "$repo" && FACTORY_ENV=/dev/null bash "$CHAIN" projects)" = "$repo/specs" ] || fail "chain projects fallback is not specs/ of the repo"
-(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" state init 7 demo >/dev/null) || fail "state init in the projects folder failed"
+[ "$(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" projects)" = "$projects" ] || fail "factory projects ignores FACTORY_PROJECTS_DIR"
+[ "$(cd "$repo" && FACTORY_ENV=/dev/null bash "$FACTORY" projects)" = "$(cd "$repo" && pwd -P)/specs" ] \
+  || [ "$(cd "$repo" && FACTORY_ENV=/dev/null bash "$FACTORY" projects)" = "$repo/specs" ] || fail "factory projects fallback is not specs/ of the repo"
+(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" state init 7 demo >/dev/null) || fail "state init in the projects folder failed"
 [ -f "$projects/PROJ-7-demo/state.json" ] || fail "state.sh did not write into FACTORY_PROJECTS_DIR"
 [ ! -e "$repo/specs" ] || fail "state.sh wrote into the repo's specs/ despite FACTORY_PROJECTS_DIR"
-(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" timeline --all >/dev/null 2>&1) || fail "timeline (Node) did not read the projects folder"
+(cd "$repo" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" timeline --all >/dev/null 2>&1) || fail "timeline (Node) did not read the projects folder"
 
 # A configured FACTORY_PROJECTS_DIR is the projects folder in every repo and folder: whatever the
 # origin is called, without an origin, outside any repository, and inside the projects checkout.
@@ -65,42 +65,42 @@ mkrepo web https://gitlab.com/acme-group/Web-App.git
 mkrepo factory git@gitlab.com:acme-group/factory.git
 mkrepo lab git@gitlab.com:acme-group/frontend-lab.git
 mkrepo noorigin
-mkdir -p "$projects/sub" "$TMP/plain/deep" "$TMP/factory/skills/beerfac_chain"
+mkdir -p "$projects/sub" "$TMP/plain/deep" "$TMP/factory/skills/beerfac_factory"
 top() { (cd "$TMP/$1" && git rev-parse --show-toplevel); }
-proj_in() { local dir="$1"; shift; (cd "$dir" && env "$@" FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects); }
-for d in "$TMP/web" "$TMP/factory" "$TMP/factory/skills/beerfac_chain" "$TMP/lab" "$TMP/noorigin" "$TMP/plain/deep" "$projects/sub"; do
+proj_in() { local dir="$1"; shift; (cd "$dir" && env "$@" FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" projects); }
+for d in "$TMP/web" "$TMP/factory" "$TMP/factory/skills/beerfac_factory" "$TMP/lab" "$TMP/noorigin" "$TMP/plain/deep" "$projects/sub"; do
   [ "$(proj_in "$d")" = "$projects" ] || fail "the configured projects folder must be used in $d: $(proj_in "$d")"
 done
 [ "$(proj_in "$TMP/lab" FACTORY_PROJECTS_DIR=/from-shell)" = /from-shell ] || fail "a FACTORY_PROJECTS_DIR from the shell must win over the file"
-[ "$(cd "$TMP/lab" && FACTORY_ENV=/dev/null bash "$CHAIN" projects)" = "$(top lab)/specs" ] || fail "without a configured folder the repo's specs/ is the projects folder"
-cfg="$(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" config FACTORY_PROJECTS_DIR)"
-[ "$cfg" = "$projects" ] || fail "chain config must show the configured folder in any repo, got: $cfg"
+[ "$(cd "$TMP/lab" && FACTORY_ENV=/dev/null bash "$FACTORY" projects)" = "$(top lab)/specs" ] || fail "without a configured folder the repo's specs/ is the projects folder"
+cfg="$(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" config FACTORY_PROJECTS_DIR)"
+[ "$cfg" = "$projects" ] || fail "factory config must show the configured folder in any repo, got: $cfg"
 # a key of an older .env that is no longer a setting is ignored, not an error
 printf 'FACTORY_PROJECTS_DIR=%s\nFACTORY_PROJECTS_REPOS=web-app\n' "$projects" >"$TMP/old.env"
-[ "$(cd "$TMP/lab" && FACTORY_ENV="$TMP/old.env" bash "$CHAIN" projects)" = "$projects" ] || fail "an .env with a retired key must still give the projects folder"
-rc=0; (cd "$TMP/lab" && FACTORY_ENV="$TMP/old.env" bash "$CHAIN" config FACTORY_PROJECTS_REPOS) >/dev/null 2>&1 || rc=$?
-[ "$rc" = 64 ] || fail "a retired setting must be unknown to chain config, got $rc"
+[ "$(cd "$TMP/lab" && FACTORY_ENV="$TMP/old.env" bash "$FACTORY" projects)" = "$projects" ] || fail "an .env with a retired key must still give the projects folder"
+rc=0; (cd "$TMP/lab" && FACTORY_ENV="$TMP/old.env" bash "$FACTORY" config FACTORY_PROJECTS_REPOS) >/dev/null 2>&1 || rc=$?
+[ "$rc" = 64 ] || fail "a retired setting must be unknown to factory config, got $rc"
 mkdir -p "$TMP/lab/specs/PROJ-8-local" "$projects/PROJ-8-shared"
-(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" state init 8 shared >/dev/null) || fail "state init from another repo failed"
+(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" state init 8 shared >/dev/null) || fail "state init from another repo failed"
 [ -f "$projects/PROJ-8-shared/state.json" ] || fail "the state helper did not write into the configured projects folder"
 [ ! -e "$TMP/lab/specs/PROJ-8-local/state.json" ] || fail "the state helper wrote into the repo's own specs/"
-[ "$(cd "$TMP/factory/skills/beerfac_chain" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" projects list | awk '$1 == "PROJ-8" { print $2 }')" = shared ] \
-  || fail "chain projects list must read the configured folder from any repo"
-(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$CHAIN" timeline --all >/dev/null 2>&1) || fail "timeline (Node) failed from another repo"
+[ "$(cd "$TMP/factory/skills/beerfac_factory" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" projects list | awk '$1 == "PROJ-8" { print $2 }')" = shared ] \
+  || fail "factory projects list must read the configured folder from any repo"
+(cd "$TMP/lab" && FACTORY_ENV="$TMP/projects.env" bash "$FACTORY" timeline --all >/dev/null 2>&1) || fail "timeline (Node) failed from another repo"
 
-# chain mode: names the mode of the repo it runs in, with its projects folder and the reason.
-# chain workspace init: marks the folder above the factory checkout as a multi-repo workspace.
+# factory mode: names the mode of the repo it runs in, with its projects folder and the reason.
+# factory workspace init: marks the folder above the factory checkout as a multi-repo workspace.
 ws="$TMP/ws"; mkdir -p "$ws/factory"; printf 'FACTORY_PROJECTS_DIR=fp\nFACTORY_DOCS_DIR=docs\n' >"$ws/factory/.env"
-wsc() { (cd "$TMP/web" && env FACTORY_ENV="$ws/factory/.env" bash "$CHAIN" "$@"); }
+wsc() { (cd "$TMP/web" && env FACTORY_ENV="$ws/factory/.env" bash "$FACTORY" "$@"); }
 wsc workspace init >/dev/null || fail "workspace init failed"
 grep -qF 'beer-factory:workspace' "$ws/WORKSPACE.md" && grep -qF '`docs`' "$ws/WORKSPACE.md" && grep -qF '`fp`' "$ws/WORKSPACE.md" || fail "WORKSPACE.md lacks the marker or the repos"
 grep -qF 'WORKSPACE.md' "$ws/AGENTS.md" && grep -qF 'WORKSPACE.md' "$ws/CLAUDE.md" || fail "AGENTS.md/CLAUDE.md pointers missing"
-case "$(wsc mode)" in *"workspace: $ws/WORKSPACE.md"*) ;; *) fail "chain mode must name the WORKSPACE.md" ;; esac
+case "$(wsc mode)" in *"workspace: $ws/WORKSPACE.md"*) ;; *) fail "factory mode must name the WORKSPACE.md" ;; esac
 printf 'mine\n' >"$ws/AGENTS.md"; wsc workspace init >/dev/null; [ "$(cat "$ws/AGENTS.md")" = mine ] || fail "an existing AGENTS.md must be kept"
 printf 'mine\n' >"$ws/WORKSPACE.md"; if wsc workspace init >/dev/null 2>&1; then fail "a foreign WORKSPACE.md must not be replaced without --force"; fi
 wsc workspace init --force >/dev/null && grep -qF 'beer-factory:workspace' "$ws/WORKSPACE.md" || fail "--force must replace it"
-if (cd "$TMP/web" && FACTORY_ENV=/dev/null bash "$CHAIN" workspace init >/dev/null 2>&1); then fail "workspace init must refuse in single-repo mode"; fi
-mode_in() { local dir="$1"; shift; (cd "$dir" && env "$@" bash "$CHAIN" mode); }
+if (cd "$TMP/web" && FACTORY_ENV=/dev/null bash "$FACTORY" workspace init >/dev/null 2>&1); then fail "workspace init must refuse in single-repo mode"; fi
+mode_in() { local dir="$1"; shift; (cd "$dir" && env "$@" bash "$FACTORY" mode); }
 case "$(mode_in "$TMP/web" FACTORY_ENV="$TMP/projects.env")" in "mode: multi-repo"*) ;; *) fail "a configured projects folder must report multi-repo" ;; esac
 out="$(mode_in "$TMP/lab" FACTORY_ENV="$TMP/projects.env")"; case "$out" in *"projects: $projects"*) ;; *) fail "multi-repo mode must name the projects folder" ;; esac
 case "$(mode_in "$TMP/web" FACTORY_ENV=/dev/null)" in "mode: single-repo"*) ;; *) fail "without a factory .env every repo is single-repo" ;; esac
@@ -114,7 +114,7 @@ case "$(mode_in "$projects/sub" FACTORY_ENV="$TMP/projects.env")" in "mode: mult
 # folders by name, the factory outside it by its full path.
 w2="$TMP/w2"; mkdir -p "$w2/factory" "$TMP/products/acme"
 printf 'FACTORY_WORKSPACE_DIR=../products/acme\nFACTORY_PROJECTS_DIR=fp\nFACTORY_DOCS_DIR=/abs/docs\n' >"$w2/factory/.env"
-w2c() { (cd "$TMP/web" && env -u FACTORY_WORKSPACE_DIR -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR FACTORY_ENV="$w2/factory/.env" "$@" bash "$CHAIN" "${W2ARGS[@]}"); }
+w2c() { (cd "$TMP/web" && env -u FACTORY_WORKSPACE_DIR -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR FACTORY_ENV="$w2/factory/.env" "$@" bash "$FACTORY" "${W2ARGS[@]}"); }
 W2ARGS=(config FACTORY_WORKSPACE_DIR); [ "$(w2c)" = "$TMP/products/acme" ] || fail "a relative workspace must resolve against the checkout's parent: $(w2c)"
 W2ARGS=(config FACTORY_PROJECTS_DIR); [ "$(w2c)" = "$TMP/products/acme/fp" ] || fail "a relative folder must resolve against the workspace: $(w2c)"
 W2ARGS=(config FACTORY_DOCS_DIR); [ "$(w2c)" = /abs/docs ] || fail "an absolute folder must stay as it is"
@@ -123,17 +123,17 @@ W2ARGS=(workspace init); w2c >/dev/null || fail "workspace init with FACTORY_WOR
 [ -f "$TMP/products/acme/WORKSPACE.md" ] && [ ! -e "$w2/WORKSPACE.md" ] || fail "WORKSPACE.md must go into FACTORY_WORKSPACE_DIR"
 grep -qF '| `fp` |' "$TMP/products/acme/WORKSPACE.md" && grep -qF "| \`$w2/factory\` |" "$TMP/products/acme/WORKSPACE.md" \
   && grep -qF '| `/abs/docs` |' "$TMP/products/acme/WORKSPACE.md" || fail "WORKSPACE.md must name folders inside by name, outside by path"
-W2ARGS=(mode); case "$(w2c)" in *"workspace: $TMP/products/acme/WORKSPACE.md"*) ;; *) fail "chain mode must name the WORKSPACE.md in FACTORY_WORKSPACE_DIR" ;; esac
+W2ARGS=(mode); case "$(w2c)" in *"workspace: $TMP/products/acme/WORKSPACE.md"*) ;; *) fail "factory mode must name the WORKSPACE.md in FACTORY_WORKSPACE_DIR" ;; esac
 printf 'FACTORY_WORKSPACE_DIR=/no/such/ws\nFACTORY_PROJECTS_DIR=fp\n' >"$w2/factory/.env"
 W2ARGS=(workspace init); if w2c >/dev/null 2>&1; then fail "workspace init must refuse a missing workspace folder"; fi
 
-# chain config set/unset: edit one setting in the real .env behind the link (the link stays a link);
+# factory config set/unset: edit one setting in the real .env behind the link (the link stays a link);
 # set replaces the active line, else fills a commented-out one, else appends; unset comments it out.
 ch="$TMP/cfg-home"; mkdir -p "$ch/.claude" "$TMP/cfg-factory"
 printf '# keep me\nFACTORY_PROJECTS_DIR=factory-projects\n# FACTORY_FORGE=github\nFACTORY_DOCS_DIR=docs\nFACTORY_DOCS_DIR=dup\n' >"$TMP/cfg-factory/.env"
 ln -s "$TMP/cfg-factory/.env" "$ch/.claude/factory.env"
 cset() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR -u FACTORY_FORGE \
-  HOME="$ch" CLAUDE_HOME="$ch/.claude" AGENTS_HOME="$ch/.agents" bash "$CHAIN" config "$@"; }
+  HOME="$ch" CLAUDE_HOME="$ch/.claude" AGENTS_HOME="$ch/.agents" bash "$FACTORY" config "$@"; }
 cset set FACTORY_FORGE gitlab >/dev/null && cset set FACTORY_DOCS_DIR "/my docs" >/dev/null && cset unset FACTORY_PROJECTS_DIR >/dev/null \
   || fail "config set/unset failed"
 [ -L "$ch/.claude/factory.env" ] || fail "config set replaced the link instead of the file behind it"
@@ -143,9 +143,9 @@ cset set FACTORY_FORGE gitlab >/dev/null && cset set FACTORY_DOCS_DIR "/my docs"
 cset set FACTORY_PROJECTS_DIR fp >/dev/null; grep -qx 'FACTORY_PROJECTS_DIR=fp' "$TMP/cfg-factory/.env" && ! grep -q '^# FACTORY_PROJECTS_DIR' "$TMP/cfg-factory/.env" \
   || fail "set must fill the commented-out line of an unset key"
 for bad in "set BOGUS x" "set FACTORY_FORGE" "unset" "set FACTORY_FORGE a b"; do
-  rc=0; cset $bad >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "chain config $bad must exit 64, got $rc"
+  rc=0; cset $bad >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "factory config $bad must exit 64, got $rc"
 done
-rc=0; env FACTORY_ENV=/dev/null bash "$CHAIN" config set FACTORY_FORGE github >/dev/null 2>&1 || rc=$?
+rc=0; env FACTORY_ENV=/dev/null bash "$FACTORY" config set FACTORY_FORGE github >/dev/null 2>&1 || rc=$?
 [ "$rc" = 1 ] || fail "config set without a .env must fail, got $rc"
 
 # Global install links this checkout's .env; a project install does not; uninstall removes the link only.

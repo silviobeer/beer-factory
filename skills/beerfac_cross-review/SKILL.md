@@ -6,7 +6,7 @@ description: "Route a concept, PRD set, architecture, implementation plan, QA ev
 # Cross-Review — Opposite-Provider Gate
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -60,12 +60,12 @@ support.
 
 ## Run it
 
-If `scripts/chain review` has not been installed in the project yet, use
-`@SKILLS_HOME@/beerfac_chain/scripts/chain review` in the commands below.
+If `scripts/factory review` has not been installed in the project yet, use
+`@SKILLS_HOME@/beerfac_factory/scripts/factory review` in the commands below.
 Run from the project root so artifact paths resolve correctly.
 
 Before P0, pass the author explicitly. In an existing PROJ directory, findings
-are saved through `chain findings add --stage <mode>` even without state.json.
+are saved through `factory findings add --stage <mode>` even without state.json.
 Outside a PROJ structure (no `<projects>/PROJ-<X>-<theme>/`), report findings only;
 never create a project directory, ledger or runtime state for a free-standing review.
 A clean review creates no findings file.
@@ -84,7 +84,7 @@ Storage inside a PROJ:
 
 For projects with `external-handoff.json`, requirements-mode findings belong in
 project-level `refinement/findings.json`, shared across runs. Before reviewing an
-existing external project, run `chain findings migrate-refinement <X> <theme>`.
+existing external project, run `factory findings migrate-refinement <X> <theme>`.
 It moves an existing `2_PRDs/findings.json` (or legacy `3_PRDs/findings.json`)
 byte-for-byte under the project lock; rerunning is safe. Other files remain in
 place. If old and new ledgers both exist (all reads then fail closed), the same
@@ -93,7 +93,7 @@ a finding ID whose records differ stops the merge for its owner to resolve. Unti
 migration, helpers retain the old ledger as its owner. Never rename/delete it
 manually or create a per-run ledger.
 
-`chain findings list` aggregates these files and an existing legacy root ledger
+`factory findings list` aggregates these files and an existing legacy root ledger
 without writing a central copy. IDs remain unique per PROJ; status and attempt
 updates find the owning file automatically. Use `list --stage <mode>` for one
 stage. Review the aggregated ledger when reconciling open findings. Retain fixed
@@ -103,7 +103,7 @@ in use; no automatic move of existing ledgers.
 Example:
 
 ```bash
-bash scripts/chain review concept <X> <theme> \
+bash scripts/factory review concept <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/0_context/existing-state.md \
   --author-provider claude --author-model <writer-model> --round 1
@@ -114,7 +114,7 @@ compact UI contracts that exist. Prefer `implementation-handoff.md`, sitemap,
 layout decision, and design language over embedding every mockup HTML file:
 
 ```bash
-bash scripts/chain review requirements <X> <theme> \
+bash scripts/factory review requirements <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
     <projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md \
@@ -150,7 +150,7 @@ subset for compact-track PROJs.
 
 After P0, omit `--author-provider` and use `--author-key` to resolve authorship
 from state.json. That is the persistent gate path: findings are added only via
-`chain findings`, and the round is appended only via `chain state`.
+`factory findings`, and the round is appended only via `factory state`.
 
 When the caller knows the author but must persist the review, pass both
 `--author-provider <claude|codex>` and `--persist`. `--require-provider codex`
@@ -181,10 +181,10 @@ The existing pre-launch model-opposite fallback for Claude-authored non-QA
 reviews remains explicit and must differ from the author model.
 
 ```bash
-bash scripts/chain review docs <X> <theme> \
+bash scripts/factory review docs <X> <theme> \
   --artifacts docs/ARCHITECTURE.md docs/PRODUCT.md docs/GUIDELINES.md \
   --author-key docs-delta \
-  --diff-base "$(bash scripts/chain state get <X> <theme> .base_sha)" \
+  --diff-base "$(bash scripts/factory state get <X> <theme> .base_sha)" \
   --diff-paths . ':(exclude)specs/**' ':(exclude)**/*.test.*' \
     ':(exclude)**/*.spec.*' ':(exclude)tests/**' ':(exclude)e2e/**' \
   --round 1
@@ -202,7 +202,7 @@ when there are no findings. Exit `0` alone does not mean zero findings: inspect
 the emitted findings or the persisted round's `findings_added` count.
 Each script invocation runs one read-only review; the producing skill applies
 fixes between calls (QA delegates fixes to its P6 controller). On persistent
-runs, update finding status through `chain findings` before re-review.
+runs, update finding status through `factory findings` before re-review.
 Three rounds is the automatic maximum: remaining Critical/High findings block handoff
 and go to the human; remaining Medium/Low findings are reported or deferred
 as debt. Additional manually requested rounds have no limit: continue with

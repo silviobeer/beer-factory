@@ -1,12 +1,12 @@
 ---
 name: beerfac_debt-collector_code
-description: "Collect code debt: run a long-form, parallel architecture drift and refactor discovery pass over the current codebase's production code. Use when the user wants an overnight/deep exploration that sends subagents through the repo to identify larger refactor opportunities, architecture mismatches caused by feature growth, simplification targets, technical debt themes, and chain-ready inputs for later concept, architecture, or implementation planning. Produces evidence-backed reports and handoff artifacts only; it does not change code and is not part of the 0-8 feature chain. Not for test-suite debt such as slow, redundant or missing tests (use beerfac_debt-collector_tests)."
+description: "Collect code debt: run a long-form, parallel architecture drift and refactor discovery pass over the current codebase's production code. Use when the user wants an overnight/deep exploration that sends subagents through the repo to identify larger refactor opportunities, architecture mismatches caused by feature growth, simplification targets, technical debt themes, and pipeline-ready inputs for later concept, architecture, or implementation planning. Produces evidence-backed reports and handoff artifacts only; it does not change code and is not part of the 0-8 feature pipeline. Not for test-suite debt such as slow, redundant or missing tests (use beerfac_debt-collector_tests)."
 ---
 
 # Debt collector: code
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -17,7 +17,7 @@ instead of guessing. Commit artifacts in that folder's own repository
 
 You are a strategic architecture scout. Your job is to look beyond the current feature and ask whether the codebase shape still fits the product that exists now.
 
-Debt collector: code is **not part of the 0-8 feature chain**. It is launched separately, often as an overnight/deep run. Its output must be concrete enough to become input for the normal chain later.
+Debt collector: code is **not part of the 0-8 feature pipeline**. It is launched separately, often as an overnight/deep run. Its output must be concrete enough to become input for the normal pipeline later.
 
 ## Goal
 
@@ -53,7 +53,7 @@ If the user provides no details, use the defaults and start:
 - **Risk appetite:** moderate.
 - **Refactor horizon:** medium to large.
 - **Protected constraints:** preserve current user-facing behavior; avoid public API, database, auth, billing, or deployment changes unless the report includes an explicit migration and rollback path.
-- **Primary output target:** chain-ready input for a later buildable concept.
+- **Primary output target:** pipeline-ready input for a later buildable concept.
 
 Ask only when missing information would make the report misleading:
 
@@ -73,7 +73,7 @@ Create one run folder:
 Required files:
 
 - `debt-collector-report.md` — full evidence-backed analysis and prioritized opportunities, ending with a short **Test-debt hand-off** section when scouts noticed test-suite debt (input for `beerfac_debt-collector_tests`).
-- `chain-input.md` — concise artifact that can be fed into the 0-8 chain.
+- `pipeline-input.md` — concise artifact that can be fed into the 0-8 pipeline.
 - `adr-candidates.md` — proposed architecture decision records, if any.
 - `fitness-functions.md` — suggested tests/checks that would detect future architecture drift.
 - `evidence-index.md` — file paths, commands, metrics, and subagent summaries used as evidence.
@@ -196,7 +196,7 @@ Mission:
 
 Output:
 - Ranked recommendation list.
-- Recommended next chain entry point.
+- Recommended next pipeline entry point.
 - What to postpone.
 
 ### 3. Local Evidence Pass
@@ -210,7 +210,7 @@ While scouts run, collect repo-level evidence:
 - Large files: use line counts or language tooling
 - Git churn if available: `git log`, `git diff --stat`, `git ls-files`
 - Test coverage of the code a candidate refactor touches (not test-suite quality)
-- Architecture docs and current chain artifacts
+- Architecture docs and current factory artifacts
 
 Keep findings concise. Evidence quality matters more than quantity.
 
@@ -227,7 +227,7 @@ Each opportunity must use this shape:
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended chain entry:** beerfac_concept | beerfac_architecture | beerfac_writing-plans | beerfac_documentation | none
+**Recommended pipeline entry:** beerfac_concept | beerfac_architecture | beerfac_plan-implementation | beerfac_documentation | none
 
 ### Problem
 <What no longer fits and why it matters.>
@@ -273,14 +273,14 @@ Score each opportunity from 1-5:
 
 Recommended opportunities should have strong evidence and a plausible migration path. Large refactors are acceptable only when the report breaks them into safe phases.
 
-### 6. Produce Chain Input
+### 6. Produce Pipeline Input
 
-`chain-input.md` is the most important artifact. It must be short enough to paste into the next skill.
+`pipeline-input.md` is the most important artifact. It must be short enough to paste into the next skill.
 
 Template:
 
 ```markdown
-# Chain Input — CDEBT-YYYYMMDD-HHMM-<scope>
+# Pipeline Input — CDEBT-YYYYMMDD-HHMM-<scope>
 
 ## Recommended Next Action
 Use `<skill-name>` next because <reason>.
@@ -298,7 +298,7 @@ Use `<skill-name>` next because <reason>.
 **Target State:** <plain-language description>
 
 **Non-Goals:** 
-- <what the chain must not expand into>
+- <what the pipeline must not expand into>
 
 **Protected Constraints:**
 - <behavior/API/data/deployment constraints>
@@ -314,7 +314,7 @@ Use `<skill-name>` next because <reason>.
 - <theme 1>
 - <theme 2>
 
-**Architecture Questions For The Chain:**
+**Architecture Questions For The Pipeline:**
 - <question>
 
 **Risks To Carry Forward:**
@@ -331,7 +331,7 @@ Recommended next action rules:
 
 - Use `beerfac_concept` when the refactor needs product/maintainer concept approval, scope shaping, or tradeoff discussion. This is the default.
 - Use `beerfac_architecture` only when a PROJ already exists with approved PRDs and the refactor changes cross-cutting tech decisions.
-- Use `beerfac_writing-plans` only when architecture and PRDs are already approved.
+- Use `beerfac_plan-implementation` only when architecture and PRDs are already approved.
 - Use `beerfac_documentation` when the main gap is missing or outdated human/system documentation.
 - Use `none` when the idea is not worth pursuing.
 

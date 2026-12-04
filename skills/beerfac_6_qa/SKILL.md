@@ -1,12 +1,12 @@
 ---
 name: beerfac_qa
-description: "Test features end-to-end against acceptance criteria, find bugs, perform security audit, and gate unnecessary implementation complexity through a simplicity review. Use when: (1) implementation is complete and needs testing before release, (2) feature needs end-to-end validation against acceptance criteria, (3) security or maintainability risk needs review. The QA agent finds and documents bugs — it NEVER fixes them. Not for: unit testing during development (that's part of executing), code review-only requests, or deployment."
+description: "Test features end-to-end against acceptance criteria, find bugs, perform security audit, and gate unnecessary implementation complexity through a simplicity review. Use when: (1) implementation is complete and needs testing before release, (2) feature needs end-to-end validation against acceptance criteria, (3) security or maintainability risk needs review. The QA agent finds and documents bugs — it NEVER fixes them. Not for: unit testing during development (that's part of implementing), code review-only requests, or deployment."
 ---
 
 # QA Testing
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -97,7 +97,7 @@ decides which of the two you are:
   findings; never dispatch fixes, never seal P6.
 - **Started by the user** (`/beerfac_6_qa`, no finder prompt; the interactive answer of
   Step 5's handoff question): this session is the P6 controller. Do not run
-  QA inline. Run P6 as `@SKILLS_HOME@/beerfac_5_executing/references/in-session-driver.md`
+  QA inline. Run P6 as `@SKILLS_HOME@/beerfac_5_implementing/references/in-session-driver.md`
   step 2 does, from `.worktree.path`: `P5:done` → `transition P6 running`, the
   finder in a fresh read-only subagent, the ingest, the controller
   (`p6-controller.md`), the seal. Then follow § Handoff. A state before
@@ -134,7 +134,7 @@ This skill was imported from a Claude workflow. In Codex, follow these overrides
 <!-- /only -->
 - Use Playwright or the current agent browser/browser automation tools when available; otherwise run the repo's test commands and clearly report the E2E gap.
 <!-- only:claude -->
-- The persona panel runs through `chain review`; the finder itself spawns no review subagents. Explore-type spawns for locating code are fine. If subagents are unavailable, run QA locally and keep artifacts summarized.
+- The persona panel runs through `factory review`; the finder itself spawns no review subagents. Explore-type spawns for locating code are fine. If subagents are unavailable, run QA locally and keep artifacts summarized.
 - Collect durable-context candidates for project-root `AGENTS.md`; `CLAUDE.md` must stay a pointer-only file that tells Claude to read `AGENTS.md`.
 <!-- /only -->
 <!-- only:codex -->
@@ -162,12 +162,12 @@ before the dev server or any browser work, and record it in the finder report as
 `QA profile: fast|full — <reason>` plus `QA panel: all|<comma list>` (a standalone
 run records it in the QA summary and runs the panel itself).
 
-1. **Verdict from the script.** Run `bash scripts/chain check risk <X> <theme>` (it reads
+1. **Verdict from the script.** Run `bash scripts/factory check risk <X> <theme>` (it reads
    `state.json` `.base_sha`; `--base <sha>` overrides). Line 1 is `fast` or `full`, every
    further line a reason: record that verdict and its first reason as
    `QA profile: <verdict> — <reason>`. Do not re-derive it by hand and do not argue a
    `full` down. If the command is missing or exits non-zero (a project with an old helper
-   copy: run `chain sync`), the profile is `full`.
+   copy: run `factory sync`), the profile is `full`.
 2. **What the script decides.** `fast` only when the concept's `Handoff Readiness` carries
    `Authored via: concept compact track` (or the legacy `fast-track-spec`; no marker or no readable concept means `full`, always)
    and none of these shows up in non-spec, non-test, non-Markdown files (`.md` is prose; MDX, code
@@ -178,7 +178,7 @@ run records it in the QA summary and runs the panel itself).
    or schema change; any change to a dependency manifest or lockfile; a diff larger than
    the PRD story count suggests (150 changed lines or 5 files per story); a binary file;
    uncommitted production changes; an empty, unreadable or non-ancestor diff. The patterns are broad on purpose and live in
-   the helper behind `chain check risk`; widen them there (with a case in
+   the helper behind `factory check risk`; widen them there (with a case in
    `scripts/test-risk-check.sh`), not in this prose. It is a filter, not a proof: a risky
    edit inside code whose function name and path carry no signal word still reads `fast`,
    which is why the panel keeps Weber, Takahashi and Gruber and a Critical/High finding escalates.
@@ -232,17 +232,17 @@ QA's persona review is the opposite-provider panel below; there is no in-session
 
 ```bash
 BASE="<projects>/PROJ-<X>-<theme>"
-BASE_SHA="$(bash scripts/chain state get <X> <theme> .base_sha)"
+BASE_SHA="$(bash scripts/factory state get <X> <theme> .base_sha)"
 # Project rules for the standards persona (Gruber): only the files that exist; none is a missing baseline, not a failure.
 RULES=(); for f in docs/GUIDELINES.md AGENTS.md; do [ ! -f "$f" ] || RULES+=("$f"); done
 # The QA report is the QA summary sections only — never the whole progress.md.
 if [ -f "$BASE/state.json" ]; then   # framework run: the P6 controller uses the stored finder report
-  QA_REPORT="$(bash scripts/chain state get <X> <theme> .qa.finder_report)"
+  QA_REPORT="$(bash scripts/factory state get <X> <theme> .qa.finder_report)"
 else                                # standalone run: the QA Results section of progress.md
   QA_REPORT="$(mktemp)"
   awk '/^## /{p=($0=="## QA Results")} p' "$BASE/5_progress/PROJ-<X>-progress.md" >"$QA_REPORT"
 fi
-bash scripts/chain review qa <X> <theme> \
+bash scripts/factory review qa <X> <theme> \
   --artifacts "$QA_REPORT" \
   --ground-truth "$BASE/3-4_plan/PROJ-<X>-architecture.md" "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md "${RULES[@]}" \
   --author-provider @PROVIDER@ --persist --personas \
@@ -253,10 +253,10 @@ bash scripts/chain review qa <X> <theme> \
 ```
 
 <!-- only:claude -->
-The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Codex is preferred. If it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Claude workers on the strongest Claude model (rank `fable opus sonnet`, override `CLAUDE_REVIEW_MODEL`) — even when that is the author model; tell the user that independent-provider review was unavailable and which model substituted. In framework runs the QA finder itself already runs on the opposite provider (the runner's peer lane); interactively, run this skill in a session on the other provider or model where possible and treat the persona cross-review as the minimum opposite review. Critical/High findings enter `findings.json` through `chain findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`chain review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
+The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Codex is preferred. If it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Claude workers on the strongest Claude model (rank `fable opus sonnet`, override `CLAUDE_REVIEW_MODEL`) — even when that is the author model; tell the user that independent-provider review was unavailable and which model substituted. In framework runs the QA finder itself already runs on the opposite provider (the runner's peer lane); interactively, run this skill in a session on the other provider or model where possible and treat the persona cross-review as the minimum opposite review. Critical/High findings enter `findings.json` through `factory findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`factory review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
 <!-- /only -->
 <!-- only:codex -->
-The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Claude is the opposite provider here. If it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Codex workers; tell the user that independent-provider review was unavailable. Critical/High findings enter `findings.json` through `chain findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`chain review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
+The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Claude is the opposite provider here. If it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Codex workers; tell the user that independent-provider review was unavailable. Critical/High findings enter `findings.json` through `factory findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`factory review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
 <!-- /only -->
 
 Quota/rate-limit exhaustion during inference also means provider unavailability,
@@ -367,7 +367,7 @@ Scale checks to the feature — not every feature needs all of these:
 ### 5. UI Consistency Check
 
 **Component Registry hard check:**
-- Run `bash scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`). Non-zero exit → file a Critical bug: either a component lacks its doc block or `docs/components.md` (or the showcase's `components.registry.json`) was not regenerated (registry desynced is a process failure). Do not fix it — report it.
+- Run `bash scripts/factory render registry --check` (nested app root: `<app> --check --out docs/components.md`). Non-zero exit → file a Critical bug: either a component lacks its doc block or `docs/components.md` (or the showcase's `components.registry.json`) was not regenerated (registry desynced is a process failure). Do not fix it — report it.
 - For every new component, search the registry for semantically similar existing components (Button/PrimaryButton, Card/Panel, Badge/Chip/Tag). Flag any that should have been reused instead.
 - Discover the documented component-review surface and supported themes from `docs/ARCHITECTURE.md`, `docs/DESIGN-SYSTEM.md` and project instructions. Inspect registered components and patterns on that surface using the existing preview service, in the themes the product supports. Do not assume a showcase route, pattern anchors or a second theme. A missing documented surface is a verification gap, not a product defect by itself; report it and inspect the changed UI directly. Respect preview ownership and single-service constraints; never start Storybook or another service automatically.
 
@@ -470,7 +470,7 @@ Also document `### Sonar Quality Input`:
 
 **Findings ledger (framework runs):** additionally emit every bug as a
 ledger record — one JSON line per bug on stdout, starting at column 0; the
-runner or in-session driver pipes them to `chain findings add --stage qa`,
+runner or in-session driver pipes them to `factory findings add --stage qa`,
 the finder never writes the ledger itself. Each line has `source: "qa"`, the normalized severity, the file plus symbol **anchor**
 (not a line number), and the BUG-ID in the summary. The ledger is the
 single fix queue the P6 controller works from; markdown bug entries
@@ -538,7 +538,7 @@ Then ask: **"Which bugs should be fixed first?"**
 question AND the fixing. This skill ends after documenting findings and
 emitting ledger records; the P6 phase controller (separate lane, or the in-session driver's lead) owns
 verification, fix dispatch, opposite re-verification, and
-`chain findings auto-defer` for Medium/Low. Do not fix, do not transition
+`factory findings auto-defer` for Medium/Low. Do not fix, do not transition
 state — report findings in the final output and stop.
 
 
@@ -563,7 +563,7 @@ state — report findings in the final output and stop.
 **Framework run, started by the user:** once P6 is sealed (`P6:done`), hand off to Skill 7 as in the standalone run below; it moves the state to `P7 running` itself. An unsealed P6 (open Critical/High, a stop condition) ends here with the stop report.
 
 <HARD-GATE>
-Standalone run (no state.json): QA is not the end of the chain. After the required QA persona cross-review completes and QA passes (or has Medium/Low-only findings), you MUST immediately hand off to Skill 7 (documentation) — do NOT stop, do NOT ask the user.
+Standalone run (no state.json): QA is not the end of the pipeline. After the required QA persona cross-review completes and QA passes (or has Medium/Low-only findings), you MUST immediately hand off to Skill 7 (documentation) — do NOT stop, do NOT ask the user.
 
 - If production-ready (no Critical/High): invoke `/beerfac_7_documentation` for PROJ-<X>
 - If Critical/High bugs remain after fix attempts: halt with bug list, skip Skill 7
@@ -588,4 +588,4 @@ Handoff message to the user (right before invoking Skill 7):
 test(PROJ-<X>): Add QA test results for <theme>
 ```
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

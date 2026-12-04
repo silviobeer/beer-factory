@@ -34,7 +34,7 @@ run_case() {
   local -a envs=(PATH="$FAKE_BIN:$CLEAN_PATH" PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1)
   [[ "$cores" == - ]] || envs+=(PREFLIGHT_CORES_OVERRIDE="$cores")
   set +e
-  OUT=$(cd "$work" && env "${envs[@]}" bash "$ROOT/skills/beerfac_5_executing/scripts/preflight.sh" 1 w 2>&1)
+  OUT=$(cd "$work" && env "${envs[@]}" bash "$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh" 1 w 2>&1)
   RC=$?
   set -e
 }
@@ -62,7 +62,7 @@ grep -qF "ℹ host: 12 cores; resources.test_workers=8" <<<"$OUT" || fail "value
 # (d) test_workers=2 on 12 cores: 2*4 < 12 -> hint
 run_case '{"resources":{"test_workers":2}}' 12
 grep -qF "ℹ host: 12 cores; resources.test_workers=2" <<<"$OUT" || fail "value 2 not reported: $OUT"
-grep -qF "ℹ test_workers=2 uses a fraction of the 12 cores; measure a higher value (beerfac_4_writing-plans/references/wave-gate-config.md)" <<<"$OUT" || fail "hint missing for test_workers=2 on 12 cores: $OUT"
+grep -qF "ℹ test_workers=2 uses a fraction of the 12 cores; measure a higher value (beerfac_4_plan-implementation/references/wave-gate-config.md)" <<<"$OUT" || fail "hint missing for test_workers=2 on 12 cores: $OUT"
 [[ "$RC" -eq "$BASE_RC" ]] || fail "exit code changed by the hint ($RC vs $BASE_RC)"
 
 # (e) boundary: 3*4 = 12 is not below 12 -> no hint; invalid values (rejected earlier by the resource policy check) never hint

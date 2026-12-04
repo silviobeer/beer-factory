@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `chain check risk`: the fast|full QA profile decision, against fixture repos. A fast-track PROJ is
+# `factory check risk`: the fast|full QA profile decision, against fixture repos. A fast-track PROJ is
 # `fast` only with the marker and no risk signal; guard removal, new endpoints, dependencies,
 # migrations, persisted data, unescaped sinks and an oversized diff are `full`; anything unreadable
 # is `full`. Both provider copies must behave identically.
@@ -16,9 +16,9 @@ for provider in claude codex; do
   FIX="$CASE/$provider"; mkdir -p "$FIX/scripts" "$FIX/specs/PROJ-95-fixture"/{1_concept,2_PRDs} "$FIX/src" "$FIX/tests"
   cd "$FIX"
   git init -q -b main; git config user.email t@local; git config user.name t
-  for s in beerfac_chain/scripts/chain beerfac_5_executing/scripts/state.sh beerfac_5_executing/scripts/compat.sh beerfac_6_qa/scripts/risk-check.sh; do cp "$SKILLS/$s" scripts/; done
-  chmod +x scripts/*.sh scripts/chain
-  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n- Authored via: concept compact track\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md
+  for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_6_qa/scripts/risk-check.sh; do cp "$SKILLS/$s" scripts/; done
+  chmod +x scripts/*.sh scripts/factory
+  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: concept compact track\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md
   printf '# PRD 1\n\n### US-1: As a user, I want a greeting so that I am welcomed\n' >specs/PROJ-95-fixture/2_PRDs/PROJ-95-PRD-1-greeting.md
   printf 'export const greet = (n) => `hello ${n}`;\n' >src/greet.js
   printf 'export function handle(user) {\n  if (!user.isAdmin) return 403;\n  return 200;\n}\n' >src/handler.js
@@ -29,7 +29,7 @@ for provider in claude codex; do
   printf 'class Worker {\n  void Execute() {\n#if REQUIRE_LOGIN\n    CheckLogin();\n#endif\n  }\n}\n' >src/worker.cs
   printf '{\n  "name": "fixture",\n  "version": "1.0.0",\n  "scripts": { "test": "node --test" },\n  "dependencies": { "left-pad": "^1.0.0" }\n}\n' >package.json
   git add -A; git commit -qm base; BASE="$(git rev-parse HEAD)"
-  risk() { bash scripts/chain check risk 95 fixture "$@"; }
+  risk() { bash scripts/factory check risk 95 fixture "$@"; }
   # expect <name> <fast|full> [needle]: the verdict is line 1; a needle must appear among the reasons
   expect() {
     local name="$1" want="$2" needle="${3:-}" out
@@ -146,33 +146,33 @@ for provider in claude codex; do
   [ "$(risk --base "$BASE" | sed -n 1p)" = fast ] || die "$provider: a clean tree must stay fast again"
 
   # no marker and a missing concept are full, always
-  fresh no-marker;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh no-marker;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect no-marker full 'no .Authored via: concept compact track. marker'
-  fresh marker-elsewhere;  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n\n## Notes\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-elsewhere;  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n\n## Notes\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-elsewhere full 'no .Authored via: concept compact track. marker'
   fresh marker-prefix;     printf '# Concept\n\n## Handoff Readiness\n- Authored via: fast-track-spec-disabled\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-prefix full 'no .Authored via: concept compact track. marker'
-  fresh marker-formatted;  printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full chain (in-repo build)`\n- `Authored via: fast-track-spec`\n\n## Next Step\n- x\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-formatted;  printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`\n- `Authored via: fast-track-spec`\n\n## Next Step\n- x\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-formatted fast 'no risk signal'
-  fresh marker-inline;     printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full chain (in-repo build)`; `Authored via: fast-track-spec`\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-inline;     printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`; `Authored via: fast-track-spec`\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-inline full 'no .Authored via: concept compact track. marker'
-  fresh marker-legacy;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full chain (in-repo build)\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-legacy;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-legacy fast 'no risk signal'
   fresh no-concept;    rm specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect no-concept full 'no readable concept'
 
   # base from state.json (.base_sha) and the unreadable-base fallbacks
   fresh from-state;    printf 'export const x = 1;\n' >src/x.js; git add -A; git commit -qm from-state
-  bash scripts/chain state init 95 fixture >/dev/null
-  bash scripts/chain state set 95 fixture .base_sha "\"$BASE\"" >/dev/null
+  bash scripts/factory state init 95 fixture >/dev/null
+  bash scripts/factory state set 95 fixture .base_sha "\"$BASE\"" >/dev/null
   [ "$(risk | sed -n 1p)" = fast ] || die "$provider: base_sha from state.json not used: $(risk)"
-  bash scripts/chain state set 95 fixture .base_sha '"0000000000000000000000000000000000000000"' >/dev/null
+  bash scripts/factory state set 95 fixture .base_sha '"0000000000000000000000000000000000000000"' >/dev/null
   [ "$(risk | sed -n 1p)" = full ] && risk | grep -q 'not in this repository' || die "$provider: unknown base commit must be full"
   [ "$(risk --base "$(git rev-parse HEAD)" | sed -n 1p)" = full ] || die "$provider: empty diff must be full"
   git checkout -q -B sibling "$BASE"; printf 'export const y = 1;\n' >src/y.js; git add -A; git commit -qm sibling
   sibling_sha="$(git rev-parse HEAD)"; git checkout -q from-state
   [ "$(risk --base "$sibling_sha" | sed -n 1p)" = full ] && risk --base "$sibling_sha" | grep -q 'not an ancestor' || die "$provider: a base that is not an ancestor of HEAD must be full"
-  rc=0; bash scripts/chain check risk 95 >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 64 ] || die "$provider: missing theme must exit 64 (rc=$rc)"
+  rc=0; bash scripts/factory check risk 95 >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 64 ] || die "$provider: missing theme must exit 64 (rc=$rc)"
   rc=0; risk --bogus >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 64 ] || die "$provider: unknown option must exit 64 (rc=$rc)"
 done
 echo "risk-check: ok"

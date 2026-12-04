@@ -1,12 +1,12 @@
 ---
 name: beerfac_frontend-design
-description: "Define the design system — starting with a mood-led minimum set of colors, typography, buttons, and form controls — plus the component catalog and a running showcase page, before UI mockups and requirements. Use after beerfac_visual-companion when: (1) greenfield project with no existing design system, (2) the user wants a distinctive visual identity before mockups, (3) no theme tokens or CSS variables exist yet. Skip for brownfield projects with an established design system."
+description: "Define the design system — starting with a mood-led minimum set of colors, typography, buttons, and form controls — plus the component catalog and a running showcase page, before UI mockups and requirements. Use after beerfac_wireframing when: (1) greenfield project with no existing design system, (2) the user wants a distinctive visual identity before mockups, (3) no theme tokens or CSS variables exist yet. Skip for brownfield projects with an established design system."
 ---
 
 # Frontend Design — Design System Definition
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -29,20 +29,20 @@ If the track is complete, report completion without inventing a next step.
 
 Define the design system for a project before any UI is built: the visual design language (tokens) **and** the component catalog built from it, plus a showcase page that renders every component. This ensures every component, page, and interaction follows a coherent aesthetic — instead of agents making random visual choices during implementation.
 
-The chain keeps this in three artifacts with one writer each, so a plan can say "use Button `primary/md`" instead of describing a button:
+The factory keeps this in three artifacts with one writer each, so a plan can say "use Button `primary/md`" instead of describing a button:
 
 | Artifact | Answers | Owner |
 |---|---|---|
 | `docs/DESIGN-SYSTEM.md` | How does it look? Tokens, scales, patterns, do/don't | this skill (or `beerfac_0b_intake` for brownfield extraction), curated by P7 |
-| `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/chain render registry`, with `components.registry.json` next to the showcase route for the showcase to import) — never hand-edited |
+| `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/factory render registry`, with `components.registry.json` next to the showcase route for the showcase to import) — never hand-edited |
 | `/dev/components` | Is it really true? Rendered, light and dark | built here, extended in P5, checked in P6 |
 
-The PROJ-scoped `1c_design/design-language.md` keeps the **why** (audience, tone, references, rejected directions). Same shape the chain uses for architecture: PROJ artifact carries the reasoning, the `docs/` baseline carries the standing truth.
+The PROJ-scoped `1c_design/design-language.md` keeps the **why** (audience, tone, references, rejected directions). Same shape the factory uses for architecture: PROJ artifact carries the reasoning, the `docs/` baseline carries the standing truth.
 
 ## When to Use
 
 - **Greenfield project** with no existing design system
-- **Hybrid project** where Visual Companion found meaningful design-language gaps
+- **Hybrid project** where Wireframing found meaningful design-language gaps
 - No custom theme in the stack's styling config (only defaults)
 - No CSS variables in `globals.css` beyond basics
 - The user explicitly wants a distinctive visual identity
@@ -53,7 +53,7 @@ The PROJ-scoped `1c_design/design-language.md` keeps the **why** (audience, tone
 - Design system reference already exists
 - The user says "just use shadcn defaults"
 
-For `hybrid` projects, do not reinvent the whole visual language. Fill only the documented gaps from Visual Companion and preserve existing tokens/components.
+For `hybrid` projects, do not reinvent the whole visual language. Fill only the documented gaps from Wireframing and preserve existing tokens/components.
 
 ## Decomposed PROJ Handling
 
@@ -68,14 +68,14 @@ Artifact handling:
 
 - Write the canonical design language to the first/current UI PROJ's `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`.
 - In the document, include a `## Applies To` section listing sibling PROJs that should consume it.
-- Later sibling PROJs should reference this canonical file from their Visual Companion, Prototyping, PRD, architecture, and plan artifacts.
+- Later sibling PROJs should reference this canonical file from their Wireframing, Prototyping, PRD, architecture, and plan artifacts.
 - If a sibling needs a local deviation, write a short local `1c_design/design-delta.md` instead of creating a competing full design language.
 
 ## Input
 
 - `docs/PRODUCT.md` (30 lines) — the product's purpose and audience
 - Concept doc from Step 1 (`<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md`), `Problem And Goal` and `Primary Users And Scenarios` sections only
-- Visual Companion output (`<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`) — understand selected UI structure, `Project Mode`, `Shape Brief`, and interaction containers
+- Wireframing output (`<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`) — understand selected UI structure, `Project Mode`, `Shape Brief`, and interaction containers
 - User preferences expressed during concept
 
 ## Process
@@ -272,7 +272,7 @@ Include a short implementation-facing section:
 
 **The components themselves** — implement each catalog entry in the chosen stack, in the project's component directory (for example `src/components/ui/`). Tokens only: no hardcoded hex values, no arbitrary pixel sizes. Every component must be usable without further styling by the consumer.
 
-**`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the chain already reserves for the design system (`beerfac_0b_intake` and `beerfac_0c_bootstrap` list it and point at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`chain check caps`) and holds rules only — no component inventory, no rationale:
+**`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the factory already reserves for the design system (`beerfac_0b_intake` and `beerfac_0c_bootstrap` list it and point at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`factory check caps`) and holds rules only — no component inventory, no rationale:
 
 ```markdown
 # Design System — [Project Name]
@@ -317,7 +317,7 @@ with detection signal and severity. Showcase `Don’t:` examples stay as visual 
 
 Write tokens as **classes, not hex palettes** — the implementer needs what to type. The hex values live in the design language document and in the CSS variables.
 
-**`docs/components.md`** — the component registry. **Do not write it by hand.** Each component carries its own metadata in a doc block above the export, and `scripts/chain render registry` collects them from every outermost `components/` folder under `src/` (`src/components`, `src/layout/components`, `src/features/**/components`, …; a nested app root writes the repo-root registry with `<app> --out docs/components.md`):
+**`docs/components.md`** — the component registry. **Do not write it by hand.** Each component carries its own metadata in a doc block above the export, and `scripts/factory render registry` collects them from every outermost `components/` folder under `src/` (`src/components`, `src/layout/components`, `src/features/**/components`, …; a nested app root writes the repo-root registry with `<app> --out docs/components.md`):
 
 ```tsx
 /** Actions. Not for navigation — use Link.
@@ -326,9 +326,9 @@ Write tokens as **classes, not hex palettes** — the implementer needs what to 
 export function Button(props) { … }
 ```
 
-Write the doc block while you write the component, then run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain render registry` (nested app root: `<app> --out docs/components.md`). The purpose line and the "not for" hint are the only parts no parser can derive — they belong next to the code, not in a second list. From here on the registry stays current the same way: implementers (P5) write doc blocks, the wave gate verifies with `--check`, P7 curates the prose, never the table.
+Write the doc block while you write the component, then run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry` (nested app root: `<app> --out docs/components.md`). The purpose line and the "not for" hint are the only parts no parser can derive — they belong next to the code, not in a second list. From here on the registry stays current the same way: implementers (P5) write doc blocks, the wave gate verifies with `--check`, P7 curates the prose, never the table.
 
-The showcase route reads the same entries instead of copying them: once `/dev/components` exists, run the first generation with `--json` (`chain render registry --json`, nested app root: `<app> --out docs/components.md --json`). It also writes `components.registry.json` next to the route — one object per component name with `import`, `purpose`, `variants`, `sizes`, `states`. From then on the file itself is the opt-in: every run rewrites it, `--check` fails when it is stale, and a component name used twice fails, since the JSON (like the anchor) is keyed by name. A project without the file behaves exactly as before.
+The showcase route reads the same entries instead of copying them: once `/dev/components` exists, run the first generation with `--json` (`factory render registry --json`, nested app root: `<app> --out docs/components.md --json`). It also writes `components.registry.json` next to the route — one object per component name with `import`, `purpose`, `variants`, `sizes`, `states`. From then on the file itself is the opt-in: every run rewrites it, `--check` fails when it is stale, and a component name used twice fails, since the JSON (like the anchor) is keyed by name. A project without the file behaves exactly as before.
 
 **Showcase page** — the one artifact that carries the detail, because it costs no context budget and cannot lie: every component with all variants, sizes, and states, in light and dark mode.
 
@@ -343,7 +343,7 @@ Structure — three sections, in this order:
 2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line, imported from `components.registry.json` (the route) or copied verbatim from the doc block (the pre-scaffold HTML page, which cannot import it) — a hand-copied purpose on the route drifts from its doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
 3. **Patterns.** One section per entry under `## Patterns` in `docs/DESIGN-SYSTEM.md` — no more, no less, so the list stays self-limiting. Anchors `#pattern-<name>`. A one-line rule ("label above field, error below, submit bottom-right") does not produce identical screens; the rendered composition does. This is what stops `beerfac_1d_prototyping` and P5 from inventing their own form layout per screen.
 
-**Anchors are the contract:** `id` = kebab-case of the registry name (`BulkBar` → `#bulk-bar`; patterns `#pattern-form`). Mockups, PRDs, and wave plans link straight to `/dev/components#bulk-bar`, so the registry needs no link column. `chain render registry --check` fails when a registered component has no section on the page — the showcase is the only one of the three artifacts that could otherwise rot in silence.
+**Anchors are the contract:** `id` = kebab-case of the registry name (`BulkBar` → `#bulk-bar`; patterns `#pattern-form`). Mockups, PRDs, and wave plans link straight to `/dev/components#bulk-bar`, so the registry needs no link column. `factory render registry --check` fails when a registered component has no section on the page — the showcase is the only one of the three artifacts that could otherwise rot in silence.
 
 A sticky header carries: project · stack · links to `docs/DESIGN-SYSTEM.md` and `docs/components.md` · the light/dark toggle.
 
@@ -359,8 +359,8 @@ The component showcase remains static — no props playground. Interactive exper
 - Confirm the showcase renders the minimum-set `Button` and labeled text `Field`/`Input`, including focus, disabled, and error states
 - Open the showcase page and check every component in light and dark mode
 - Every `## Patterns` entry in `docs/DESIGN-SYSTEM.md` has a `#pattern-<name>` section on the page
-- Run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain render registry --check` (nested app root: `<app> --check --out docs/components.md`) — it fails if a component has no doc block, the registry (or the showcase's `components.registry.json`) is stale, or a component has no showcase section
-- Run `chain check caps` (or count lines): `docs/DESIGN-SYSTEM.md` must fit its 80-line cap. If it does not, move detail to the showcase page — never to a second markdown file
+- Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry --check` (nested app root: `<app> --check --out docs/components.md`) — it fails if a component has no doc block, the registry (or the showcase's `components.registry.json`) is stale, or a component has no showcase section
+- Run `factory check caps` (or count lines): `docs/DESIGN-SYSTEM.md` must fit its 80-line cap. If it does not, move detail to the showcase page — never to a second markdown file
 
 ## Extending The Design System
 
@@ -372,14 +372,14 @@ The design system is not sealed after this skill. When a later step needs a UI p
 4. Implement it with its doc block, regenerate `docs/components.md` (the same run refreshes the showcase's `components.registry.json`), and add its showcase section under `id="<kebab-name>"` — the registry check fails without it. Touch `docs/DESIGN-SYSTEM.md` only if a *rule* changed — a new component is not a rule change; a new pattern is, and then it also needs its `#pattern-<name>` section.
 5. Only then use it in the mockup, plan, or implementation.
 
-Callers: `beerfac_1d_prototyping` when a screen needs a `New candidate:` piece, and `beerfac_5_executing` when a user story needs a component that does not exist. Both must extend the system rather than work around it.
+Callers: `beerfac_1d_prototyping` when a screen needs a `New candidate:` piece, and `beerfac_5_implementing` when a user story needs a component that does not exist. Both must extend the system rather than work around it.
 
 ## Output
 
 The design language document at `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md` (the rationale), `docs/DESIGN-SYSTEM.md` (the rules), `docs/components.md` (the inventory), the implemented components, and the showcase page (the proof). These become the reference for:
 - **Step 1d (Prototyping):** Mockups use the defined colors, fonts, spacing, and reference catalog components by name
 - **Step 3 (Architecture):** Tech design documents the inherited UI stack and references the design tokens
-- **Step 5 (Executing):** frontend-implementer composes catalog components instead of writing new UI
+- **Step 5 (Implementing):** frontend-implementer composes catalog components instead of writing new UI
 - **Step 6 (QA):** QA's UI consistency check verifies compliance against the catalog, the registry, and the showcase route
 
 ## Handoff
@@ -398,4 +398,4 @@ After the design language is approved, hand off to `beerfac_prototyping` in a ne
 - **One writer per artifact** — never copy the component inventory into `docs/DESIGN-SYSTEM.md`. Two lists drift, and both are paid for in every agent's context budget.
 - **English** — all documentation in English
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

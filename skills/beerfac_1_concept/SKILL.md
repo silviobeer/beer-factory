@@ -1,12 +1,12 @@
 ---
 name: beerfac_concept
-description: "Turn a feature idea, problem or supplied brief into one approved solution-design document: find the root cause through an interview, open the solution space before converging, grill the picked direction, describe the solution and what it changes for the user on every UI it touches, with rough sketches. Hand off to beerfac_visual-companion or beerfac_requirements-engineer, or, for a small bounded change on the compact track, also write the PRD and architecture and hand off to beerfac_writing-plans."
+description: "Turn a feature idea, problem or supplied brief into one approved solution-design document: find the root cause through an interview, open the solution space before converging, grill the picked direction, describe the solution and what it changes for the user on every UI it touches, with rough sketches. Hand off to beerfac_wireframing or beerfac_requirements-engineer, or, for a small bounded change on the compact track, also write the PRD and architecture and hand off to beerfac_plan-implementation."
 ---
 
 # Concept: From Idea To Feature Concept
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -34,7 +34,7 @@ If the track is complete, report completion without inventing a next step.
 
 ## Purpose
 
-Turn a feature idea, problem or stakeholder brief into one or more approved, buildable feature concepts at `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` (the beerfac_chain-guide Step 1 output). Each concept is the one document stakeholders review: a Shape Up style pitch with the problem and its root cause, the solution and what it changes for the user on every UI it touches (with rough sketches), rabbit holes and no-gos. This starts the PROJ chain: it fixes the PROJ number, theme slug, folder, scope boundary, assumptions, and first handoff. `beerfac_visual-companion`, `beerfac_frontend-design`, `beerfac_prototyping`, `beerfac_requirements-engineer`, `beerfac_architecture`, `beerfac_writing-plans`, `beerfac_executing`, `beerfac_qa`, and `beerfac_documentation` all build on it, so each concept must be stable enough that nobody re-litigates the basic feature intent. Do not leave ambiguity unresolved because a later step exists.
+Turn a feature idea, problem or stakeholder brief into one or more approved, buildable feature concepts at `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` (the beerfac_guide Step 1 output). Each concept is the one document stakeholders review: a Shape Up style pitch with the problem and its root cause, the solution and what it changes for the user on every UI it touches (with rough sketches), rabbit holes and no-gos. This starts the PROJ pipeline: it fixes the PROJ number, theme slug, folder, scope boundary, assumptions, and first handoff. `beerfac_wireframing`, `beerfac_frontend-design`, `beerfac_prototyping`, `beerfac_requirements-engineer`, `beerfac_architecture`, `beerfac_plan-implementation`, `beerfac_implementing`, `beerfac_qa`, and `beerfac_documentation` all build on it, so each concept must be stable enough that nobody re-litigates the basic feature intent. Do not leave ambiguity unresolved because a later step exists.
 
 Not free-form ideation and not wave planning. Work in three passes: **Clarification** finds the original problem behind the seed and establishes the users, success factors, non-goals, and constraints without choosing a solution; **Opening** widens the space of fundamentally different ways to solve that problem before anything narrows it; **Concept** decides the project boundary, converges on a direction, and fixes scope. A seed too broad for one PROJ is cut into separate PROJs with explicit dependencies first.
 
@@ -54,33 +54,33 @@ Ask in numbered rounds as in [Clarifying Questions](#clarifying-questions), each
 
 ## Boundary
 
-Concept owns: feature intent, problem framing and root cause; primary users and real scenarios; current workflow or pain; business/product success criteria; scope (in, out, later); product-level constraints, dependencies, risks, and trade-offs; the solution's experience per UI: what each persona sees and does on every UI it touches, with rough [sketches](references/sketches.md); and the track: full chain (UI → `beerfac_visual-companion`, pure backend/API → `beerfac_requirements-engineer`) or [compact](references/compact-track.md) (beerfac_concept also writes the PRD and architecture → `beerfac_writing-plans`).
+Concept owns: feature intent, problem framing and root cause; primary users and real scenarios; current workflow or pain; business/product success criteria; scope (in, out, later); product-level constraints, dependencies, risks, and trade-offs; the solution's experience per UI: what each persona sees and does on every UI it touches, with rough [sketches](references/sketches.md); and the track: full pipeline (UI → `beerfac_wireframing`, pure backend/API → `beerfac_requirements-engineer`) or [compact](references/compact-track.md) (beerfac_concept also writes the PRD and architecture → `beerfac_plan-implementation`).
 
 Concept does **not** own the following. When a question drifts there, record it as a downstream input, handoff note, or open decision instead of resolving it:
 
-- UI container choice and interactive layout variants (sidepanel, modal, drawer, split view, wizard, dedicated page) → `beerfac_visual-companion`; beerfac_concept's sketches stay rough.
+- UI container choice and interactive layout variants (sidepanel, modal, drawer, split view, wizard, dedicated page) → `beerfac_wireframing`; beerfac_concept's sketches stay rough.
 - Visual design language, colors, typography, spacing, style → `beerfac_frontend-design`.
 - Sitemap, detailed UI states, UI implementation handoff → `beerfac_prototyping`.
 - User stories, acceptance criteria, detailed edge-case matrices → `beerfac_requirements-engineer` (on the compact track beerfac_concept writes the one PRD itself).
 - Architecture, data model, API design, package choices, implementation strategy → `beerfac_architecture` (likewise on the compact track).
-- Wave plans, tasks, tests, file ownership, production code → `beerfac_writing-plans`, `beerfac_executing`.
+- Wave plans, tasks, tests, file ownership, production code → `beerfac_plan-implementation`, `beerfac_implementing`.
 
 For UI features, beerfac_concept also records product vocabulary, required high-level states, content examples, and existing behavior to preserve.
 
 ## Checklist
 
-Before the first item, without asking, run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects pull`: it fast-forwards the repository that holds the projects folder, so that the PROJs others opened are there before anything is read or numbered. Exit 1 means the pull failed (offline, diverged branch): show its message and let the user decide whether to continue on the local state; allocate no new PROJ number until that is settled.
+Before the first item, without asking, run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects pull`: it fast-forwards the repository that holds the projects folder, so that the PROJs others opened are there before anything is read or numbered. Exit 1 means the pull failed (offline, diverged branch): show its message and let the user decide whether to continue on the local state; allocate no new PROJ number until that is settled.
 
 Create a task for each item and complete them in order:
 
-1. **Explore project context** - spawn one Explore agent (read-only) with the question list below and keep only its ≤300-token answer in this context: which personas and roles (`docs/PRODUCT.md`, `docs/GLOSSARY.md` if present) the seed concerns; existing behavior that already covers part of the need, with file references; the project's fronts and contract, tenancy and security rules (`docs/ARCHITECTURE.md`, `docs/GUIDELINES.md`, the security guidelines); the current state of the systems the seed touches from the system docs, when `bash @SKILLS_HOME@/beerfac_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder; current routes/screens, components and registry (`docs/components.md`), API/schema entry points, deployment constraints (runtime, storage, env vars, cron, serverless limits), PROJs that touch the same area (`<projects>/PROJ-*/1_concept/*-concept.md` titles + Scope sections only), recent commits touching the area. The concept session itself reads only `docs/PRODUCT.md`, the seed of a `planned` PROJ (`0_context/seed.md`), and the stakeholder brief if one exists. Never read `docs/TECHNICAL.md`, `docs/PROJECT.md` or `docs/architecture/*` whole. On the discovery track, write the answer to `0_context/existing-state.md` for later skills; for an existing product without a local codebase, run [Brownfield Context Intake](#brownfield-context-intake-discovery-track) instead or in addition.
+1. **Explore project context** - spawn one Explore agent (read-only) with the question list below and keep only its ≤300-token answer in this context: which personas and roles (`docs/PRODUCT.md`, `docs/GLOSSARY.md` if present) the seed concerns; existing behavior that already covers part of the need, with file references; the project's fronts and contract, tenancy and security rules (`docs/ARCHITECTURE.md`, `docs/GUIDELINES.md`, the security guidelines); the current state of the systems the seed touches from the system docs, when `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR` prints a folder; current routes/screens, components and registry (`docs/components.md`), API/schema entry points, deployment constraints (runtime, storage, env vars, cron, serverless limits), PROJs that touch the same area (`<projects>/PROJ-*/1_concept/*-concept.md` titles + Scope sections only), recent commits touching the area. The concept session itself reads only `docs/PRODUCT.md`, the seed of a `planned` PROJ (`0_context/seed.md`), and the stakeholder brief if one exists. Never read `docs/TECHNICAL.md`, `docs/PROJECT.md` or `docs/architecture/*` whole. On the discovery track, write the answer to `0_context/existing-state.md` for later skills; for an existing product without a local codebase, run [Brownfield Context Intake](#brownfield-context-intake-discovery-track) instead or in addition.
 2. **Clarify the problem** - see [Clarification](#clarification): the root-cause interview, then the problem statement the user confirms.
 3. **Open the solution space** - see [Opening](#opening). First iteration only; nothing below may narrow the space before this step.
-4. **Run the decomposition gate** - see [Project Decomposition Gate](#project-decomposition-gate), including the discovery-size check. If the seed is a PROJ that already exists as `planned` (`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects list`; `beerfac_product-vision` or a hand-written `0_context/seed.md` opened it), the cut and the PROJ number are already decided there: take its seed's user outcome and boundaries and its `Depends on` as given. Only decompose further if this single PROJ turns out to be more than one — then open each further one as its own `planned` PROJ folder (steps 7 and 8).
+4. **Run the decomposition gate** - see [Project Decomposition Gate](#project-decomposition-gate), including the discovery-size check. If the seed is a PROJ that already exists as `planned` (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`; `beerfac_product-vision` or a hand-written `0_context/seed.md` opened it), the cut and the PROJ number are already decided there: take its seed's user outcome and boundaries and its `Depends on` as given. Only decompose further if this single PROJ turns out to be more than one — then open each further one as its own `planned` PROJ folder (steps 7 and 8).
 5. **Approve project boundary** - explicit user approval for one PROJ or the multi-PROJ map before feature intake.
 6. **Choose processing order** - for a multi-PROJ map, confirm whether to write only the first concept or all concepts in dependency order.
-7. **Allocate PROJ-X and theme slug** - a `planned` PROJ keeps its number and folder; otherwise `bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects next` prints the next free number, read from the PROJ folders (pulled before the first item). Agree on a kebab-case theme. Only after the boundary is approved.
-8. **Create PROJ folder, state and draft concept** - create `<projects>/PROJ-<X>-<theme>/1_concept/`, then run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain state init <X> <theme>`: every PROJ folder carries a `state.json`, and a new one starts with the project status `concept`. A PROJ that was `planned` has its file already: set `bash @SKILLS_HOME@/beerfac_chain/scripts/chain state set <X> <theme> .lifecycle concept`. Record the PROJs this one waits for, if any: `bash @SKILLS_HOME@/beerfac_chain/scripts/chain state set <X> <theme> .depends_on '["PROJ-<N>"]'`. A PROJ of an approved split that is not written now gets its folder too, with `0_context/seed.md` (user outcome, boundaries) and `bash @SKILLS_HOME@/beerfac_chain/scripts/chain state init <N> <theme> planned`. Write captured brownfield context to `0_context/` now. Then write the [draft concept](#draft-concept) and the [direction log](#direction-log) with what is settled so far (the dropped Opening options go to the log), and commit. The run stays `CP1:pending`; only the Step 5 checkpoint subskill may approve it.
+7. **Allocate PROJ-X and theme slug** - a `planned` PROJ keeps its number and folder; otherwise `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects next` prints the next free number, read from the PROJ folders (pulled before the first item). Agree on a kebab-case theme. Only after the boundary is approved.
+8. **Create PROJ folder, state and draft concept** - create `<projects>/PROJ-<X>-<theme>/1_concept/`, then run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme>`: every PROJ folder carries a `state.json`, and a new one starts with the project status `concept`. A PROJ that was `planned` has its file already: set `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .lifecycle concept`. Record the PROJs this one waits for, if any: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-<N>"]'`. A PROJ of an approved split that is not written now gets its folder too, with `0_context/seed.md` (user outcome, boundaries) and `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <N> <theme> planned`. Write captured brownfield context to `0_context/` now. Then write the [draft concept](#draft-concept) and the [direction log](#direction-log) with what is settled so far (the dropped Opening options go to the log), and commit. The run stays `CP1:pending`; only the Step 5 checkpoint subskill may approve it.
 9. **Collect feature-concept intake** - see [Intake](#intake).
 10. **Research if needed** - hand facts that decisions wait on to research subagents, see [Research](#research).
 11. **Clarifying questions** - in rounds until the design tree in [Clarifying Questions](#clarifying-questions) is empty; write each settled decision into the draft when it is settled.
@@ -95,7 +95,7 @@ Create a task for each item and complete them in order:
 
 ## Brownfield Context Intake (Discovery Track)
 
-The discovery track usually has no codebase to scan. When the work extends something that already exists — a live product, design system, brand, domain vocabulary — capture it so it is not lost. Skip this for greenfield discovery and for the full in-repo chain (the repo scan covers it). Gather the references during context discovery, before the decomposition gate; write the files once the PROJ number and theme are approved (checklist step 7).
+The discovery track usually has no codebase to scan. When the work extends something that already exists — a live product, design system, brand, domain vocabulary — capture it so it is not lost. Skip this for greenfield discovery and for the full in-repo pipeline (the repo scan covers it). Gather the references during context discovery, before the decomposition gate; write the files once the PROJ number and theme are approved (checklist step 7).
 
 Ask what exists and gather: **existing surfaces** (live URLs or screenshots), **design system/brand** (Figma/Storybook/styleguide links, colors, fonts, component library, UI screenshot), **vocabulary** (domain terms that must not be renamed, with spelling), and **constraints and invariants** (rules, integrations, behaviors to preserve). You may fetch a provided URL and read provided screenshots; record only what the user confirms or a reference clearly shows.
 
@@ -123,7 +123,7 @@ Write to `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md` (references i
 - <anything unconfirmed>
 ```
 
-`beerfac_visual-companion` grounds layout exploration in it, `beerfac_prototyping` uses it in design-system mode (no `tailwind.config` on this track), and `beerfac_handoff-package` folds it into the package. Record in the concept's `Project Context` that it is the source of as-is truth.
+`beerfac_wireframing` grounds layout exploration in it, `beerfac_prototyping` uses it in design-system mode (no `tailwind.config` on this track), and `beerfac_handoff-package` folds it into the package. Record in the concept's `Project Context` that it is the source of as-is truth.
 
 ## Clarification
 
@@ -154,7 +154,7 @@ Right after clarification, before scope, intake, appetite, or any recommendation
 
 Span the whole range, from options attached to the current product state (an existing screen, module, setting or workflow, extended or reconfigured) to options that bring something new to the system: a new module, a new screen, or a new way to interact with it (a new channel, notification, device, integration or automation). Do not drop an option only because it does not fit today's structure, and take a new-module or new-screen idea the user proposes as seriously as an extension; name for each what it would add to the product, so Exploration can weigh it. For each: the idea in one line, what it bets on, and what choosing it would teach us. Do not rank, recommend, or prune for feasibility yet.
 
-Example, seed "make onboarding more self-service": A) a guided wizard, B) an AI chat assistant, C) both — the wizard with the chat as help along the way; and, from other classes, D) remove onboarding steps through smart defaults and data import, E) keep human onboarding but let users book and prepare it themselves. An interaction approach like wizard versus chat is a product-level option here; which container hosts it (page, modal, sidepanel) stays with `beerfac_visual-companion`.
+Example, seed "make onboarding more self-service": A) a guided wizard, B) an AI chat assistant, C) both — the wizard with the chat as help along the way; and, from other classes, D) remove onboarding steps through smart defaults and data import, E) keep human onboarding but let users book and prepare it themselves. An interaction approach like wizard versus chat is a product-level option here; which container hosts it (page, modal, sidepanel) stays with `beerfac_wireframing`.
 
 Then ask the user which options to keep alive, merge, or add. The survivors carry into intake and the convergence in [Exploration](#exploration); every dropped option goes to the [direction log](#direction-log) with the reason. Skip opening only when the user explicitly states the solution is fixed; record that and why in the direction log.
 
@@ -187,14 +187,14 @@ This seed looks larger than one PROJ. I recommend splitting it into:
    - Scope:
    - Explicitly not included:
    - Depends on:
-   - Suggested downstream path: beerfac_visual-companion | beerfac_requirements-engineer
+   - Suggested downstream path: beerfac_wireframing | beerfac_requirements-engineer
 
 2. PROJ-B candidate: <theme>
    - User value:
    - Scope:
    - Explicitly not included:
    - Depends on:
-   - Suggested downstream path: beerfac_visual-companion | beerfac_requirements-engineer
+   - Suggested downstream path: beerfac_wireframing | beerfac_requirements-engineer
 
 Recommended first PROJ: <theme>, because <reason>.
 ```
@@ -245,13 +245,13 @@ Cover only gaps the clarification source and intake left open:
 
 ## Exploration
 
-Converge from the options kept alive in [Opening](#opening) so the first plausible idea does not win by inertia. Deepen or combine survivors as intake and clarifying questions sharpen the picture; do not quietly fall back to the seed's implied solution. When stuck, pivot internally through 3-5 lenses (UX, feasibility, existing-system fit, data ownership, security/privacy, operations, edge cases, cost/latency/runtime, extensibility, what is not being built) — not as a questionnaire. For UI features, identify UI tensions for `beerfac_visual-companion`; never choose the container.
+Converge from the options kept alive in [Opening](#opening) so the first plausible idea does not win by inertia. Deepen or combine survivors as intake and clarifying questions sharpen the picture; do not quietly fall back to the seed's implied solution. When stuck, pivot internally through 3-5 lenses (UX, feasibility, existing-system fit, data ownership, security/privacy, operations, edge cases, cost/latency/runtime, extensibility, what is not being built) — not as a questionnaire. For UI features, identify UI tensions for `beerfac_wireframing`; never choose the container.
 
 Then propose 2-3 approaches, each with what it is, best fit, trade-offs, scope impact, and main risks, compared in one table on: gets the job done and solves the root cause (fully / partly), personas served, fronts touched, compatibility risk for existing contracts, security and tenancy, offline behavior where clients work offline, effort, and reversibility (rules from `docs/ARCHITECTURE.md`, `docs/GUIDELINES.md` and the security guidelines). Always keep the smallest possible change (configuration, process, documentation or an existing feature) in the comparison, and when a survivor introduces a new module, screen or way to interact, compare what it adds to the product (new surface to learn, maintain and support) against what it solves, not only its effort. Lead with your recommendation and why, accounting for project context, goals, success criteria, constraints, and out-of-scope boundaries.
 
-**Decide by prototype:** for a UI feature, the user may keep two or more approaches open instead of choosing one here (each one costs a prototype, so rarely more than three), so that the choice is made on wireframes and prototypes. The set narrows stage by stage: the user may cut it again inside concept (for example after discussing it with the stakeholder), `beerfac_visual-companion` may carry several forward, and `beerfac_prototyping` ends with one. Record them under `Candidate Directions` in place of `Selected Direction`, each with what it is, what it bets on, scope impact, and main risks; everything else in the concept (problem, users, success criteria, scope boundary, constraints) must hold for every candidate, with per-candidate differences noted inline. A pure backend/API feature has no prototype step and must select one direction here.
+**Decide by prototype:** for a UI feature, the user may keep two or more approaches open instead of choosing one here (each one costs a prototype, so rarely more than three), so that the choice is made on wireframes and prototypes. The set narrows stage by stage: the user may cut it again inside concept (for example after discussing it with the stakeholder), `beerfac_wireframing` may carry several forward, and `beerfac_prototyping` ends with one. Record them under `Candidate Directions` in place of `Selected Direction`, each with what it is, what it bets on, scope impact, and main risks; everything else in the concept (problem, users, success criteria, scope boundary, constraints) must hold for every candidate, with per-candidate differences noted inline. A pure backend/API feature has no prototype step and must select one direction here.
 
-While beerfac_concept runs, the concept holds only the live set: whenever the user drops a candidate, rewrite `Candidate Directions` to the survivors and append the dropped one to the direction log in the same edit; do not leave it in the concept as a rejected option. From `beerfac_visual-companion` on, `layout-decision.md` defines the live set; the concept's `Candidate Directions` stays as beerfac_concept left it until `beerfac_concept-sync` collapses it to the selected direction, and no later stage treats it as the live set.
+While beerfac_concept runs, the concept holds only the live set: whenever the user drops a candidate, rewrite `Candidate Directions` to the survivors and append the dropped one to the direction log in the same edit; do not leave it in the concept as a rejected option. From `beerfac_wireframing` on, `layout-decision.md` defines the live set; the concept's `Candidate Directions` stays as beerfac_concept left it until `beerfac_concept-sync` collapses it to the selected direction, and no later stage treats it as the live set.
 
 ## Closing Round
 
@@ -268,7 +268,7 @@ The template is the output contract: downstream skills must be able to proceed f
 
 ### Draft Concept
 
-Write the draft as soon as the PROJ folder exists, so that no decision lives only in the chat (a `/compact`, a crash or the next session would lose it). Status `Draft`. Fill what is settled (feature seed, decomposition context, problem and goal, root cause) and grow it after every round; a section with nothing settled yet stays empty. Put each decision in exactly one place: its section in the concept, or the direction log once it is dropped or superseded. Commit the draft when it is created and before the session ends (`docs(PROJ-<X>): draft concept for <theme>`). If the user abandons the PROJ, set `bash @SKILLS_HOME@/beerfac_chain/scripts/chain state set <X> <theme> .lifecycle dropped` and log why in the direction log.
+Write the draft as soon as the PROJ folder exists, so that no decision lives only in the chat (a `/compact`, a crash or the next session would lose it). Status `Draft`. Fill what is settled (feature seed, decomposition context, problem and goal, root cause) and grow it after every round; a section with nothing settled yet stays empty. Put each decision in exactly one place: its section in the concept, or the direction log once it is dropped or superseded. Commit the draft when it is created and before the session ends (`docs(PROJ-<X>): draft concept for <theme>`). If the user abandons the PROJ, set `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .lifecycle dropped` and log why in the direction log.
 
 While the draft is open it carries one extra section, `## Not Yet Specified`, right before `## Open Questions`: in-scope areas you can see coming but cannot yet phrase as a precise question, written as loosely as you can see them. Fog or question? The test is whether you can state the question precisely now, not whether you can answer it now: a sharp question, even a blocked one, is an `## Open Questions` item; an area you cannot phrase yet stays in `Not Yet Specified`. Do not cut it into question-sized pieces early: one area may become several questions, or none. It only holds work inside the boundary; what lies beyond it is `Out Of Scope`. The approved concept has no `Not Yet Specified` section: by then every area has become a question, a decision, or `Later` / `Out Of Scope`.
 
@@ -344,7 +344,7 @@ Approved concept
 - Downstream attention needed:
 
 ## Handoff Readiness
-- Delivery track: full chain (in-repo build) | discovery (Linear handoff)
+- Delivery track: full pipeline (in-repo build) | discovery (Linear handoff)
 
 ## Direction Log
 Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input for later stages.
@@ -363,25 +363,25 @@ Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input
 ## Testing Focus
 
 ## Next Step
-- UI feature: beerfac_visual-companion
+- UI feature: beerfac_wireframing
 - Backend/API feature: beerfac_requirements-engineer
-- Compact track: beerfac_writing-plans
+- Compact track: beerfac_plan-implementation
 ```
 
-**Open Questions.** Write every unresolved product decision as one item of the `## Open Questions` block, so that nobody has to guess what is still open. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`; the separator is the middle dot U+00B7 with one space on each side, `<nn>` has at least two digits starting at `01`, and `<role>` is exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. Add the optional field `· via: <how> ·` after the role to say how the question gets resolved, one of `research` (a fact a subagent can look up outside the repo), `prototype` (a reaction to a rough artifact; on the full track `beerfac_visual-companion` or `beerfac_prototyping` takes it), `grill` (a conversation with the role that decides) or `task` (work that must happen first, such as access or a data export, before anyone can decide). IDs are unique within the PROJ, never reused and never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block. The lines count toward the cap below.
+**Open Questions.** Write every unresolved product decision as one item of the `## Open Questions` block, so that nobody has to guess what is still open. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`; the separator is the middle dot U+00B7 with one space on each side, `<nn>` has at least two digits starting at `01`, and `<role>` is exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. Add the optional field `· via: <how> ·` after the role to say how the question gets resolved, one of `research` (a fact a subagent can look up outside the repo), `prototype` (a reaction to a rough artifact; on the full track `beerfac_wireframing` or `beerfac_prototyping` takes it), `grill` (a conversation with the role that decides) or `task` (work that must happen first, such as access or a data export, before anyone can decide). IDs are unique within the PROJ, never reused and never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block. The lines count toward the cap below.
 
-Keep it product-level and decision-rich, written from the user's side; no PRDs, architecture, or implementation plan. At approval set `Delivery track` to `full chain (in-repo build)` by default, or `discovery (Linear handoff)` when the user says the PRD goes to an external developer. Cap: 150 lines, not counting fenced blocks (sketches and diagrams). Commit with `feat(PROJ-<X>): add concept for <theme>`. Git is optional on the discovery track: without a repository, skip the commit (or suggest an optional `git init` for a history of concept and mockup iterations); the file itself is the durable artifact.
+Keep it product-level and decision-rich, written from the user's side; no PRDs, architecture, or implementation plan. At approval set `Delivery track` to `full pipeline (in-repo build)` by default, or `discovery (Linear handoff)` when the user says the PRD goes to an external developer. Cap: 150 lines, not counting fenced blocks (sketches and diagrams). Commit with `feat(PROJ-<X>): add concept for <theme>`. Git is optional on the discovery track: without a repository, skip the commit (or suggest an optional `git init` for a history of concept and mockup iterations); the file itself is the durable artifact.
 
 ## Direction Log
 
-Every option that leaves the funnel lands in `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md`, never in the working artifacts. It is append-only and written by beerfac_concept, `beerfac_visual-companion`, `beerfac_prototyping`, and `beerfac_concept-sync`, which also read it so a dropped option is not proposed again without new information. Requirements, beerfac_review-reconcile, architecture, planning, execution, and `beerfac_handoff-package` never read it. A dropped candidate's prototype folder moves to `1d_prototypes/_dropped/`, which the same later stages ignore; the wireframe comparison in `layout-exploration.html` stays as the record and only `beerfac_prototyping` reads it.
+Every option that leaves the funnel lands in `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md`, never in the working artifacts. It is append-only and written by beerfac_concept, `beerfac_wireframing`, `beerfac_prototyping`, and `beerfac_concept-sync`, which also read it so a dropped option is not proposed again without new information. Requirements, beerfac_review-reconcile, architecture, planning, execution, and `beerfac_handoff-package` never read it. A dropped candidate's prototype folder moves to `1d_prototypes/_dropped/`, which the same later stages ignore; the wireframe comparison in `layout-exploration.html` stays as the record and only `beerfac_prototyping` reads it.
 
 ```markdown
 # PROJ-<X> Direction Log - <theme>
 
 Dropped directions and superseded decisions. Not input for requirements, architecture, planning, or handoff.
 
-## <date> - <beerfac_concept | stakeholder | beerfac_visual-companion | beerfac_prototyping | beerfac_concept-sync>
+## <date> - <beerfac_concept | stakeholder | beerfac_wireframing | beerfac_prototyping | beerfac_concept-sync>
 - Dropped: <option> - <one-line summary>
 - Reason: <why, in the user's or stakeholder's terms>
 - Evidence: <path under `_dropped/`, or none>
@@ -403,11 +403,11 @@ Before the user reviews it, check the written concept and fix issues inline; ask
 6. **Contract:** every template section, including `Handoff Readiness`, `Root Cause` and `Experience Per UI`, is filled, and the file is within the 150-line cap (fenced blocks not counted).
 7. **Boundary:** nothing from the [Boundary](#boundary) "does not own" list leaked in; implementation success reads as product constraints or risks, not technical design, and sketches stay rough.
 8. **Experience:** every UI the solution touches is covered from the user's side, each added or changed screen has a breadboard and a fat-marker sketch, and the overview in `Selected Direction` comes before any persona detail.
-9. **Gate:** run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain check concept <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` with `--profile proj` (the template headings, plus a valid `## Open Questions` block and question IDs unique across the PROJ's documents; `--profile default` checks the headings only, for a concept outside a PROJ folder) and fix every error.
+9. **Gate:** run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check concept <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` with `--profile proj` (the template headings, plus a valid `## Open Questions` block and question IDs unique across the PROJ's documents; `--profile default` checks the headings only, for a concept outside a PROJ folder) and fix every error.
 
 ## Automatic Cross-Review
 In a PROJ, save review findings to `1_concept/findings.json` through
-`chain findings`; status updates stay in that file. For a free-standing review
+`factory findings`; status updates stay in that file. For a free-standing review
 outside a PROJ structure, report findings without saving a file.
 
 Immediately after saving the concept, check the cap and invoke `beerfac_cross-review` in the same turn,
@@ -422,7 +422,7 @@ While over the cap, cut (never by removing scope, success criteria or constraint
 approval. Supply everything that establishes as-is truth for the concept:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain review concept <X> <theme> \
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory review concept <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
     <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/0_context/existing-state.md \
@@ -451,8 +451,8 @@ run cross-review on the revised concept in the same turn before presenting it
 again. Proceed only after user approval: change Status from `Draft` to
 `Approved concept` and commit. Then:
 
-- Compact track → hand off to `beerfac_writing-plans` in a new session ([compact track](references/compact-track.md#handoff)).
-- UI feature → hand off to `beerfac_visual-companion` in a new session; with `Candidate Directions`, include the instruction to prototype each candidate. Pure backend/API → hand off to `beerfac_requirements-engineer` in a new session.
+- Compact track → hand off to `beerfac_plan-implementation` in a new session ([compact track](references/compact-track.md#handoff)).
+- UI feature → hand off to `beerfac_wireframing` in a new session; with `Candidate Directions`, include the instruction to prototype each candidate. Pure backend/API → hand off to `beerfac_requirements-engineer` in a new session.
 - If the PROJ depends on an uncreated or unapproved sibling, create or approve that prerequisite first.
 - For a multi-PROJ map, give the next approved PROJ its own concept session; later skills also run per PROJ.
-- Never invoke beerfac_writing-plans, beerfac_architecture, beerfac_executing, QA, documentation, or implementation directly from concept.
+- Never invoke beerfac_plan-implementation, beerfac_architecture, beerfac_implementing, QA, documentation, or implementation directly from concept.

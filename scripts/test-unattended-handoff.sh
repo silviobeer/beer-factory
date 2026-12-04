@@ -5,7 +5,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REF="$ROOT/skills/beerfac_5_executing/references/unattended-handoff.md"
+REF="$ROOT/skills/beerfac_5_implementing/references/unattended-handoff.md"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "unattended-handoff: $*" >&2; exit 1; }
@@ -18,7 +18,7 @@ block probe  >"$CASE/probe.sh";  [ -s "$CASE/probe.sh" ]  || die 'probe block mi
 block launch >"$CASE/launch.sh"; [ -s "$CASE/launch.sh" ] || die 'launch block missing'
 
 cd "$CASE"
-STATE="$ROOT/skills/beerfac_chain/scripts/chain state"
+STATE="$ROOT/skills/beerfac_factory/scripts/factory state"
 mkdir -p specs/PROJ-1-demo
 bash $STATE init 1 demo >/dev/null
 for p in "CP1 running" "CP1 approved" "P0 running" "P0 done"; do bash $STATE transition 1 demo $p >/dev/null; done
@@ -34,7 +34,7 @@ sleep 3; echo finished
 STUB
 chmod +x bin/* runner/run-phase.sh
 export PATH="$CASE/bin:$PATH" HOME="$CASE"   # HOME: no user settings leak in
-unset SKILLCHAIN_RUNNER_MANAGED SKILLCHAIN_RUNNER || true
+unset FACTORY_RUNNER_MANAGED FACTORY_RUNNER || true
 
 # 1. P0:done, not runner-managed, project allowlist merged -> exactly one ASK with all-ok prerequisites.
 mkdir -p .claude; echo '{"permissions":{"allow":["Read"],"defaultMode":"acceptEdits"}}' >.claude/settings.json
@@ -48,8 +48,8 @@ done
 rm -f .claude/settings.json
 
 # 2. runner-managed lane -> SKIP, no question, no prerequisite lines.
-out="$(SKILLCHAIN_RUNNER_MANAGED=1 bash probe.sh 2>&1)"
-[ "$out" = SKIP ] || die "SKILLCHAIN_RUNNER_MANAGED=1 must print only SKIP, got: $out"
+out="$(FACTORY_RUNNER_MANAGED=1 bash probe.sh 2>&1)"
+[ "$out" = SKIP ] || die "FACTORY_RUNNER_MANAGED=1 must print only SKIP, got: $out"
 
 # 3. any phase other than P0:done (resume) -> SKIP.
 bash $STATE transition 1 demo P5 running >/dev/null
@@ -67,8 +67,8 @@ out="$(PATH="$CASE/bin2" "$BASH" probe.sh 2>&1)"
 for l in '^ASK$' '^codex: missing' '^permissions: no project allowlist' '^runner: NOT FOUND'; do
   printf '%s\n' "$out" | grep -q "$l" || die "degraded probe lacks '$l' in: $out"
 done
-# Opt-in bypass (SKILLCHAIN_SKIP_PERMISSIONS=1) is checked against disableBypassPermissionsMode instead.
-out="$(SKILLCHAIN_SKIP_PERMISSIONS=1 PATH="$CASE/bin2" "$BASH" probe.sh 2>&1)"
+# Opt-in bypass (FACTORY_SKIP_PERMISSIONS=1) is checked against disableBypassPermissionsMode instead.
+out="$(FACTORY_SKIP_PERMISSIONS=1 PATH="$CASE/bin2" "$BASH" probe.sh 2>&1)"
 printf '%s\n' "$out" | grep -q '^permissions: bypass mode disabled' || die "opt-in bypass probe lacks the disabled-bypass line in: $out"
 rm -f .claude/settings.json
 
@@ -84,7 +84,7 @@ start=$SECONDS
 launched="$(bash launch.sh)"
 [ $((SECONDS - start)) -lt 2 ] || die 'launch blocked until the runner finished (not detached)'
 LOG="$(printf '%s\n' "$launched" | sed -n 's/^log: \(.*\)  pid: [0-9]*$/\1/p')"
-case "$LOG" in "$CASE"/skillchain-auto-PROJ-1.*) ;; *) die "launch must print a private log path and pid, got: $launched" ;; esac
+case "$LOG" in "$CASE"/factory-auto-PROJ-1.*) ;; *) die "launch must print a private log path and pid, got: $launched" ;; esac
 pid="$(printf '%s\n' "$launched" | sed -n 's/.*pid: \([0-9]*\).*/\1/p')"
 for _ in $(seq 1 20); do grep -q '^stdin:' "$LOG" 2>/dev/null && break; sleep 0.2; done
 grep -qx 'args: auto 1 demo' "$LOG" || die "runner not started as 'auto 1 demo': $(cat "$LOG")"
@@ -95,23 +95,23 @@ for _ in $(seq 1 30); do grep -qx finished "$LOG" && break; sleep 0.2; done
 grep -qx finished "$LOG" || die 'detached runner did not run to completion'
 
 # 6. Installers ship the runner next to its skill, and the probe finds that copy without ./runner
-#    or SKILLCHAIN_RUNNER (HOME is the sandbox, so ~/.claude/skills is the installed tree).
+#    or FACTORY_RUNNER (HOME is the sandbox, so ~/.claude/skills is the installed tree).
 rm -rf runner
 out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -q '^runner: NOT FOUND' || die "no runner anywhere must report NOT FOUND: $out"
 CLAUDE_HOME="$CASE/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
 AGENTS_HOME="$CASE/codexhome" bash "$ROOT/scripts/install-codex.sh" >/dev/null
 for h in "$CASE/.claude" "$CASE/codexhome"; do
-  [ -x "$h/skills/beerfac_5_executing/runner/run-phase.sh" ] \
-    && [ -d "$h/skills/beerfac_5_executing/runner/prompts" ] || die "installer must ship the runner into $h"
-  ls "$h"/skills/beerfac_5_executing/runner/spike-*.sh >/dev/null 2>&1 && die 'spikes are dev-only and must not be installed'
+  [ -x "$h/skills/beerfac_5_implementing/runner/run-phase.sh" ] \
+    && [ -d "$h/skills/beerfac_5_implementing/runner/prompts" ] || die "installer must ship the runner into $h"
+  ls "$h"/skills/beerfac_5_implementing/runner/spike-*.sh >/dev/null 2>&1 && die 'spikes are dev-only and must not be installed'
 done
 out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -qx 'runner: ok' || die "installed runner must be found: $out"
-# The runner finds its helpers in both layouts (chain checkout and installed copy), outside any project scripts/.
+# The runner finds its helpers in both layouts (factory checkout and installed copy), outside any project scripts/.
 eval "$(sed -n '/^skill_file() {/,/^}/p' "$ROOT/runner/run-phase.sh")"
-for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beerfac_5_executing/runner" "$CASE/codexhome/skills/beerfac_5_executing/runner"; do
-  for f in "beerfac_chain scripts/chain" "beerfac_5_executing scripts/state.sh" "beerfac_5_executing scripts/worktree.sh" "beerfac_6_qa scripts/findings.mjs" "beerfac_6_qa scripts/findings-store.mjs" "beerfac_6_qa scripts/projects-root.mjs" "beerfac_chain scripts/factory-env.sh" "beerfac_7_documentation scripts/curation.sh" "beerfac_8_delivery scripts/delivery.sh"; do
+for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beerfac_5_implementing/runner" "$CASE/codexhome/skills/beerfac_5_implementing/runner"; do
+  for f in "beerfac_factory scripts/factory" "beerfac_5_implementing scripts/state.sh" "beerfac_5_implementing scripts/worktree.sh" "beerfac_6_qa scripts/findings.mjs" "beerfac_6_qa scripts/findings-store.mjs" "beerfac_6_qa scripts/projects-root.mjs" "beerfac_factory scripts/factory-env.sh" "beerfac_7_documentation scripts/curation.sh" "beerfac_8_delivery scripts/delivery.sh"; do
     [ -f "$(skill_file $f)" ] || die "runner at $RUNNER_DIR cannot resolve helper: $f"
   done
 done
-mkdir "$CASE/empty" && (cd "$CASE/empty" && bash "$CASE/.claude/skills/beerfac_5_executing/runner/run-phase.sh" P5 1 demo 2>&1 | grep -q 'chain not found') && die 'installed runner must find chain in the skill tree'
+mkdir "$CASE/empty" && (cd "$CASE/empty" && bash "$CASE/.claude/skills/beerfac_5_implementing/runner/run-phase.sh" P5 1 demo 2>&1 | grep -q 'factory not found') && die 'installed runner must find factory in the skill tree'
 echo "unattended-handoff: ok"

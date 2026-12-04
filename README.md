@@ -1,15 +1,15 @@
-# Agentic Development Skill Chain
+# Agentic Development Skill Factory
 
-An opinionated skill chain for agentic software development, written once in
+An opinionated skill factory for agentic software development, written once in
 `skills/` and rendered for Codex and Claude at install time, plus an agent workflow framework that runs
-the execution half of the chain unattended — dual provider lanes, machine-
+the execution half of the pipeline unattended — dual provider lanes, machine-
 readable state, a findings ledger, and hard gates instead of good
 intentions.
 
 Not a developer, or just want the plain-language version of what this does
 and why? Start with [docs/WHY.md](docs/WHY.md).
 
-The chain clarifies the problem before turning a rough product idea into a buildable concept, explores UI
+The factory clarifies the problem before turning a rough product idea into a buildable concept, explores UI
 shape when needed, writes requirements, creates architecture and
 implementation plans, executes the work wave by wave, runs QA, curates
 documentation, and delivers a PR. Two human checkpoints frame the
@@ -33,15 +33,15 @@ implementers read it by path only during self-review after writing. See the
 
 ## Single repo or multi-repo
 
-The chain runs in one of two modes, decided by your factory `.env`: **single repo** keeps its artifacts in `specs/` and its
+The factory runs in one of two modes, decided by your factory `.env`: **single repo** keeps its artifacts in `specs/` and its
 system docs in `docs/` inside the code repo (the default, no setup), **multi-repo** keeps them in a separate
 `factory-projects` repo and a `docs` repo shared by several code repos (set up in your factory `.env`). In both
 modes every code repo keeps its own curated baseline in `docs/` (`beerfac_bootstrap` for a new repo, `beerfac_intake` for existing code). Run
-`chain mode` in a repo to see which one applies and why, and `chain workspace init` to mark a multi-repo top folder with a `WORKSPACE.md`; [docs/modes.md](docs/modes.md) explains both and how to
+`factory mode` in a repo to see which one applies and why, and `factory workspace init` to mark a multi-repo top folder with a `WORKSPACE.md`; [docs/modes.md](docs/modes.md) explains both and how to
 set them up. The `beerfac_setup` skill (`/beerfac_setup`) does the setup for either mode: it picks the mode with you, checks out
 the repos it needs, writes the settings and names the next skill per code repo.
 
-## The Chain
+## The Pipeline
 
 ```mermaid
 flowchart TD
@@ -49,13 +49,13 @@ flowchart TD
   classDef opt stroke-dasharray:5 5
   classDef mech fill:#e0e7ff,stroke:#4338ca,color:#000
 
-  GUIDE["0 · beerfac_chain-guide<br/>reads project and PROJ state,<br/>recommends the next step at any stage"]
+  GUIDE["0 · beerfac_guide<br/>reads project and PROJ state,<br/>recommends the next step at any stage"]
 
   subgraph ONCE["Once per product / repo"]
     VISION["0a · beerfac_product-vision<br/>defines what the product is and is not,<br/>cuts it into a numbered PROJ map"]
     BOOT["0c · beerfac_bootstrap<br/>new repo: decides the stack, scaffolds,<br/>seeds the curated docs baseline"]
     INTAKE["0b · beerfac_intake<br/>existing codebase: builds the baseline<br/>from a code scan + interview"]
-    VISION -->|full chain, new repo| BOOT
+    VISION -->|full pipeline, new repo| BOOT
   end
 
   GUIDE -->|new build| VISION
@@ -68,7 +68,7 @@ flowchart TD
     CLAR["1a · beerfac_clarification<br/>clarifies the problem live with<br/>the stakeholder into a brief"]:::opt
     CONCEPT["1 · beerfac_concept<br/>root cause, solution directions,<br/>experience per UI with sketches; allocates PROJ-X"]
     subgraph UI["UI branch · required for UI features"]
-      VC["1b · beerfac_visual-companion<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
+      VC["1b · beerfac_wireframing<br/>explores the UI shape as low-fi approaches,<br/>one per candidate direction;<br/>decides project mode and design system need"]
       FD["1c · beerfac_frontend-design<br/>design system: tokens,<br/>components, showcase"]:::opt
       PROTO["1d · beerfac_prototyping<br/>sitemap, component or HTML mockups,<br/>implementation handoff;<br/>stakeholder iteration narrows to one direction"]
       SYNC["1e · beerfac_concept-sync<br/>feeds iterated mockups and the<br/>chosen direction back into the concept"]:::opt
@@ -77,7 +77,7 @@ flowchart TD
     HP["2b · beerfac_handoff-package<br/>immutable dated package for external<br/>UI/UX experts and developers"]:::opt
     RR["2c · beerfac_review-reconcile<br/>resolves review gaps point by point,<br/>updates PRDs, concept and mockups"]:::opt
     ARCH["3 · beerfac_architecture<br/>PROJ-level technical design<br/>across all PRDs"]
-    WP["4 · beerfac_writing-plans<br/>splits stories into dependency-ordered<br/>waves + wave-gate config"]
+    WP["4 · beerfac_plan-implementation<br/>splits stories into dependency-ordered<br/>waves + wave-gate config"]
   end
 
   VISION -.->|discovery track| CONCEPT
@@ -91,7 +91,7 @@ flowchart TD
   PROTO --> REQ
   CONCEPT -->|backend / API only| REQ
   CONCEPT -.->|compact track: small bounded change,<br/>beerfac_concept also writes PRD + architecture| WP
-  REQ -->|full chain| ARCH --> WP
+  REQ -->|full pipeline| ARCH --> WP
   REQ -.->|discovery: Linear handoff| DEV(["external experts / developer via Linear"])
   REQ -.->|on request, either track| HP
   HP -.-> DEV
@@ -99,7 +99,7 @@ flowchart TD
   RR -.->|reconciled PRDs| REQ
   RR -.->|new dated run| HP
 
-  subgraph STEP5["Step 5 · 5b beerfac_executing-large-model (default) / 5 beerfac_executing (full procedure)"]
+  subgraph STEP5["Step 5 · beerfac_implementing"]
     CP1{{"CP1 · plan approval<br/>human reconciles architecture and plans<br/>point by point, or auto-approves<br/>when cross-reviews are clean"}}:::human
     P0["P0 · setup (one subagent, no questions)<br/>worktree, helper sync, preflight,<br/>proves a gate rejects a planted defect,<br/>compiles worker files"]
     MODE{"run mode?"}
@@ -124,7 +124,7 @@ flowchart TD
   P8 --> CP2{{"CP2 · human reviews the PR<br/>delivery reconciles each comment round<br/>(fix / debt / reject); human merges"}}:::human
   CP2 --> DONE(["post-merge P8 rerun → worktree cleanup"])
 
-  LEDGER[("state.json · findings.json<br/>the only handoff between phases,<br/>written via chain state / chain findings")]:::mech
+  LEDGER[("state.json · findings.json<br/>the only handoff between phases,<br/>written via factory state / factory findings")]:::mech
   RUN -.-|every phase reads and writes| LEDGER
 
   STOP(["park run: state blocked + stop report<br/>(rescue branch in runner mode)"])
@@ -148,10 +148,10 @@ flowchart TD
     SONAR["sonar-cli<br/>SonarQube setup, analysis<br/>runs, issue triage"]
     SUPA["beerfac_supabase-local-dev<br/>manual diagnosis of local Supabase<br/>drift, RLS and grant problems"]
     SETUP["beerfac_setup<br/>prepares a repo or multi-repo folder:<br/>mode, checkouts, .env, WORKSPACE.md"]
-    UPD["beerfac_update-chain<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
+    UPD["beerfac_update<br/>updates the local factory checkout<br/>and reinstalls the skills from it"]
   end
 
-  VIBE -.->|chain-input.md| CONCEPT
+  VIBE -.->|pipeline-input.md| CONCEPT
   RD -.-> CONCEPT
   RD -.-> ARCH
   RD -.-> WP
@@ -166,13 +166,13 @@ automatic cross-review calls, or stop-policy exits.
 
 | Step | Skill | What it does |
 |------|-------|--------------|
-| 0 | `beerfac_chain-guide` | Detect project state, route to the right next step; advise which flow fits a new task |
+| 0 | `beerfac_guide` | Detect project state, route to the right next step; advise which flow fits a new task |
 | 0a | `beerfac_product-vision` | Once per product, new build: interview into `docs/PRODUCT.md` (what/who/non-goals) and cut the product into numbered PROJs, each opened as a `planned` PROJ folder (`0_context/seed.md`, `state.json`) |
 | 0b | `beerfac_intake` | Once per existing codebase (brownfield): extract the curated docs baseline from a code scan (provenance-marked drafts) + developer interview, reconciled via checkpoint, sealed as a commit |
 | 0c | `beerfac_bootstrap` | Once per new repo: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
 | 1a | `beerfac_clarification` (opt) | PM and stakeholder clarify the problem live into a standalone stakeholder brief in `<projects>/_clarification/` |
 | 1 | `beerfac_concept` | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, allocate PROJ-X, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change |
-| 1b | `beerfac_visual-companion` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
+| 1b | `beerfac_wireframing` (UI req.) | Interactive layout exploration, project mode detection; prototypes each open candidate direction |
 | 1c | `beerfac_frontend-design` (opt) | Design system — tokens, component catalog, showcase page |
 | 1d | `beerfac_prototyping` (UI req.) | HTML sitemap + component-based or standalone HTML mockups + implementation handoff; narrows carried-forward candidates to one |
 | 1e | `beerfac_concept-sync` (opt) | Reconcile iterated mockups and the chosen candidate direction back into the concept |
@@ -180,9 +180,8 @@ automatic cross-review calls, or stop-policy exits.
 | 2b | `beerfac_handoff-package` (opt) | Standalone zippable package for external experts |
 | 2c | `beerfac_review-reconcile` (opt) | Resolve PRD review gaps point by point |
 | 3 | `beerfac_architecture` | How the PROJ is built on the current system: system docs first, all PRDs and earlier specs checked against the code, a verdict on whether the current architecture fits (otherwise a decoupled new module or service), deep-module design guidelines, eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost) run in parallel subagents, a Release Plan from merge to production when the PROJ needs one, repositories touched, PROJ-level tech decisions; hands off to a new Step 4 session after cross-review |
-| 4 | `beerfac_writing-plans` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
-| 5 | `beerfac_executing` | Full-procedure Step 5 for weaker writer models; hosts the CP1 `checkpoint` and P0 `setup` subskills and the framework scripts that `5b` uses too |
-| 5b | `beerfac_executing-large-model` | **Default Step 5**: CP1 + P0 through the `beerfac_5_executing` subskills, then the waves with the same gates, state, and QA handoff as `beerfac_executing`, procedure replaced by intent and invariants |
+| 4 | `beerfac_plan-implementation` | Wave-based implementation plans; hands off to a new Step 5 session, whose CP1 is the joint planning approval |
+| 5 | `beerfac_implementing` | CP1 + P0 through its `checkpoint` and `setup` subskills, then the waves under wave gates, the Quality Gate and the QA handoff, with procedure reduced to intent and invariants; hosts the framework scripts |
 | 6 | `beerfac_qa` | End-to-end QA plus the required opposite-provider seven-persona review (including a standards check of the diff against the repo's `docs/GUIDELINES.md` and `AGENTS.md`); read-only finder in framework runs, findings into the ledger. Fast-track PROJs get a risk-scaled QA profile (shallower, not more lenient): a reduced persona panel unless a risk signal or a Critical/High finding escalates to full |
 | 7 | `beerfac_documentation` | Human docs + curation of the long-lived `docs/` baseline behind form and truth gates |
 | 8 | `beerfac_delivery` | Conflict probe, PR with rendered body, CI fix loop, CP2 comment reconcile |
@@ -192,8 +191,7 @@ stage — `1b`–`1e` are a sequence inside the UI branch, `2b`/`2c`
 optional forks after Step 2 (`2b` packages PRDs for external experts on
 either track; `2c` runs when a developer review returns gaps and
 reconciles them back into PRDs, concept and mockups), `0a`/`0b` entry paths, and beerfac_concept's compact track, which replaces steps 2–3 for a small change. Checkpoint 1 and P0 setup are
-subskills in `beerfac_5_executing/subskills/`, not steps of their own; `5b` is the
-default Step 5 and `5` its full-procedure fallback. Skills with no number are not steps (see below). Inside
+subskills in `beerfac_5_implementing/subskills/`, not steps of their own. Skills with no number are not steps (see below). Inside
 `<projects>/PROJ-<X>-<theme>/`, each subfolder carries the number of the skill
 that writes it.
 
@@ -204,11 +202,11 @@ The same skills serve two delivery tracks: the full in-repo build and a
 **product discovery** track for pure product management — concept,
 wireframe, mockup, iterate with stakeholders, then hand a PRD to a
 developer via Linear at Step 2, no codebase required. See
-[docs/pm-chain.md](docs/pm-chain.md).
+[docs/pm-track.md](docs/pm-track.md).
 
 ## Receiving a product handoff
 
-The existing linear chain remains unchanged. External handoffs separate three
+The existing linear pipeline remains unchanged. External handoffs separate three
 responsibilities:
 
 - **Prototype repo — Product:** concepts, prototypes and PRDs, delivered as versioned packages.
@@ -233,7 +231,7 @@ product story; received PRDs remain unchanged. Each implementation repository
 keeps its own checkout, state, tests and PR. Shared integration evidence establishes
 completion across repositories.
 
-See [the receiving workflow](docs/skill-chain.md#external-product-handoffs) for
+See [the receiving workflow](docs/skill-pipeline.md#external-product-handoffs) for
 ownership, setup and the return path to product.
 
 ## The Agent Workflow Framework
@@ -252,20 +250,20 @@ instead of continuing degraded. Reports and PR bodies are rendered from state
 and ledger, never hand-written.
 
 - New to the framework? [docs/how-it-works.md](docs/how-it-works.md) maps the
-  scripts (`chain <verb>`), the P0–P8 phases and the gates on one page.
-- Runner mechanics: [docs/skill-chain.md](docs/skill-chain.md#framework-runs-agent-workflow-stage-1--stage-2).
+  scripts (`factory <verb>`), the P0–P8 phases and the gates on one page.
+- Runner mechanics: [docs/skill-pipeline.md](docs/skill-pipeline.md#framework-runs-agent-workflow-stage-1--stage-2).
 - The runner's invariants, pinned models, degraded mode and stop policy:
   [runner/README.md](runner/README.md#invariants-the-runner-owns).
 - The unattended handoff question and launch block:
-  [unattended-handoff.md](skills/beerfac_5_executing/references/unattended-handoff.md).
+  [unattended-handoff.md](skills/beerfac_5_implementing/references/unattended-handoff.md).
 - The full model and rationale: `CONCEPT.md`. Its Stage 3+ (P3 runner rework,
   deeper pre-mortem orchestration, Jira import, optional per-story worktree
   parallelism) is not built yet; the producing-skill cross-review handoffs
   are already wired.
 
-## Outside the Chain
+## Outside the Pipeline
 
-`beerfac_cross-review` is not a chain step and is never routed to directly: the
+`beerfac_cross-review` is not a pipeline step and is never routed to directly: the
 producing skills invoke it automatically on their saved outputs, and the
 provider opposite the author tries to break the artifact (Claude-authored →
 Codex, Codex-authored → Claude; QA runs seven isolated discipline reviewers).
@@ -279,18 +277,18 @@ the model rank the runner pins for review lanes is in
 ```text
 beerfac_2e_handoff-refinement
 beerfac_bugfixing
-chain
 beerfac_debt-collector_code
 beerfac_debt-collector_tests
+beerfac_factory
 sonar-cli
 beerfac_setup
 beerfac_supabase-local-dev
-beerfac_update-chain
+beerfac_update
 beerfac_vibecoder
 ```
 
 Each sits outside the main 0–8 flow — a standalone repair workflow, an
-exploratory or discovery run, or standalone tooling. See [docs/skill-chain.md#optional-skills](docs/skill-chain.md#optional-skills)
+exploratory or discovery run, or standalone tooling. See [docs/skill-pipeline.md#optional-skills](docs/skill-pipeline.md#optional-skills)
 for what each one does and when to reach for it.
 
 Claude-specific experimental or personal skills are intentionally excluded.
@@ -298,7 +296,7 @@ Claude-specific experimental or personal skills are intentionally excluded.
 ## Repository Layout
 
 ```text
-skills/          The chain, one source for both providers; scripts/render-skills.mjs renders it per provider
+skills/          The factory, one source for both providers; scripts/render-skills.mjs renders it per provider
 runner/          Host-neutral dual-lane phase runner, schemas, report templates, release-gate spikes
 docs/            Human documentation for this repository
 scripts/         Install and validation helpers
@@ -308,7 +306,7 @@ CONCEPT.md       The agent workflow framework specification
 `AGENTS.md` is the only curated durable-context file. `CLAUDE.md` is
 pointer-only and tells Claude to read `AGENTS.md`.
 
-Framework helper scripts (`chain state`, `chain findings`, the context compiler,
+Framework helper scripts (`factory state`, `factory findings`, the context compiler,
 gates, adapters) are byte-identical across their skill copies — `validate.sh`
 enforces it.
 
@@ -323,12 +321,12 @@ From your own clone of this repository:
 It checks the prerequisites ([Claude Code](https://code.claude.com/docs/en/setup),
 [Codex](https://github.com/openai/codex), bash >= 4.4, `git`, the CLI of your repository host (GitHub `gh` >= 2.40, or GitLab `glab` >= 1.53 with `FACTORY_FORGE=gitlab`), `jq` >= 1.7, Node.js LTS >= 22,
 and `perl` where `timeout` is absent), lists everything missing at once and offers to install it (showing the
-exact commands first), then installs both chains and offers the optional Sonar CLIs.
+exact commands first), then installs both skill sets and offers the optional Sonar CLIs.
 Start newly installed `claude` and `codex` once to sign in, and sign `gh` (or `glab`) in with `gh auth login`:
 delivery opens a GitHub pull request or GitLab merge request and polls its CI. On a single-provider
 machine run `./scripts/install-claude.sh` or `./scripts/install-codex.sh` alone.
 
-The installers copy the bundled core chain and optional skills into the
+The installers copy the bundled core pipeline and optional skills into the
 default local skill directories as one unit (no per-skill install). The macOS (bash >= 4.4) and
 Windows (WSL2) notes are in [docs/installation.md](docs/installation.md).
 
@@ -338,7 +336,7 @@ and exits 1 when `./install.sh` is needed (it can also run from an
 optional local git hook)
 ([details](docs/installation.md#after-pulling-updates)).
 
-To remove it again, run `./uninstall.sh`: it removes the chain's skill
+To remove it again, run `./uninstall.sh`: it removes the factory's skill
 folders and the links to your `.env`, asking first, and leaves Claude Code, Codex and your
 other skills installed ([details](docs/installation.md#uninstall)).
 

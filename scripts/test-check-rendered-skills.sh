@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHECK="$ROOT/scripts/check-rendered-skills.mjs"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-check-rendered-skills: $*" >&2; exit 1; }
-export SKILLCHAIN_LEAK_ALLOWLIST="$TMP/allow.txt"; : >"$SKILLCHAIN_LEAK_ALLOWLIST"
+export FACTORY_LEAK_ALLOWLIST="$TMP/allow.txt"; : >"$FACTORY_LEAK_ALLOWLIST"
 
 mk() { # mk <root>: a clean rendered tree with one skill and one reference
   local r="$1" p
@@ -56,17 +56,17 @@ expect leak-codex "Claude-specific reference(s) in demo/references/a.md" "$TMP/t
 fresh; echo 'run ~/.agents/skills/x' >>"$TMP/t/claude/skills/demo/references/a.md"
 expect leak-claude "Codex-specific reference(s) in demo/references/a.md" "$TMP/t"
 fresh; echo 'run ~/.claude/skills/x' >>"$TMP/t/codex/skills/demo/references/a.md"
-echo 'codex demo/references/a.md 1' >"$SKILLCHAIN_LEAK_ALLOWLIST"
+echo 'codex demo/references/a.md 1' >"$FACTORY_LEAK_ALLOWLIST"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "an allowlisted leak must pass"
 echo 'run ~/.claude/skills/y' >>"$TMP/t/codex/skills/demo/references/a.md"
 expect leak-more "allowlist says 1" "$TMP/t"
-fresh; echo 'codex demo/references/a.md 1' >"$SKILLCHAIN_LEAK_ALLOWLIST"
+fresh; echo 'codex demo/references/a.md 1' >"$FACTORY_LEAK_ALLOWLIST"
 expect stale "allowlist says 1" "$TMP/t"
-fresh; echo 'codex gone/SKILL.md 1' >"$SKILLCHAIN_LEAK_ALLOWLIST"
+fresh; echo 'codex gone/SKILL.md 1' >"$FACTORY_LEAK_ALLOWLIST"
 expect stale-file "stale entry" "$TMP/t"
-echo 'gemini demo/SKILL.md 1' >"$SKILLCHAIN_LEAK_ALLOWLIST"
+echo 'gemini demo/SKILL.md 1' >"$FACTORY_LEAK_ALLOWLIST"
 expect bad-allow "bad line" "$TMP/t"
-: >"$SKILLCHAIN_LEAK_ALLOWLIST"
+: >"$FACTORY_LEAK_ALLOWLIST"
 # a scripts/ file may name both providers (cross-review, preflight): only markdown is scanned
 fresh; mkdir -p "$TMP/t/codex/skills/demo/scripts"; echo 'codex exec ~/.claude/x' >"$TMP/t/codex/skills/demo/scripts/run.sh"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "scripts must not be scanned for leaks"

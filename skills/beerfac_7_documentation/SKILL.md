@@ -1,17 +1,17 @@
 ---
 name: beerfac_documentation
 <!-- only:claude -->
-description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (chain check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
+description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (factory check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
 <!-- /only -->
 <!-- only:codex -->
-description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only when present, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (chain check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
+description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only when present, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (factory check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
 <!-- /only -->
 ---
 
 # Documentation
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -112,7 +112,7 @@ Read in this priority order. Structured data first; raw reconstruction only as f
    - `## QA Results`: QA summary and residual risk
    - `## PROJ Retrospective`: implementation lessons and durable observations
    - `## AGENTS.md Candidates`: proposed durable agent rules awaiting approval
-   - Framework runs: QA's read-only finder wrote its `QA Results`, `PROJ Retrospective` and candidates to `5_progress/qa-finder-<ts>.md` (path: `chain state get <X> <theme> .qa.finder_report`) instead of progress.md; read that file for those three sections.
+   - Framework runs: QA's read-only finder wrote its `QA Results`, `PROJ Retrospective` and candidates to `5_progress/qa-finder-<ts>.md` (path: `factory state get <X> <theme> .qa.finder_report`) instead of progress.md; read that file for those three sections.
 2. `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md`
    - app/feature purpose, target user, in-scope/out-of-scope boundaries
 3. `<projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md`
@@ -168,7 +168,7 @@ Write for a human maintainer or product owner who did not implement the feature.
 
 ## Context Economy
 
-Documentation arrives late in the chain. Keep the main context focused on `progress.md`, the current doc diff, and any user approvals.
+Documentation arrives late in the pipeline. Keep the main context focused on `progress.md`, the current doc diff, and any user approvals.
 
 - Read `progress.md` first to decide which outputs are triggered.
 - Load concept, PRDs, architecture, wave plans, and source files only for the triggered output that needs them.
@@ -448,7 +448,7 @@ If an existing `CLAUDE.md` contains additional durable rules, move proposed dura
 Runs only in framework runs — `<projects>/PROJ-<X>-<theme>/state.json` exists
 and P7 is the running phase. State `P6:done` means the user started this skill
 (the runner and the in-session driver transition before they call it): run
-`bash scripts/chain state transition <X> <theme> P7 running` first. Standalone
+`bash scripts/factory state transition <X> <theme> P7 running` first. Standalone
 documentation requests (no state.json) skip this section and the seal in section 8.
 
 This is the curation step of CONCEPT.md §4 P7: the curated docs under
@@ -457,7 +457,7 @@ review-checklist, security-baseline, test-conventions —
 created by the intake baseline) are supplied according to role to future
 implementers and reviewers. They are updated HERE, gated on form and truth, and nowhere
 else. If no intake baseline exists yet, curate only the files that do
-exist — `chain check caps` warns on missing baseline files instead of
+exist — `factory check caps` warns on missing baseline files instead of
 failing.
 
 **7a. Curate the long-lived docs** (judgment first, gates after):
@@ -493,7 +493,7 @@ failing.
    go in `docs/review-checklist.md` § Antipatterns with detection signal and severity;
    existing losing patterns go in § Known Debt (do not re-flag, do not spread).
    Generic quality findings use the existing QA catalog, not a copied project catalog.
-   Chain-owned generic Don’ts stay only in role manifests; never duplicate them in Traps.
+   Factory-owned generic Don’ts stay only in role manifests; never duplicate them in Traps.
    At either cap, curate rather than append. Durable project-wide rules still go
    through the AGENTS.md candidate pipeline (section 5), never directly.
 5. Register new components in `docs/components.md`.
@@ -503,11 +503,11 @@ failing.
 **7b. Record authorship** — the truth gate must know who curated:
 
 ```bash
-bash scripts/chain state set <X> <theme> '.authorship["docs-delta"]' \
+bash scripts/factory state set <X> <theme> '.authorship["docs-delta"]' \
   '{"author_provider":"<claude|codex>","author_model":"<model>"}'
 ```
 
-**7c. FORM gate:** `bash scripts/chain check caps` — exit != 0 means a
+**7c. FORM gate:** `bash scripts/factory check caps` — exit != 0 means a
 cap is breached (PRODUCT <= 30 non-blank lines, ARCHITECTURE <= 200
 lines, DESIGN-SYSTEM <= 80, GUIDELINES <= 120 with <= 10 Traps entries,
 review-checklist <= 80, security-baseline and test-conventions <= 60
@@ -524,12 +524,12 @@ fixed subset. Anything skipped here enters future context bundles
 unchecked.
 
 ```bash
-BASE_SHA="$(bash scripts/chain state get <X> <theme> .base_sha)"
+BASE_SHA="$(bash scripts/factory state get <X> <theme> .base_sha)"
 ARTIFACTS="$(git diff --name-only "$BASE_SHA"..HEAD -- \
   docs/ AGENTS.md README.md 'src/**/agent.md' | tr '\n' ' ')"
 # fallback when nothing doc-layer changed but curation ran anyway:
 [ -n "$ARTIFACTS" ] || ARTIFACTS="docs/ARCHITECTURE.md docs/PRODUCT.md docs/GUIDELINES.md docs/components.md"
-bash scripts/chain review docs <X> <theme> \
+bash scripts/factory review docs <X> <theme> \
   --artifacts $ARTIFACTS \
   --author-key docs-delta \
   --diff-base "$BASE_SHA" \
@@ -540,7 +540,7 @@ bash scripts/chain review docs <X> <theme> \
 
 - No findings and exit 0 → proceed to section 8.
 - Findings of any severity → fix the docs within approved scope, mark each fix
-  (`bash scripts/chain findings set-status <X> <theme> <id> fixed <commit>`
+  (`bash scripts/factory findings set-status <X> <theme> <id> fixed <commit>`
   — an unmarked fix keeps blocking; a false "fixed" is reopened on
   re-report), re-run 7c, then automatically run `--round 2` and, if findings
   remain, `--round 3`. Follow `beerfac_cross-review`'s three-round automatic limit; exit 0 with
@@ -565,7 +565,7 @@ docs(PROJ-<X>): Update project documentation
 
 If `AGENTS.md` was merged or `CLAUDE.md` was normalized to the pointer, include those changes in the same commit. Curated `docs/` changes from section 7 belong in the same commit — they are part of the PR's "doc changes" section.
 
-Framework runs: seal the phase afterwards — `bash scripts/chain state transition <X> <theme> P7 done`. Never seal while 7c or 7d is red.
+Framework runs: seal the phase afterwards — `bash scripts/factory state transition <X> <theme> P7 done`. Never seal while 7c or 7d is red.
 
 ## Content Ownership
 
@@ -597,4 +597,4 @@ Framework runs: seal the phase afterwards — `bash scripts/chain state transiti
 - After Step 6 QA passes for a PROJ-X.
 - When the user explicitly asks for documentation, feature docs, technical docs, diagrams, data model explanation, or data-flow explanation.
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

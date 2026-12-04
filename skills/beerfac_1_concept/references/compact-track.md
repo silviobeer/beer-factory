@@ -1,6 +1,6 @@
 # Compact Track
 
-For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_writing-plans` starts next and `beerfac_requirements-engineer` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
+For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_plan-implementation` starts next and `beerfac_requirements-engineer` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
 
 Follow the owners for the parts below; this file adds only what differs.
 
@@ -30,22 +30,22 @@ If any criterion fails, stay on the full track and say which one. If it fails af
 
 In English, concept → PRD → architecture:
 
-- **Concept:** as usual. `Decomposition Context`: single PROJ. `Handoff Readiness`: exactly two bullets, each on its own line with no trailing text: `- Delivery track: full chain (in-repo build)` and `- Authored via: concept compact track` (the marker `chain check risk` reads; any other shape reads as a full-chain PROJ). `Next Step`: `beerfac_writing-plans`.
+- **Concept:** as usual. `Decomposition Context`: single PROJ. `Handoff Readiness`: exactly two bullets, each on its own line with no trailing text: `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track` (the marker `factory check risk` reads; any other shape reads as a full-pipeline PROJ). `Next Step`: `beerfac_plan-implementation`.
 - **PRD:** one file `2_PRDs/PROJ-<X>-PRD-1-<desc>.md`, at most 5 stories with their own ACs, from the playback draft. `UI Implementation Notes` only when stories touch existing UI, naming the components to reuse.
 - **Architecture:** `3-4_plan/PROJ-<X>-architecture.md` with `Overview` (2 sentences), `PRDs Covered`, and at least one `### Decision N` with `**Affects:**` and `**Summary:**` (the validator rejects an empty or prose-only section), from the playback draft. Its Summary is the only line workers see, so a task with nothing significant records the real placement ("Extend <module/pattern>; no new boundary, dependency or data"), never a ritual "none". Derive it from the playback draft; stack is inherited; never edit `docs/`.
 
 ## Gates and one cross-review
 
 ```bash
-CHAIN=@SKILLS_HOME@/beerfac_chain/scripts/chain
-bash $CHAIN check prds <projects>/PROJ-<X>-<theme>/2_PRDs
-bash $CHAIN check architecture <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md <projects>/PROJ-<X>-<theme>/2_PRDs
+FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
+bash $FACTORY check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash $FACTORY check architecture <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
-Plus the concept cap from [Automatic Cross-Review](../SKILL.md#automatic-cross-review). Re-run after every change; a failure blocks review and handoff. This **replaces** beerfac_concept's own cross-review: in the same turn and without asking, run one review of the whole set with the installed `chain` (a project-local `scripts/chain` may predate `--also-focus`):
+Plus the concept cap from [Automatic Cross-Review](../SKILL.md#automatic-cross-review). Re-run after every change; a failure blocks review and handoff. This **replaces** beerfac_concept's own cross-review: in the same turn and without asking, run one review of the whole set with the installed `factory` (a project-local `scripts/factory` may predate `--also-focus`):
 
 ```bash
-bash $CHAIN review architecture <X> <theme> \
+bash $FACTORY review architecture <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
     <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md \
     <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
@@ -58,4 +58,4 @@ Drop ground-truth paths that do not exist; add any stakeholder brief and the exi
 
 ## Handoff
 
-After user approval commit once: `docs(PROJ-<X>): add concept, PRD and architecture for <theme>`. Then give the copyable start prompt for **beerfac_writing-plans** (4) with the workspace, PROJ, the architecture path and the PRD directory; the user approves architecture and plans together at Checkpoint 1.
+After user approval commit once: `docs(PROJ-<X>): add concept, PRD and architecture for <theme>`. Then give the copyable start prompt for **beerfac_plan-implementation** (4) with the workspace, PROJ, the architecture path and the PRD directory; the user approves architecture and plans together at Checkpoint 1.

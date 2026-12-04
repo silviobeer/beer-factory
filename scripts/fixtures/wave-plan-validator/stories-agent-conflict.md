@@ -7,4 +7,4 @@
 | PROJ-1-PRD-1-US-1 | full-stack | implementer | sonnet | immediately |
 
 ## PROJ-1-PRD-1-US-1: One
-**Scope:** full-stack → skillchain-frontend-implementer
+**Scope:** full-stack → factory-frontend-implementer

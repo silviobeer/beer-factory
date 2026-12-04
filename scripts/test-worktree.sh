@@ -4,13 +4,13 @@ set -euo pipefail
 export FACTORY_FORGE="${FACTORY_FORGE-gitlab}" # these harnesses fake glab; test-forge.sh covers GitHub
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
-HELPER="$ROOT/skills/beerfac_5_executing/scripts/worktree.sh"
-STATE_SOURCE="$ROOT/skills/beerfac_5_executing/scripts/state.sh"
-CHAIN_SOURCE="$ROOT/skills/beerfac_chain/scripts/chain"
+source "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
+HELPER="$ROOT/skills/beerfac_5_implementing/scripts/worktree.sh"
+STATE_SOURCE="$ROOT/skills/beerfac_5_implementing/scripts/state.sh"
+FACTORY_SOURCE="$ROOT/skills/beerfac_factory/scripts/factory"
 PLAN_FIXTURES="$ROOT/scripts/fixtures/wave-plan-validator"
 TMP_ROOT="$(cd -P "$(mktemp -d)" && pwd)" # physical path: macOS /var -> /private/var
 cleanup_tmp() { rm -rf "$TMP_ROOT"; }
@@ -25,10 +25,10 @@ init_repo() { # path proj theme env-mode [remote]
   mkdir -p "$repo/specs/PROJ-${proj}-${theme}/3-4_plan" "$repo/scripts"
   cp "$STATE_SOURCE" "$repo/scripts/state.sh"
   cp "$(dirname "$STATE_SOURCE")/compat.sh" "$repo/scripts/compat.sh"
-  cp "$CHAIN_SOURCE" "$repo/scripts/chain"
+  cp "$FACTORY_SOURCE" "$repo/scripts/factory"
   cp "$PLAN_FIXTURES/plan-valid.md" "$repo/specs/PROJ-${proj}-${theme}/3-4_plan/PROJ-${proj}-wave-1-plan.md"
   cp "$PLAN_FIXTURES/config-valid.json" "$repo/specs/PROJ-${proj}-${theme}/3-4_plan/wave-gate-config.json"
-  chmod +x "$repo/scripts/state.sh" "$repo/scripts/chain"
+  chmod +x "$repo/scripts/state.sh" "$repo/scripts/factory"
   git -C "$repo" init -q -b main
   git -C "$repo" config user.name Test
   git -C "$repo" config user.email test@example.invalid
@@ -46,9 +46,9 @@ init_repo() { # path proj theme env-mode [remote]
     *) fail "unknown env mode $env_mode" ;;
   esac
   printf '.state.lock\n' >>"$repo/.gitignore"
-  (cd "$repo" && bash scripts/chain state init "$proj" "$theme" >/dev/null)
-  (cd "$repo" && bash scripts/chain state transition "$proj" "$theme" CP1 running >/dev/null)
-  (cd "$repo" && bash scripts/chain state transition "$proj" "$theme" CP1 approved >/dev/null)
+  (cd "$repo" && bash scripts/factory state init "$proj" "$theme" >/dev/null)
+  (cd "$repo" && bash scripts/factory state transition "$proj" "$theme" CP1 running >/dev/null)
+  (cd "$repo" && bash scripts/factory state transition "$proj" "$theme" CP1 approved >/dev/null)
   git -C "$repo" add -A
   git -C "$repo" commit -qm "CP1 approved"
   if [ -n "$remote" ]; then
@@ -61,13 +61,13 @@ init_repo() { # path proj theme env-mode [remote]
 advance_to_p8_done() { # worktree proj theme
   local wt="$1" proj="$2" theme="$3" phase
   for phase in P0 P5 P6 P7 P8; do
-    (cd "$wt" && bash scripts/chain state transition "$proj" "$theme" "$phase" running >/dev/null)
+    (cd "$wt" && bash scripts/factory state transition "$proj" "$theme" "$phase" running >/dev/null)
     if [ "$phase" = P8 ]; then
-      (cd "$wt" && bash scripts/chain state set "$proj" "$theme" .pr '{"number":1,"url":"https://example.invalid/pr/1","ci":"green"}' >/dev/null)
-      (cd "$wt" && bash scripts/chain state set "$proj" "$theme" .worktree.cleanup_status '"removed"' >/dev/null)
-      (cd "$wt" && bash scripts/chain state set "$proj" "$theme" .worktree.cleanup_reason '"removed after final CI, upstream-head, and clean-tree verification"' >/dev/null)
+      (cd "$wt" && bash scripts/factory state set "$proj" "$theme" .pr '{"number":1,"url":"https://example.invalid/pr/1","ci":"green"}' >/dev/null)
+      (cd "$wt" && bash scripts/factory state set "$proj" "$theme" .worktree.cleanup_status '"removed"' >/dev/null)
+      (cd "$wt" && bash scripts/factory state set "$proj" "$theme" .worktree.cleanup_reason '"removed after final CI, upstream-head, and clean-tree verification"' >/dev/null)
     fi
-    (cd "$wt" && bash scripts/chain state transition "$proj" "$theme" "$phase" done >/dev/null)
+    (cd "$wt" && bash scripts/factory state transition "$proj" "$theme" "$phase" done >/dev/null)
   done
   git -C "$wt" add -A
   git -C "$wt" commit -qm "P8 seal"
@@ -105,7 +105,7 @@ resume_output="$(cd "$repo" && PATH="$fake_bin:$PATH" "$HELPER" prepare 3 alpha 
 wt_again="$(tail -n 1 <<<"$resume_output")"
 [ "$wt_again" = "$wt" ] || fail "resume did not return the same path"
 if grep -F 'SECRET=not-logged' <<<"$resume_output" >/dev/null; then fail "secret value leaked in prepare output"; fi
-if (cd "$wt" && bash scripts/chain state set 3 alpha .worktree.dev_port '"bad"' >/dev/null 2>&1); then fail "state.sh accepted invalid worktree metadata"; fi
+if (cd "$wt" && bash scripts/factory state set 3 alpha .worktree.dev_port '"bad"' >/dev/null 2>&1); then fail "state.sh accepted invalid worktree metadata"; fi
 [ "$(jq -r .worktree.dev_port "$wt/specs/PROJ-3-alpha/state.json")" = null ] || fail "invalid state mutation changed worktree metadata"
 ok "prepare creates and idempotently resumes an isolated persistent worktree"
 
@@ -159,7 +159,7 @@ ok "prepare runs the wave-plan validator before creating anything"
 repo="$TMP_ROOT/not-approved/control"
 mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 21 rho absent
-(cd "$repo" && bash scripts/chain state transition 21 rho P0 running >/dev/null)
+(cd "$repo" && bash scripts/factory state transition 21 rho P0 running >/dev/null)
 git -C "$repo" add specs/PROJ-21-rho/state.json && git -C "$repo" commit -qm "state already advanced"
 if (cd "$repo" && "$HELPER" prepare 21 rho >/dev/null 2>&1); then fail "non-CP1-approved state was accepted"; fi
 git -C "$repo" show-ref --verify --quiet refs/heads/proj/PROJ-21 && fail "state failure created the PROJ branch"
@@ -239,17 +239,17 @@ repo="$TMP_ROOT/custom/control"
 mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 7 epsilon absent
 custom_root="$TMP_ROOT/custom-worktrees"
-wt="$(cd "$repo" && SKILLCHAIN_WORKTREE_ROOT="$custom_root" "$HELPER" prepare 7 epsilon)"
-[ "$wt" = "$custom_root/control-proj7" ] || fail "SKILLCHAIN_WORKTREE_ROOT was ignored"
+wt="$(cd "$repo" && FACTORY_WORKTREE_ROOT="$custom_root" "$HELPER" prepare 7 epsilon)"
+[ "$wt" = "$custom_root/control-proj7" ] || fail "FACTORY_WORKTREE_ROOT was ignored"
 (cd "$wt" && "$HELPER" with-shared-lock -- sh -c 'printf locked > lock-proof')
 [ -f "$wt/lock-proof" ] || fail "locked command did not run"
 common="$(git -C "$wt" rev-parse --git-common-dir)"
 case "$common" in /*) : ;; *) common="$wt/$common" ;; esac
-[ -f "$(abspath "$common")/skillchain-shared-resources.lock" ] || fail "default common-dir lock missing"
+[ -f "$(abspath "$common")/factory-shared-resources.lock" ] || fail "default common-dir lock missing"
 override="$TMP_ROOT/custom-locks/auth.lock"
-(cd "$wt" && SKILLCHAIN_SHARED_RESOURCE_LOCK="$override" "$HELPER" with-shared-lock -- true)
+(cd "$wt" && FACTORY_SHARED_RESOURCE_LOCK="$override" "$HELPER" with-shared-lock -- true)
 [ -f "$override" ] || fail "override lock missing"
-shared_lock="$(abspath "$common")/skillchain-shared-resources.lock"
+shared_lock="$(abspath "$common")/factory-shared-resources.lock"
 lock_acquire 7 exclusive 0 "$shared_lock"
 set +e
 (cd "$repo" && "$HELPER" with-shared-lock --timeout 0 -- true >/dev/null 2>&1)
@@ -257,7 +257,7 @@ lock_rc=$?
 set -e
 if command -v flock >/dev/null 2>&1; then flock -u 7; else rm -rf "$shared_lock.d"; fi
 [ "$lock_rc" -eq 73 ] || fail "control/worktree callers did not contend on the common-dir lock"
-if (cd "$wt" && SKILLCHAIN_SHARED_RESOURCE_LOCK=relative.lock "$HELPER" with-shared-lock -- true >/dev/null 2>&1); then fail "relative shared-lock override was accepted"; fi
+if (cd "$wt" && FACTORY_SHARED_RESOURCE_LOCK=relative.lock "$HELPER" with-shared-lock -- true >/dev/null 2>&1); then fail "relative shared-lock override was accepted"; fi
 ok "custom worktree root and shared-resource lock contract work"
 
 # An open PR must retain the ready worktree for review follow-up and bug fixes.
@@ -335,7 +335,7 @@ mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 10 theta absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 10 theta)"
 advance_to_p8_done "$wt" 10 theta
-(cd "$wt" && bash scripts/chain state set 10 theta .pr.ci '"red"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 10 theta .pr.ci '"red"' >/dev/null)
 git -C "$wt" add specs/PROJ-10-theta/state.json
 git -C "$wt" commit -qm "record red CI"
 git -C "$wt" push -q
@@ -353,8 +353,8 @@ remote="$TMP_ROOT/not-p8/remote.git"
 mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 13 iota absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 13 iota)"
-(cd "$wt" && bash scripts/chain state set 13 iota .pr '{"number":1,"url":"https://example.invalid/pr/1","ci":"green"}' >/dev/null)
-(cd "$wt" && bash scripts/chain state set 13 iota .worktree.cleanup_status '"removed"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 13 iota .pr '{"number":1,"url":"https://example.invalid/pr/1","ci":"green"}' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 13 iota .worktree.cleanup_status '"removed"' >/dev/null)
 head="$(git -C "$wt" rev-parse HEAD)"
 if (cd "$repo" && "$HELPER" cleanup 13 iota --ci-verified-head "$head" >/dev/null 2>&1); then fail "non-P8 state was cleaned"; fi
 [ "$(jq -r .worktree.cleanup_reason "$wt/specs/PROJ-13-iota/state.json")" = "state is not P8:done" ] || fail "non-P8 reason missing"
@@ -366,7 +366,7 @@ mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 14 kappa absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 14 kappa)"
 advance_to_p8_done "$wt" 14 kappa
-(cd "$wt" && bash scripts/chain state set 14 kappa .worktree.cleanup_status '"pending"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 14 kappa .worktree.cleanup_status '"pending"' >/dev/null)
 git -C "$wt" add specs/PROJ-14-kappa/state.json && git -C "$wt" commit -qm "remove cleanup intent" && git -C "$wt" push -q
 head="$(git -C "$wt" rev-parse HEAD)"
 if (cd "$repo" && "$HELPER" cleanup 14 kappa --ci-verified-head "$head" >/dev/null 2>&1); then fail "pending cleanup intent was accepted"; fi
@@ -442,7 +442,7 @@ mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 18 xi absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 18 xi)"
 advance_to_p8_done "$wt" 18 xi
-(cd "$wt" && bash scripts/chain state set 18 xi .worktree.path '"/definitely/not/the/registered/path"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 18 xi .worktree.path '"/definitely/not/the/registered/path"' >/dev/null)
 git -C "$wt" add specs/PROJ-18-xi/state.json && git -C "$wt" commit -qm "corrupt topology" && git -C "$wt" push -q
 head="$(git -C "$wt" rev-parse HEAD)"
 if (cd "$repo" && "$HELPER" cleanup 18 xi --ci-verified-head "$head" >/dev/null 2>&1); then fail "mismatched recorded path was accepted"; fi
@@ -455,7 +455,7 @@ mkdir -p "$(dirname "$repo")"
 init_repo "$repo" 19 omicron absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 19 omicron)"
 advance_to_p8_done "$wt" 19 omicron
-(cd "$wt" && bash scripts/chain state set 19 omicron .worktree.branch '"proj/PROJ-999"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 19 omicron .worktree.branch '"proj/PROJ-999"' >/dev/null)
 git -C "$wt" add specs/PROJ-19-omicron/state.json && git -C "$wt" commit -qm "corrupt branch metadata" && git -C "$wt" push -q
 head="$(git -C "$wt" rev-parse HEAD)"
 if (cd "$repo" && "$HELPER" cleanup 19 omicron --ci-verified-head "$head" >/dev/null 2>&1); then fail "mismatched recorded branch was accepted"; fi
@@ -500,10 +500,10 @@ ok "late P0 resume cannot erase retained cleanup evidence"
 
 # Simulated final git-remove refusal must also flip the durable local state.
 rm -f "$wt/untracked.txt"
-(cd "$wt" && bash scripts/chain state transition 9 eta P8 running >/dev/null)
-(cd "$wt" && bash scripts/chain state set 9 eta .worktree.cleanup_status '"removed"' >/dev/null)
-(cd "$wt" && bash scripts/chain state set 9 eta .worktree.cleanup_reason '"removed after final CI, upstream-head, and clean-tree verification"' >/dev/null)
-(cd "$wt" && bash scripts/chain state transition 9 eta P8 done >/dev/null)
+(cd "$wt" && bash scripts/factory state transition 9 eta P8 running >/dev/null)
+(cd "$wt" && bash scripts/factory state set 9 eta .worktree.cleanup_status '"removed"' >/dev/null)
+(cd "$wt" && bash scripts/factory state set 9 eta .worktree.cleanup_reason '"removed after final CI, upstream-head, and clean-tree verification"' >/dev/null)
+(cd "$wt" && bash scripts/factory state transition 9 eta P8 done >/dev/null)
 if [ -n "$(git -C "$wt" status --porcelain)" ]; then
   git -C "$wt" add specs/PROJ-9-eta/state.json
   git -C "$wt" commit -qm "reseal cleanup"
@@ -529,19 +529,19 @@ init_repo "$repo" 12 runner absent
 runner_bin="$TMP_ROOT/runner-bin"
 mkdir -p "$runner_bin"
 printf '#!/usr/bin/env bash\nif [ "${1:-}" = login ] && [ "${2:-}" = status ]; then exit 0; fi\nexit 0\n' >"$runner_bin/codex"
-printf '#!/usr/bin/env bash\nset -euo pipefail\nwt="$(cd "$RUNNER_TEST_CONTROL" && "$RUNNER_TEST_HELPER" prepare "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME")"\ncp "$RUNNER_TEST_HELPER" "$wt/scripts/worktree.sh"\ncp "$RUNNER_TEST_VALIDATOR" "$wt/scripts/validate-wave-plan.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/document-parser.mjs" "$wt/scripts/document-parser.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/resolve-inputs.mjs" "$wt/scripts/resolve-inputs.mjs"\nchmod +x "$wt/scripts/worktree.sh" "$wt/scripts/validate-wave-plan.mjs"\n(cd "$wt" && bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P0 running >/dev/null)\n(cd "$wt" && bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P0 done >/dev/null)\ngit -C "$wt" add -A\ngit -C "$wt" commit -qm "seal P0"\n' >"$runner_bin/claude"
+printf '#!/usr/bin/env bash\nset -euo pipefail\nwt="$(cd "$RUNNER_TEST_CONTROL" && "$RUNNER_TEST_HELPER" prepare "$FACTORY_PROJ" "$FACTORY_THEME")"\ncp "$RUNNER_TEST_HELPER" "$wt/scripts/worktree.sh"\ncp "$RUNNER_TEST_VALIDATOR" "$wt/scripts/validate-wave-plan.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/document-parser.mjs" "$wt/scripts/document-parser.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/resolve-inputs.mjs" "$wt/scripts/resolve-inputs.mjs"\nchmod +x "$wt/scripts/worktree.sh" "$wt/scripts/validate-wave-plan.mjs"\n(cd "$wt" && bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P0 running >/dev/null)\n(cd "$wt" && bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P0 done >/dev/null)\ngit -C "$wt" add -A\ngit -C "$wt" commit -qm "seal P0"\n' >"$runner_bin/claude"
 chmod +x "$runner_bin/codex" "$runner_bin/claude"
 runner_out="$TMP_ROOT/runner.out"
 (cd "$repo" && \
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_writing-plans/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$runner_out" 2>&1) || { cat "$runner_out" >&2; fail "runner P0 exited non-zero"; }
 [ "$(grep -c 're-entering persistent PROJ worktree exactly once' "$runner_out")" -eq 1 ] || { cat "$runner_out" >&2; fail "runner did not re-exec exactly once"; }
 wt="$TMP_ROOT/runner/control-proj12"
 [ "$(jq -r '.phase + ":" + .status' "$wt/specs/PROJ-12-runner/state.json")" = P0:done ] || fail "runner worktree state is not P0:done"
-if (cd "$repo" && SKILLCHAIN_WORKTREE_REEXEC=1 "$ROOT/runner/run-phase.sh" P0 12 runner >"$TMP_ROOT/guard.out" 2>&1); then
+if (cd "$repo" && FACTORY_WORKTREE_REEXEC=1 "$ROOT/runner/run-phase.sh" P0 12 runner >"$TMP_ROOT/guard.out" 2>&1); then
   fail "forged re-exec guard in control checkout was accepted"
 fi
 grep -F "re-exec guard" "$TMP_ROOT/guard.out" >/dev/null || fail "guard refusal was not explicit"
@@ -552,7 +552,7 @@ restart_out="$TMP_ROOT/runner-restart.out"
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_writing-plans/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$restart_out" 2>&1)
 grep -F "registered PROJ worktree is already P0:done before runner restart" "$restart_out" >/dev/null || { cat "$restart_out" >&2; fail "P0 crash-window restart launched another writer"; }
 ok "runner restart discovers an already sealed P0 target before spawning"
@@ -563,14 +563,14 @@ init_repo "$repo" 27 omega absent
 auto_bin="$TMP_ROOT/runner-auto-bin"
 mkdir -p "$auto_bin"
 printf '#!/usr/bin/env bash\nif [ "${1:-}" = login ] && [ "${2:-}" = status ]; then exit 0; fi\nexit 0\n' >"$auto_bin/codex"
-printf '#!/usr/bin/env bash\nset -euo pipefail\nif [ "$(pwd -P)" = "$(cd -P "$RUNNER_TEST_CONTROL" && pwd)" ]; then\n  wt="$(cd "$RUNNER_TEST_CONTROL" && "$RUNNER_TEST_HELPER" prepare "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME")"\n  cp "$RUNNER_TEST_HELPER" "$wt/scripts/worktree.sh"\n  cp "$RUNNER_TEST_VALIDATOR" "$wt/scripts/validate-wave-plan.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/document-parser.mjs" "$wt/scripts/document-parser.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/resolve-inputs.mjs" "$wt/scripts/resolve-inputs.mjs"\n  printf "process.exit(0)\\n" >"$wt/scripts/quality.mjs"\n  chmod +x "$wt/scripts/worktree.sh" "$wt/scripts/validate-wave-plan.mjs" "$wt/scripts/quality.mjs"\n  (cd "$wt" && bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P0 running >/dev/null)\n  (cd "$wt" && bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P0 done >/dev/null)\n  git -C "$wt" add -A && git -C "$wt" commit -qm "seal P0"\n  exit 0\nfi\nphase="$(bash scripts/chain state get "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" .phase)"\nif [ "$phase" = P0 ]; then\n  printf "%%s\\n" "$PWD" >"$RUNNER_TEST_P5_PWD"\n  bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P5 running >/dev/null\n  bash scripts/chain state transition "$SKILLCHAIN_PROJ" "$SKILLCHAIN_THEME" P5 done >/dev/null\n  git add -A && git commit -qm "seal P5"\n  exit 0\nfi\nexit 42\n' >"$auto_bin/claude"
+printf '#!/usr/bin/env bash\nset -euo pipefail\nif [ "$(pwd -P)" = "$(cd -P "$RUNNER_TEST_CONTROL" && pwd)" ]; then\n  wt="$(cd "$RUNNER_TEST_CONTROL" && "$RUNNER_TEST_HELPER" prepare "$FACTORY_PROJ" "$FACTORY_THEME")"\n  cp "$RUNNER_TEST_HELPER" "$wt/scripts/worktree.sh"\n  cp "$RUNNER_TEST_VALIDATOR" "$wt/scripts/validate-wave-plan.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/document-parser.mjs" "$wt/scripts/document-parser.mjs"\ncp "$(dirname "$RUNNER_TEST_VALIDATOR")/resolve-inputs.mjs" "$wt/scripts/resolve-inputs.mjs"\n  printf "process.exit(0)\\n" >"$wt/scripts/quality.mjs"\n  chmod +x "$wt/scripts/worktree.sh" "$wt/scripts/validate-wave-plan.mjs" "$wt/scripts/quality.mjs"\n  (cd "$wt" && bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P0 running >/dev/null)\n  (cd "$wt" && bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P0 done >/dev/null)\n  git -C "$wt" add -A && git -C "$wt" commit -qm "seal P0"\n  exit 0\nfi\nphase="$(bash scripts/factory state get "$FACTORY_PROJ" "$FACTORY_THEME" .phase)"\nif [ "$phase" = P0 ]; then\n  printf "%%s\\n" "$PWD" >"$RUNNER_TEST_P5_PWD"\n  bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P5 running >/dev/null\n  bash scripts/factory state transition "$FACTORY_PROJ" "$FACTORY_THEME" P5 done >/dev/null\n  git add -A && git commit -qm "seal P5"\n  exit 0\nfi\nexit 42\n' >"$auto_bin/claude"
 chmod +x "$auto_bin/codex" "$auto_bin/claude"
 set +e
 (cd "$repo" && \
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_writing-plans/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-auto.out" 2>&1)
 auto_rc=$?
@@ -586,7 +586,7 @@ set +e
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_writing-plans/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-advanced-restart.out" 2>&1)
 advanced_rc=$?
@@ -598,34 +598,34 @@ ok "auto restart re-enters an advanced PROJ lifecycle without relaunching P0"
 # Pending receipts are shared by both checkouts: route state writes to the
 # registered PROJ worktree before reconciling a killed supervisor.
 wt="$TMP_ROOT/runner-auto/control-proj27"
-control_before="$(cd "$repo" && bash scripts/chain state get 27 omega '.phase + ":" + .status')"
+control_before="$(cd "$repo" && bash scripts/factory state get 27 omega '.phase + ":" + .status')"
 (cd "$wt"
- if [ "$(bash scripts/chain state get 27 omega .phase)" = P5 ]; then
-   bash scripts/chain state transition 27 omega P5 running >/dev/null
-   bash scripts/chain state transition 27 omega P5 done >/dev/null
+ if [ "$(bash scripts/factory state get 27 omega .phase)" = P5 ]; then
+   bash scripts/factory state transition 27 omega P5 running >/dev/null
+   bash scripts/factory state transition 27 omega P5 done >/dev/null
  fi
- bash scripts/chain state transition 27 omega P6 running >/dev/null
- bash scripts/chain state transition 27 omega P6 done >/dev/null)
-journal_dir="$repo/.git/skillchain-runs/PROJ-27-omega"
+ bash scripts/factory state transition 27 omega P6 running >/dev/null
+ bash scripts/factory state transition 27 omega P6 done >/dev/null)
+journal_dir="$repo/.git/factory-runs/PROJ-27-omega"
 sleep 30 & stale_owner=$!
 node "$ROOT/runner/lane-journal.mjs" start "$journal_dir" stale-routing "$stale_owner" P6 claude writer fixture.out >/dev/null
 kill "$stale_owner"; wait "$stale_owner" 2>/dev/null || true
 routing_rc=0
 (cd "$repo" && "$ROOT/runner/run-phase.sh" P6 27 omega --timeout 1 >"$TMP_ROOT/routing.out" 2>&1) || routing_rc=$?
 [ "$routing_rc" -ne 0 ] || fail "stale worktree receipt was skipped"
-[ "$(cd "$wt" && bash scripts/chain state get 27 omega '.phase + ":" + .status')" = P6:blocked ] || { cat "$TMP_ROOT/routing.out" >&2; fail "stale receipt parked control instead of registered PROJ worktree"; }
-[ "$(cd "$repo" && bash scripts/chain state get 27 omega '.phase + ":" + .status')" = "$control_before" ] || fail "receipt reconciliation changed the control checkout lifecycle"
+[ "$(cd "$wt" && bash scripts/factory state get 27 omega '.phase + ":" + .status')" = P6:blocked ] || { cat "$TMP_ROOT/routing.out" >&2; fail "stale receipt parked control instead of registered PROJ worktree"; }
+[ "$(cd "$repo" && bash scripts/factory state get 27 omega '.phase + ":" + .status')" = "$control_before" ] || fail "receipt reconciliation changed the control checkout lifecycle"
 ok "stale-receipt restart routes to registered worktree before parking state"
 
 
-PREFLIGHT="$ROOT/skills/beerfac_5_executing/scripts/preflight.sh"
+PREFLIGHT="$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh"
 grep -F 'git "$FORGE_CLI" claude node jq coderabbit unlink' "$PREFLIGHT" >/dev/null || fail "preflight hard-tool list lacks worktree lifecycle tools"
 jq -e '[.waves[]?.frontend_routes[]?, .frontend.routes[]?] | length > 0' "$PLAN_FIXTURES/config-protected-e2e-valid.json" >/dev/null || fail "structured frontend routes were not detected"
 grep -F '[.waves[]?.frontend_routes[]?, .frontend.routes[]?] | length > 0' "$PREFLIGHT" >/dev/null || fail "preflight does not use structured frontend detection"
 ok "preflight hard-checks worktree tools and detects structured frontend routes"
 
-grep -F 'SKILLCHAIN_RUNNER_DIR' "$ROOT/skills/beerfac_5_executing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
-if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_executing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
+grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
+if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
 ok "reports render a target-cwd P8 resume through the actual runner path"
 
 CI_POLL="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
@@ -695,8 +695,8 @@ wt="$(cd "$repo" && "$HELPER" prepare 28 psi)"
 cp "$HELPER" "$wt/scripts/worktree.sh"
 cp "$(dirname "$HELPER")/compat.sh" "$wt/scripts/compat.sh"
 cp "$CI_POLL" "$wt/scripts/delivery.sh"
-cp "$ROOT/skills/beerfac_chain/scripts/chain" "$wt/scripts/chain"
-chmod +x "$wt/scripts/worktree.sh" "$wt/scripts/delivery.sh" "$wt/scripts/chain"
+cp "$ROOT/skills/beerfac_factory/scripts/factory" "$wt/scripts/factory"
+chmod +x "$wt/scripts/worktree.sh" "$wt/scripts/delivery.sh" "$wt/scripts/factory"
 advance_to_p8_done "$wt" 28 psi
 head="$(git -C "$wt" rev-parse HEAD)"
 pipelines "$head" >"$TMP_ROOT/gl-pipelines.json"
@@ -743,7 +743,7 @@ printf 'MemAvailable: 100 kB\n' >"$TMP_ROOT/meminfo"
 printf '#!/usr/bin/env bash\necho called >"$RESOURCE_INSTALL_MARKER"\nexit 0\n' >"$fake_bin/npm"
 export RESOURCE_INSTALL_MARKER="$TMP_ROOT/install-child"
 rc=0
-(cd "$pressure_repo" && PATH="$fake_bin:$PATH" SKILLCHAIN_MEMINFO_FILE="$TMP_ROOT/meminfo" SKILLCHAIN_CGROUP_DIR="$TMP_ROOT/no-cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP_ROOT/resources" "$HELPER" prepare 91 pressure >"$TMP_ROOT/pressure.log" 2>&1) || rc=$?
+(cd "$pressure_repo" && PATH="$fake_bin:$PATH" FACTORY_MEMINFO_FILE="$TMP_ROOT/meminfo" FACTORY_CGROUP_DIR="$TMP_ROOT/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP_ROOT/resources" "$HELPER" prepare 91 pressure >"$TMP_ROOT/pressure.log" 2>&1) || rc=$?
 [ "$rc" -eq 77 ] || fail "install pressure must return 77, got $rc: $(cat "$TMP_ROOT/pressure.log")"
 [ ! -e "$RESOURCE_INSTALL_MARKER" ] || fail "install pressure launched npm"
 ok "dependency installer refuses pressure before launch"
@@ -761,7 +761,7 @@ mv "$TMP_ROOT/legacy-config-new" "$legacy_config"
 git -C "$legacy_repo" add .
 git -C "$legacy_repo" commit -qm "legacy pressure fixture"
 rc=0
-(cd "$legacy_repo" && PATH="$fake_bin:$PATH" SKILLCHAIN_MEMINFO_FILE="$TMP_ROOT/meminfo" SKILLCHAIN_CGROUP_DIR="$TMP_ROOT/no-cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$TMP_ROOT/resources" "$HELPER" prepare 92 legacy >"$TMP_ROOT/legacy-pressure.log" 2>&1) || rc=$?
+(cd "$legacy_repo" && PATH="$fake_bin:$PATH" FACTORY_MEMINFO_FILE="$TMP_ROOT/meminfo" FACTORY_CGROUP_DIR="$TMP_ROOT/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP_ROOT/resources" "$HELPER" prepare 92 legacy >"$TMP_ROOT/legacy-pressure.log" 2>&1) || rc=$?
 [ "$rc" -eq 77 ] || fail "legacy install pressure must return 77, got $rc: $(cat "$TMP_ROOT/legacy-pressure.log")"
 [ ! -e "$RESOURCE_INSTALL_MARKER" ] || fail "legacy install pressure launched npm"
 ok "legacy dependency installer uses the validated plan policy"

@@ -27,7 +27,7 @@
 
 ## Recommended next action
 
-Fix the stop cause, then resume with `bash scripts/chain state transition 1 demo P5 running` and re-run `runner/run-phase.sh P5 1 demo`.
+Fix the stop cause, then resume with `bash scripts/factory state transition 1 demo P5 running` and re-run `runner/run-phase.sh P5 1 demo`.
 
 ---
-_Rendered by `chain render report stop` from `state.json` — do not edit by hand. Worktrees and dev servers are documented, not deleted: they are evidence._
+_Rendered by `factory render report stop` from `state.json` — do not edit by hand. Worktrees and dev servers are documented, not deleted: they are evidence._

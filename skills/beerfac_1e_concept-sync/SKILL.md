@@ -1,12 +1,12 @@
 ---
 name: beerfac_concept-sync
-description: "Reconcile mockup iteration changes back into the concept before requirements. Use after prototyping when stakeholders have iterated on the mockups (changes prompted directly into the mockups) and the agreed result must flow back into the concept. Reads the mockup iteration log, updates the concept doc, marks abandoned decisions, and signals handoff-ready for beerfac_requirements-engineer. Primary step of the Product Discovery track, but also usable in the full 0-to-8 chain."
+description: "Reconcile mockup iteration changes back into the concept before requirements. Use after prototyping when stakeholders have iterated on the mockups (changes prompted directly into the mockups) and the agreed result must flow back into the concept. Reads the mockup iteration log, updates the concept doc, marks abandoned decisions, and signals handoff-ready for beerfac_requirements-engineer. Primary step of the Product Discovery track, but also usable in the full 0-to-8 pipeline."
 ---
 
 # Concept Sync — Reconcile Mockup Iterations Into The Concept
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -29,7 +29,7 @@ If the track is complete, report completion without inventing a next step.
 
 During mockup review, stakeholders iterate by prompting changes directly into the mockups until everyone agrees. Those agreed changes drift away from the original concept. This skill closes that loop: it reads the tracked changes and updates the concept so the concept again reflects what was actually decided — before requirements are written.
 
-This is the bridge between visual iteration and `beerfac_requirements-engineer`. It is the primary reconciliation step in the **Product Discovery track** (beerfac_concept → beerfac_visual-companion → beerfac_prototyping ⟳ → beerfac_concept-sync → beerfac_requirements-engineer), and it is equally valid in the full 0-to-8 chain whenever mockups were iterated after the concept was written.
+This is the bridge between visual iteration and `beerfac_requirements-engineer`. It is the primary reconciliation step in the **Product Discovery track** (beerfac_concept → beerfac_wireframing → beerfac_prototyping ⟳ → beerfac_concept-sync → beerfac_requirements-engineer), and it is equally valid in the full 0-to-8 pipeline whenever mockups were iterated after the concept was written.
 
 ## When To Use
 
@@ -59,7 +59,7 @@ Read these inputs:
 2. Mockup iteration log: `<projects>/PROJ-<X>-<theme>/1d_prototypes/iteration-log.md`
 3. Current mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`; for legacy HTML handoffs without that section, read the screen HTML files in `1d_prototypes/`.
 4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
-5. Optional Visual Companion decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
+5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
 6. Direction log: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md` (append-only; format in `beerfac_concept`). Ignore anything under `_dropped/`.
 
 If `iteration-log.md` does not exist but mockups clearly changed, reconstruct the change set by comparing the current mockups against the concept and ask the user to confirm what was decided. Then write the missing log so the trail is not lost.
@@ -99,7 +99,7 @@ Add or update a sync trailer at the end of the concept:
 
 ### 3. Mark Abandoned Directions
 
-If the iteration abandoned an approach that the concept or Visual Companion previously committed to, append it to the direction log so it is not re-proposed later, and keep it out of the concept:
+If the iteration abandoned an approach that the concept or Wireframing previously committed to, append it to the direction log so it is not re-proposed later, and keep it out of the concept:
 
 ```markdown
 ## <date> - beerfac_concept-sync
@@ -129,20 +129,20 @@ Once the concept matches the mockups and the user approves, update the `## Hando
 ## Handoff Readiness
 - Concept reconciled with mockups: yes
 - Open questions for requirements: <none | list>
-- Delivery track: discovery (Linear handoff) | full chain (in-repo build)
+- Delivery track: discovery (Linear handoff) | full pipeline (in-repo build)
 ```
 
 `Delivery track` is already set; change it only if the delivery plan changed:
 
-- **discovery (Linear handoff):** No in-repo implementation here — `beerfac_requirements-engineer` produces a developer handoff for Linear and the chain stops at Step 2.
-- **full chain (in-repo build):** Steps 3–7 will follow in this repo.
+- **discovery (Linear handoff):** No in-repo implementation here — `beerfac_requirements-engineer` produces a developer handoff for Linear and the pipeline stops at Step 2.
+- **full pipeline (in-repo build):** Steps 3–7 will follow in this repo.
 
 ### 6. Handoff
 
 After approval, recommend `beerfac_requirements-engineer` (2):
 
 - For the **discovery track**, tell `beerfac_requirements-engineer` to run in **Linear handoff mode**: PRDs with no in-repo implementation notes.
-- For the **full chain**, hand off normally.
+- For the **full pipeline**, hand off normally.
 
 The reconciled concept, the current mockups, and the implementation handoff are the inputs to requirements.
 
@@ -166,4 +166,4 @@ docs(PROJ-<X>): Sync concept with mockup iterations for <theme>
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the reconciled concept file is the durable artifact.
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

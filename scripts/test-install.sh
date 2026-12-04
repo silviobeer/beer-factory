@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh: missing prerequisites are all reported with an install offer; declining or a
 # failed install copies nothing; accepting installs them and continues; with every
-# prerequisite present both chains install and no plugin command ever runs. PATH is a farm
+# prerequisite present both skill sets install and no plugin command ever runs. PATH is a farm
 # of the real tools minus the ones under test, with stubbed claude/codex and fake
 # installers (sudo, apt-get, curl, brew) that log calls and drop stubs into the farm,
 # so whatever is installed on the host never counts and nothing real is installed.
@@ -150,7 +150,7 @@ for answer in "" n; do
   installed_nothing "declined '$answer'"
 done
 
-# Accepted: packages, Claude and Codex installed in order, then both chains, with a sign-in reminder.
+# Accepted: packages, Claude and Codex installed in order, then both skill sets, with a sign-in reminder.
 farm claude codex jq; run y
 [ "$rc" = 0 ] || fail "accepted install should exit 0, got $rc: $(cat "$TMP/err")"
 grep -q '^apt-get install -y jq$' "$LOG" || fail "jq not installed: $(cat "$LOG")"
@@ -160,7 +160,7 @@ grep -q '^apt-get install -y jq$' "$LOG" || fail "jq not installed: $(cat "$LOG"
 [ -x "$TMP/home/.local/bin/codex" ] || fail "codex standalone installer not run"
 grep -qx 'codex-installer non_interactive=1' "$LOG" || fail "codex installer could prompt: $(cat "$LOG")"
 for provider in claude codex; do
-  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed after accepting"
+  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_guide/SKILL.md" ] || fail "$provider skills not installed after accepting"
 done
 grep -q 'newly installed: claude codex; start each once to sign in' "$TMP/err" || fail "sign-in reminder missing"
 
@@ -206,7 +206,7 @@ farm codex node; run y
 [ "$rc" = 0 ] || fail "nvm install should exit 0, got $rc: $(cat "$TMP/err")"
 grep -q "^nvm install --lts$" "$LOG" && grep -q "^nvm alias default lts/\*$" "$LOG" || fail "nvm not driven: $(cat "$LOG")"
 [ -x "$TMP/home/.local/bin/codex" ] || fail "codex not installed by its standalone installer: $(cat "$LOG")"
-[ -f "$TMP/home/.agents/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "skills not installed after nvm"
+[ -f "$TMP/home/.agents/skills/beerfac_0_guide/SKILL.md" ] || fail "skills not installed after nvm"
 
 # macOS with Homebrew: Codex is the Homebrew cask, not the standalone installer.
 darwin_farm() { farm "$@" apt-get; cp "$FAKES/brew" "$BIN/brew"; rm -f "$BIN/uname"; cp "$FAKES/uname-darwin" "$BIN/uname"; } # rm first: the farm's uname is a link to the real one
@@ -231,15 +231,15 @@ grep -q 'cannot install automatically, install manually: jq' "$TMP/err" || fail 
 grep -qxF '    curl -fsSL https://claude.ai/install.sh | bash' "$TMP/err" || fail "claude still installable without a package manager"
 installed_nothing "no package manager"
 
-# Everything present: no prompt, both chains installed with their runner, no plugin command, no warning;
+# Everything present: no prompt, both skill sets installed with their runner, no plugin command, no warning;
 # a folder under a skill's former name (RETIRED_SKILLS) is removed.
 farm; SEED_RETIRED=1_brainstorming run
 [ ! -e "$TMP/home/.claude/skills/1_brainstorming" ] || fail "a renamed skill's old folder survived the install"
 [ "$rc" = 0 ] || fail "full install should exit 0, got $rc: $(cat "$TMP/err")"
 ! grep -q 'Run them now' "$TMP/err" || fail "prompted with nothing missing"
 for provider in claude codex; do
-  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_chain-guide/SKILL.md" ] || fail "$provider skills not installed"
-  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_5_executing/runner" ] || fail "$provider runner not installed"
+  [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_guide/SKILL.md" ] || fail "$provider skills not installed"
+  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_5_implementing/runner" ] || fail "$provider runner not installed"
 done
 ! grep -q 'plugin' "$LOG" || fail "a fresh install must never run a plugin command: $(cat "$LOG")"
 ! grep -q 'newly installed' "$TMP/err" || fail "sign-in reminder without new installs"

@@ -1,12 +1,12 @@
 ---
 name: beerfac_requirements-engineer
-description: "Create detailed feature PRDs with user stories, acceptance criteria, and edge cases after Visual Companion, optional Frontend Design, and Prototyping. Use when: (1) an approved concept and optional UI mockups need to become structured PRDs, (2) user stories and acceptance criteria must be written, (3) edge cases must be identified. Not for: UI mockups, writing code, technical design, or debugging."
+description: "Create detailed feature PRDs with user stories, acceptance criteria, and edge cases after Wireframing, optional Frontend Design, and Prototyping. Use when: (1) an approved concept and optional UI mockups need to become structured PRDs, (2) user stories and acceptance criteria must be written, (3) edge cases must be identified. Not for: UI mockups, writing code, technical design, or debugging."
 ---
 
 # Requirements Engineer
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -49,7 +49,7 @@ If the track is complete, report completion without inventing a next step.
 
 Turn the approved concept into structured Product Requirements Documents. Focus on what the feature must do, not how it will be implemented.
 
-Never write code or technical architecture in this skill. Architecture and implementation happen later in the chain.
+Never write code or technical architecture in this skill. Architecture and implementation happen later in the pipeline.
 
 ## PROJ vs. PRD
 
@@ -82,11 +82,11 @@ Document dependencies between PRDs, including cross-PROJ dependencies, inside ea
 
 Detect how this PROJ will be delivered before writing PRDs. The concept's `Handoff Readiness` section (written by `beerfac_concept`, confirmed by `beerfac_concept-sync`) sets `Delivery track`. A legacy concept without it: ask the user once and write the answer into the concept.
 
-- **Full chain (in-repo build):** Steps 3–7 follow in this repo. Write PRDs normally, including the short `UI Implementation Notes` section (screen references and a pointer to the handoff).
+- **Full pipeline (in-repo build):** Steps 3–7 follow in this repo. Write PRDs normally, including the short `UI Implementation Notes` section (screen references and a pointer to the handoff).
 - **Discovery / Linear handoff:** There is no codebase here. You are producing a developer handoff that goes to Linear (https://linear.app). The developer who picks it up owns architecture and implementation. In this mode:
   - Write the same PRDs (user stories, acceptance criteria, edge cases) — these are the contract.
   - Do **not** invent in-repo file paths or component locations. `UI Implementation Notes` carries mockup references only.
-  - Do **not** recommend `beerfac_architecture` (3); the chain stops at Step 2 for this PROJ.
+  - Do **not** recommend `beerfac_architecture` (3); the pipeline stops at Step 2 for this PROJ.
 
 ## Decomposed PROJ Handling
 
@@ -106,7 +106,7 @@ Read these inputs:
 2. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` — all sections except `Direction Log`, `Assumptions Confirmed`, `Risks And Trade-Offs`, `Testing Focus`
 3. UI mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`; for legacy HTML handoffs without that section, read the screen HTML files in `1d_prototypes/`.
 4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
-5. Optional Visual Companion decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
+5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
 6. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
 7. Optional shared sibling design language referenced by the concept, layout decision, or mockup handoff
 
@@ -114,7 +114,7 @@ Do not read `1_concept/PROJ-<X>-direction-log.md` or anything under `_dropped/`:
 
 For UI features, mockups and `implementation-handoff.md` are required inputs. They define screens, flows, states, component reuse, new component candidates, design tokens, the interaction contract, and implementation tolerance.
 
-If a UI feature has no mockups, stop and run `beerfac_visual-companion` -> optional `beerfac_frontend-design` -> `beerfac_prototyping` first. Pure backend/API features may proceed directly from the concept. If the concept still lists `Candidate Directions`, or `1d_prototypes/iteration-log.md` has an `Affects concept: yes` entry the concept's `Concept Sync Log` does not cover, stop and run `beerfac_concept-sync` first.
+If a UI feature has no mockups, stop and run `beerfac_wireframing` -> optional `beerfac_frontend-design` -> `beerfac_prototyping` first. Pure backend/API features may proceed directly from the concept. If the concept still lists `Candidate Directions`, or `1d_prototypes/iteration-log.md` has an `Affects concept: yes` entry the concept's `Concept Sync Log` does not cover, stop and run `beerfac_concept-sync` first.
 
 ## Workflow
 
@@ -217,13 +217,13 @@ Each user story owns its own acceptance criteria. Do not create one global accep
 
 ### 5. Automatic Cross-Review, Then User Review
 In a PROJ, save review findings to `2_PRDs/findings.json` through
-`chain findings`; status updates stay in that file. For a free-standing review
+`factory findings`; status updates stay in that file. For a free-standing review
 outside a PROJ structure, report findings without saving a file.
 
 Before presenting the PRDs to the user or starting provider review, run:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
 Re-run after every PRD change, including review reconciliation. A non-zero exit
@@ -252,7 +252,7 @@ for candidate in \
   "$BASE/1c_design/design-language.md"; do
   [ ! -f "$candidate" ] || GROUND_TRUTH+=("$candidate")
 done
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain review requirements <X> <theme> \
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory review requirements <X> <theme> \
   --artifacts "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md \
   --ground-truth "${GROUND_TRUTH[@]}" \
   --author-provider <current-writer> --round 1
@@ -280,8 +280,8 @@ again. Final user approval remains required before handoff.
 
 ### 6. Handoff
 
-- **Full chain:** recommend `beerfac_architecture` (3) for PROJ-level technical design. For UI features, the mockups and implementation handoff remain visual references for architecture. If an external review package is requested, `beerfac_handoff-package` (2b) can export the approved artifacts without changing the delivery track or replacing architecture.
-- **Discovery / Linear handoff:** do not recommend `beerfac_architecture`. If the work goes to people outside this repo (an external UI/UX expert, an external dev team) and a single standalone deliverable is wanted, recommend `beerfac_handoff-package` (2b) to assemble a self-contained, zippable package. The chain ends here for this PROJ.
+- **Full pipeline:** recommend `beerfac_architecture` (3) for PROJ-level technical design. For UI features, the mockups and implementation handoff remain visual references for architecture. If an external review package is requested, `beerfac_handoff-package` (2b) can export the approved artifacts without changing the delivery track or replacing architecture.
+- **Discovery / Linear handoff:** do not recommend `beerfac_architecture`. If the work goes to people outside this repo (an external UI/UX expert, an external dev team) and a single standalone deliverable is wanted, recommend `beerfac_handoff-package` (2b) to assemble a self-contained, zippable package. The pipeline ends here for this PROJ.
 
 ## Completion Checklist
 
@@ -294,7 +294,7 @@ again. Final user approval remains required before handoff.
 - [ ] `## Open Questions` block present in each PRD (items or `None.`)
 - [ ] At least 3-5 edge cases documented where feature size warrants it
 - [ ] PRD ID assigned and file saved in the correct folder
-- [ ] Delivery track determined (full chain vs. discovery / Linear handoff)
+- [ ] Delivery track determined (full pipeline vs. discovery / Linear handoff)
 - [ ] Required opposite-provider PRD cross-review completed
 - [ ] No unresolved Critical/High cross-review finding remains
 - [ ] User reviewed and approved the PRD
@@ -307,4 +307,4 @@ feat(PROJ-<X>-PRD-<Y>): Add PRD for <feature-name>
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the PRD files are the durable artifacts.
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

@@ -4,4 +4,4 @@ profile: proj
 errors: [CONCEPT-MISSING-HEADING]
 ---
 
-The concept has no `## Success Criteria` section. Fails `chain check concept` in `default` and `proj` profile.
+The concept has no `## Success Criteria` section. Fails `factory check concept` in `default` and `proj` profile.

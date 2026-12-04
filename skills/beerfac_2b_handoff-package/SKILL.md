@@ -6,7 +6,7 @@ description: "Assemble a standalone, distributable handoff package from discover
 # Handoff Package — Standalone External Deliverable
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -45,7 +45,7 @@ If the track is complete, report completion without inventing a next step.
 
 Assemble everything decided during discovery — concept, mockups, iterations, PRDs — into one **standalone, self-contained package** that external readers can consume without access to the rest of the repository. The package serves two downstream audiences: an external **UI/UX expert** (e.g. a Figma design assignment) and **developers** (e.g. work imported into Linear).
 
-This is the terminal step of the product discovery track. It can also produce a requested external review package during the full chain without changing that delivery track or skipping subsequent steps. It does not invent product decisions; it curates, deduplicates, and reframes existing artifacts so an outside reader can act on them.
+This is the terminal step of the product discovery track. It can also produce a requested external review package during the full pipeline without changing that delivery track or skipping subsequent steps. It does not invent product decisions; it curates, deduplicates, and reframes existing artifacts so an outside reader can act on them.
 
 ## When To Use
 
@@ -79,7 +79,7 @@ Read these inputs (the same PROJ locations on both delivery tracks):
 5. Mockups + sitemap + UI handoff: read `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md` for execution mode and screen/source references, plus `sitemap.html`. Legacy handoffs without runtime metadata use the existing screen HTML files. For component mode, also read the mapped screenshots and flow descriptions.
 6. Iteration log: `<projects>/PROJ-<X>-<theme>/1d_prototypes/iteration-log.md`
 7. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
-8. Optional Visual Companion decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
+8. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
 9. Optional brownfield as-is reference: `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md` and `0_context/references/`
 10. Previous handoff run, if any: only its `handoff-manifest.md` (for the delta), not the run folder: `<projects>/PROJ-<X>-<theme>/2b_handoff/YYYY-MM-DD-handoff*/handoff-manifest.md`
 
@@ -343,4 +343,4 @@ docs(PROJ-<X>): Assemble standalone handoff package for <theme>
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the dated run folder under `2b_handoff/` (and its ZIP) is the durable, distributable artifact.
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

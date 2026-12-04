@@ -6,7 +6,7 @@ description: "Plan how a PROJ is implemented on the current system, written for 
 # Solution Architect
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -60,7 +60,7 @@ today. Where it is not, or where building in place would add much complexity to
 the architecture, the document plans a decoupled implementation: a new module or
 service beside the current code. Either way it names the repositories touched.
 Readers are software developers: the engineer who approves it at Checkpoint 1
-and the agents that plan and implement from it (beerfac_writing-plans,
+and the agents that plan and implement from it (beerfac_plan-implementation,
 implementers).
 
 ## Rules
@@ -110,7 +110,7 @@ Read in this order. The system docs come first: everything after them is
 judged against the current system.
 
 1. **The system docs**, the folder that
-   `bash @SKILLS_HOME@/beerfac_chain/scripts/chain config FACTORY_DOCS_DIR` prints. Read
+   `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR` prints. Read
    its `AGENTS.md` and the pages that file names for orientation; in
    `ARCHITECTURE.md` the repository map, the contracts between repositories and
    the tenancy and sync rules; `GUIDELINES.md` and `GLOSSARY.md`; and the ADRs and
@@ -158,7 +158,7 @@ judged against the current system.
 Before processing the PRD inputs, run:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
 A non-zero exit blocks architecture work; return malformed PRDs to
@@ -500,7 +500,7 @@ The architecture names the decision and WHY in plain language and points there
 
 ## Implementer view (generated — never hand-written)
 
-`chain render context` builds what workers see from this file: Overview,
+`factory render context` builds what workers see from this file: Overview,
 Repositories Touched, Data Model, Cross-PROJ Dependencies, Dependencies and
 (frontend roles only) UI Implementation Constraints verbatim; PRDs Covered,
 Implementation on the Current System, System Boundaries, Quality Attributes
@@ -516,9 +516,9 @@ note when it `Changes baseline`, filtered to the PRDs of the running wave. So:
   diagram stay for the human and the reviewers. A migration decision's Summary
   keeps its `migration-design.md` pointer.
 - The non-decision sections go verbatim into every worker file — keep them
-  to the format above. `beerfac_writing-plans` runs the budget check once waves exist.
+  to the format above. `beerfac_plan-implementation` runs the budget check once waves exist.
 - `Implementation on the Current System` is for the approver, the reviewers and
-  `beerfac_writing-plans`, which turns it into the tasks a worker gets. A part an
+  `beerfac_plan-implementation`, which turns it into the tasks a worker gets. A part an
   implementer must build on or must not duplicate also goes into a decision's
   Summary.
 
@@ -528,7 +528,7 @@ After writing and after every architecture change, run this structure gate
 before provider review (failure blocks review and handoff):
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain check architecture \
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check architecture \
   <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
   <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
@@ -548,7 +548,7 @@ remain review decisions.
 Then, without asking:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain review architecture <X> <theme> \
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <theme> \
   --artifacts <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
     <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-migration-design.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
@@ -566,10 +566,10 @@ bash @SKILLS_HOME@/beerfac_chain/scripts/chain review architecture <X> <theme> \
 - Reconcile and re-review through round 3 while any findings remain; a changed
   decision gets a matching Summary. Further rounds only on user request.
 
-## Handoff to beerfac_writing-plans in a new session
+## Handoff to beerfac_plan-implementation in a new session
 
 Summarize decisions, cross-review result and open questions, then stop. Provide
-a copyable start prompt for **beerfac_writing-plans** (4) with this workspace, PROJ,
+a copyable start prompt for **beerfac_plan-implementation** (4) with this workspace, PROJ,
 architecture path, PRD directory, the repositories touched and the approach (in
 place or decoupled). The user opens a new session; approval of
 architecture and plans still happens together at Checkpoint 1 (Step 5).
@@ -579,8 +579,8 @@ owning skill instead of claiming the architecture is ready for planning.
 
 Update `<projects>/INDEX.md` status to "In Progress" if it exists. Say once:
 
-> "Architecture is ready at `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`. Cross-review: <clean | N findings reconciled>. Start **beerfac_writing-plans** in a new session using the prompt below; you approve architecture and plans together at Checkpoint 1."
+> "Architecture is ready at `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`. Cross-review: <clean | N findings reconciled>. Start **beerfac_plan-implementation** in a new session using the prompt below; you approve architecture and plans together at Checkpoint 1."
 
 Commit: `docs(PROJ-<X>): Add architecture for <theme>`
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// chain check concept <concept-file> [--profile default|proj] [--strict-template] [--json]
+// factory check concept <concept-file> [--profile default|proj] [--strict-template] [--json]
 //
 // Checks the concept template of beerfac_1_concept/SKILL.md ("Concept Document"): required headings, their order,
 // non-empty sections, the compact-track shape and the direction heading. Profile `proj` (a concept inside its
@@ -126,10 +126,10 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   const compactTrack = handoffLines.some((l) => /^- Authored via: concept compact track\s*$/.test(l));
   if (compactTrack) {
     const bullets = handoffLines.filter((l) => /^- /.test(l)).map((l) => l.trimEnd());
-    const ok = bullets.length === 2 && bullets[0] === "- Delivery track: full chain (in-repo build)" && bullets[1] === "- Authored via: concept compact track";
-    if (!ok) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Handoff Readiness must be exactly the two bullets `- Delivery track: full chain (in-repo build)` and `- Authored via: concept compact track`", handoff.line);
+    const ok = bullets.length === 2 && bullets[0] === "- Delivery track: full pipeline (in-repo build)" && bullets[1] === "- Authored via: concept compact track";
+    if (!ok) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Handoff Readiness must be exactly the two bullets `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track`", handoff.line);
     const next = h2.find((h) => h.title === "Next Step");
-    if (next && !/writing-plans/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_writing-plans`", next.line);
+    if (next && !/plan-implementation/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_plan-implementation`", next.line);
   }
 
   const fenced = fenceFlags(lines);

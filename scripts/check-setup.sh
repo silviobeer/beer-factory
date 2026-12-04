@@ -26,11 +26,11 @@ for provider in claude codex; do
   if [ "$provider" = claude ]; then
     dest="${CLAUDE_HOME:-$HOME/.claude}/skills"
     home_text="$dest"; if [ "$dest" = "$HOME/.claude/skills" ]; then home_text='~/.claude/skills'; fi
-    SKILLCHAIN_SKILLS_HOME="$home_text" CLAUDE_HOME="$TMP/claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
+    FACTORY_SKILLS_HOME="$home_text" CLAUDE_HOME="$TMP/claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
   else
     dest="${AGENTS_HOME:-$HOME/.agents}/skills"
     home_text="$dest"; if [ "$dest" = "$HOME/.agents/skills" ]; then home_text='~/.agents/skills'; fi
-    SKILLCHAIN_SKILLS_HOME="$home_text" AGENTS_HOME="$TMP/codex" bash "$ROOT/scripts/install-codex.sh" >/dev/null
+    FACTORY_SKILLS_HOME="$home_text" AGENTS_HOME="$TMP/codex" bash "$ROOT/scripts/install-codex.sh" >/dev/null
   fi
   total=0 changed="" absent="" retired=""
   for skill in "$TMP/$provider/skills"/*; do
@@ -58,7 +58,7 @@ for provider in claude codex; do
   if [ -n "$changed$absent$retired" ]; then problems=$((problems + 1)); fi
 done
 
-# Older installers put the Codex chain in ~/.codex/skills, which Codex still reads: a second copy
+# Older installers put the Codex skills in ~/.codex/skills, which Codex still reads: a second copy
 # lists every skill twice (a warning only: install.sh/uninstall.sh clean it up).
 legacy="${CODEX_HOME:-$HOME/.codex}/skills"
 codex_dest="${AGENTS_HOME:-$HOME/.agents}/skills"
@@ -68,7 +68,7 @@ if [ -d "$legacy" ] && [ "$(cd "$legacy" && pwd -P)" != "$( (cd "$codex_dest" 2>
     if [ -d "$legacy/$(basename "$skill")" ]; then legacy_found="$legacy_found $(basename "$skill")"; fi
   done
   if [ -n "$legacy_found" ]; then
-    echo "  ! codex: old chain copies in $legacy (Codex reads both folders and lists these skills twice); remove them with ./uninstall.sh:"
+    echo "  ! codex: old skill copies in $legacy (Codex reads both folders and lists these skills twice); remove them with ./uninstall.sh:"
     echo "      $legacy_found"
   fi
 fi

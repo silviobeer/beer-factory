@@ -6,19 +6,19 @@ state between phases ONLY via `<projects>/PROJ-<X>-<theme>/state.json` and
 files on disk. No conversation history crosses a phase boundary.
 
 `scripts/install-claude.sh` / `install-codex.sh` copy this directory to
-`<skills>/beerfac_5_executing/runner/`, where Step 5's unattended handoff finds it
-(override with `SKILLCHAIN_RUNNER=<path>/run-phase.sh`).
+`<skills>/beerfac_5_implementing/runner/`, where Step 5's unattended handoff finds it
+(override with `FACTORY_RUNNER=<path>/run-phase.sh`).
 
 ## Contents
 
 | File | Purpose |
 |---|---|
-| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_5b_executing-large-model` by default; `SKILLCHAIN_P5_SKILL="beerfac_executing (beerfac_5_executing)"` swaps in the full-procedure skill for weaker writer models |
+| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_5_implementing` |
 | `spike-dual-lane.sh` | Stage 1 release gate: concurrent lanes, read-only enforcement, JSONL capture, attribution, kill-tree cancellation |
 | `spike-stage2.sh` | Stage 2 release gate: live smoke of the Claude and Codex review adapters against a planted factual error (real CLI calls; the deterministic checks run in `scripts/test-*.sh` under `validate.sh`) |
 | `prompts/lane-prompt.md.tmpl` | generic lane prompt (role rules, state discipline) |
 | `prompts/p6-controller.md` | the P6 phase-controller contract (ledger triage, fix dispatch, opposite re-verification) |
-| `schemas/state.schema.json`, `schemas/findings.schema.json` | documented contracts for the two machine files (validation is embedded in `chain state` / `chain findings`) |
+| `schemas/state.schema.json`, `schemas/findings.schema.json` | documented contracts for the two machine files (validation is embedded in `factory state` / `factory findings`) |
 
 Report inputs include state, findings where used, and the PROJ's
 `3-4_plan/wave-gate-config.json` (falling back to legacy `6_plan/`).
@@ -27,23 +27,23 @@ with AC ID, wave, reason, decision author/date, readiness command and evidence
 path. These are declarations, not passing or current-readiness evidence; rendering
 does not execute the checks. `blocked_external` / exit 76 at a wave gate does
 not seal P5 or unlock the next wave. See the
-[execution guide](../docs/executing-skill.md#wave-scoped-outer-ralph).
+[execution guide](../docs/implementing-skill.md#wave-scoped-outer-ralph).
 
 ## Typical overnight run
 
 ```bash
 # Step 5 starts this for you when you answer its one question after P0:done ("unattended"),
-# detached: setsid nohup ... > <log> 2>&1 &   (see beerfac_5_executing/references/unattended-handoff.md)
+# detached: setsid nohup ... > <log> 2>&1 &   (see beerfac_5_implementing/references/unattended-handoff.md)
 # by hand, after CP1 was approved via the Step 5 checkpoint subskill (state.json = CP1:approved):
 runner/run-phase.sh auto <proj-x> <theme>            # P0 → P5 → P6 → P7 → P8
 # morning: read the run's one-line summary and the PR body, then review the PR (CP2)
-# optional cross-PROJ overview: bash ~/.claude/skills/beerfac_chain/scripts/chain render report morning
+# optional cross-PROJ overview: bash ~/.claude/skills/beerfac_factory/scripts/factory render report morning
 ```
 
 Single phase / resume after a stop:
 
 ```bash
-bash scripts/chain state transition <proj-x> <theme> <phase> running   # resume from blocked
+bash scripts/factory state transition <proj-x> <theme> <phase> running   # resume from blocked
 runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|codex]
 ```
 
@@ -65,7 +65,7 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   under the project's `.claude/settings.json` (allowlist + deny list,
   `defaultMode: acceptEdits`, merged by `merge-project-settings.sh`); a
   command outside the allowlist is denied and the run parks.
-  `SKILLCHAIN_SKIP_PERMISSIONS=1` adds `--dangerously-skip-permissions` as an
+  `FACTORY_SKIP_PERMISSIONS=1` adds `--dangerously-skip-permissions` as an
   explicit opt-in only. Peer lanes always keep their read-only tool lists.
 - **Persistent PROJ worktree:** P0 creates or resumes the registered sibling
   worktree and `run-phase.sh` re-executes there before later phases. Dependencies
@@ -92,7 +92,7 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   report with a cleanup list. Nothing is simply aborted.
 - **Interrupted-run receipts:** before each provider launch, the supervisor writes
   an atomic, flushed `started` receipt under the Git common directory's
-  `skillchain-runs/PROJ-<X>-<theme>/`. These operational files stay outside the
+  `factory-runs/PROJ-<X>-<theme>/`. These operational files stay outside the
   checkout and survive a killed lane. The supervisor records the child exit and
   timeout observation, then settles receipts only after phase verification (or
   an explicit stop). Exit codes above 128 carry the shell signal convention;
@@ -120,10 +120,10 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   No journal guarantees reporting while the entire host is down, or durable
   storage surviving kernel, filesystem, or hardware failure.
 - **Sealing:** the writer lane seals its phase via
-  `chain state transition <phase> done`; the runner verifies the seal and
+  `factory state transition <phase> done`; the runner verifies the seal and
   refuses to advance without it.
 - **P7 curation gates (Stage 2):** after the P7 seal the runner
-  independently re-verifies FORM (`chain check caps` exit 0) and TRUTH
+  independently re-verifies FORM (`factory check caps` exit 0) and TRUTH
   (no open Critical/High ledger findings from source `cross-review`) —
   sealing past a red gate parks the run, mirror of the P6 gate.
 - **Worker context files (Stage 2):** P5/P7 writer prompts carry a POINTER to
@@ -136,12 +136,12 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   exits 0.
 
 Env knobs (from your shell; the factory `.env` holds only the projects and docs folders, see [Settings](../docs/installation.md#settings-env)): `CLAUDE_WRITER_MODEL`, `CLAUDE_REVIEW_MODEL`, `CLAUDE_MODEL_RANK`, `CODEX_MODEL` (Codex lanes and reviews; default: the Codex default), `PEER_GRACE`
-(seconds a peer may outlive the writer, default 300), `SKILLCHAIN_POLL_SECONDS`
+(seconds a peer may outlive the writer, default 300), `FACTORY_POLL_SECONDS`
 (lane poll interval, default 5; the test harnesses set 0.1),
-`SKILLCHAIN_WORKTREE_ROOT` overrides the default sibling-worktree base;
-`SKILLCHAIN_DEV_PORT` records the PROJ dev port when setup needs a non-default.
+`FACTORY_WORKTREE_ROOT` overrides the default sibling-worktree base;
+`FACTORY_DEV_PORT` records the PROJ dev port when setup needs a non-default.
 
 The runner never edits `state.json` or `findings.json` directly — all
-writes go through `scripts/chain state` and `scripts/chain findings` (both
+writes go through `scripts/factory state` and `scripts/factory findings` (both
 serialize concurrent writes via locks and validate against the schema
 contract on every write).

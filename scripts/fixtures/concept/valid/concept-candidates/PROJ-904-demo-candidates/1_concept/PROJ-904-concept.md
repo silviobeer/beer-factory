@@ -61,7 +61,7 @@ Device offline: the order appears after the next synchronisation.
 - User/stakeholder success: no double entry.
 
 ## Handoff Readiness
-- Delivery track: full chain (in-repo build)
+- Delivery track: full pipeline (in-repo build)
 
 ## Direction Log
 Dropped options and superseded decisions: `PROJ-904-direction-log.md`. Not input for later stages.
@@ -84,4 +84,4 @@ Dropped options and superseded decisions: `PROJ-904-direction-log.md`. Not input
 Order appears on the device after creation.
 
 ## Next Step
-- UI feature: beerfac_visual-companion
+- UI feature: beerfac_wireframing

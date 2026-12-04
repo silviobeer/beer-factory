@@ -12,16 +12,16 @@ try {
     const base = 'specs/PROJ-1-test', progress = `${base}/5_progress`;
     const write = (name, value) => fs.writeFileSync(path.join(cwd, name), value);
     const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
-    const chain = path.join(root, 'skills/beerfac_chain/scripts/chain');
+    const factory = path.join(root, 'skills/beerfac_factory/scripts/factory');
     let qualityEnv = process.env;
-    const call = (...args) => spawnSync('bash', [chain, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
+    const call = (...args) => spawnSync('bash', [factory, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
     const ok = (...args) => { const r = call(...args); assert.equal(r.status, 0, r.stderr); return r.stdout; };
     const bad = (...args) => { const r = call(...args); assert.notEqual(r.status, 0, r.stdout); return r.stderr; };
     fs.mkdirSync(path.join(cwd, `${base}/3-4_plan`), { recursive: true });
     fs.mkdirSync(path.join(cwd, progress), { recursive: true });
     const progressPath = path.join(cwd, progress, 'PROJ-1-progress.md'), progressText = () => fs.readFileSync(progressPath, 'utf8');
     write(`${progress}/PROJ-1-progress.md`, '# PROJ-1 Progress\n\n## US-1: story\n');
-    const seal = () => spawnSync('bash', [chain, 'quality', 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: qualityEnv });
+    const seal = () => spawnSync('bash', [factory, 'quality', 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: qualityEnv });
     // Real `sonar list issues` output (shortened): [0] MINOR/OPEN [1] MAJOR/OPEN [2] CRITICAL/OPEN [3] BLOCKER/OPEN (no line) [4] CRITICAL/CLOSED [5] MAJOR/RESOLVED.
     // issuesFile(moved) points the listed issues at the changed file source.txt; the rest stay in files this PROJ did not touch.
     const fixture = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/sonar/list-issues.json'), 'utf8'));
@@ -47,7 +47,7 @@ try {
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/counter.log`), 'utf8'), 'build\n');
     // A wave's operational heartbeat path must not invalidate its recorded build.
     write(`${progress}/wave-build.log`, 'wave build passed\n');
-    qualityEnv = { ...process.env, SKILLCHAIN_RESOURCE_HEARTBEAT_FILE: `${progress}/gate-heartbeat` };
+    qualityEnv = { ...process.env, FACTORY_RESOURCE_HEARTBEAT_FILE: `${progress}/gate-heartbeat` };
     const waveInputs = ok('snapshot').trim();
     ok('record-build', `${progress}/wave-build.log`, git('rev-parse', 'HEAD').toString().trim(), waveInputs);
     qualityEnv = process.env;
@@ -83,10 +83,10 @@ try {
     config.coverage_cmd = 'mkdir -p coverage; echo lcov > coverage/lcov.info; echo "# tests 2"';
     config.sonar_cmd = 'true'; saveConfig(); commit(); ok('run', 'coverage'); bad('run', 'sonar');
     fs.mkdirSync(path.join(cwd, 'scripts'));
-    fs.copyFileSync(path.join(root, 'skills/beerfac_5_executing/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
-    fs.copyFileSync(path.join(root, 'skills/beerfac_5_executing/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_5_implementing/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_5_implementing/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
     config.auth_budget = { preflight_cmd: 'true' };
-    config.phase_commands = [{ label: 'auth', phase: 'quality', auth_consuming: true, command: `(test -e /dev/fd/8 || test -d "$(git rev-parse --git-common-dir)/skillchain-shared-resources.lock.d") && echo called >> ${progress}/auth-calls.log && echo "# tests 1"` }];
+    config.phase_commands = [{ label: 'auth', phase: 'quality', auth_consuming: true, command: `(test -e /dev/fd/8 || test -d "$(git rev-parse --git-common-dir)/factory-shared-resources.lock.d") && echo called >> ${progress}/auth-calls.log && echo "# tests 1"` }];
     saveConfig(); commit(); ok('run', 'test:auth');
     config.auth_budget.preflight_cmd = 'exit 75'; saveConfig(); commit(); bad('run', 'test:auth');
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/auth-calls.log`), 'utf8'), 'called\n');
@@ -219,7 +219,7 @@ try {
 
     // The seal runs in a plain environment but the commands ran with .env.local sourced: the seal loads it the same way.
     write('.env.local', '# comment\nA_KEY="quoted value"\nB_KEY=\'single\'\nBARE\n');
-    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beerfac_5_executing/scripts/env-local.sh'), 'bash', chain, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beerfac_5_implementing/scripts/env-local.sh'), 'bash', factory, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
     sourced('run', 'build'); sourced('run', 'lint'); sourced('run', 'sonar'); sourced('sonar-issues', issuesFile()); sourced('review', `${progress}/review.md`); sourced('check');
     bad('check'); // a plain environment is a different environment ...
     assert.equal(seal().status, 0, seal().stderr); // ... which the seal reproduces from .env.local
@@ -275,7 +275,7 @@ try {
     ok('run', 'build'); ok('run', 'lint'); scan(); ok('review', `${progress}/review.md`);
 
     // Seal exits: 64 on usage, 1 without a progress file; check keeps existing progress prose and rewrites only its own block.
-    assert.equal(spawnSync('bash', [chain, 'quality', 'seal'], { cwd, encoding: 'utf8' }).status, 64);
+    assert.equal(spawnSync('bash', [factory, 'quality', 'seal'], { cwd, encoding: 'utf8' }).status, 64);
     ok('check'); const settled = progressText(); ok('check'); assert.equal(progressText(), settled, 'rendering twice changes nothing');
     fs.renameSync(progressPath, `${progressPath}.off`); const noProgress = seal(); assert.equal(noProgress.status, 1); assert.match(noProgress.stderr, /progress file missing/);
     ok('check'); assert.ok(!fs.existsSync(progressPath), 'a missing progress file is never created'); fs.renameSync(`${progressPath}.off`, progressPath);
@@ -295,7 +295,7 @@ try {
     saveConfig(); commit();
     const memoryFixture = path.join(temp, `${platform}-meminfo`);
     fs.writeFileSync(memoryFixture, 'MemAvailable: 100 kB\n');
-    qualityEnv = { ...process.env, SKILLCHAIN_MEMINFO_FILE: memoryFixture, SKILLCHAIN_CGROUP_DIR: path.join(temp, 'no-cgroup'), SKILLCHAIN_RESOURCE_LOCK_DIR: path.join(temp, `${platform}-resources`) };
+    qualityEnv = { ...process.env, FACTORY_MEMINFO_FILE: memoryFixture, FACTORY_CGROUP_DIR: path.join(temp, 'no-cgroup'), FACTORY_RESOURCE_LOCK_DIR: path.join(temp, `${platform}-resources`) };
     const pressureRefused = call('run', 'lint');
     assert.equal(pressureRefused.status, 77, pressureRefused.stderr);
     assert.ok(!fs.existsSync(path.join(cwd, `${progress}/resource-child`)));

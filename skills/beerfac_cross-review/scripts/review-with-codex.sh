@@ -12,10 +12,10 @@
 # Exit:  0 valid finding lines on stdout · 1 CLI failed/timeout/zero valid lines · 75 provider quota/capacity unavailable · 77 resource pressure · 64 usage/config
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ ! -f "$_compat_dir/compat.sh" ]; then _compat_dir="$_compat_dir/../../beerfac_5_executing/scripts"; fi
+if [ ! -f "$_compat_dir/compat.sh" ]; then _compat_dir="$_compat_dir/../../beerfac_5_implementing/scripts"; fi
 source "$_compat_dir/compat.sh"
 
-RESOURCE_CONFIG="${SKILLCHAIN_RESOURCE_CONFIG:-.framework/wave-gate-config.json}"
+RESOURCE_CONFIG="${FACTORY_RESOURCE_CONFIG:-.framework/wave-gate-config.json}"
 PROMPT="" MODEL="" TIMEOUT=600
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -61,7 +61,7 @@ while kill -0 "$PID" 2>/dev/null; do
     echo "review-with-codex.sh: timed out after ${TIMEOUT}s (process group killed)" >&2
     exit 1
   fi
-  sleep "${SKILLCHAIN_POLL_SECONDS:-2}"
+  sleep "${FACTORY_POLL_SECONDS:-2}"
 done
 set +e; wait "$PID" 2>/dev/null; RC=$?; set -e
 trap 'rm -f "$RAW" "$RESOURCE_LOG"' EXIT

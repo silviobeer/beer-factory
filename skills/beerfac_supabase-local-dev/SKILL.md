@@ -1,6 +1,6 @@
 ---
 name: beerfac_supabase-local-dev
-description: Diagnose and prevent shared-local-Supabase-DB problems on a repo using local Supabase for development — migration drift between git worktrees, RLS/grant surprises, config.toml vs. deployed truth. Use when a Supabase-backed action fails with a permission/grant/RLS error that "shouldn't" happen given the code and the repo's own supabase/migrations/, when switching branches or worktrees on a Supabase project, or when asked to investigate why local dev behavior doesn't match the migrations in the current branch. Not for remote/hosted Supabase project administration, and not part of the core 0-to-8 chain (the chain stays database-agnostic).
+description: Diagnose and prevent shared-local-Supabase-DB problems on a repo using local Supabase for development — migration drift between git worktrees, RLS/grant surprises, config.toml vs. deployed truth. Use when a Supabase-backed action fails with a permission/grant/RLS error that "shouldn't" happen given the code and the repo's own supabase/migrations/, when switching branches or worktrees on a Supabase project, or when asked to investigate why local dev behavior doesn't match the migrations in the current branch. Not for remote/hosted Supabase project administration, and not part of the core 0-to-8 pipeline (the factory stays database-agnostic).
 ---
 
 # Supabase local dev
@@ -24,9 +24,9 @@ Any output = the local DB has migrations this worktree's `supabase/migrations/` 
 
 If a global `supabase` binary is older than the CLI version the project pins in `package.json`, `--output-format json` may silently fall back to a text table — prefer `npx supabase` (resolves the pinned version) if the JSON above doesn't parse.
 
-## In the skill chain
+## In the factory
 
-`scripts/chain check migrations` (copied by the P0 setup subskill of `beerfac_5_executing`, alongside `chain check preflight`/`chain worktree`) runs this exact check automatically: once at P0 preflight, and again at the start of every `chain gate wave` wave (P0 runs once per PROJ; a wave gate re-trusts the shared DB every time, long after P0). Both hard-fail with the migration versions and the `supabase db reset` fix. This skill exists for everything *outside* that flow — a plain dev session on `main`, a manual repro, a bug report that looks like an application bug but is environment drift — where nothing runs the check for you.
+`scripts/factory check migrations` (copied by the P0 setup subskill of `beerfac_5_implementing`, alongside `factory check preflight`/`factory worktree`) runs this exact check automatically: once at P0 preflight, and again at the start of every `factory gate wave` wave (P0 runs once per PROJ; a wave gate re-trusts the shared DB every time, long after P0). Both hard-fail with the migration versions and the `supabase db reset` fix. This skill exists for everything *outside* that flow — a plain dev session on `main`, a manual repro, a bug report that looks like an application bug but is environment drift — where nothing runs the check for you.
 
 ## Other shared-local-Supabase gotchas
 

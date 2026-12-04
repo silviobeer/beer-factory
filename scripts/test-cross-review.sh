@@ -2,7 +2,7 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
@@ -11,7 +11,7 @@ for provider in codex claude; do
   qa="$ROOT/skills/beerfac_6_qa/SKILL.md"
   grep -q 'Discover the documented component-review surface and supported themes' "$qa"
   ! grep -q '/dev/components' "$qa"
-  for skill in beerfac_2_requirements-engineer beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_writing-plans beerfac_5_executing beerfac_5b_executing-large-model beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
+  for skill in beerfac_2_requirements-engineer beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
     file="$ROOT/skills/$skill/SKILL.md"
     grep -q 'Before CP1 approval' "$file"
     grep -q 'verbatim; a newer language policy alone must not reopen approval' "$file"
@@ -105,7 +105,7 @@ rc=0; PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" docs 1
 # Manual rounds beyond the automatic limit work before and after state exists.
 run_review 4000 --round 4 >"$CASE/out" 2>&1
 mkdir -p specs/PROJ-1-test
-bash "$ROOT/skills/beerfac_chain/scripts/chain" state init 1 test >/dev/null
+bash "$ROOT/skills/beerfac_factory/scripts/factory" state init 1 test >/dev/null
 for round in 4 100; do
   run_review 4000 --round "$round" --persist >"$CASE/out" 2>&1
   [ "$(jq -r '.cross_review[-1].round' specs/PROJ-1-test/state.json)" -eq "$round" ]
@@ -241,7 +241,7 @@ printf 'start\n' >>"$CALLS"; sleep 1; printf 'end\n' >>"$CALLS"
 printf '%s\n' '{"severity":"low","category":"review-clean","summary":"clean"}'
 EOF6
 chmod +x "$CASE/par/codex"
-par_review() { : >"$CASE/calls"; PATH="$CASE/par:$PATH" CALLS="$CASE/calls" SKILLCHAIN_RESOURCE_LOCK_DIR="$CASE/locks" bash "$SCRIPT" qa 1 test --artifacts artifact.md --author-provider claude --personas >"$CASE/out" 2>&1 || { cat "$CASE/out" >&2; exit 1; }; }
+par_review() { : >"$CASE/calls"; PATH="$CASE/par:$PATH" CALLS="$CASE/calls" FACTORY_RESOURCE_LOCK_DIR="$CASE/locks" bash "$SCRIPT" qa 1 test --artifacts artifact.md --author-provider claude --personas >"$CASE/out" 2>&1 || { cat "$CASE/out" >&2; exit 1; }; }
 max_overlap() { awk '/^start$/{c++; if(c>m)m=c} /^end$/{c--} END{print m+0}' "$CASE/calls"; }
 par_review
 [ "$(grep -c '^start$' "$CASE/calls")" -eq 7 ]
@@ -272,7 +272,7 @@ echo 'cross-review diff-scope, manual-round, snapshot and quota tests passed'
 mkdir -p specs/PROJ-1-test/3-4_plan
 printf '{"resources":{"min_available_mb":1024,"wait_seconds":0}}\n' >specs/PROJ-1-test/3-4_plan/wave-gate-config.json
 printf 'MemAvailable: 100 kB\n' >"$CASE/meminfo"
-export SKILLCHAIN_MEMINFO_FILE="$CASE/meminfo" SKILLCHAIN_CGROUP_DIR="$CASE/no-cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$CASE/resources"
+export FACTORY_MEMINFO_FILE="$CASE/meminfo" FACTORY_CGROUP_DIR="$CASE/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$CASE/resources"
 : >"$CASE/calls"
 before="$(jq '.cross_review|length' specs/PROJ-1-test/state.json)"
 rc=0

@@ -1,6 +1,6 @@
 # Two modes: multi-repo or single repo
 
-The chain keeps its artifacts (concepts, PRDs, plans, `state.json`, findings) in **one place per repo**.
+The factory keeps its artifacts (concepts, PRDs, plans, `state.json`, findings) in **one place per repo**.
 Where that place is decides the mode. You never pick the mode in a skill; it follows from the repo you
 work in and your factory `.env`.
 
@@ -14,12 +14,12 @@ work in and your factory `.env`.
 | Setup | nothing: the default | `.env` with `FACTORY_PROJECTS_DIR` and `FACTORY_DOCS_DIR` |
 | Pick it when | one product repo, one team | a product split across repos, or the specs must live apart from the code |
 
-## How the chain decides
+## How the factory decides
 
-`<projects>` resolves like this (this is what `chain projects` prints):
+`<projects>` resolves like this (this is what `factory projects` prints):
 
 1. `FACTORY_PROJECTS_DIR` is set (in your shell, or in the factory `.env`): multi-repo, in **every** repo and folder
-   you run the chain in. The shell wins over the file.
+   you run the factory in. The shell wins over the file.
 2. It is not set: single repo, `specs/` in the current repo.
 
 So the mode follows your **machine setup**, not the repo: with a factory `.env` that sets `FACTORY_PROJECTS_DIR`, every
@@ -29,7 +29,7 @@ the shell for that session.
 ## Which mode am I in?
 
 ```bash
-bash ~/.claude/skills/beerfac_chain/scripts/chain mode
+bash ~/.claude/skills/beerfac_factory/scripts/factory mode
 ```
 
 prints the mode for the repo you are standing in, where its artifacts and system docs are, and why:
@@ -41,7 +41,7 @@ system docs: /work/docs   (read by intake, concept and architecture; intake writ
 why: FACTORY_PROJECTS_DIR is set in the factory .env, so it applies in every repo
 ```
 
-`chain config` shows the raw settings behind it. Every skill that writes an artifact says `<projects>/…` and
+`factory config` shows the raw settings behind it. Every skill that writes an artifact says `<projects>/…` and
 resolves it the same way, so the skills themselves behave identically in both modes.
 
 ## Marking the top folder
@@ -52,21 +52,21 @@ elsewhere; relative folders in the `.env` resolve against it.
 Make that folder recognisable, for people and for an agent started in it:
 
 ```bash
-bash ~/.claude/skills/beerfac_chain/scripts/chain workspace init
+bash ~/.claude/skills/beerfac_factory/scripts/factory workspace init
 ```
 
 writes `WORKSPACE.md` into the workspace folder: it says "multi-repo workspace", lists every
 folder with its role (projects, docs, factory) and the working rules.
 Where missing it also writes `AGENTS.md` and `CLAUDE.md` there, one line each, pointing at `WORKSPACE.md`. An
 existing `AGENTS.md` or `CLAUDE.md` is kept; a `WORKSPACE.md` this command did not write is only replaced with
-`--force`. Run it again after you change the folders in the `.env`. `chain mode` reports whether the file exists.
+`--force`. Run it again after you change the folders in the `.env`. `factory mode` reports whether the file exists.
 It refuses in single-repo mode, where there is no workspace to mark.
 
 ## Setting up a mode
 
 The `beerfac_setup` skill (`/beerfac_setup`) walks through either mode: it detects the repositories, recommends a mode,
-clones or creates the `factory-projects` and `docs` checkouts, writes the `.env` with `chain config set` and
-`chain config unset`, runs `chain workspace init`, verifies with `chain mode` in every repo and names the next
+clones or creates the `factory-projects` and `docs` checkouts, writes the `.env` with `factory config set` and
+`factory config unset`, runs `factory workspace init`, verifies with `factory mode` in every repo and names the next
 skill per code repo. The steps below are what it does, for doing it by hand.
 
 **Single repo** — do nothing. Install the skills (`./install.sh`), run `beerfac_intake` in the repo (`beerfac_bootstrap`
@@ -76,9 +76,9 @@ for a new repo without code), and the first PROJ creates `specs/PROJ-<X>-<theme>
 
 1. Check out `factory-projects` and `docs` next to your code repos (the `.env.example` values assume siblings). When
    that folder is not the one holding your factory checkout, set `FACTORY_WORKSPACE_DIR` to it.
-2. In your factory `.env` set `FACTORY_PROJECTS_DIR` and `FACTORY_DOCS_DIR` (`chain config set <KEY> <folder>`).
-3. Run `chain mode` in a code repo and in `factory-projects` to confirm `multi-repo`.
-4. Run `chain workspace init` once to mark the top folder.
+2. In your factory `.env` set `FACTORY_PROJECTS_DIR` and `FACTORY_DOCS_DIR` (`factory config set <KEY> <folder>`).
+3. Run `factory mode` in a code repo and in `factory-projects` to confirm `multi-repo`.
+4. Run `factory workspace init` once to mark the top folder.
 5. Run `beerfac_intake` inside each code repo, never in the top folder: it writes the repo's `docs/` baseline, its
    drafts and decisions to `factory-projects/intake/<repo>/`, and the repo's entry in the repository map of
    the `docs` repo's `ARCHITECTURE.md`. A new code repo without code runs `beerfac_bootstrap` instead: it scaffolds the

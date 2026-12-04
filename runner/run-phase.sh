@@ -36,12 +36,12 @@
 #       PEER_GRACE           seconds a peer may keep running after the writer finished (default: 300)
 # Exit: 0 phase(s) done · 1 stop condition (run parked) · 64 usage
 set -euo pipefail
-export SKILLCHAIN_RUNNER_MANAGED=1
+export FACTORY_RUNNER_MANAGED=1
 
 RUNNER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER_ARGS=("$@")
-# Developer settings: the beerfac_chain skill's loader, installed (<skills>/beerfac_chain/scripts) or in this repo (skills/beerfac_chain/scripts).
-for _factory_env in "$RUNNER_DIR/../../beerfac_chain/scripts/factory-env.sh" "$RUNNER_DIR/../skills/beerfac_chain/scripts/factory-env.sh"; do
+# Developer settings: the beerfac_factory skill's loader, installed (<skills>/beerfac_factory/scripts) or in this repo (skills/beerfac_factory/scripts).
+for _factory_env in "$RUNNER_DIR/../../beerfac_factory/scripts/factory-env.sh" "$RUNNER_DIR/../skills/beerfac_factory/scripts/factory-env.sh"; do
   if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; break; fi
 done
 
@@ -76,7 +76,7 @@ PHASES=(CP1 P0 P5 P6 P7 P8 done)
 
 # Pin helper scripts to THIS run's PROJ (no guessing the most recently modified
 # specs/PROJ-* with parallel PROJs).
-export SKILLCHAIN_PROJ="$PROJ" SKILLCHAIN_THEME="$THEME" SKILLCHAIN_RUNNER_DIR="$RUNNER_DIR"
+export FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" FACTORY_RUNNER_DIR="$RUNNER_DIR"
 
 # Model-opposite is only real if the models actually differ (review fix #4).
 if [ "$WRITER_MODEL" = "$REVIEW_MODEL" ]; then
@@ -84,7 +84,7 @@ if [ "$WRITER_MODEL" = "$REVIEW_MODEL" ]; then
   exit 64
 fi
 
-skill_file() { # <skill> <relative-path> -> first existing copy: chain checkout layout, then the installed layout (runner shipped to <skills>/beerfac_5_executing/runner)
+skill_file() { # <skill> <relative-path> -> first existing copy: factory checkout layout, then the installed layout (runner shipped to <skills>/beerfac_5_implementing/runner)
   local c
   for c in "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../../$1/$2"; do
     [ -e "$c" ] && { echo "$c"; return 0; }
@@ -92,36 +92,36 @@ skill_file() { # <skill> <relative-path> -> first existing copy: chain checkout 
   return 1
 }
 
-COMPAT="$(skill_file beerfac_5_executing scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
+COMPAT="$(skill_file beerfac_5_implementing scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
 [ -f "$COMPAT" ] || { echo "run-phase.sh: compat.sh not found (skill tree or scripts/)" >&2; exit 1; }
 source "$COMPAT"
 
-# chain: per helper, the repo copy first (P0 setup installs it), then the skill tree. Pinned
+# factory: per helper, the repo copy first (P0 setup installs it), then the skill tree. Pinned
 # absolute at start, so a later cd (re-entering the PROJ worktree, removing it) cannot lose it.
-CHAIN_REPO=""; [ -x scripts/chain ] && CHAIN_REPO="$(abspath scripts/chain)"
-CHAIN_SKILL="$(skill_file beerfac_chain scripts/chain || true)"
-[ -n "$CHAIN_REPO$CHAIN_SKILL" ] || { echo "run-phase.sh: chain not found (scripts/chain or skill tree)" >&2; exit 1; }
-# The skill-tree chain gets the project's scripts/ dir, so a project copy of any helper (also a customized one
-# in a repo that has no scripts/chain yet) is still preferred over the installed one, as before.
-chain_has() { # <verb> [<sub>]: is the helper behind this verb present?
-  local c; for c in ${CHAIN_REPO:+"$CHAIN_REPO"} ${CHAIN_SKILL:+"$CHAIN_SKILL"}; do CHAIN_SCRIPTS_DIR="$PWD/scripts" bash "$c" --where "$@" >/dev/null 2>&1 && return 0; done; return 1
+FACTORY_REPO=""; [ -x scripts/factory ] && FACTORY_REPO="$(abspath scripts/factory)"
+FACTORY_SKILL="$(skill_file beerfac_factory scripts/factory || true)"
+[ -n "$FACTORY_REPO$FACTORY_SKILL" ] || { echo "run-phase.sh: factory not found (scripts/factory or skill tree)" >&2; exit 1; }
+# The skill-tree factory gets the project's scripts/ dir, so a project copy of any helper (also a customized one
+# in a repo that has no scripts/factory yet) is still preferred over the installed one, as before.
+factory_has() { # <verb> [<sub>]: is the helper behind this verb present?
+  local c; for c in ${FACTORY_REPO:+"$FACTORY_REPO"} ${FACTORY_SKILL:+"$FACTORY_SKILL"}; do FACTORY_SCRIPTS_DIR="$PWD/scripts" bash "$c" --where "$@" >/dev/null 2>&1 && return 0; done; return 1
 }
-chain() { # <verb> [<sub>] [args…]
-  local c; for c in ${CHAIN_REPO:+"$CHAIN_REPO"} ${CHAIN_SKILL:+"$CHAIN_SKILL"}; do
-    if CHAIN_SCRIPTS_DIR="$PWD/scripts" bash "$c" --where "$@" >/dev/null 2>&1; then CHAIN_SCRIPTS_DIR="$PWD/scripts" bash "$c" "$@"; return; fi
+factory() { # <verb> [<sub>] [args…]
+  local c; for c in ${FACTORY_REPO:+"$FACTORY_REPO"} ${FACTORY_SKILL:+"$FACTORY_SKILL"}; do
+    if FACTORY_SCRIPTS_DIR="$PWD/scripts" bash "$c" --where "$@" >/dev/null 2>&1; then FACTORY_SCRIPTS_DIR="$PWD/scripts" bash "$c" "$@"; return; fi
   done
-  echo "run-phase.sh: no helper for 'chain $1' (repo and skill tree)" >&2; return 127
+  echo "run-phase.sh: no helper for 'factory $1' (repo and skill tree)" >&2; return 127
 }
 WORKTREE_WAS_REMOVED=0
 P8_WAITING_FOR_MERGE=0
 WORKTREE_REMOVAL_SUMMARY=""
 
 step() { echo "→ [$(now_iso)] $*"; }
-state_get() { chain state get "$PROJ" "$THEME" "$1"; }
+state_get() { factory state get "$PROJ" "$THEME" "$1"; }
 
 # A runner re-entered after P0 must really be in the state-recorded worktree.
 # This guard is both a topology check and the loop breaker.
-if [ "${SKILLCHAIN_WORKTREE_REEXEC:-0}" = 1 ]; then
+if [ "${FACTORY_WORKTREE_REEXEC:-0}" = 1 ]; then
   expected_worktree="$(state_get '.worktree.path // empty')"
   [ -n "$expected_worktree" ] || { echo "run-phase.sh: re-exec guard is set but state.worktree.path is missing" >&2; exit 1; }
   [ "$(abspath "$PWD")" = "$(abspath "$expected_worktree")" ] \
@@ -136,8 +136,8 @@ phase_index() {
 
 phase_skill() { # skill loaded by the writer lane
   case "$1" in
-    P0) echo "setup — the P0 subskill of executing (beerfac_5_executing/subskills/setup.md)" ;;
-    P5) echo "${SKILLCHAIN_P5_SKILL:-executing-large-model (beerfac_5b_executing-large-model)}" ;; # weaker writer models: "beerfac_executing (beerfac_5_executing)"
+    P0) echo "setup — the P0 subskill of implementing (beerfac_5_implementing/subskills/setup.md)" ;;
+    P5) echo "beerfac_implementing (beerfac_5_implementing)" ;;
     P6) echo "p6-controller" ;;
     P7) echo "beerfac_documentation (beerfac_7_documentation)" ;;
     P8) echo "beerfac_delivery (beerfac_8_delivery)" ;;
@@ -163,7 +163,7 @@ kill_group() { # kill a lane's whole process group, TERM then KILL
 ACTIVE_PIDS=()
 declare -a RECEIPT_PIDS=() RECEIPT_IDS=()
 RUN_ID="$(node -e 'console.log(require("node:crypto").randomUUID())')"
-JOURNAL_DIR="$(abspath "$(git rev-parse --git-common-dir)")/skillchain-runs/PROJ-${PROJ}-${THEME}"
+JOURNAL_DIR="$(abspath "$(git rev-parse --git-common-dir)")/factory-runs/PROJ-${PROJ}-${THEME}"
 journal() { node "$RUNNER_DIR/lane-journal.mjs" "$1" "$JOURNAL_DIR" "$RUN_ID" "${@:2}"; }
 (umask 077; mkdir -p "$JOURNAL_DIR")
 if ! COMPAT_LOCK_NO_REAP=1 lock_acquire 18 exclusive 0 "$JOURNAL_DIR/supervisor.lock"; then
@@ -200,7 +200,7 @@ lane_tokens() { # outfile -> integer or empty
 record_lane() { # provider role model started ended exit outfile
   local tokens
   tokens="$(lane_tokens "$7")"
-  chain state append "$PROJ" "$THEME" .lanes "$(jq -cn --arg p "$1" --arg r "$2" --arg m "$3" --arg ph "$PHASE" --arg s "$4" --arg e "$5" \
+  factory state append "$PROJ" "$THEME" .lanes "$(jq -cn --arg p "$1" --arg r "$2" --arg m "$3" --arg ph "$PHASE" --arg s "$4" --arg e "$5" \
               --argjson x "$6" --arg o "$7" --arg t "${tokens:-}" \
               '{provider:$p, role:$r, model:$m, phase:$ph, started_at:$s, ended_at:$e, exit_code:$x, output_file:$o} + (if $t != "" then {tokens: ($t | tonumber)} else {} end)')" >/dev/null
 }
@@ -233,13 +233,13 @@ prompt — NEVER paste its contents into a prompt. They live in \`$BASE/context/
 - Story worker: \`workers/wave-<N>/<US-ID>.md\` (\`<US-ID>.backend.md\` /
   \`<US-ID>.frontend.md\` under \`Split: contract\`); its role is the story's
   \`Agent Type\` in the wave plan
-  (\`bash scripts/chain check plan --stories <wave-plan>\`).
+  (\`bash scripts/factory check plan --stories <wave-plan>\`).
 - Fix worker or reviewer without a story: \`roles/wave-<N>/<role>.md\` of the
   wave the touched files belong to (a fix across waves stays one worker and
   gets the other waves' role files by path as well).
 - The spawn prompt asks for a report starting with \`Brief: <US-ID>\` (fix:
   \`Brief: <finding id>\`) and, per AC, the test file.
-- Claude: spawn the \`skillchain-<role>\` agent type; a Codex lane reads the
+- Claude: spawn the \`factory-<role>\` agent type; a Codex lane reads the
   file before doing anything else.
 - Micro-fixer and explore spawns receive NOTHING beyond the finding, file
   paths, and an optional agent.md pointer (tier 0).
@@ -247,7 +247,7 @@ prompt — NEVER paste its contents into a prompt. They live in \`$BASE/context/
   worker until a rerun exits 0. Do not hand-assemble context.
 
 \`\`\`bash
-bash scripts/chain render context compile $PROJ $THEME --wave <N>
+bash scripts/factory render context compile $PROJ $THEME --wave <N>
 \`\`\`"
   fi
   tpl="$(cat "$RUNNER_DIR/prompts/lane-prompt.md.tmpl")"
@@ -285,9 +285,9 @@ launch_lane() { # provider role promptfile outfile — sets LANE_PID/LANE_MODEL 
     claude:writer)
       LANE_MODEL="$WRITER_MODEL"
       # Default: the project's .claude/settings.json permissions govern the lane.
-      # Full bypass only on explicit opt-in (SKILLCHAIN_SKIP_PERMISSIONS=1).
+      # Full bypass only on explicit opt-in (FACTORY_SKIP_PERMISSIONS=1).
       local perm=()
-      [ "${SKILLCHAIN_SKIP_PERMISSIONS:-}" = 1 ] && perm=(--dangerously-skip-permissions)
+      [ "${FACTORY_SKIP_PERMISSIONS:-}" = 1 ] && perm=(--dangerously-skip-permissions)
       "${SETSID_BIN[@]}" bash "$RUNNER_DIR/launch-lane.sh" "$JOURNAL_DIR" "$RUN_ID" "$receipt" claude -p "$(cat "$prompt")" --model "$WRITER_MODEL" \
         ${perm[@]+"${perm[@]}"} </dev/null >"$out" 2>&1 18>&- &
       ;;
@@ -327,7 +327,7 @@ wait_lanes() { # writer_pid [peer_pid]
       [ -n "$ppid" ] && kill_group "$ppid"
       break
     fi
-    sleep "${SKILLCHAIN_POLL_SECONDS:-5}"
+    sleep "${FACTORY_POLL_SECONDS:-5}"
   done
   set +e; wait "$wpid" 2>/dev/null; WRITER_RC=$?; set -e
   finish_receipt "$wpid" "$WRITER_RC"
@@ -342,7 +342,7 @@ wait_lanes() { # writer_pid [peer_pid]
           kill_group "$ppid"
           break
         fi
-        sleep "${SKILLCHAIN_POLL_SECONDS:-5}"
+        sleep "${FACTORY_POLL_SECONDS:-5}"
       done
     fi
     set +e; wait "$ppid" 2>/dev/null; PEER_RC=$?; set -e
@@ -353,14 +353,14 @@ wait_lanes() { # writer_pid [peer_pid]
 
 ingest_findings() { # outfile — advisory peer-lane findings -> ledger (valid lines only, non-fatal)
   local out="$1"
-  chain_has findings && [ -f "$out" ] || return 0
+  factory_has findings && [ -f "$out" ] || return 0
   local valid_lines="" line v
   while IFS= read -r line; do
     v="$(jq -c 'select(type == "object" and .source? and .severity? and .summary?)' <<<"$line" 2>/dev/null || true)"
     [ -n "$v" ] && valid_lines+="$v"$'\n'
   done < <(grep '^{' "$out" 2>/dev/null || true)
   if [ -n "$valid_lines" ]; then
-    printf '%s' "$valid_lines" | chain findings add "$PROJ" "$THEME" || step "findings ingest failed (non-fatal)"
+    printf '%s' "$valid_lines" | factory findings add "$PROJ" "$THEME" || step "findings ingest failed (non-fatal)"
   else
     step "lane produced no valid finding lines (non-fatal)"
   fi
@@ -370,18 +370,18 @@ store_finder_report() { # outfile ts — the finder's non-JSON text -> 5_progres
   local report="$BASE/5_progress/qa-finder-$2.md"
   mkdir -p "$BASE/5_progress"
   grep -v '^{' "$1" >"$report" || true
-  chain state set "$PROJ" "$THEME" .qa.finder_report "$report" >/dev/null
+  factory state set "$PROJ" "$THEME" .qa.finder_report "$report" >/dev/null
 }
 
 open_blocking_count() {
-  if ! chain_has findings; then echo 0; return; fi
-  chain findings list "$PROJ" "$THEME" | jq '[.findings[] | select(.status == "open" and (.severity == "critical" or .severity == "high"))] | length'
+  if ! factory_has findings; then echo 0; return; fi
+  factory findings list "$PROJ" "$THEME" | jq '[.findings[] | select(.status == "open" and (.severity == "critical" or .severity == "high"))] | length'
 }
 
 # P7 gate helpers (Stage 2). Reading findings.json is legal — only WRITES
-# must go through chain findings.
+# must go through factory findings.
 open_cross_review_blocking() {
-  chain findings list "$PROJ" "$THEME" | jq '[.findings[]
+  factory findings list "$PROJ" "$THEME" | jq '[.findings[]
        | select(.status == "open")
        | select(.severity == "critical" or .severity == "high")
        | select(.source == "cross-review" or ((.sources // []) | index("cross-review")))
@@ -413,23 +413,23 @@ stop_run() { # reason error_file
        && git branch "$rescue" "$commit" 2>/dev/null; then
       step "rescue branch: $rescue (working tree untouched)"
       rm -f "$tmpidx"
-      chain state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\", \"rescue_branch\": \"$rescue\"}" >/dev/null
+      factory state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\", \"rescue_branch\": \"$rescue\"}" >/dev/null
     else
       rm -f "$tmpidx"
       step "WARNING: rescue branch creation failed — uncommitted work remains only in the working tree"
-      chain state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\"}" >/dev/null
+      factory state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\"}" >/dev/null
     fi
   else
-    chain state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\"}" >/dev/null
+    factory state set "$PROJ" "$THEME" .stop "{\"reason\": $(jq -Rn --arg r "$reason" '$r'), \"at\": \"$(now_iso)\"}" >/dev/null
   fi
   local cur_ph cur_st
-  cur_ph="$(chain state get "$PROJ" "$THEME" .phase 2>/dev/null || echo "$PHASE")"
-  cur_st="$(chain state get "$PROJ" "$THEME" .status 2>/dev/null || echo "?")"
-  if ! chain state transition "$PROJ" "$THEME" "$cur_ph" blocked --reason "$reason" >/dev/null 2>&1; then
+  cur_ph="$(factory state get "$PROJ" "$THEME" .phase 2>/dev/null || echo "$PHASE")"
+  cur_st="$(factory state get "$PROJ" "$THEME" .status 2>/dev/null || echo "?")"
+  if ! factory state transition "$PROJ" "$THEME" "$cur_ph" blocked --reason "$reason" >/dev/null 2>&1; then
     step "WARNING: could not transition ${cur_ph}:${cur_st} -> blocked — state remains '${cur_st}'; the stop cause is recorded in .stop and the stop report. Do NOT trust '${cur_st}' for this phase."
   fi
-  chain render report stop "$PROJ" "$THEME" --reason "$reason" ${err:+--error-file "$err"} || true
-  chain state set "$PROJ" "$THEME" .stop.report "$BASE/5_progress/stop-report.md" >/dev/null 2>&1 || true
+  factory render report stop "$PROJ" "$THEME" --reason "$reason" ${err:+--error-file "$err"} || true
+  factory state set "$PROJ" "$THEME" .stop.report "$BASE/5_progress/stop-report.md" >/dev/null 2>&1 || true
   exit 1
 }
 
@@ -462,8 +462,8 @@ setup_providers() {
   DEGRADED=false
   if ! codex_available; then
     DEGRADED=true
-    chain state set "$PROJ" "$THEME" .degraded true >/dev/null
-    chain state set "$PROJ" "$THEME" .degraded_reason "codex missing or unauthenticated at ${PHASE}" >/dev/null
+    factory state set "$PROJ" "$THEME" .degraded true >/dev/null
+    factory state set "$PROJ" "$THEME" .degraded_reason "codex missing or unauthenticated at ${PHASE}" >/dev/null
     step "DEGRADED single-provider mode — writer model ${WRITER_MODEL}, model-opposite reviewer ${REVIEW_MODEL}"
     WRITER="claude"; PEER="claude"
   else
@@ -494,10 +494,10 @@ run_p6() {
   [ "$TIMED_OUT" -eq 1 ] && stop_run "P6 finder timed out after ${TIMEOUT}s" "$finder_out"
   [ "$WRITER_RC" -ne 0 ] && stop_run "P6 finder lane ($PEER) exited $WRITER_RC — no QA verdict, cannot continue" "$finder_out"
   [ "$tree_before" = "$tree_after" ] || stop_run "P6 finder modified the working tree — finder must be read-only" "$finder_out"
-  # Strict, unlike the advisory peer lanes: chain findings add rejects the whole batch on any malformed line.
+  # Strict, unlike the advisory peer lanes: factory findings add rejects the whole batch on any malformed line.
   grep -q 'Production-ready recommendation' "$finder_out" || stop_run "P6 finder returned no complete QA report" "$finder_out"
   if grep -q '^{' "$finder_out"; then
-    grep '^{' "$finder_out" | chain findings add "$PROJ" "$THEME" --stage qa || stop_run "P6 finder emitted malformed finding lines — nothing ingested" "$finder_out"
+    grep '^{' "$finder_out" | factory findings add "$PROJ" "$THEME" --stage qa || stop_run "P6 finder emitted malformed finding lines — nothing ingested" "$finder_out"
   fi
   store_finder_report "$finder_out" "$ts"
 
@@ -525,14 +525,14 @@ Substitute <X>=${PROJ} and <theme>=${THEME} in every command above."
 
 finalize_p8_cleanup() { # evidence file used if the post-seal finalization stops
   local evidence_file="${1:-}" pr_number final_head current_pr_head control_path cleanup_reason final_poll_out final_poll_rc cleanup_rc
-  chain_has worktree || stop_run "P8 sealed but chain worktree is unavailable — safe cleanup cannot be evaluated" "$evidence_file"
+  factory_has worktree || stop_run "P8 sealed but factory worktree is unavailable — safe cleanup cannot be evaluated" "$evidence_file"
   pr_number="$(state_get '.pr.number // empty')"
   [ -n "$pr_number" ] || stop_run "P8 sealed but state.pr.number is missing — final CI cannot be verified" "$evidence_file"
   final_head="$(git rev-parse HEAD)"
   final_poll_out="$LANE_DIR/P8-final-ci-${final_head:0:12}.out"
-  chain_has check ci || stop_run "P8 sealed but chain check ci is unavailable (repo and skill tree) — final CI cannot be verified" "$evidence_file"
+  factory_has check ci || stop_run "P8 sealed but factory check ci is unavailable (repo and skill tree) — final CI cannot be verified" "$evidence_file"
   set +e
-  chain check ci "$pr_number" 1800 "$final_head" >"$final_poll_out" 2>&1
+  factory check ci "$pr_number" 1800 "$final_head" >"$final_poll_out" 2>&1
   final_poll_rc=$?
   set -e
   if [ "$final_poll_rc" -ne 0 ]; then
@@ -541,23 +541,23 @@ finalize_p8_cleanup() { # evidence file used if the post-seal finalization stops
       2) cleanup_reason="final CI timed out for sealed head $final_head" ;;
       *) cleanup_reason="final CI poll exited $final_poll_rc for sealed head $final_head" ;;
     esac
-    chain worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
+    factory worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
     stop_run "$cleanup_reason" "$final_poll_out"
   fi
   if [ "$(git rev-parse HEAD)" != "$final_head" ]; then
     cleanup_reason="local HEAD changed after final CI polling (expected $final_head, found $(git rev-parse HEAD))"
-    chain worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
+    factory worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
     stop_run "$cleanup_reason" "$final_poll_out"
   fi
   current_pr_head="$(forge_pr_view "$pr_number" 2>>"$final_poll_out" | jq -r '.sha // empty' || true)"
   if [ "$current_pr_head" != "$final_head" ]; then
     cleanup_reason="PR head changed after final CI polling (expected $final_head, found ${current_pr_head:-unavailable})"
-    chain worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
+    factory worktree retain "$PROJ" "$THEME" "$cleanup_reason" || true
     stop_run "$cleanup_reason" "$final_poll_out"
   fi
   control_path="$(state_get .worktree.control_path)"
   set +e
-  chain worktree cleanup "$PROJ" "$THEME" --ci-verified-head "$final_head"
+  factory worktree cleanup "$PROJ" "$THEME" --ci-verified-head "$final_head"
   cleanup_rc=$?
   set -e
   case "$cleanup_rc" in
@@ -613,10 +613,10 @@ run_generic() {
   if [ "$PHASE" = P0 ]; then
     [ "$TIMED_OUT" -eq 1 ] && stop_run "P0 writer timed out after ${TIMEOUT}s" "$writer_out"
     [ "$WRITER_RC" -ne 0 ] && stop_run "P0 writer lane ($WRITER) exited $WRITER_RC" "$writer_out"
-    chain_has worktree || stop_run "P0 writer exited but chain worktree is unavailable — cannot re-enter the PROJ worktree" "$writer_out"
-    [ "${SKILLCHAIN_WORKTREE_REEXEC:-0}" != 1 ] || stop_run "P0 attempted a second worktree re-exec (loop guard)" "$writer_out"
+    factory_has worktree || stop_run "P0 writer exited but factory worktree is unavailable — cannot re-enter the PROJ worktree" "$writer_out"
+    [ "${FACTORY_WORKTREE_REEXEC:-0}" != 1 ] || stop_run "P0 attempted a second worktree re-exec (loop guard)" "$writer_out"
     local proj_worktree sealed
-    proj_worktree="$(chain worktree locate "$PROJ")" \
+    proj_worktree="$(factory worktree locate "$PROJ")" \
       || stop_run "P0 writer exited but proj/PROJ-${PROJ} has no registered worktree" "$writer_out"
     sealed="$(jq -r '.phase + ":" + .status' "$(case "$BASE" in /*) echo "$BASE" ;; *) echo "$proj_worktree/$BASE" ;; esac)/state.json" 2>/dev/null || true)"
     [ "$sealed" = P0:done ] || stop_run "P0 writer exited but worktree state is ${sealed:-missing}, expected P0:done" "$writer_out"
@@ -624,7 +624,7 @@ run_generic() {
     journal settle accepted
     cd "$proj_worktree"
     release_runner_lease
-    exec env SKILLCHAIN_WORKTREE_REEXEC=1 SKILLCHAIN_RUNNER_MANAGED=1 \
+    exec env FACTORY_WORKTREE_REEXEC=1 FACTORY_RUNNER_MANAGED=1 \
       "$RUNNER_DIR/run-phase.sh" "${RUNNER_ARGS[@]}"
   fi
 
@@ -654,21 +654,21 @@ run_generic() {
   # Re-run the evidence checker outside the writer lane: a prose checklist
   # cannot make a skipped Quality Gate look clean.
   if [ "$PHASE" = "P5" ]; then
-    chain_has quality seal || stop_run "P5 sealed done but chain quality seal is unavailable — cannot verify Quality Gate evidence" "$writer_out"
-    chain quality seal "$PROJ" "$THEME" >/dev/null 2>&1 || stop_run "P5 sealed done but Quality Gate proof is missing or invalid (run chain quality seal for details)" "$writer_out"
+    factory_has quality seal || stop_run "P5 sealed done but factory quality seal is unavailable — cannot verify Quality Gate evidence" "$writer_out"
+    factory quality seal "$PROJ" "$THEME" >/dev/null 2>&1 || stop_run "P5 sealed done but Quality Gate proof is missing or invalid (run factory quality seal for details)" "$writer_out"
   fi
 
   # Hard exit rule (§8, Stage 2): P7:done is not accepted while a curation
   # gate is red — independent re-verification, mirror of the P6 gate. The
-  # writer runs chain check caps + chain review itself; sealing past a
+  # writer runs factory check caps + factory review itself; sealing past a
   # red gate parks the run here. Zero findings alone is NOT enough: the
   # truth gate demands EVIDENCE that a docs cross-review actually ran
   # during this P7 — otherwise a skipped review looks identical to a
   # clean one.
   if [ "$PHASE" = "P7" ]; then
     local xr_blocking p7_started xr_evidence
-    chain_has check caps || stop_run "P7 sealed done but chain check caps is unavailable (repo and skill tree) — the form gate cannot be verified, refusing to advance" "$writer_out"
-    chain check caps >/dev/null 2>&1 || stop_run "P7 sealed done but curation caps FAIL (form gate red — run 'chain check caps' for the report)" "$writer_out"
+    factory_has check caps || stop_run "P7 sealed done but factory check caps is unavailable (repo and skill tree) — the form gate cannot be verified, refusing to advance" "$writer_out"
+    factory check caps >/dev/null 2>&1 || stop_run "P7 sealed done but curation caps FAIL (form gate red — run 'factory check caps' for the report)" "$writer_out"
     p7_started="$(jq -r '[.history[]? | select(.to == "P7:running")] | last | .at // ""' "$BASE/state.json" 2>/dev/null || echo "")"
     xr_evidence="$(jq --arg t "$p7_started" \
       '[.cross_review[]? | select(.mode == "docs" and (.at // "") >= $t)] | length' \
@@ -680,9 +680,9 @@ run_generic() {
 }
 
 reenter_registered_worktree() {
-  if [ "${SKILLCHAIN_WORKTREE_REEXEC:-0}" != 1 ] && chain_has worktree; then
+  if [ "${FACTORY_WORKTREE_REEXEC:-0}" != 1 ] && factory_has worktree; then
     local existing_worktree existing_lifecycle existing_topology existing_advanced
-    existing_worktree="$(chain worktree locate "$PROJ" 2>/dev/null || true)"
+    existing_worktree="$(factory worktree locate "$PROJ" 2>/dev/null || true)"
     if [ -n "$existing_worktree" ]; then
       existing_lifecycle="$(jq -r '.phase + ":" + .status' "$(case "$BASE" in /*) echo "$BASE" ;; *) echo "$existing_worktree/$BASE" ;; esac)/state.json" 2>/dev/null || true)"
       existing_topology="$(jq -r --arg control "$(abspath "$PWD")" --arg path "$(abspath "$existing_worktree")" --arg branch "proj/PROJ-${PROJ}" \
@@ -696,7 +696,7 @@ reenter_registered_worktree() {
         step "registered PROJ worktree is already ${existing_lifecycle} before runner restart — re-entering without launching another P0 writer: $existing_worktree"
         cd "$existing_worktree"
         release_runner_lease
-        exec env SKILLCHAIN_WORKTREE_REEXEC=1 SKILLCHAIN_RUNNER_MANAGED=1 \
+        exec env FACTORY_WORKTREE_REEXEC=1 FACTORY_RUNNER_MANAGED=1 \
           "$RUNNER_DIR/run-phase.sh" "${RUNNER_ARGS[@]}"
       fi
     fi
@@ -706,10 +706,10 @@ reenter_registered_worktree() {
 run_one_phase() {
   PHASE="$1"
   phase_skill "$PHASE" >/dev/null || { echo "run-phase.sh: phase $PHASE not runnable (use P0/P5/P6/P7/P8)" >&2; exit 64; }
-  if { [ "$PHASE" = P0 ] && [ "${SKILLCHAIN_WORKTREE_REEXEC:-0}" != 1 ]; } || [ "$PHASE" = P8 ]; then
-    # P0's control checkout must remain clean until chain worktree prepare runs.
+  if { [ "$PHASE" = P0 ] && [ "${FACTORY_WORKTREE_REEXEC:-0}" != 1 ]; } || [ "$PHASE" = P8 ]; then
+    # P0's control checkout must remain clean until factory worktree prepare runs.
     # Prompt and lane output therefore live outside the repository.
-    LANE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/skillchain-P0-PROJ-${PROJ}.XXXXXX")"
+    LANE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/factory-P0-PROJ-${PROJ}.XXXXXX")"
   else
     LANE_DIR="$BASE/5_progress/lanes"
   fi
@@ -760,9 +760,9 @@ if [ "$PHASE_ARG" = "auto" ]; then
     # must stay clean for post-merge cleanup, so the renderer cannot write.
     ONELINER="$WORKTREE_REMOVAL_SUMMARY"
   else
-    ONELINER="$(chain render report morning "$PROJECTS_ROOT" | head -n 1)"
+    ONELINER="$(factory render report morning "$PROJECTS_ROOT" | head -n 1)"
   fi
-  command -v notify-send >/dev/null 2>&1 && notify-send "SkillChain run" "$ONELINER" || true
+  command -v notify-send >/dev/null 2>&1 && notify-send "Factory run" "$ONELINER" || true
   echo "$ONELINER"
 else
   run_one_phase "$PHASE_ARG"

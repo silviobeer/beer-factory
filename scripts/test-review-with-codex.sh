@@ -5,7 +5,7 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$ROOT/skills/beerfac_cross-review/scripts/review-with-codex.sh"
@@ -68,14 +68,14 @@ grep -q "invalid resources policy" <<<"$resource_out" || { echo "FAIL: expected 
 printf 'MemAvailable: 100 kB\n' >"$CASE/meminfo"
 printf 'full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' >"$CASE/psi"
 printf '{"resources":{"min_available_mb":1024,"wait_seconds":0}}\n' >"$CASE/resources.json"
-export SKILLCHAIN_MEMINFO_FILE="$CASE/meminfo" SKILLCHAIN_PSI_FILE="$CASE/psi" SKILLCHAIN_CGROUP_DIR="$CASE/no-cgroup" SKILLCHAIN_RESOURCE_LOCK_DIR="$CASE/resource-locks"
+export FACTORY_MEMINFO_FILE="$CASE/meminfo" FACTORY_PSI_FILE="$CASE/psi" FACTORY_CGROUP_DIR="$CASE/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$CASE/resource-locks"
 rc=0; resource_out="$(run --resource-config "$CASE/resources.json" 2>&1)" || rc=$?
 [ "$rc" -eq 77 ] || { echo "FAIL: pressure must return 77, got $rc: $resource_out" >&2; exit 1; }
 [ ! -e "$RESOURCE_CHILD_MARKER" ] || { echo "FAIL: pressure launched provider" >&2; exit 1; }
 
 # Telemetry warnings must stay separate from provider structured output.
 printf 'unavailable\n' >"$CASE/vmstat"
-export SKILLCHAIN_VMSTAT_FILE="$CASE/vmstat"
+export FACTORY_VMSTAT_FILE="$CASE/vmstat"
 stub "echo '{\"severity\":\"low\",\"category\":\"review-clean\",\"summary\":\"clean\"}'"
 run --resource-config "$CASE/resources.json" >"$CASE/recovered" 2>"$CASE/recovered.err"
 jq -e '.category == "review-clean"' "$CASE/recovered" >/dev/null

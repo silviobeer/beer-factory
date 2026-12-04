@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Undo install.sh: remove the chain's skill folders (by name, so other skills in the same
+# Undo install.sh: remove the factory's skill folders (by name, so other skills in the same
 # directories stay). They are shown first and confirmed; anything but "y" (or a
 # non-interactive stdin) keeps them.
 # Claude Code, Codex, the toolchain and helper copies synced into projects stay.
@@ -61,11 +61,11 @@ fi
 links="${links#"$NL"}"
 
 if [ -z "$skills" ] && [ -z "$links" ]; then
-  echo "uninstall: nothing from the skill chain is installed"
+  echo "uninstall: nothing from the factory is installed"
   exit 0
 fi
 
-echo "uninstall: skill-chain folders (other skills in these directories stay):" >&2
+echo "uninstall: factory skill folders (other skills in these directories stay):" >&2
 if [ -n "$skills" ]; then show "$skills"; fi
 if [ -n "$links" ]; then echo "uninstall: and the links to your factory .env (the .env itself stays):" >&2; show "$links"; fi
 if ask "Remove these skill folders?"; then

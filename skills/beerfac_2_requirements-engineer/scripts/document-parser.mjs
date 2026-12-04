@@ -156,7 +156,7 @@ const ROLE_ALIASES = { "fullstack-implementer": "implementer", "full-stack-imple
 const SIMPLE_SCOPES = ["frontend", "backend", "full-stack"];
 const SPLITS = ["none", "contract", "fan-out"];
 const normalizeRole = (value) => {
-  const role = clean(value).replace(/^skillchain-/, "");
+  const role = clean(value).replace(/^factory-/, "");
   return ROLE_ALIASES[role] ?? role;
 };
 
@@ -192,7 +192,7 @@ export function resolveStories(text, planFile) {
     const section = sections.get(id);
     if (!section) fail(id, `story table row (line ${row.line}) has no story section`);
     const role = normalizeRole(row.agentType ?? "");
-    if (!ROLES.includes(role)) fail(id, `unsupported Agent Type '${row.agentType ?? "(missing cell)"}' (one of ${ROLES.join(", ")}, optional skillchain- prefix)`);
+    if (!ROLES.includes(role)) fail(id, `unsupported Agent Type '${row.agentType ?? "(missing cell)"}' (one of ${ROLES.join(", ")}, optional factory- prefix)`);
     // Only the first token after the arrow is the agent; trailing prose
     // ("→ implementer. Backend scope shipped in Wave 2.") is not compared.
     const sectionRole = section.agent === null ? null : normalizeRole(section.agent.split(/[\s.(,;]/)[0]);

@@ -11,7 +11,7 @@ export function projectsRoot() {
   if (cached !== undefined) return cached;
   if (process.env.FACTORY_PROJECTS_DIR) return (cached = process.env.FACTORY_PROJECTS_DIR);
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const file of [join(here, "factory-env.sh"), join(here, "../../beerfac_chain/scripts/factory-env.sh")]) {
+  for (const file of [join(here, "factory-env.sh"), join(here, "../../beerfac_factory/scripts/factory-env.sh")]) {
     if (!existsSync(file)) continue;
     try {
       const out = execFileSync("bash", ["-c", 'source "$1"; load_factory_env; factory_projects_root', "_", file],

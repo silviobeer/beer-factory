@@ -6,7 +6,7 @@ description: "Reproduce, diagnose, plan, implement, and verify reported software
 # Bugfixing
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -19,7 +19,7 @@ the code cause and the test-system escape, adds or repairs a regression test tha
 would have caught it, applies the smallest safe fix, and re-verifies the original
 user path.
 
-This is an optional workflow outside the numbered 0-to-8 feature chain. Do not
+This is an optional workflow outside the numbered 0-to-8 feature pipeline. Do not
 create a PROJ, PRD, architecture document, or wave plan for an ordinary bugfix.
 
 ## Mandatory Delegation Contract
@@ -32,28 +32,28 @@ parallel; serialize dependent or overlapping work. Send integration corrections
 to a follow-up worker. The lead may edit covered files locally only when
 delegation is unavailable or prohibited, and must report the reason explicitly.
 
-## Reuse The Existing Chain
+## Reuse The Existing Pipeline
 
 Reuse the repository's established machinery rather than defining parallel
 versions:
 
-- Reuse `beerfac_5_executing`'s deterministic evidence principles: actual commands,
+- Reuse `beerfac_5_implementing`'s deterministic evidence principles: actual commands,
   verbatim failures, and positive controls. This skill retains its own cap of
   at most three repair attempts.
-- Dispatch one `micro-fixer` from `beerfac_5_executing/manifests/roles/micro-fixer.md` for
+- Dispatch one `micro-fixer` from `beerfac_5_implementing/manifests/roles/micro-fixer.md` for
   the implementation when delegation is available and permitted. If delegation
   is unavailable or prohibited, report why, apply the same narrow prompt, and
   implement locally.
 - Follow `beerfac_6_qa`'s browser procedure for UI reproduction and final verification.
 - Reuse the existing `.coderabbit.yaml` or `.coderabbit.yml` and the CodeRabbit
-  review conventions from `beerfac_5_executing`.
+  review conventions from `beerfac_5_implementing`.
 - Use the optional `beerfac_sonar-cli` skill only when the project is already configured
   for Sonar and both CLIs are available.
-- In a framework PROJ, write findings only through `scripts/chain findings` and read
-  or change machine state only through `scripts/chain state`. Never edit
+- In a framework PROJ, write findings only through `scripts/factory findings` and read
+  or change machine state only through `scripts/factory state`. Never edit
   `state.json` or `findings.json` directly.
 
-Do not invoke full `beerfac_executing` or full `beerfac_qa` for a standalone one-bug repair. They
+Do not invoke full `beerfac_implementing` or full `beerfac_qa` for a standalone one-bug repair. They
 own larger feature waves and release QA; this skill borrows their proven checks.
 
 ## Working Modes
@@ -81,7 +81,7 @@ Use this mode only when the report clearly belongs to an existing
 - Record a confirmed defect as one JSON line through:
 
   ```bash
-  bash scripts/chain findings add <X> <theme>
+  bash scripts/factory findings add <X> <theme>
   ```
 
   Use `source: "qa"` for reproduced behavioral defects and include a stable file
@@ -93,9 +93,9 @@ Use this mode only when the report clearly belongs to an existing
   updates, and fresh re-verification.
 - If the user explicitly started an interactive fix and no runner owns the
   PROJ, use the same workflow below, dispatch `micro-fixer`, and update finding
-  status only with `chain findings` after fresh verification.
+  status only with `factory findings` after fresh verification.
 - Re-run the existing wave or quality gate when the bug belongs to an unsealed
-  wave. Do not invent a synthetic wave merely to use `chain gate wave`.
+  wave. Do not invent a synthetic wave merely to use `factory gate wave`.
 
 This skill never transitions framework phase state.
 

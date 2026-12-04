@@ -80,7 +80,7 @@ function frontmatter(text) {
 }
 
 const allow = new Map();
-const allowFile = process.env.SKILLCHAIN_LEAK_ALLOWLIST || path.join(here, 'provider-leak-allowlist.txt'); // env: tests
+const allowFile = process.env.FACTORY_LEAK_ALLOWLIST || path.join(here, 'provider-leak-allowlist.txt'); // env: tests
 if (fs.existsSync(allowFile)) {
   for (const raw of fs.readFileSync(allowFile, 'utf8').split('\n')) {
     const line = raw.replace(/#.*/, '').trim();

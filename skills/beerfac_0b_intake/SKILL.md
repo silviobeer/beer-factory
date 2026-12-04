@@ -1,12 +1,12 @@
 ---
 name: beerfac_intake
-description: "Bootstrap the curated context baseline for a brownfield repo (existing code): scan the code and draft ALL curated docs with per-statement provenance markers, interview the developer through every gap/assumption/inconsistency, reconcile via the checkpoint loop, then seal as the initial curation baseline commit. Use when: (1) a repo has code but no curated docs/ baseline (docs/PRODUCT.md missing), (2) an explicit drift audit of the curated docs is requested. Not for: a new repo without code (use beerfac_bootstrap), per-PROJ documentation (use beerfac_documentation), ongoing doc updates (P7 curation owns those), plan approval (use beerfac_executing-large-model, which runs Checkpoint 1)."
+description: "Bootstrap the curated context baseline for a brownfield repo (existing code): scan the code and draft ALL curated docs with per-statement provenance markers, interview the developer through every gap/assumption/inconsistency, reconcile via the checkpoint loop, then seal as the initial curation baseline commit. Use when: (1) a repo has code but no curated docs/ baseline (docs/PRODUCT.md missing), (2) an explicit drift audit of the curated docs is requested. Not for: a new repo without code (use beerfac_bootstrap), per-PROJ documentation (use beerfac_documentation), ongoing doc updates (P7 curation owns those), plan approval (use beerfac_implementing, which runs Checkpoint 1)."
 ---
 
 # Intake — Bootstrap the Curated Context Baseline
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it. Intake runs before any PROJ exists and writes no PROJ folder.
 Commit artifacts in that folder's own repository
@@ -17,7 +17,7 @@ documents; `<repo>` is the folder name of `git rev-parse --show-toplevel`. Stop
 and ask which code repo is meant when there is no git top level (the top folder
 of a multi-repo workspace, the one with `WORKSPACE.md`), or when it is the checkout
 of `<projects>`, of the system docs or of the factory. Never guess a repo name.
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain mode` shows the mode and both folders:
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode` shows the mode and both folders:
 
 | | Single repo | Multi-repo |
 |---|---|---|
@@ -26,9 +26,9 @@ of `<projects>`, of the system docs or of the factory. Never guess a repo name.
 | System docs entry | none | this repo's entry in the system docs (see [System docs entry](#system-docs-entry-multi-repo)) |
 | Seal commits | one, in the repo | one per repo touched (see Seal step 3) |
 
-`chain check intake` looks for `<intake>` in the same place. The baseline always
+`factory check intake` looks for `<intake>` in the same place. The baseline always
 stays in the code repo, also in multi-repo: every later phase reads it from the
-checkout it works in. The system docs (`chain config FACTORY_DOCS_DIR`) describe
+checkout it works in. The system docs (`factory config FACTORY_DOCS_DIR`) describe
 the product across repos and get only this repo's entry.
 
 ## Session Boundary
@@ -82,17 +82,17 @@ This skill is aligned with the Claude variant. In Codex:
 | `docs/GUIDELINES.md` | target-state rules by topic + `## Traps` (≤10 top-level list entries, each `Don’t X → instead Y — why it happens here`; use the [trap test](../../../CONCEPT.md#trap-test-and-rule-placement)) | ≤120 lines |
 | `docs/review-checklist.md` | `## Antipatterns`: project-specific checks with detection signal and severity; `## Known Debt`: do not re-flag, do not spread | ≤80 lines |
 | `docs/DESIGN-SYSTEM.md` | design **rules** extracted from code — tokens, scales, patterns, do/don't — or a pointer to **beerfac_frontend-design** (1c) if none exist; never invented. No component inventory (that's `components.md`) | ≤80 lines |
-| `docs/components.md` | component registry — **generated** by `scripts/chain render registry` from the doc block above each component export | — |
+| `docs/components.md` | component registry — **generated** by `scripts/factory render registry` from the doc block above each component export | — |
 | `docs/security-baseline.md` | auth model, secret handling, input validation floor | ≤60 lines |
 | `docs/test-conventions.md` | test runner, layout, naming, what must be tested | ≤60 lines |
 | `AGENTS.md` (root) | initial durable agent rules | ≤40 non-blank lines |
 
-`docs/review-checklist.md` is required to seal; a thin file with both headers beats an absent one. Generic role rules stay in the chain manifests, never duplicated in project Traps.
+`docs/review-checklist.md` is required to seal; a thin file with both headers beats an absent one. Generic role rules stay in the pipeline manifests, never duplicated in project Traps.
 
 `docs/DESIGN-SYSTEM.md` and `docs/components.md` are only required to seal
 when the repo has a component directory (`src/components` or
 `src/features/*/components`); backend-only repos skip both (see
-`scripts/chain check intake`).
+`scripts/factory check intake`).
 
 **Existing AGENTS.md (or other curated docs) are baseline truth, never
 overwritten.** If a file already exists, the draft is a MERGE: every
@@ -103,7 +103,7 @@ the same way — deltas, not rewrites.
 
 ## System docs entry (multi-repo)
 
-Only when `chain config FACTORY_DOCS_DIR` prints a folder (`<docs>` below).
+Only when `factory config FACTORY_DOCS_DIR` prints a folder (`<docs>` below).
 Intake also keeps this repo's entry in the repository map of
 `<docs>/ARCHITECTURE.md`, so the product-wide picture knows the repo:
 
@@ -127,7 +127,7 @@ existing entry the same way.
 
 When routed by `beerfac_handoff-refinement`, use its [workspace contract](../beerfac_2e_handoff-refinement/references/workspace-contract.md). This lifecycle is per code repository, independent of incoming features. Reuse a complete team-accepted baseline at its recorded commit; check visible intake branches/PRs and coordinate with their owner before starting another. Resume incomplete/interrupted intake even when `docs/PRODUCT.md` already exists, preserving the interview, merge and seal rules below. Missing documents alone do not authorize overwriting existing ones. A new handoff never triggers a fresh intake or drift audit; suspected drift requires an explicit audit request.
 
-Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beerfac_chain/scripts/chain config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them into `docs/`, and the code stays the current truth. The only thing intake writes there is this repo's own entry (previous section). Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beerfac_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
+Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them into `docs/`, and the code stays the current truth. The only thing intake writes there is this repo's own entry (previous section). Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beerfac_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
 
 At handoff, report the local seal commit/check evidence separately from any accepted team revision and its review evidence. An unmerged PR or local seal is not team acceptance. Return those facts to workspace onboarding with a copyable next-session prompt; do not update feature state or auto-run intake in another repo. These team rules add no PR gate to standalone linear intake.
 
@@ -158,9 +158,9 @@ they locate, the prepare subagent judges):
   integrations → ARCHITECTURE draft (+ `docs/architecture/` for detail).
 - **QA Hat:** test setup, error-handling patterns, validation, auth →
   test-conventions + security-baseline drafts.
-- **component-scout:** run `bash @SKILLS_HOME@/beerfac_chain/scripts/chain render registry` (it
+- **component-scout:** run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry` (it
   scans every outermost `components/` folder under `src/`; nested app root:
-  `bash @SKILLS_HOME@/beerfac_chain/scripts/chain render registry <app> --out docs/components.md`), then
+  `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry <app> --out docs/components.md`), then
   write the missing doc blocks into the components it reports as
   undocumented (purpose + "not for" are interview material, not
   extractable) and regenerate → components.md registry;
@@ -220,8 +220,8 @@ the orchestrator edits no draft.
    syntax, the sealed baseline never carries them. With a system docs
    folder, write the reconciled entry into the repository map of
    `<docs>/ARCHITECTURE.md`, also without markers.
-2. `bash scripts/chain check intake` (no `scripts/chain` yet: use
-   `@SKILLS_HOME@/beerfac_chain/scripts/chain`, which finds the helpers in the
+2. `bash scripts/factory check intake` (no `scripts/factory` yet: use
+   `@SKILLS_HOME@/beerfac_factory/scripts/factory`, which finds the helpers in the
    installed skills). It verifies the nine baseline files subject to the
    output table’s UI condition: seven core files always exist (including
    `review-checklist.md`), plus both UI files when component directories exist;
@@ -238,7 +238,7 @@ the orchestrator edits no draft.
 
 From here on, P7 curation owns every docs/ update.
 
-→ NEXT ACTION: start the first PROJ through the chain (**beerfac_chain-guide**
+→ NEXT ACTION: start the first PROJ through the pipeline (**beerfac_guide**
 routes it); at P0 the setup subskill compiles this baseline into the
 context bundles.
 
@@ -248,5 +248,5 @@ context bundles.
   marked drafts in `<intake>/`, write one line to `<intake>/README.md`
   noting the open queue — the drafts are resumable; nothing is
   half-sealed into `docs/` or the system docs.
-- `chain check intake` red → the baseline stays uncommitted; fix and
+- `factory check intake` red → the baseline stays uncommitted; fix and
   re-run. The check is idempotent.

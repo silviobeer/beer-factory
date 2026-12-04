@@ -65,4 +65,4 @@ Cleanup: retained — ci red
 </details>
 
 ---
-_Rendered from `state.json` + `findings.json` by `chain render pr` at  — do not edit by hand._
+_Rendered from `state.json` + `findings.json` by `factory render pr` at  — do not edit by hand._

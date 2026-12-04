@@ -6,10 +6,10 @@ description: "Turn an approved product vision into a running, empty new reposito
 # Bootstrap — Stack, Scaffold, Baseline for a New Repo
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Bootstrap
 runs before any PROJ is built and writes no PROJ folder; it only reads the
-`planned` PROJs (`chain projects list`). Commit artifacts in that folder's own
+`planned` PROJs (`factory projects list`). Commit artifacts in that folder's own
 repository (`git -C <projects> …`), apart from the code.
 
 ## Session Boundary
@@ -70,18 +70,18 @@ exit 0 before this skill seals. Do not hand off a broken baseline "for later".
 **One code repo per run.** Run inside the checkout of the new repository;
 `<repo>` is its folder name. Never initialize the top folder of a multi-repo
 workspace (the one with `WORKSPACE.md`), the checkout of `<projects>`, of the
-system docs or of the factory. `bash @SKILLS_HOME@/beerfac_chain/scripts/chain mode`
+system docs or of the factory. `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode`
 shows the mode and both folders.
 
 ## Input
 
 - `docs/PRODUCT.md` from `beerfac_product-vision` (0a) and the `planned` PROJs
-  (`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects list`). Without them, ask
+  (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`). Without them, ask
   for the one-sentence product description before deciding anything — the
   stack follows from what is being built — and recommend `beerfac_product-vision`.
 - Any constraint the user already stated: a hosting requirement, a language
   the team knows, an existing account, a customer's platform.
-- Multi-repo: the system docs (`chain config FACTORY_DOCS_DIR`) — the repo's
+- Multi-repo: the system docs (`factory config FACTORY_DOCS_DIR`) — the repo's
   intended role and the stack decisions other repos already made.
 - Optional external-workspace route: a new repository named by
   `beerfac_handoff-refinement` uses the approved scope and shared decisions it
@@ -115,7 +115,7 @@ into twelve questions.
 
 Rules:
 
-- **Boring wins.** The chain reviews, gates, and QAs everything downstream;
+- **Boring wins.** The factory reviews, gates, and QAs everything downstream;
   a stack nobody on the project knows makes every one of those steps slower.
 - **A layer that is not needed is not chosen.** No database for a static
   site, no state library before there is state. "Not used" is a valid row.
@@ -130,7 +130,7 @@ Rules:
 
 1. Print the exact command(s) — the scaffold, then the install. Wait for approval.
 2. Run them.
-3. Add whatever the scaffold left out but the chain needs: the test runner,
+3. Add whatever the scaffold left out but the factory needs: the test runner,
    lint/format config, and **one trivial passing test**. A `test` script with
    no test proves nothing and the wave gate will trust it.
 4. Verify, and show the real output:
@@ -178,7 +178,7 @@ Commands: `pnpm dev` · `pnpm build` · `pnpm test` · `pnpm lint`
 ```
 
 The file is injected into every context bundle and **capped at 200 lines**
-(`chain check caps`). The Stack table is never duplicated elsewhere. The other
+(`factory check caps`). The Stack table is never duplicated elsewhere. The other
 three sections describe the system as it is NOW — after bootstrap that is the
 scaffold, so they stay short or empty; from then on only P7 curation edits
 them, by rewriting the affected section, never with per-PROJ sections. PROJ
@@ -198,10 +198,10 @@ aspirations, no invented rules; P7 curation grows every file from here.
 | `docs/test-conventions.md` | the runners set up in step 2, test file layout and naming, the commands | ≤60 lines |
 | `docs/security-baseline.md` | auth model (or "no auth"), secrets in a gitignored `.env.local` and never printed, the input validation floor | ≤60 lines |
 | `docs/DESIGN-SYSTEM.md` | UI only: one line pointing at `beerfac_frontend-design` (1c), which owns it | ≤80 lines |
-| `docs/components.md` | UI only: `bash @SKILLS_HOME@/beerfac_chain/scripts/chain render registry` once the component directory exists | — |
+| `docs/components.md` | UI only: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry` once the component directory exists | — |
 
 **Root `AGENTS.md`** — durable agent rules, **≤40 non-blank lines**
-(`chain check caps`):
+(`factory check caps`):
 
 ```markdown
 # <Product> — Agent Instructions
@@ -234,8 +234,8 @@ that is not listed there; never add one without an architecture decision.
 ```
 
 If the stack uses Supabase, add one line under Execution isolation:
-`chain check preflight` and `chain gate wave` guard migration drift between
-worktrees (`chain check migrations`); `beerfac_supabase-local-dev` covers the
+`factory check preflight` and `factory gate wave` guard migration drift between
+worktrees (`factory check migrations`); `beerfac_supabase-local-dev` covers the
 manual check.
 
 **Root `CLAUDE.md`** — a pointer, never a second rulebook:
@@ -250,7 +250,7 @@ All durable agent instructions are curated in AGENTS.md only.
 Codex reads `AGENTS.md` natively, so there is no third file. Two rule files
 that drift are worse than one.
 
-**Multi-repo:** when `chain config FACTORY_DOCS_DIR` prints a folder, add this
+**Multi-repo:** when `factory config FACTORY_DOCS_DIR` prints a folder, add this
 repo's entry to the repository map of `<docs>/ARCHITECTURE.md` — role, what
 it owns, its neighbours with contract and direction, a link to its
 `docs/ARCHITECTURE.md` — the same entry shape `beerfac_intake` keeps. Other
@@ -259,13 +259,13 @@ repos' entries stay untouched.
 ### 5. Seal
 
 1. `git init` if the workspace is not a repo yet.
-2. `bash @SKILLS_HOME@/beerfac_chain/scripts/chain check caps --require-baseline` —
+2. `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check caps --require-baseline` —
    must exit 0. Red → fix, re-run; never seal past a red check.
 3. Commit: `chore: project bootstrap — <framework> + <database or "no backend">`
    (multi-repo: the repository map entry as its own commit in the system docs repo).
 
 → NEXT ACTION: `beerfac_concept` (1) on the first `planned` PROJ that
-`chain projects list` shows without open dependencies. The repo now has a real
+`factory projects list` shows without open dependencies. The repo now has a real
 component directory, so `beerfac_frontend-design` (1c) writes into it instead of
 into a standalone HTML file.
 
@@ -276,7 +276,7 @@ into a standalone HTML file.
 - [ ] `build` and `test` exit 0, output shown, not claimed
 - [ ] At least one real test exists (an empty test script is a false gate)
 - [ ] `docs/ARCHITECTURE.md` § Stack written with versions read from the lockfile
-- [ ] Baseline seeded; `chain check caps --require-baseline` green; `CLAUDE.md` is a pointer only
+- [ ] Baseline seeded; `factory check caps --require-baseline` green; `CLAUDE.md` is a pointer only
 - [ ] One bootstrap commit
 
 ## Failure Behavior

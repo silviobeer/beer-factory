@@ -158,13 +158,13 @@ wait "$pid1" 2>/dev/null; wait "$pid2" 2>/dev/null
 # --- ledger guarantees (deterministic, no LLM) ----------------------------
 step "ledger guarantees: concurrent adds + reopen-on-re-report"
 LWORK="$(mktemp -d)"
-CHAIN="$REPO_ROOT/skills/beerfac_chain/scripts/chain"
+FACTORY="$REPO_ROOT/skills/beerfac_factory/scripts/factory"
 mkdir -p "$LWORK/specs/PROJ-96-spike"
 (
   cd "$LWORK"
   for i in $(seq 1 20); do
     echo "{\"source\":\"qa\",\"severity\":\"low\",\"summary\":\"s$i\",\"file\":\"f$i.ts\",\"line\":$i,\"category\":\"c$i\"}" \
-      | bash "$CHAIN" findings add 96 spike >/dev/null &
+      | bash "$FACTORY" findings add 96 spike >/dev/null &
   done
   wait
 )
@@ -178,8 +178,8 @@ fi
 REOPEN_ID="$(jq -r '.findings[] | select(.file == "f1.ts") | .id' "$LWORK/specs/PROJ-96-spike/5_progress/findings.json")"
 (
   cd "$LWORK"
-  bash "$CHAIN" findings set-status 96 spike "$REOPEN_ID" fixed deadbee >/dev/null
-  echo '{"source":"review","severity":"high","summary":"s1","file":"f1.ts","line":1,"category":"c1"}' | bash "$CHAIN" findings add 96 spike >/dev/null
+  bash "$FACTORY" findings set-status 96 spike "$REOPEN_ID" fixed deadbee >/dev/null
+  echo '{"source":"review","severity":"high","summary":"s1","file":"f1.ts","line":1,"category":"c1"}' | bash "$FACTORY" findings add 96 spike >/dev/null
 )
 if [ "$(jq -r --arg id "$REOPEN_ID" '.findings[] | select(.id == $id) | .status' "$LWORK/specs/PROJ-96-spike/5_progress/findings.json")" = "open" ]; then
   ok "re-reported finding REOPENED after being marked fixed"
@@ -196,12 +196,12 @@ step "runner mechanics: stubbed writer failure -> peer cancelled, run parked"
 RWORK="$(mktemp -d)"
 STUB="$RWORK/stub-bin"
 mkdir -p "$STUB" "$RWORK/repo/specs/PROJ-98-spike" "$RWORK/repo/scripts"
-cp "$REPO_ROOT/skills/beerfac_chain/scripts/chain" "$REPO_ROOT/skills/beerfac_5_executing/scripts/state.sh" "$RWORK/repo/scripts/"
+cp "$REPO_ROOT/skills/beerfac_factory/scripts/factory" "$REPO_ROOT/skills/beerfac_5_implementing/scripts/state.sh" "$RWORK/repo/scripts/"
 cp "$REPO_ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$RWORK/repo/scripts/findings.mjs"
 cat >"$STUB/claude" <<'STUBEOF'
 #!/bin/sh
 # stub writer lane: mimics a lane that starts the phase, then crashes
-bash scripts/chain state transition 98 spike P5 running >/dev/null 2>&1
+bash scripts/factory state transition 98 spike P5 running >/dev/null 2>&1
 sleep 2
 exit 1
 STUBEOF
@@ -219,11 +219,11 @@ chmod +x "$STUB/claude" "$STUB/codex"
   git init -q -b main
   git config user.email spike@local; git config user.name spike
   git add -A; git commit -qm base
-  bash scripts/chain state init 98 spike >/dev/null
-  bash scripts/chain state transition 98 spike CP1 running >/dev/null
-  bash scripts/chain state transition 98 spike CP1 approved >/dev/null
-  bash scripts/chain state transition 98 spike P0 running >/dev/null
-  bash scripts/chain state transition 98 spike P0 done >/dev/null
+  bash scripts/factory state init 98 spike >/dev/null
+  bash scripts/factory state transition 98 spike CP1 running >/dev/null
+  bash scripts/factory state transition 98 spike CP1 approved >/dev/null
+  bash scripts/factory state transition 98 spike P0 running >/dev/null
+  bash scripts/factory state transition 98 spike P0 done >/dev/null
 )
 RUN_START=$SECONDS
 set +e
@@ -236,7 +236,7 @@ RUN_ELAPSED=$((SECONDS - RUN_START))
                     || bad "runner exited $RUN_RC (expected 1) — output: $(tail -c 400 "$RWORK/runner.out")"
 [ "$RUN_ELAPSED" -lt 60 ] && ok "peer cancelled promptly (${RUN_ELAPSED}s, peer would have slept 300s)" \
                           || bad "runner took ${RUN_ELAPSED}s — peer was not cancelled on writer failure"
-PSTATE="$(cd "$RWORK/repo" && bash scripts/chain state get 98 spike '.phase + ":" + .status' 2>/dev/null)"
+PSTATE="$(cd "$RWORK/repo" && bash scripts/factory state get 98 spike '.phase + ":" + .status' 2>/dev/null)"
 [ "$PSTATE" = "P5:blocked" ] && ok "state parked at P5:blocked" || bad "state is '$PSTATE' (expected P5:blocked)"
 [ -f "$RWORK/repo/specs/PROJ-98-spike/5_progress/stop-report.md" ] && ok "stop report rendered" || bad "stop report missing"
 if pgrep -f "sleep 300" >/dev/null 2>&1; then

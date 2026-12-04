@@ -6,7 +6,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 [ "$(uname)" = Linux ] || { echo "portability (shim userland): skipped, not Linux (a Mac runs the suites on its real BSD userland)"; exit 0; }
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-COMPAT="$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
+COMPAT="$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 fail() { echo "portability test: $*" >&2; exit 1; }
 
@@ -68,7 +68,7 @@ mkdir "$TMP/l.d"; echo 99999999 >"$TMP/l.d/pid"; bash "$TMP/try.sh" 0 "$TMP/l" |
 # test-wave-gate and test-worktree are the slowest suites and validate.sh already runs them on the
 # real userland; they stay out of this list so this harness is not the long pole. The macOS CI job
 # runs them on a real macOS userland.
-for suite in test-shared-lock test-wave-plan-validator test-chain-dispatcher; do
+for suite in test-shared-lock test-wave-plan-validator test-factory-dispatcher; do
   ( bash "$ROOT/scripts/$suite.sh" >"$TMP/$suite.log" 2>&1 ) & pids+=("$!"); names+=("$suite")
 done
 bad=0

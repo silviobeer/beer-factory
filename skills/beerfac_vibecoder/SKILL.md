@@ -1,33 +1,33 @@
 ---
 name: beerfac_vibecoder
-description: "Run a freeform exploratory coding session (a spike) on a scratch branch, keep a live journal of what gets tried and why direction changes as it happens, then distill that journal plus the resulting diff into a chain-ready concept seed once the session wraps up. Use when the user wants to vibe-code, prototype freely, or explore an idea in code before committing to a concept: going back and forth, trying dead ends, changing direction mid-session. Has three entry points: start a spike (scratch branch + live journal), resume a spike (re-load the journal and pick live documentation back up after a session break), and wrap up a spike (distill journal + diff into the projects folder's _vibecoder/.../chain-input.md, then ask what to do with the branch). Not part of the 0-8 chain; its chain-input.md feeds beerfac_1_concept as raw input, not a replacement for it. Not for planned feature work, TDD implementation, or bug fixes — use beerfac_writing-plans/beerfac_executing or beerfac_bugfixing instead."
+description: "Run a freeform exploratory coding session (a spike) on a scratch branch, keep a live journal of what gets tried and why direction changes as it happens, then distill that journal plus the resulting diff into a pipeline-ready concept seed at wrap-up. Use when the user wants to vibe-code, prototype freely, or explore an idea in code before committing to a concept: going back and forth, trying dead ends, changing direction mid-session. Has three entry points: start a spike (scratch branch + live journal), resume a spike (re-load the journal and pick live documentation back up after a session break), and wrap up a spike (distill journal + diff into the projects folder's _vibecoder/.../pipeline-input.md, then ask what to do with the branch). Not part of the 0-8 pipeline; its pipeline-input.md feeds beerfac_1_concept as raw input, not a replacement for it. Not for planned feature work, TDD implementation, or bug fixes — use beerfac_plan-implementation/beerfac_implementing or beerfac_bugfixing instead."
 ---
 
 # Vibe Spike
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
 instead of guessing. Commit artifacts in that folder's own repository
 (`git -C <projects> …`), apart from the code.
 
-Bridge freeform exploratory coding back into the chain. A spike is allowed to
+Bridge freeform exploratory coding back into the pipeline. A spike is allowed to
 be messy — dead ends, pivots, half-finished experiments — because its code is
 never meant to ship. What must survive the session is the *essence*: what was
 learned, what worked, what didn't, and what question is now sharper than
 before. This skill captures that essence live, while it happens, so nothing
 gets lost when the spike branch is eventually thrown away.
 
-This is an optional workflow outside the numbered 0-to-8 feature chain. It
+This is an optional workflow outside the numbered 0-to-8 feature pipeline. It
 does not create a PROJ, PRD, architecture document, or wave plan. Its output
 is raw input for `beerfac_1_concept`, not a replacement for the concept work
 beerfac_concept does.
 
 ## Mandatory Delegation Contract
 
-- When subagents are available, exploratory code edits are worker-owned; dispatch each with narrow, explicit file ownership. The lead retains the journal, `chain-input.md`, and other operational records.
+- When subagents are available, exploratory code edits are worker-owned; dispatch each with narrow, explicit file ownership. The lead retains the journal, `pipeline-input.md`, and other operational records.
 - The lead owns decomposition, dispatch, integration, deterministic verification, gates, and operational records.
 - Dispatch independent tasks with disjoint ownership concurrently. Serialize dependencies and overlapping files.
 - Delegate integration corrections to a follow-up worker; the lead must not patch exploratory code directly.
@@ -82,7 +82,7 @@ branch, saying "resume the spike", or pointing at an existing run folder.
      so wrap-up can weigh it as lower-fidelity than a real-time entry.
    - Ask the user for the missing intent/reasoning only if the commits look
      ambiguous enough that a wrong guess would mislead the eventual
-     `chain-input.md`.
+     `pipeline-input.md`.
 4. Append a resume marker entry (timestamp, "resumed after a session break")
    so the timeline stays honest about the gap.
 5. Confirm to the user that live documentation duty is back on, then continue
@@ -120,7 +120,7 @@ want to distill the spike into something usable.
    alone; a vibe-coding diff without the journal's reasoning is misleading.
 3. Ask clarifying questions only where the journal leaves the essence
    ambiguous. Do not re-interview what is already documented.
-4. Write `chain-input.md` (template below) into the same run folder.
+4. Write `pipeline-input.md` (template below) into the same run folder.
 5. Ask explicitly what should happen to the branch: keep it as reference,
    delete it now, or decide after concept. Do not assume or act without
    an answer — the branch may hold context worth returning to.
@@ -132,7 +132,7 @@ want to distill the spike into something usable.
 ```text
 <projects>/_vibecoder/VIBE-YYYYMMDD-HHMM-<slug>/
 ├── journal.md        # written live during the spike
-└── chain-input.md    # written at wrap-up
+└── pipeline-input.md    # written at wrap-up
 ```
 
 ## journal.md Shape
@@ -154,13 +154,13 @@ want to distill the spike into something usable.
 - Follow-up question: <if any>
 ```
 
-## chain-input.md Template
+## pipeline-input.md Template
 
 Keep this short enough to paste directly into beerfac_concept's feature-seed
 intake.
 
 ```markdown
-# Chain Input — VIBE-YYYYMMDD-HHMM-<slug>
+# Pipeline Input — VIBE-YYYYMMDD-HHMM-<slug>
 
 ## Recommended Next Action
 Feed this into `beerfac_1_concept` as the feature seed. This is raw input, not
@@ -200,7 +200,7 @@ assumption playback.
 - Do not edit application code during wrap-up; wrap-up only reads the branch
   and writes into `<projects>/_vibecoder/`.
 - Do not create a PROJ, PRD, or architecture doc from this skill directly.
-- `chain-input.md` must stay concise — if it grows past what fits in a
+- `pipeline-input.md` must stay concise — if it grows past what fits in a
   concept intake message, cut detail rather than let it become a second
   concept document.
 - Never treat a session gap as fully documented. If commits exist that no

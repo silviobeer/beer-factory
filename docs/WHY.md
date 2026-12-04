@@ -3,7 +3,7 @@
 This page is for anyone who isn't a developer but wants to understand
 what this project actually does and — more importantly — *why* it's
 built the way it is. No jargon, no script names, no step numbers. If you
-want the technical version, see [skill-chain.md](skill-chain.md) (how it
+want the technical version, see [skill-pipeline.md](skill-pipeline.md) (how it
 works today) or `CONCEPT.md` (the full design rationale and history).
 
 ## What this is, in one sentence
@@ -159,7 +159,7 @@ checked several times over.
 
 - [how-it-works.md](how-it-works.md) — the scripts, the P0–P8 phases and
   the gates on one page.
-- [skill-chain.md](skill-chain.md) — the actual steps, in order, as they
+- [skill-pipeline.md](skill-pipeline.md) — the actual steps, in order, as they
   run today.
 - `CONCEPT.md` (repo root) — the full technical design, the reasoning
   behind every decision, and what's still on the roadmap.

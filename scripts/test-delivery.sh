@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# chain check conflicts (delivery.sh probe): verdicts none / trivial / semantic, no side effects
+# factory check conflicts (delivery.sh probe): verdicts none / trivial / semantic, no side effects
 # on real branches, usage and missing-branch exits. (The poll half is covered by test-worktree.sh.)
 set -euo pipefail
 export FACTORY_FORGE="${FACTORY_FORGE-gitlab}" # these harnesses fake glab; test-forge.sh covers GitHub
@@ -15,10 +15,10 @@ new_repo() { # name -> $REPO with main holding app.txt and package-lock.json
   printf 'base\n' >"$REPO/app.txt"; printf '{"v":1}\n' >"$REPO/package-lock.json"
   git_in add -A; git_in commit -qm base; git_in branch proj/PROJ-1
 }
-probe() { (cd "$REPO" && bash "$CHAIN" check conflicts 1 demo "$@"); }
+probe() { (cd "$REPO" && bash "$FACTORY" check conflicts 1 demo "$@"); }
 
 for provider in claude codex; do
-  CHAIN="$ROOT/skills/beerfac_chain/scripts/chain"
+  FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
 
   new_repo "$provider-none"
   git_in checkout -q proj/PROJ-1; printf 'feature\n' >"$REPO/new.txt"; git_in add -A; git_in commit -qm feat; git_in checkout -q main
@@ -40,7 +40,7 @@ for provider in claude codex; do
 
   rc=0; probe nobranch >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "$provider: missing target should exit 1, got $rc"
   git_in branch -q -D proj/PROJ-1; rc=0; probe >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "$provider: missing PROJ branch should exit 1, got $rc"
-  rc=0; (cd "$REPO" && bash "$CHAIN" check conflicts) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "$provider: usage should exit 64, got $rc"
-  rc=0; (cd "$REPO" && bash "$CHAIN" check ci) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "$provider: poll usage should exit 64, got $rc"
+  rc=0; (cd "$REPO" && bash "$FACTORY" check conflicts) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "$provider: usage should exit 64, got $rc"
+  rc=0; (cd "$REPO" && bash "$FACTORY" check ci) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "$provider: poll usage should exit 64, got $rc"
 done
 echo "test-delivery: ok"

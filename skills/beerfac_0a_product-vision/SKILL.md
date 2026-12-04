@@ -6,7 +6,7 @@ description: "Establish what a product IS before any feature is designed: interv
 # Product Vision — What Are We Building, And In What Order
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -27,7 +27,7 @@ If blocked, name the owning skill and issue in the prompt; do not claim readines
 If the track is complete, report completion without inventing a next step.
 
 
-The chain's highest zoom level. `beerfac_concept` (1) turns ONE idea into ONE
+the pipeline's highest zoom level. `beerfac_concept` (1) turns ONE idea into ONE
 buildable PROJ concept; it has no artifact above the PROJ. So on a new
 product the question "what is this thing, and what is it deliberately not"
 gets discussed once, decomposed into PROJs, and then evaporates — and every
@@ -125,9 +125,9 @@ large — pieces that only create value together stay one PROJ.
 Present the map with dependencies and a recommended first PROJ, with the
 reason. Use temporary labels (`PROJ-A candidate`) until the user approves
 the cut. **Real numbers are allocated only after approval**, from
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects next` (the next free number, read from the PROJ folders; one
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects next` (the next free number, read from the PROJ folders; one
 call per PROJ, after the previous folder exists). Run
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects pull` once before the first call, so that the PROJs others
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects pull` once before the first call, so that the PROJs others
 opened are counted; if it fails, show its message and let the user decide. The PROJ folders are the
 record of that approval, which is why the numbers are handed out here and
 not in `beerfac_concept`.
@@ -136,7 +136,7 @@ not in `beerfac_concept`.
 
 **`docs/PRODUCT.md`** — the curated baseline slot. Injected into every
 context bundle, therefore **capped at 30 non-blank lines**
-(`chain check caps`). It answers what/who/not, nothing else:
+(`factory check caps`). It answers what/who/not, nothing else:
 
 ```markdown
 # <Product>
@@ -163,7 +163,7 @@ context bundle, therefore **capped at 30 non-blank lines**
 
 **One `planned` PROJ folder per PROJ of the cut** — `<projects>/PROJ-<X>-<theme>/`
 with a seed and a `state.json`. Not injected into context bundles, so it costs
-no token budget. There is no map file: `bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects list` prints the map
+no token budget. There is no map file: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list` prints the map
 (number, theme, project status, `Depends on`, `Waits for`) from the folders.
 
 `0_context/seed.md`:
@@ -184,11 +184,11 @@ Only the edges where scope would otherwise bleed between siblings.
 None.
 ```
 
-`state.json`, written only through `chain state`:
+`state.json`, written only through `factory state`:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain state init <X> <theme> planned
-bash @SKILLS_HOME@/beerfac_chain/scripts/chain state set <X> <theme> .depends_on '["PROJ-1"]'   # only when it waits for another PROJ
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> planned
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-1"]'   # only when it waits for another PROJ
 ```
 
 Rules for the cut:
@@ -196,16 +196,16 @@ Rules for the cut:
 - **One sentence of user outcome, no feature list.** The sentence says when
   the PROJ is done, not what is inside it. What is inside is
   `1_concept/PROJ-<X>-concept.md`, and one list is enough.
-- **`Depends on` is the only mechanic.** It is what lets `beerfac_chain-guide` (0)
+- **`Depends on` is the only mechanic.** It is what lets `beerfac_guide` (0)
   say "PROJ-3 waits for PROJ-2" instead of that ordering living scattered
   across concept documents.
 - **No estimates, no dates.** No skill reads them and they are wrong by the
   time anyone does.
 - **Project status** (`.lifecycle`): `planned | concept | building | shipped | dropped`.
   Set to `concept` by `beerfac_concept` when it opens the PROJ, to `building` by
-  the Checkpoint 1 seal (`beerfac_executing`, 5), to `shipped` by `beerfac_delivery` (8)
+  the Checkpoint 1 seal (`beerfac_implementing`, 5), to `shipped` by `beerfac_delivery` (8)
   on merge. `dropped` is a manual product decision:
-  `chain state set <X> <theme> .lifecycle dropped`, with the reason in the seed.
+  `factory state set <X> <theme> .lifecycle dropped`, with the reason in the seed.
 - **Deferred scope** ("not now") is a non-goal: one line under `## Non-Goals`
   in `docs/PRODUCT.md`. An open product decision goes into the seed it
   concerns, as an item of `## Open Questions` (format in `beerfac_concept`).
@@ -218,7 +218,7 @@ not be yet — the files are the durable artifact either way):
 `docs: product vision — PRODUCT.md + N planned PROJs` (the PROJ folders in
 the projects folder's own repository, when that is a different one)
 
-Run `bash scripts/chain check caps` if it is already in the repo; otherwise
+Run `bash scripts/factory check caps` if it is already in the repo; otherwise
 count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
 vision is carrying feature detail — cut it, never raise the cap.
 
@@ -249,8 +249,8 @@ PROJ folders by hand:
   `state.json` (project status `planned`, `depends_on`)
 
 Consumed by: `beerfac_concept` (1) takes one planned PROJ as its scope boundary
-and inherits its siblings and exclusions · `beerfac_chain-guide` (0) routes by
-`Depends on` and the project status (`chain projects list`) · every context bundle carries `docs/PRODUCT.md`,
+and inherits its siblings and exclusions · `beerfac_guide` (0) routes by
+`Depends on` and the project status (`factory projects list`) · every context bundle carries `docs/PRODUCT.md`,
 so implementers know what the product is · `beerfac_bootstrap` (0c) builds the
 new repo's baseline on it · `beerfac_intake` (0b) merges rather than overwrites
 when it runs on an existing codebase.

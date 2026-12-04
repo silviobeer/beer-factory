@@ -6,7 +6,7 @@ description: "Collect test debt: analyse a repository's tests and test environme
 # Debt collector: tests
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the
 current repo only when no folder is configured). This skill creates no PROJ: its run
 folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the

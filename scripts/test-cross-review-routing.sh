@@ -7,7 +7,7 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS="$ROOT/skills"
@@ -21,16 +21,16 @@ cd "$FIX"
 git init -q -b main; git config user.email t@local; git config user.name t
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' >docs/ARCHITECTURE.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beerfac_chain/scripts/chain beerfac_5_executing/scripts/render.mjs beerfac_5_executing/scripts/state.sh beerfac_5_executing/scripts/compat.sh beerfac_chain/scripts/factory-env.sh beerfac_5_executing/scripts/compile-context.mjs beerfac_5_executing/scripts/document-parser.mjs beerfac_5_executing/scripts/resolve-inputs.mjs beerfac_5_executing/scripts/integration-status.mjs beerfac_5_executing/scripts/architecture-parser.mjs \
+for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_factory/scripts/factory-env.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/resolve-inputs.mjs beerfac_5_implementing/scripts/integration-status.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
          beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
          beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/
 done
-cp "$SKILLS/beerfac_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beerfac_5_executing/templates/{morning,stop}-report.md.tmpl templates/
-chmod +x scripts/*.sh scripts/chain
+cp "$SKILLS/beerfac_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beerfac_5_implementing/templates/{morning,stop}-report.md.tmpl templates/
+chmod +x scripts/*.sh scripts/factory
 git add -A; git commit -qm base
-chain() { bash scripts/chain "$@"; }
-chain state init 96 stage2 >/dev/null
+factory() { bash scripts/factory "$@"; }
+factory state init 96 stage2 >/dev/null
 
 STUB="$CASE/stub"; mkdir -p "$STUB"
 cat >"$STUB/claude" <<'EOS'
@@ -69,11 +69,11 @@ echo '{"severity":"medium","category":"stale-claim","file":"docs/ARCHITECTURE.md
 EOS
 chmod +x "$STUB/claude" "$STUB/codex"
 codex_down() { printf '#!/bin/sh\nexit 1\n' >"$STUB/codex"; }
-review() { PATH="$STUB:$PATH" bash scripts/chain review "$@"; }
+review() { PATH="$STUB:$PATH" bash scripts/factory review "$@"; }
 xr() { jq -r "$1" specs/PROJ-96-stage2/state.json; }          # last cross_review record
 workers() { wc -l <"$1" | tr -d ' '; }
 
-chain state set 96 stage2 .authorship '{"docs-delta":{"author_provider":"claude","author_model":"opus"},"codex-delta":{"author_provider":"codex","author_model":"gpt-5.6"}}' >/dev/null
+factory state set 96 stage2 .authorship '{"docs-delta":{"author_provider":"claude","author_model":"opus"},"codex-delta":{"author_provider":"codex","author_model":"gpt-5.6"}}' >/dev/null
 
 # Claude-authored -> Codex reviews; the round and the provider-stamped finding land in state and ledger.
 review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key docs-delta --round 1 >/dev/null 2>&1 || die 'claude-authored docs review failed'
@@ -146,9 +146,9 @@ case "$who" in
 esac
 EOS
 chmod +x "$PSTUB/claude"; cp "$STUB/codex" "$PSTUB/codex"
-panel() { PATH="$PSTUB:$PATH" bash scripts/chain review qa "$1" "$2" --artifacts docs/ARCHITECTURE.md --author-provider codex --persist --round 1 "${@:3}"; }
+panel() { PATH="$PSTUB:$PATH" bash scripts/factory review qa "$1" "$2" --artifacts docs/ARCHITECTURE.md --author-provider codex --persist --round 1 "${@:3}"; }
 qa_records() { jq -c "[.cross_review[] | select(.mode == \"qa\")] | $1" "specs/PROJ-$2/state.json"; }
-mkdir -p specs/PROJ-99-panel specs/PROJ-98-panel-clean; chain state init 99 panel >/dev/null; chain state init 98 panel-clean >/dev/null
+mkdir -p specs/PROJ-99-panel specs/PROJ-98-panel-clean; factory state init 99 panel >/dev/null; factory state init 98 panel-clean >/dev/null
 # Fast panel (weber,takahashi,gruber) reports a High -> exit 3; the escalation call runs the complementary four.
 rc=0; PANEL_HIGH=Weber panel 99 panel --personas weber,takahashi,gruber >"$CASE/panel1.out" 2>&1 || rc=$?
 [ "$rc" -eq 3 ] && grep -q '1 open Critical/High' "$CASE/panel1.out" || die "fast panel with an open High must exit 3 with one blocking finding (rc=$rc)"
@@ -173,7 +173,7 @@ rc=0; panel 98 panel-clean --personas chen,sharma,mueller,rodriguez >"$CASE/pane
 grep -q 'this call: 0 Critical/High' "$CASE/panel-clean2.out" || die 'a clean panel must report this call: 0'
 [ "$(qa_records 'length' 98-panel-clean)" -eq 2 ] || die 'clean panels must both be recorded'
 # The non-persisted stage path prints the same per-call line (stderr) before its ledger-wide verdict.
-PANEL_HIGH=Weber PATH="$PSTUB:$PATH" bash scripts/chain review qa 98 panel-clean --artifacts docs/ARCHITECTURE.md --author-provider codex --personas weber >"$CASE/stage-nopersist.out" 2>&1 || true
+PANEL_HIGH=Weber PATH="$PSTUB:$PATH" bash scripts/factory review qa 98 panel-clean --artifacts docs/ARCHITECTURE.md --author-provider codex --personas weber >"$CASE/stage-nopersist.out" 2>&1 || true
 grep -q 'this call: 1 Critical/High' "$CASE/stage-nopersist.out" || die 'a non-persisted review must report this call: 1 for its own High'
 
 # A Codex author has no same-provider fallback: fail before any reviewer runs when Claude auth is gone.
@@ -232,8 +232,8 @@ for round in 3 4; do
 done
 
 # The degraded flag renders in the morning report.
-chain state set 96 stage2 .degraded true >/dev/null
-chain state set 96 stage2 .degraded_reason '"codex unavailable at P7"' >/dev/null
-chain render report morning specs >/dev/null 2>&1
+factory state set 96 stage2 .degraded true >/dev/null
+factory state set 96 stage2 .degraded_reason '"codex unavailable at P7"' >/dev/null
+factory render report morning specs >/dev/null 2>&1
 grep -rq 'Provider degradation: codex unavailable at P7' specs/morning-report-*.md || die 'morning report lacks the degradation flag'
 echo "cross-review-routing: ok"

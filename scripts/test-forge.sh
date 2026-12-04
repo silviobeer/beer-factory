@@ -6,12 +6,12 @@ set -euo pipefail
 export FACTORY_ENV=/dev/null
 unset FACTORY_FORGE
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPAT="$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
+COMPAT="$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
 DELIVERY="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok - $*"; }
-export SKILLCHAIN_POLL_SECONDS=0.1
+export FACTORY_POLL_SECONDS=0.1
 
 # --- forge_kind -------------------------------------------------------------------------------------
 repo="$TMP/repo"; mkdir -p "$repo"; git -C "$repo" init -q

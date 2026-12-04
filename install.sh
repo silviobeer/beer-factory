@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Full setup: verify both provider CLIs and the helper toolchain, install both skill
-# chains, then offer the optional Sonar CLIs. Every missing or outdated prerequisite
+# sets, then offer the optional Sonar CLIs. Every missing or outdated prerequisite
 # (minimums in requirements.sh) is listed at once, with an offer to install it (the
 # exact commands are shown first; anything but "y" declines, including a
 # non-interactive stdin). Nothing is copied until all are present.
-# The per-provider installers stay usable alone (beerfac_update-chain runs them;
+# The per-provider installers stay usable alone (beerfac_update runs them;
 # single-provider machines use them directly).
 # Where the skills go: --global (default; asked when you run it in a terminal) or
 # --project <dir> (that project only: <dir>/.claude/skills and <dir>/.agents/skills).

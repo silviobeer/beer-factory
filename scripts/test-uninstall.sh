@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# uninstall.sh: shows the chain's skill folders and asks; declining keeps them; accepting
+# uninstall.sh: shows the factory's skill folders and asks; declining keeps them; accepting
 # removes only those folders (foreign skills and the skills directories stay); no provider
 # CLI ever runs; an empty home is a no-op. Skills come from the real installers into a
 # scratch home; claude/codex are fake CLIs that log their arguments, on a PATH farm so the
@@ -24,7 +24,7 @@ farm() { # farm: real TOOLS plus fake claude/codex
     esac
   done
 }
-setup() { # setup [bare]: both chains installed next to foreign skills
+setup() { # setup [bare]: both skill sets installed next to foreign skills
   rm -rf "$H"; mkdir -p "$H"
   [ "${1:-}" = bare ] && return 0
   HOME="$H" CLAUDE_HOME="$H/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
@@ -37,7 +37,7 @@ run() { # run [answer]...: one line per prompt (none: closed stdin); exit code i
     FAKE_LOG="$LOG" "$(command -v bash)" "$ROOT/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
 }
 sdir() { if [ "$1" = codex ]; then echo "$H/.agents/skills"; else echo "$H/.claude/skills"; fi; } # sdir <provider>
-chain_count() { # chain_count <skills dir>: how many of the repo's skill folders are present
+skill_count() { # skill_count <skills dir>: how many of the repo's skill folders are present
   local n=0 skill
   for skill in "$ROOT/skills"/*; do [ ! -d "$1/$(basename "$skill")" ] || n=$((n + 1)); done
   echo "$n"
@@ -50,17 +50,17 @@ for answers in "" "n"; do
   # shellcheck disable=SC2086 # split the answers into one line each
   run $answers
   [ "$rc" = 0 ] || fail "declining should exit 0, got $rc: $(cat "$TMP/err")"
-  for p in claude codex; do [ "$(chain_count "$(sdir "$p")")" = "$total" ] || fail "declined '$answers': $p skills removed"; done
+  for p in claude codex; do [ "$(skill_count "$(sdir "$p")")" = "$total" ] || fail "declined '$answers': $p skills removed"; done
   grep -q "^    $H/.claude/skills/4a_checkpoint$" "$TMP/err" || fail "retired folder not listed: $(cat "$TMP/err")"
   ! grep -q '/synced$\|/mine$' "$TMP/err" || fail "foreign skills listed for removal"
   [ ! -s "$LOG" ] || fail "declined '$answers': a provider CLI ran: $(cat "$LOG")"
   grep -q 'skill folders kept' "$TMP/out" || fail "kept folders not reported"
 done
 
-# Accepted: every chain folder gone on both providers, foreign skills and the directories stay.
+# Accepted: every skill folder gone on both providers, foreign skills and the directories stay.
 farm; setup; run y
 [ "$rc" = 0 ] || fail "uninstall should exit 0, got $rc"
-for p in claude codex; do [ "$(chain_count "$(sdir "$p")")" = 0 ] || fail "$p chain skills left"; done
+for p in claude codex; do [ "$(skill_count "$(sdir "$p")")" = 0 ] || fail "$p factory skills left"; done
 [ ! -e "$H/.claude/skills/4a_checkpoint" ] || fail "retired folder left"
 [ -d "$H/.claude/skills/synced" ] && [ -d "$H/.agents/skills/mine" ] || fail "foreign skills removed"
 grep -q "removed $((total * 2 + 1)) skill folders" "$TMP/out" || fail "removal count wrong: $(cat "$TMP/out")"
@@ -68,15 +68,15 @@ grep -q "removed $((total * 2 + 1)) skill folders" "$TMP/out" || fail "removal c
 
 # Nothing installed: no prompt, exit 0.
 farm; setup bare; run
-[ "$rc" = 0 ] && grep -q 'nothing from the skill chain is installed' "$TMP/out" || fail "empty home not a no-op"
+[ "$rc" = 0 ] && grep -q 'nothing from the factory is installed' "$TMP/out" || fail "empty home not a no-op"
 ! grep -q '\[y/N\]' "$TMP/err" || fail "prompted with nothing installed"
 
-# Older installs left the Codex chain in ~/.codex/skills: listed and removed with the rest, foreign skills stay.
+# Older installs left the Codex skills in ~/.codex/skills: listed and removed with the rest, foreign skills stay.
 farm; setup
-mkdir -p "$H/.codex/skills/mine2"; for skill in beerfac_0_chain-guide beerfac_5_executing; do mkdir -p "$H/.codex/skills/$skill"; done
+mkdir -p "$H/.codex/skills/mine2"; for skill in beerfac_0_guide beerfac_5_implementing; do mkdir -p "$H/.codex/skills/$skill"; done
 run y
 [ "$rc" = 0 ] || fail "legacy cleanup should exit 0, got $rc: $(cat "$TMP/err")"
-[ ! -e "$H/.codex/skills/beerfac_0_chain-guide" ] && [ ! -e "$H/.codex/skills/beerfac_5_executing" ] || fail "legacy Codex copies left"
+[ ! -e "$H/.codex/skills/beerfac_0_guide" ] && [ ! -e "$H/.codex/skills/beerfac_5_implementing" ] || fail "legacy Codex copies left"
 [ -d "$H/.codex/skills/mine2" ] || fail "foreign skill in the legacy folder removed"
 grep -q "removed $((total * 2 + 1 + 2)) skill folders" "$TMP/out" || fail "legacy removal count wrong: $(cat "$TMP/out")"
 
@@ -85,6 +85,6 @@ farm; setup bare
 mkdir -p "$H/.codex" "$H/.agents"; HOME="$H" AGENTS_HOME="$H/.codex" bash "$ROOT/scripts/install-codex.sh" >/dev/null
 ln -s "$H/.codex/skills" "$H/.agents/skills"
 run n
-[ "$(grep -c "/beerfac_5_executing$" "$TMP/err")" = 1 ] || fail "symlinked folders listed twice: $(cat "$TMP/err")"
+[ "$(grep -c "/beerfac_5_implementing$" "$TMP/err")" = 1 ] || fail "symlinked folders listed twice: $(cat "$TMP/err")"
 
 echo "test-uninstall: ok"

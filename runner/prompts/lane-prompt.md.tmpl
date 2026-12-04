@@ -15,7 +15,7 @@ Preserve identifiers, verbatim evidence and intended product localization.
 
 Work in the current repository. The PROJ artifacts live in the projects folder, in
 `{{BASE}}/` (commit them there, apart from the code). Machine state: `{{BASE}}/state.json`
-(read with `bash scripts/chain state get {{PROJ_NUMBER}} {{THEME}} <jq-path>`).
+(read with `bash scripts/factory state get {{PROJ_NUMBER}} {{THEME}} <jq-path>`).
 
 ## External product inputs (only when marked)
 
@@ -35,13 +35,13 @@ Each run owns one repository; a repo seal or PR proves no cross-repo integration
 
 ## State discipline
 
-- state.json is written ONLY via `scripts/chain state`, findings ONLY via
-  `bash scripts/chain findings` — never with ad-hoc edits or raw jq writes.
+- state.json is written ONLY via `scripts/factory state`, findings ONLY via
+  `bash scripts/factory findings` — never with ad-hoc edits or raw jq writes.
 - Before starting real work: if `.phase + ":" + .status` is not already
   `{{PHASE}}:running`, run
-  `bash scripts/chain state transition {{PROJ_NUMBER}} {{THEME}} {{PHASE}} running`.
+  `bash scripts/factory state transition {{PROJ_NUMBER}} {{THEME}} {{PHASE}} running`.
 - WRITER lane, on full completion only:
-  `bash scripts/chain state transition {{PROJ_NUMBER}} {{THEME}} {{PHASE}} done`
+  `bash scripts/factory state transition {{PROJ_NUMBER}} {{THEME}} {{PHASE}} done`
   — this seals the phase; the runner verifies it. Never seal a phase
   whose work is incomplete; on an unresolvable blocker, stop and report
   it in your final output instead (the runner executes the stop policy).

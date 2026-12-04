@@ -3,8 +3,8 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-HELPER="$ROOT/skills/beerfac_5_executing/scripts/worktree.sh"
-source "$ROOT/skills/beerfac_5_executing/scripts/compat.sh"
+HELPER="$ROOT/skills/beerfac_5_implementing/scripts/worktree.sh"
+source "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
 TEST_DIR=$(mktemp -d)
 children=()
 cleanup() {
@@ -23,8 +23,8 @@ expect_contention() {
   (cd "$TEST_DIR/other" && bash "$HELPER" with-shared-lock $mode --timeout 0 -- touch "$TEST_DIR/should-not-run") >"$TEST_DIR/timeout.log" 2>&1 || rc=$?
   [ "$rc" -eq 73 ] || fail "expected contention exit 73, got $rc"
   [ ! -e "$TEST_DIR/should-not-run" ] || fail "blocked command ran"
-  grep -q '^SKILLCHAIN_LOCK_WAIT ' "$TEST_DIR/timeout.log" || fail "missing early wait diagnostic"
-  grep -q '^SKILLCHAIN_LOCK_TIMEOUT ' "$TEST_DIR/timeout.log" || fail "missing timeout diagnostic"
+  grep -q '^FACTORY_LOCK_WAIT ' "$TEST_DIR/timeout.log" || fail "missing early wait diagnostic"
+  grep -q '^FACTORY_LOCK_TIMEOUT ' "$TEST_DIR/timeout.log" || fail "missing timeout diagnostic"
 }
 git init -q "$TEST_DIR/repo"
 git -C "$TEST_DIR/repo" -c user.name=test -c user.email=test@example.invalid commit --allow-empty -qm init

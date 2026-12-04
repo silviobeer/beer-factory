@@ -1,12 +1,12 @@
 ---
 name: beerfac_prototyping
-description: "Create component-based or standalone HTML mockups, a visual sitemap, and a UI implementation handoff before requirements. Use after beerfac_visual-companion and optional beerfac_frontend-design when: (1) UI flows need to be visualized before requirements and architecture, (2) a page/screen sitemap is needed, (3) stakeholders need visual feedback before user stories are finalized. Not for: requirements, component libraries, technical architecture, or production UI code."
+description: "Create component-based or standalone HTML mockups, a visual sitemap, and a UI implementation handoff before requirements. Use after beerfac_wireframing and optional beerfac_frontend-design when: (1) UI flows need to be visualized before requirements and architecture, (2) a page/screen sitemap is needed, (3) stakeholders need visual feedback before user stories are finalized. Not for: requirements, component libraries, technical architecture, or production UI code."
 ---
 
 # Prototyping: Mockups, Sitemap And Findings
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -27,7 +27,7 @@ If blocked, name the owning skill and issue in the prompt; do not claim readines
 If the track is complete, report completion without inventing a next step.
 
 
-Create component-based or standalone HTML mockups and a visual sitemap from the concept and the approved Visual Companion decision. This skill is visual and structural only: no technical architecture and no acceptance criteria.
+Create component-based or standalone HTML mockups and a visual sitemap from the concept and the approved Wireframing decision. This skill is visual and structural only: no technical architecture and no acceptance criteria.
 
 For UI features, this skill is required before `beerfac_requirements-engineer`. Pure backend/API features skip it.
 
@@ -82,8 +82,8 @@ If `beerfac_1c_frontend-design` was skipped and no existing component styling or
 Read these inputs:
 
 1. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` — sections `Problem And Goal`, `Primary Users And Scenarios`, `Scope`, `Selected Direction` / `Candidate Directions`, `Key Behaviors And Flows`, `Data, Permissions, And Constraints`, `Decomposition Context`
-2. Visual Companion decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
-3. Visual Companion prototype: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-exploration.html`
+2. Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
+3. Wireframing prototype: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-exploration.html`
 4. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md` or a canonical sibling design language that lists the current PROJ under `Applies To`
 5. Optional design delta: `<projects>/PROJ-<X>-<theme>/1c_design/design-delta.md`
 6. Optional brownfield as-is reference (discovery track): `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md` and `0_context/references/`
@@ -160,7 +160,7 @@ Do not silently invent UI pieces. If no existing component fits, mark `New candi
 3. Run the extension procedure from `beerfac_1c_frontend-design` → *Extending The Design System* for that one piece: define it, implement it in the chosen stack, register it in `docs/components.md`, and add its showcase section under `id="<kebab-name>"`.
 4. Then use it in the mockup by its registered name.
 
-Keep the excursion narrow: one component, no revisiting of tokens or unrelated catalog entries. In **wireframe (greyscale)** mode there is no catalog yet — keep marking candidates and let `beerfac_1c_frontend-design` or `beerfac_5_executing` build them later.
+Keep the excursion narrow: one component, no revisiting of tokens or unrelated catalog entries. In **wireframe (greyscale)** mode there is no catalog yet — keep marking candidates and let `beerfac_1c_frontend-design` or `beerfac_5_implementing` build them later.
 
 Detect the app shell:
 
@@ -197,7 +197,7 @@ Each mockup includes:
 - Component labels for important UI elements in the separate review area
 - Relevant simulated interactions using the existing stack, or vanilla JS in HTML mode
 - State sections for `[Normal State]`, `[Empty State]`, `[Loading State]`, and `[Error State]`
-- Source reference labels for concept sections, Visual Companion decisions, or mockup assumptions
+- Source reference labels for concept sections, Wireframing decisions, or mockup assumptions
 
 Do not add acceptance-criteria labels; requirements are written after this skill.
 
@@ -206,7 +206,7 @@ Interaction rules:
 - In standalone HTML mode, use only vanilla JS inside the HTML file.
 - Demonstrate behavior, not final implementation.
 - No persistence or real backend/API calls, including indirect calls from imported components or providers. Use local fixtures and local state; the existing app build is allowed in component mode.
-- Link multi-screen flows. Simulate overlays or panels in-place when they are part of the selected Visual Companion direction.
+- Link multi-screen flows. Simulate overlays or panels in-place when they are part of the selected Wireframing direction.
 
 Code minimalism (HTML-specific primitives below apply only to standalone HTML mode; component mode reuses existing components and framework idioms):
 
@@ -282,7 +282,7 @@ greenfield | brownfield | hybrid
 
 ## Source References
 - Concept:
-- Visual Companion decision:
+- Wireframing decision:
 - Mockups:
 - Design language:
 
@@ -381,4 +381,4 @@ docs(PROJ-<X>): Add UI mockups and sitemap for <theme>
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the mockup files and `iteration-log.md` are the durable artifacts.
 
-Legacy PROJ folders: see `beerfac_0_chain-guide/references/legacy-layout.md`.
+Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

@@ -44,7 +44,7 @@ else
 fi
 
 # check-setup installs a reference copy elsewhere but needs the text of the real folder
-if [ -n "${SKILLCHAIN_SKILLS_HOME:-}" ]; then RENDER_ARGS=(--skills-home "$SKILLCHAIN_SKILLS_HOME"); fi
+if [ -n "${FACTORY_SKILLS_HOME:-}" ]; then RENDER_ARGS=(--skills-home "$FACTORY_SKILLS_HOME"); fi
 
 RENDERED="$(mktemp -d)"
 trap 'rm -rf "$RENDERED"' EXIT
@@ -65,16 +65,16 @@ for skill in "$RENDERED"/*; do
 done
 
 # The phase runner ships next to its skill, so unattended runs work in any project.
-rm -rf "${DEST:?}/beerfac_5_executing/runner"
-cp -R "$ROOT/runner" "$DEST/beerfac_5_executing/runner"
-rm -f "$DEST"/beerfac_5_executing/runner/spike-*.sh
+rm -rf "${DEST:?}/beerfac_5_implementing/runner"
+cp -R "$ROOT/runner" "$DEST/beerfac_5_implementing/runner"
+rm -f "$DEST"/beerfac_5_implementing/runner/spike-*.sh
 
 echo "Installed $LABEL skills to $DEST"
 
 # The developer's settings stay in this checkout's gitignored .env (template: .env.example). A global
-# install links it next to the skills folder, where factory-env.sh and beerfac_update-chain find the checkout
+# install links it next to the skills folder, where factory-env.sh and beerfac_update find the checkout
 # (not check-setup's reference copy, which only renders for comparison).
-if [ -z "$PROJECT" ] && [ -z "${SKILLCHAIN_SKILLS_HOME:-}" ]; then
+if [ -z "$PROJECT" ] && [ -z "${FACTORY_SKILLS_HOME:-}" ]; then
   LINK="$(dirname "$DEST")/factory.env"
   if [ -e "$LINK" ] && [ ! -L "$LINK" ]; then
     echo "install: $LINK is a file, not this checkout's link; left as is" >&2
@@ -84,7 +84,7 @@ if [ -z "$PROJECT" ] && [ -z "${SKILLCHAIN_SKILLS_HOME:-}" ]; then
   [ -f "$ROOT/.env" ] || echo "install: no .env in $ROOT yet; run ./install.sh or copy .env.example to .env to set the projects and docs folders (defaults apply until then)" >&2
 fi
 
-# Older installs put the Codex chain in ~/.codex/skills, which Codex still reads: both folders would
+# Older installs put the Codex skills in ~/.codex/skills, which Codex still reads: both folders would
 # list every skill twice. Say so; uninstall.sh removes the old copies (same folder via a symlink is fine).
 if [ "$PROVIDER" = codex ] && [ -z "$PROJECT" ]; then
   LEGACY="${CODEX_HOME:-$HOME/.codex}/skills"
@@ -94,7 +94,7 @@ if [ "$PROVIDER" = codex ] && [ -z "$PROJECT" ]; then
       [ -d "$LEGACY/$(basename "$skill")" ] && legacy_found="$legacy_found $(basename "$skill")"
     done
     if [ -n "$legacy_found" ]; then
-      echo "install: old chain copies still in $LEGACY:$legacy_found" >&2
+      echo "install: old skill copies still in $LEGACY:$legacy_found" >&2
       echo "install: Codex reads both folders and would list these skills twice; run ./uninstall.sh to remove the old copies." >&2
     fi
   fi

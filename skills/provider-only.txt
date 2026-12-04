@@ -1,3 +1,3 @@
 # Files rendered for one provider only: "<provider> <path under skills/>".
-claude beerfac_5_executing/references/project-settings-template.json
-claude beerfac_5_executing/scripts/merge-project-settings.sh
+claude beerfac_5_implementing/references/project-settings-template.json
+claude beerfac_5_implementing/scripts/merge-project-settings.sh

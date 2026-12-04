@@ -8,14 +8,11 @@ codex beerfac_0a_product-vision/SKILL.md 2
 codex beerfac_0b_intake/SKILL.md 2
 codex beerfac_8_delivery/SKILL.md 1
 codex beerfac_6_qa/SKILL.md 1
-codex beerfac_5_executing/SKILL.md 3
-codex beerfac_5_executing/subskills/checkpoint.md 1
+codex beerfac_5_implementing/subskills/checkpoint.md 1
 
 # --- intentional: Claude project files (.claude/settings.json) are real artifacts of the project, not of the Codex install ---
-codex beerfac_5_executing/subskills/setup.md 5
-codex beerfac_5_executing/references/unattended-handoff.md 5
-claude beerfac_5_executing/references/unattended-handoff.md 2
+codex beerfac_5_implementing/subskills/setup.md 5
+codex beerfac_5_implementing/references/unattended-handoff.md 5
+claude beerfac_5_implementing/references/unattended-handoff.md 2
 
 # --- intentional: one sentence names both providers' skill folders (a path probe or a doc list) ---
-claude beerfac_2e_handoff-refinement/SKILL.md 1
-codex beerfac_2e_handoff-refinement/SKILL.md 1

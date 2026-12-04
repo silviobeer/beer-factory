@@ -5,9 +5,9 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export SKILLCHAIN_POLL_SECONDS=0.1
+export FACTORY_POLL_SECONDS=0.1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REF="$ROOT/skills/beerfac_5_executing/references/in-session-driver.md"
+REF="$ROOT/skills/beerfac_5_implementing/references/in-session-driver.md"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "in-session-driver: $*" >&2; exit 1; }
@@ -21,9 +21,9 @@ block stop   >"$CASE/stop.sh";   [ -s "$CASE/stop.sh" ]   || die 'stop block mis
 
 # --- fixture: a PROJ sitting at P5:running (quality gate passed) -----------
 mkdir -p "$CASE/repo/scripts" "$CASE/repo/specs/PROJ-1-demo/5_progress" "$CASE/bin"
-cp "$ROOT/skills/beerfac_chain/scripts/chain" "$ROOT/skills/beerfac_5_executing/scripts/state.sh" "$ROOT/skills/beerfac_5_executing/scripts/compat.sh" "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" "$ROOT/skills/beerfac_chain/scripts/factory-env.sh" "$CASE/repo/scripts/"
+cp "$ROOT/skills/beerfac_factory/scripts/factory" "$ROOT/skills/beerfac_5_implementing/scripts/state.sh" "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" "$ROOT/skills/beerfac_factory/scripts/factory-env.sh" "$CASE/repo/scripts/"
 cd "$CASE/repo"
-S="bash scripts/chain state"
+S="bash scripts/factory state"
 $S init 1 demo >/dev/null
 for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running"; do $S transition 1 demo $p >/dev/null; done
 
@@ -73,7 +73,7 @@ grep -q '^## QA Results' "$rep" && ! grep -q '^{' "$rep" || die 'report must hol
 if bash "$CASE/seal.sh" >/dev/null 2>&1; then die 'seal must refuse an open High finding'; fi
 [ "$($S get 1 demo '.phase + ":" + .status' | tr -d '"')" = 'P6:running' ] || die 'refused seal must leave P6 running'
 id="$(jq -r '.findings[] | select(.severity == "high") | .id' specs/PROJ-1-demo/6_qa/findings.json)"
-bash scripts/chain findings set-status 1 demo "$id" fixed abc1234 >/dev/null || die 'set-status failed'
+bash scripts/factory findings set-status 1 demo "$id" fixed abc1234 >/dev/null || die 'set-status failed'
 bash "$CASE/seal.sh" >/dev/null || die 'seal must accept once no Critical/High is open'
 for p in "P7 running" "P7 done" "P8 running" "P8 done"; do $S transition 1 demo $p >/dev/null || die "illegal transition $p"; done
 
@@ -103,7 +103,7 @@ git init -q . && git config user.email t@example.invalid && git config user.name
 printf 'qa report\n' >artifact.md; printf 'x\n' >a.txt; git add -A >/dev/null; git commit -qm base
 : >"$CASE/personas.log"
 PATH="$CASE/bin:$PATH" PERSONA_LOG="$CASE/personas.log" \
-  bash "$ROOT/skills/beerfac_chain/scripts/chain" review qa 1 demo --artifacts artifact.md \
+  bash "$ROOT/skills/beerfac_factory/scripts/factory" review qa 1 demo --artifacts artifact.md \
   --author-provider claude --personas --round 1 >"$CASE/cr.out" 2>&1 || { cat "$CASE/cr.out" >&2; die 'persona review failed'; }
 starts="$(grep -c '|start ' "$CASE/personas.log")"
 [ "$starts" = 7 ] || die "expected 7 persona workers, got $starts"

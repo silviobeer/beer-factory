@@ -1,23 +1,23 @@
 ---
 name: beerfac_setup
-description: "Set up a folder for the factory: detect what exists, pick single-repo (artifacts in the code repo's own specs/) or multi-repo (factory-projects and docs checkouts next to the code repos), clone or create the missing repositories, write the factory .env settings, mark the workspace top folder, verify with chain mode, and hand each code repo off to beerfac_intake, beerfac_bootstrap or beerfac_product-vision. Use when: (1) a developer starts using the chain on a repo or on a product split across repos, (2) chain mode shows the wrong mode or a missing folder, (3) a code repo joins an existing workspace. Re-runnable: it only adds what is missing. Not for: installing or updating the skills (./install.sh, beerfac_update-chain), the curated docs baseline of a repo (beerfac_intake, beerfac_bootstrap), product scope (beerfac_product-vision)."
+description: "Set up a folder for the factory: detect what exists, pick single-repo (artifacts in the code repo's own specs/) or multi-repo (factory-projects and docs checkouts next to the code repos), clone or create the missing repositories, write the factory .env settings, mark the workspace top folder, verify with factory mode, and hand each code repo off to beerfac_intake, beerfac_bootstrap or beerfac_product-vision. Use when: (1) a developer starts using the factory on a repo or on a product split across repos, (2) factory mode shows the wrong mode or a missing folder, (3) a code repo joins an existing workspace. Re-runnable: it only adds what is missing. Not for: installing or updating the skills (./install.sh, beerfac_update), the curated docs baseline of a repo (beerfac_intake, beerfac_bootstrap), product scope (beerfac_product-vision)."
 ---
 
 # Setup — Prepare a Repo or Multi-repo Folder for the Factory
 
-Gets a folder to the point where the first chain skill can run: the mode is
+Gets a folder to the point where the first factory skill can run: the mode is
 chosen, every repository the mode needs is checked out, the factory `.env`
-points at them, and `chain mode` confirms it from every repo. The two modes are
+points at them, and `factory mode` confirms it from every repo. The two modes are
 described in the factory checkout's `docs/modes.md`; read it when the developer
 is unsure which one fits.
 
 ```bash
-CHAIN=@SKILLS_HOME@/beerfac_chain/scripts/chain
+FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
 ```
 
 **What this skill writes:** the developer's factory `.env`, only through
-`chain config set|unset`; clones; new local repositories with a short seed (see
-Step 3b); `WORKSPACE.md` and its pointers, only through `chain workspace init`; a new
+`factory config set|unset`; clones; new local repositories with a short seed (see
+Step 3b); `WORKSPACE.md` and its pointers, only through `factory workspace init`; a new
 workspace folder.
 **What it never writes:** a code repo's `docs/` or `AGENTS.md` (that is
 `beerfac_intake` or `beerfac_bootstrap`), a PROJ folder or `state.json`, the
@@ -32,7 +32,7 @@ later is the same run: Steps 1, 3b.4 and 4 do the work, the rest is a check.
 
 ## Session Boundary
 
-This skill prepares folders; it produces no chain artifact and invokes no chain
+This skill prepares folders; it produces no factory artifact and invokes no pipeline
 skill. End with one copyable start prompt per next session (Step 5): each code
 repo starts its own `beerfac_intake` or `beerfac_bootstrap` session inside that repo.
 Do not start them here.
@@ -40,17 +40,17 @@ Do not start them here.
 ## Step 1 — Detect (read-only)
 
 Find the factory checkout through the link a global install puts next to the
-skills folder, as `beerfac_update-chain` does:
+skills folder, as `beerfac_update` does:
 
 ```bash
 PROVIDER=@PROVIDER@
 DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${AGENTS_HOME:-$HOME/.agents}/skills"
 TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
 FACTORY="$(dirname "${TARGET:-/nonexistent/.env}")"
-BASE="$(bash "$CHAIN" config FACTORY_WORKSPACE_DIR)"; BASE="${BASE:-$(dirname "$FACTORY")}"   # the workspace
+BASE="$(bash "$FACTORY" config FACTORY_WORKSPACE_DIR)"; BASE="${BASE:-$(dirname "$FACTORY")}"   # the workspace
 [ -d "$FACTORY/.git" ] && bash "$FACTORY/scripts/check-setup.sh"
-bash "$CHAIN" config
-bash "$CHAIN" mode
+bash "$FACTORY" config
+bash "$FACTORY" mode
 ```
 
 - **No factory checkout linked** (the skills came from a project install or a
@@ -62,8 +62,8 @@ bash "$CHAIN" mode
   skills that differ from the checkout): report it with the command it names
   (`./install.sh`). Settings work without it, so continue unless a
   required tool is missing outright.
-- **A setting comes from the shell** (`chain mode` says "set in the shell", or
-  `chain config` differs from the `.env`): the shell wins over the file. Say
+- **A setting comes from the shell** (`factory mode` says "set in the shell", or
+  `factory config` differs from the `.env`): the shell wins over the file. Say
   where it is likely exported (shell profile, direnv) before changing the file.
 
 Then survey the folder the session started in (`$PWD`) and, when it differs,
@@ -81,8 +81,8 @@ anything:
 | Role | How it is recognised |
 |---|---|
 | factory | `$FACTORY` |
-| projects | the folder `chain projects` prints, when it exists; or a repo holding `PROJ-<X>-<theme>/` folders |
-| system docs | the folder `chain config FACTORY_DOCS_DIR` prints; or a repo with `ARCHITECTURE.md` and no application code |
+| projects | the folder `factory projects` prints, when it exists; or a repo holding `PROJ-<X>-<theme>/` folders |
+| system docs | the folder `factory config FACTORY_DOCS_DIR` prints; or a repo with `ARCHITECTURE.md` and no application code |
 | code, baselined | has application code and `docs/PRODUCT.md` |
 | code, no baseline | has application code, no `docs/PRODUCT.md` |
 | new code repo | a repository without application code |
@@ -122,13 +122,13 @@ Say this before Step 3a would change a shared setting.
    a yes:
 
    ```bash
-   bash "$CHAIN" config unset FACTORY_PROJECTS_DIR
-   bash "$CHAIN" config unset FACTORY_DOCS_DIR
+   bash "$FACTORY" config unset FACTORY_PROJECTS_DIR
+   bash "$FACTORY" config unset FACTORY_DOCS_DIR
    ```
 
 3. **Forge.** Only when `origin` is missing or its URL contains neither
    `github` nor `gitlab` (a self-hosted host with another name): ask which one
-   it is and `bash "$CHAIN" config set FACTORY_FORGE github|gitlab`.
+   it is and `bash "$FACTORY" config set FACTORY_FORGE github|gitlab`.
 4. Create nothing else: the first PROJ creates `specs/PROJ-<X>-<theme>/`, and
    `beerfac_intake` or `beerfac_bootstrap` writes `docs/`.
 
@@ -143,7 +143,7 @@ Say this before Step 3a would change a shared setting.
    `FACTORY_WORKSPACE_DIR` does not already name it:
 
    ```bash
-   bash "$CHAIN" config set FACTORY_WORKSPACE_DIR <workspace folder>
+   bash "$FACTORY" config set FACTORY_WORKSPACE_DIR <workspace folder>
    BASE=<workspace folder>
    ```
 
@@ -156,7 +156,7 @@ Say this before Step 3a would change a shared setting.
    - new: `git init "$BASE/factory-projects"`, write a `README.md` that says
      what the repo holds (one `PROJ-<X>-<theme>/` folder per PROJ, plus
      `_clarification/`, `intake/<repo>/` and `_bugfixing/`, all written by the
-     chain skills; `state.json` and `findings.json` only through `chain`;
+     factory skills; `state.json` and `findings.json` only through `factory`;
      numbers from 900 up reserved for demos and fixtures) and commit it as
      `chore: start the projects repository`.
 3. **System docs repo** (default name `docs`), the same three ways. New: `git
@@ -175,12 +175,12 @@ Say this before Step 3a would change a shared setting.
    resolved against the workspace), any other absolute. Show the values, then:
 
    ```bash
-   bash "$CHAIN" config set FACTORY_PROJECTS_DIR <projects folder>
-   bash "$CHAIN" config set FACTORY_DOCS_DIR <docs folder>
+   bash "$FACTORY" config set FACTORY_PROJECTS_DIR <projects folder>
+   bash "$FACTORY" config set FACTORY_DOCS_DIR <docs folder>
    ```
 
    Forge as in Step 3a.3, decided from the code repos' `origin`.
-6. **Mark the workspace.** `bash "$CHAIN" workspace init`. When it refuses
+6. **Mark the workspace.** `bash "$FACTORY" workspace init`. When it refuses
    because a `WORKSPACE.md` it did not write exists, show that file and pass
    `--force` only after a yes. An existing `AGENTS.md` or `CLAUDE.md` in the
    base is kept by the command; mention it when it does not point at
@@ -188,16 +188,16 @@ Say this before Step 3a would change a shared setting.
 
 ## Step 4 — Verify
 
-Run `chain mode` where the chain will run, not only where the session is:
+Run `factory mode` where the factory will run, not only where the session is:
 
 ```bash
-bash "$CHAIN" config
-for repo in <every code repo> <projects folder>; do (cd "$repo" && bash "$CHAIN" mode); done
-bash "$CHAIN" projects list
+bash "$FACTORY" config
+for repo in <every code repo> <projects folder>; do (cd "$repo" && bash "$FACTORY" mode); done
+bash "$FACTORY" projects list
 ```
 
 Every code repo must report the chosen mode with the expected projects and
-docs folders; in multi-repo, `chain mode` must also name the `WORKSPACE.md`.
+docs folders; in multi-repo, `factory mode` must also name the `WORKSPACE.md`.
 A mismatch is a finding: fix the setting it points at and verify again. Do not
 report success on a red check.
 
@@ -212,7 +212,7 @@ to the `.env` and every commit made. The next step per code repo:
 | no product vision yet (no `docs/PRODUCT.md` in any repo, a new product) | `beerfac_product-vision` (`/beerfac_0a_product-vision`) first |
 | new code repo, product vision exists | `beerfac_bootstrap` (`/beerfac_0c_bootstrap`), inside that repo |
 | code, no baseline | `beerfac_intake` (`/beerfac_0b_intake`), inside that repo |
-| code, baselined | nothing to set up; `beerfac_chain-guide` (`/beerfac_0_chain-guide`) or `beerfac_concept` (`/beerfac_1_concept`) for the first feature |
+| code, baselined | nothing to set up; `beerfac_guide` (`/beerfac_0_guide`) or `beerfac_concept` (`/beerfac_1_concept`) for the first feature |
 
 Give one copyable prompt per session, each naming the folder to start it in,
 for example:

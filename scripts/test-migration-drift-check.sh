@@ -4,7 +4,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GUARD="$ROOT/skills/beerfac_5_executing/scripts/migration-drift-check.sh"
+GUARD="$ROOT/skills/beerfac_5_implementing/scripts/migration-drift-check.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

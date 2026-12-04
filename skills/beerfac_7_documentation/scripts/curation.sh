@@ -35,7 +35,7 @@
 set -euo pipefail
 # The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
 _factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
-[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_chain/scripts/factory-env.sh"
+[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_factory/scripts/factory-env.sh"
 if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
 

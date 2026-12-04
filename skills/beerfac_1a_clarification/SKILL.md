@@ -6,7 +6,7 @@ description: "Facilitate a live clarification session between a PM and a stakeho
 # Clarification: Clarify The Problem With The Stakeholder
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
@@ -41,12 +41,12 @@ Do NOT propose solutions, scope, UI, or technology, and do NOT define how succes
 
 ## Session Rules
 
-- Speak the stakeholder's language. No chain vocabulary (PROJ, PRD, wave, architecture).
+- Speak the stakeholder's language. No factory vocabulary (PROJ, PRD, wave, architecture).
 - Ask one question at a time. Prefer concrete examples ("last time this happened, what did you do?").
 - Keep the stakeholder's own wording for the job to be done and the current pain; tidy grammar, not meaning.
 - A vague answer to a decision the stakeholder can make now ("probably", "should be fine") is a non-answer: re-ask with concrete options.
 - A question the stakeholder cannot answer in the session (unknown baseline, someone else decides) does not stall the session: record it under Open Questions with an owner and due date and move on.
-- Inspect `docs/PRODUCT.md` if it exists and the PROJs already opened (`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects list`) before the session, so questions fit the product and contradictions surface live.
+- Inspect `docs/PRODUCT.md` if it exists and the PROJs already opened (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`) before the session, so questions fit the product and contradictions surface live.
 
 ## Checklist
 

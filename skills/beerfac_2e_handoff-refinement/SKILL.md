@@ -6,14 +6,14 @@ description: "Receive a versioned product handoff, inspect affected code reposit
 # Handoff Refinement
 
 **Projects folder.** `<projects>` is the folder that
-`bash @SKILLS_HOME@/beerfac_chain/scripts/chain projects` prints: the developer's
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints: the developer's
 `FACTORY_PROJECTS_DIR`, in whatever repo or folder the skill runs (`specs/` in the current repo only when no folder is configured). Every artifact path
 below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ. When the PROJ is
 not given, ask the user which PROJ folder to use (an existing one or a new one)
 instead of guessing. Commit artifacts in that folder's own repository
 (`git -C <projects> …`), apart from the code.
 
-Refine a product-owned handoff into evidence-backed engineering inputs without taking ownership of its product requirements. This optional receiving workflow precedes architecture; the linear chain needs no additional files or approvals.
+Refine a product-owned handoff into evidence-backed engineering inputs without taking ownership of its product requirements. This optional receiving workflow precedes architecture; the linear pipeline needs no additional files or approvals.
 
 ## References
 
@@ -42,13 +42,13 @@ Without a marker, the team chooses the location and roles (workspace contract). 
 
 ## Scope before binding mappings
 
-Record three things separately in `runs/<run-id>/refinement/findings.md`: the complete source inventory (every AC with `sourceId` and verbatim range), the investigation assignment (which repo was inspected for which ACs), and binding implementation/verification ownership. Inspecting a repository does not make it the owner. When the source describes a prototype, a separate system or an out-of-scope repository, leave ownership open (`repositories: []`, no mappings) and let `chain check inputs --allow-blocked` report the honest blockers; never assign ACs to satisfy the validator. A whole-deliverable ownership question references every AC of it; narrower questions only the affected criteria. Production questions (hosting, operations, scale) block production scope, not a separately assessed prototype. Do not invent a local PROJ or initialize every investigated repository. Record every unestablished interpretation of the source as an assumption with its evidence.
+Record three things separately in `runs/<run-id>/refinement/findings.md`: the complete source inventory (every AC with `sourceId` and verbatim range), the investigation assignment (which repo was inspected for which ACs), and binding implementation/verification ownership. Inspecting a repository does not make it the owner. When the source describes a prototype, a separate system or an out-of-scope repository, leave ownership open (`repositories: []`, no mappings) and let `factory check inputs --allow-blocked` report the honest blockers; never assign ACs to satisfy the validator. A whole-deliverable ownership question references every AC of it; narrower questions only the affected criteria. Production questions (hosting, operations, scale) block production scope, not a separately assessed prototype. Do not invent a local PROJ or initialize every investigated repository. Record every unestablished interpretation of the source as an assumption with its evidence.
 
 ## Local project state
 
-For each selected implementation repository with a bound checkout, establish its local PROJ ID (a new one is what `chain projects next` prints) and create `<projects>/PROJ-<X>-<theme>/` with its refinement inputs. From that checkout root run `bash <installed-5_executing>/scripts/chain state init <X> <theme>` (`~/.claude/skills/beerfac_5_executing` or `~/.agents/skills/beerfac_5_executing`) before its refinement review. This replaces Concept's initialization on this route: new state is `CP1:pending`, existing state is kept. Never reset a resumed project or infer CP1 approval from product approval; only Step 5 approves CP1.
+For each selected implementation repository with a bound checkout, establish its local PROJ ID (a new one is what `factory projects next` prints) and create `<projects>/PROJ-<X>-<theme>/` with its refinement inputs. From that checkout root run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme>` before its refinement review. This replaces Concept's initialization on this route: new state is `CP1:pending`, existing state is kept. Never reset a resumed project or infer CP1 approval from product approval; only Step 5 approves CP1.
 
-Execution state lives only in its implementation repository. If a checkout is unavailable, record initialization as a prerequisite in its onboarding prompt. Record review defects with the findings helper, using `--stage requirements`; with `external-handoff.json` present it creates project-level `refinement/findings.json`, including before state exists. Before reviewing a resumed project, run `chain findings migrate-refinement <X> <theme>` to move its old requirements ledger without changing history (see cross-review). Keep this single ledger across runs; do not remove old ledgers manually.
+Execution state lives only in its implementation repository. If a checkout is unavailable, record initialization as a prerequisite in its onboarding prompt. Record review defects with the findings helper, using `--stage requirements`; with `external-handoff.json` present it creates project-level `refinement/findings.json`, including before state exists. Before reviewing a resumed project, run `factory findings migrate-refinement <X> <theme>` to move its old requirements ledger without changing history (see cross-review). Keep this single ledger across runs; do not remove old ledgers manually.
 
 ## Repeat rounds and package consistency
 

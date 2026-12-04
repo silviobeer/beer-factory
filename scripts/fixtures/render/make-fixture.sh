@@ -3,13 +3,13 @@
 # Blocked at P5, degraded, retained worktree, one legacy "gap" story (shown as a plain status, never as a known gap), one deferred finding, one external prerequisite.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-CHAIN="bash $ROOT/skills/beerfac_chain/scripts/chain"
+FACTORY="bash $ROOT/skills/beerfac_factory/scripts/factory"
 cd "$1"
 git init -q
 mkdir -p specs/PROJ-1-demo/3-4_plan specs/PROJ-1-demo/5_progress/lanes
-$CHAIN state init 1 demo >/dev/null
-for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running"; do $CHAIN state transition 1 demo $p >/dev/null; done
-set_state() { $CHAIN state set 1 demo "$1" "$2" >/dev/null; }
+$FACTORY state init 1 demo >/dev/null
+for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running"; do $FACTORY state transition 1 demo $p >/dev/null; done
+set_state() { $FACTORY state set 1 demo "$1" "$2" >/dev/null; }
 set_state .summary '"Built things."'
 set_state .degraded true
 set_state .degraded_reason '"codex unavailable"'
@@ -21,9 +21,9 @@ set_state .evidence '[{"claim":"Registering twice is rejected","before":"registe
 set_state .merge_danger '{"door":"two-way","blast_radius":"signup","notes":"Reverting restores the old endpoint."}'
 set_state .lanes '[{"provider":"claude","role":"writer","phase":"P5","exit_code":1,"output_file":"o.out"}]'
 printf '%s\n' '{"source":"review","severity":"high","summary":"a | pipe","file":"src/a.ts"}' \
-  '{"source":"review","severity":"low","summary":"low one","file":"src/b.ts"}' | $CHAIN findings add 1 demo >/dev/null
+  '{"source":"review","severity":"low","summary":"low one","file":"src/b.ts"}' | $FACTORY findings add 1 demo >/dev/null
 id="$(jq -r '.findings[] | select(.severity == "low") | .id' specs/PROJ-1-demo/5_progress/findings.json)"
-$CHAIN findings set-status 1 demo "$id" deferred >/dev/null
+$FACTORY findings set-status 1 demo "$id" deferred >/dev/null
 cat > specs/PROJ-1-demo/3-4_plan/wave-gate-config.json <<'EOF'
 {"waves":{"1":{"ac_commands":[{"id":"AC-1","cmd":"true","external_dependency":{"reason":"needs sso","decided_by":"me","decided_at":"2026","check_command":"curl x"}}]}}}
 EOF
