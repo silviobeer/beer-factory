@@ -1,6 +1,6 @@
 ---
 name: beerfac_concept
-description: "Turn a feature idea, problem or supplied brief into one approved solution-design document: find the root cause through an interview, open the solution space before converging, grill the picked direction, describe the solution and what it changes for the user on every UI it touches, with rough sketches. Hand off to beerfac_wireframing or beerfac_requirements-engineer, or, for a small bounded change on the compact track, also write the PRD and architecture and hand off to beerfac_plan-implementation."
+description: "Turn a feature idea, problem or supplied brief into one approved solution-design document: find the root cause through an interview, open the solution space before converging, grill the picked direction, describe the solution and what it changes for the user on every UI it touches, with rough sketches. Hand off to beerfac_wireframing or beerfac_write-prd, or, for a small bounded change on the compact track, also write the PRD and architecture and hand off to beerfac_plan-implementation."
 ---
 
 # Concept: From Idea To Feature Concept
@@ -28,7 +28,7 @@ Concept does **not** own the following. When a question drifts there, record it 
 - UI container choice and interactive layout variants (sidepanel, modal, drawer, split view, wizard, dedicated page) → `beerfac_wireframing`; beerfac_concept's sketches stay rough.
 - Visual design language, colors, typography, spacing, style → `beerfac_frontend-design`.
 - Sitemap, detailed UI states, UI implementation handoff → `beerfac_prototyping`.
-- User stories, acceptance criteria, detailed edge-case matrices → `beerfac_requirements-engineer` (on the compact track beerfac_concept writes the one PRD itself).
+- User stories, acceptance criteria, detailed edge-case matrices → `beerfac_write-prd` (on the compact track beerfac_concept writes the one PRD itself).
 - Architecture, data model, API design, package choices, implementation strategy → `beerfac_architecture` (likewise on the compact track).
 - Wave plans, tasks, tests, file ownership, production code → `beerfac_plan-implementation`, `beerfac_implementing`.
 
@@ -146,7 +146,7 @@ This seed looks larger than one PROJ. I recommend splitting it into:
    - Scope:
    - Explicitly not included:
    - Depends on:
-   - Suggested downstream path: beerfac_wireframing | beerfac_requirements-engineer
+   - Suggested downstream path: beerfac_wireframing | beerfac_write-prd
 
 2. PROJ-B candidate: <theme>
    - (same fields)
@@ -325,7 +325,7 @@ Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input
 
 ## Next Step
 - UI feature: beerfac_wireframing
-- Backend/API feature: beerfac_requirements-engineer
+- Backend/API feature: beerfac_write-prd
 - Compact track: beerfac_plan-implementation
 ```
 
@@ -381,6 +381,6 @@ Apply requested changes, run the Self-Review again, then automatically run cross
 
 - Compact track → `beerfac_plan-implementation` ([compact track](references/compact-track.md#handoff)).
 - UI feature → `beerfac_wireframing`; with `Candidate Directions`, include the instruction to prototype each candidate.
-- Pure backend/API → `beerfac_requirements-engineer`.
+- Pure backend/API → `beerfac_write-prd`.
 - A PROJ that depends on an uncreated or unapproved sibling gets the next step "wait for PROJ-<N>": create or approve that prerequisite first.
 - For a multi-PROJ map, the next approved PROJ gets its own concept session, in dependency order; later skills also run per PROJ.

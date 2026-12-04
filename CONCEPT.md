@@ -74,7 +74,7 @@ checklist and post-writing self-review access; capped project Traps)*
 *(v0.25: one Step 5 skill: the full-procedure `beerfac_5_executing` is removed,
 `beerfac_5b_executing-large-model` becomes `beerfac_5_implementing` and hosts
 the subskills, scripts and references; `beerfac_4_writing-plans` becomes
-`beerfac_4_plan-implementation` and `beerfac_1b_visual-companion` `beerfac_1b_wireframing`; the runner's `FACTORY_P5_SKILL` override is gone)*
+`beerfac_4_plan-implementation`, `beerfac_1b_visual-companion` `beerfac_1b_wireframing` and `beerfac_2_requirements-engineer` `beerfac_2_write-prd`; the runner's `FACTORY_P5_SKILL` override is gone)*
 
 **Date:** 2026-11-10
 **Date:** 2026-11-10
@@ -260,7 +260,7 @@ starts with `beerfac_1_concept` (optionally fed by a `beerfac_1a_clarification`
 stakeholder brief), optionally follows the UI branch
 (`beerfac_1b_wireframing` → optional `beerfac_1c_frontend-design` →
 `beerfac_1d_prototyping` → optional `beerfac_1e_concept-sync`), and then runs
-`beerfac_2_requirements-engineer`. A small, bounded, non-bug change may instead take concept's
+`beerfac_2_write-prd`. A small, bounded, non-bug change may instead take concept's
 compact track, which also writes the standard PRD and architecture in the same
 session and hands off to `beerfac_4_plan-implementation`. On the product-discovery track it may continue
 through `beerfac_2b_handoff-package` and `beerfac_2c_review-reconcile`, then stops; P3–P8
@@ -411,7 +411,7 @@ from.
 
 **Mode A — local repo PRDs (DEFAULT for now):** PRDs are written
 directly into the repo, as today — via Skill 2
-(`beerfac_2_requirements-engineer`) or by hand. No import step, no sync-back;
+(`beerfac_2_write-prd`) or by hand. No import step, no sync-back;
 the files in `specs/PROJ-<X>-<theme>/2_PRDs/` simply ARE the snapshot. **The new
 pipeline is tested in this mode first.**
 

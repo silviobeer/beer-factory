@@ -39,7 +39,7 @@ Wireframing normally runs for one PROJ at a time. If the concept says the seed w
 - Mention sibling PROJs only as context, dependencies, or future navigation/entry points.
 - Do not design screens or flows that belong to sibling PROJs unless the user explicitly asks for a combined UI review.
 - If several sibling PROJs are tightly linked in the same UI, the shared **design language** may be handled once by `beerfac_frontend-design` for the PROJ family; this skill still records the current PROJ's layout decision.
-- Record any cross-PROJ UI dependency in `layout-decision.md` so `beerfac_prototyping` and `beerfac_requirements-engineer` do not accidentally absorb sibling scope.
+- Record any cross-PROJ UI dependency in `layout-decision.md` so `beerfac_prototyping` and `beerfac_write-prd` do not accidentally absorb sibling scope.
 
 ## Required Outputs
 
@@ -291,7 +291,7 @@ After the user chooses a direction:
 - Otherwise hand off to `beerfac_prototyping` in a new session for `brownfield`.
 - The selected layout direction, or the `Carried Forward` candidates, is the required input for `beerfac_prototyping`.
 
-Do NOT invoke `beerfac_requirements-engineer`, `beerfac_architecture`, or implementation directly from this skill.
+Do NOT invoke `beerfac_write-prd`, `beerfac_architecture`, or implementation directly from this skill.
 
 Do not transition until the user has explicitly selected or approved a direction after seeing the generated exploration.
 
@@ -312,7 +312,7 @@ Do not transition until the user has explicitly selected or approved a direction
 |---|---|
 | Colors, typography, visual identity | `beerfac_frontend-design` |
 | Detailed component-based or standalone HTML mockups | `beerfac_prototyping` |
-| User stories and acceptance criteria | `beerfac_requirements-engineer` |
+| User stories and acceptance criteria | `beerfac_write-prd` |
 | Technical architecture | `beerfac_architecture` |
 | Production implementation | `beerfac_implementing` |
 

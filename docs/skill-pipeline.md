@@ -2,7 +2,7 @@
 
 ## Artifact language
 
-From Requirements Engineer (Step 2) onward, all newly authored artifacts are
+From `beerfac_write-prd` (Step 2) onward, all newly authored artifacts are
 English, including PRDs, review findings, plans, handoffs, worker/QA reports,
 documentation and PR descriptions. Conversation may use the user's language.
 Identifiers, verbatim source evidence and required product localization are
@@ -24,7 +24,7 @@ flowchart LR
   S0 -.optional.-> S1A[1a beerfac_clarification · with stakeholder]
   S1A --> S1
   S1 -->|UI feature| S1B[1b beerfac_wireframing]
-  S1 -->|backend / API only| S2[2 beerfac_requirements-engineer]
+  S1 -->|backend / API only| S2[2 beerfac_write-prd]
   S1B -->|design system needed| S1C[1c beerfac_frontend-design]
   S1C --> S1D[1d beerfac_prototyping]
   S1B -->|brownfield| S1D
@@ -196,7 +196,7 @@ After decomposition:
 | 1c | beerfac_frontend-design | Define the design system for greenfield or hybrid UI work: tokens, component catalog, and the `/dev/components` showcase |
 | 1d | beerfac_prototyping | Create component mockups in the PROJ folder using the existing app runtime, or standalone HTML without one; track iterations and runtime details in the handoff; with several carried-forward candidates, prototype each until one remains |
 | 1e | beerfac_concept-sync | Reconcile iterated mockup changes and the chosen candidate direction back into the concept; set delivery track |
-| 2 | beerfac_requirements-engineer | Write PRDs, user stories, acceptance criteria, and edge cases; pass the required opposite-provider review before full-pipeline or Linear handoff |
+| 2 | beerfac_write-prd | Write PRDs, user stories, acceptance criteria, and edge cases; pass the required opposite-provider review before full-pipeline or Linear handoff |
 | 2b | beerfac_handoff-package | Assemble a standalone, zippable handoff package for external UI/UX experts and developers (discovery endpoint or requested full-pipeline export) |
 | 2c | beerfac_review-reconcile | Resolve PRD review gaps point by point; defer engineering items to a developer meeting (discovery endpoint or requested full-pipeline export) |
 | 2e | beerfac_handoff-refinement | Receiving side of an external handoff: locate or set up the team coordination location, route baseline intake per implementation repo, refine the immutable package against code, return product questions, prepare pinned per-repo inputs for Step 3 |

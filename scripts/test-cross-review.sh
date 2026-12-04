@@ -11,7 +11,7 @@ for provider in codex claude; do
   qa="$ROOT/skills/beerfac_6_qa/SKILL.md"
   grep -q 'Discover the documented component-review surface and supported themes' "$qa"
   ! grep -q '/dev/components' "$qa"
-  for skill in beerfac_2_requirements-engineer beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
+  for skill in beerfac_2_write-prd beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
     file="$ROOT/skills/$skill/SKILL.md"
     grep -q 'Before CP1 approval' "$file"
     grep -q 'verbatim; a newer language policy alone must not reopen approval' "$file"

@@ -4,7 +4,7 @@ A track for pure product management: concept, wireframe, mockup, iterate with st
 
 ## Artifact language
 
-From Requirements Engineer (Step 2) onward, all newly authored artifacts are
+From `beerfac_write-prd` (Step 2) onward, all newly authored artifacts are
 English, including PRDs, review findings, plans, handoffs, worker/QA reports,
 documentation and PR descriptions. Conversation may use the user's language.
 Identifiers, verbatim source evidence and required product localization are
@@ -31,7 +31,7 @@ flowchart LR
   S1C --> S1D
   S1D -->|prompt iterations + iteration-log| S1D
   S1D --> S1E[1e beerfac_concept-sync]
-  S1E --> S2[2 beerfac_requirements-engineer · PRDs + required cross-review]
+  S1E --> S2[2 beerfac_write-prd · PRDs + required cross-review]
   S2 --> S2B[2b beerfac_handoff-package · optional]
   S2 --> LIN([Linear handoff])
   S2B --> EXT([Standalone package · UI expert + devs])
@@ -76,17 +76,17 @@ A discovery engagement has no codebase, so there is nothing to scaffold. Open a 
 | 1c | beerfac_frontend-design (optional) | Build the design system: tokens, component catalog, and showcase (a standalone `1c_design/component-showcase.html` on this track, with the anchors of the later `/dev/components` route). Only when adopting or defining a design system; otherwise skip and use greyscale wireframes |
 | 1d | beerfac_prototyping | Build mockups, then iterate by prompting changes directly into the mockups; every concept-affecting change is recorded in `iteration-log.md`. |
 | 1e | beerfac_concept-sync | After agreement, reconcile the tracked changes back into the concept and set the delivery track |
-| 2 | beerfac_requirements-engineer | Produce developer-ready PRDs and pass the required opposite-provider review before handoff |
+| 2 | beerfac_write-prd | Produce developer-ready PRDs and pass the required opposite-provider review before handoff |
 | 2b | beerfac_handoff-package (optional) | Assemble a standalone, zippable package for an external UI/UX expert and/or developers; the pipeline ends here |
 | 2c | beerfac_review-reconcile (optional) | When a developer/stakeholder review returns gaps on the PRDs, resolve them point by point, defer engineering items to a developer meeting, and update PRDs/concept/mockups with a handoff-facing changelog |
 
 In Step 1, **Clarification** establishes the problem owner, job to be done, current pain, success factors, non-goals, and constraints without choosing a solution. Usually the PM runs `beerfac_clarification` (1a) together with the stakeholder first; the confirmed stakeholder brief provides these facts, so `beerfac_concept` skips the questions it answers and routes blocking open questions back to their owner. The concept keeps a `Clarification` section with the source and key facts; it then opens the solution space with fundamentally different approaches before converging on a direction and deciding scope. Project decomposition follows clarification, so the split reflects distinct user outcomes rather than parts of a proposed solution. A brief file is optional; no gate record is required.
 
-For a UI feature the choice of direction can be made on wireframes and prototypes instead of in the concept. The options narrow like a funnel, for example 4 options in the first concept session, 3 after the stakeholder discussion, 2 after `beerfac_wireframing`, and 1 after `beerfac_prototyping`. One file names the live options at each stage: the concept's `Candidate Directions` while beerfac_concept runs, then `Carried Forward` or `Selected Direction` in `layout-decision.md`. Each dropped option goes to the append-only `1_concept/PROJ-<X>-direction-log.md` with its reason, and its prototype folder moves to `1d_prototypes/_dropped/` (the wireframe comparison in `layout-exploration.html` stays as the record, read only by `beerfac_prototyping`). Requirements, architecture, planning, and `beerfac_handoff-package` read neither, so later stages only ever see the one selected direction. `beerfac_concept-sync` writes that direction back into the concept, and `beerfac_requirements-engineer` refuses to start while more than one remains.
+For a UI feature the choice of direction can be made on wireframes and prototypes instead of in the concept. The options narrow like a funnel, for example 4 options in the first concept session, 3 after the stakeholder discussion, 2 after `beerfac_wireframing`, and 1 after `beerfac_prototyping`. One file names the live options at each stage: the concept's `Candidate Directions` while beerfac_concept runs, then `Carried Forward` or `Selected Direction` in `layout-decision.md`. Each dropped option goes to the append-only `1_concept/PROJ-<X>-direction-log.md` with its reason, and its prototype folder moves to `1d_prototypes/_dropped/` (the wireframe comparison in `layout-exploration.html` stays as the record, read only by `beerfac_prototyping`). Requirements, architecture, planning, and `beerfac_handoff-package` read neither, so later stages only ever see the one selected direction. `beerfac_concept-sync` writes that direction back into the concept, and `beerfac_write-prd` refuses to start while more than one remains.
 
 ## The beerfac_review-reconcile loop
 
-Before any first handoff, `beerfac_requirements-engineer` routes the complete PRD set
+Before any first handoff, `beerfac_write-prd` routes the complete PRD set
 to the provider opposite its author and checks it against the approved concept
 plus compact UI contracts. Findings of every severity are reconciled within
 approved scope and re-reviewed for up to three automatic rounds; remaining
@@ -128,7 +128,7 @@ Stakeholder agreement is reached *on the mockups*. Because changes are prompted 
 
 ## Linear handoff
 
-In Linear handoff mode, `beerfac_requirements-engineer` writes normal PRDs (user stories, acceptance criteria, edge cases), passes the required opposite-provider PRD review, but omits in-repo implementation detail. The developer who picks up the work owns architecture and implementation.
+In Linear handoff mode, `beerfac_write-prd` writes normal PRDs (user stories, acceptance criteria, edge cases), passes the required opposite-provider PRD review, but omits in-repo implementation detail. The developer who picks up the work owns architecture and implementation.
 
 ## Standalone handoff package
 

@@ -18,14 +18,14 @@ When `external-handoff.json` exists, use [the receiving input contract](../beerf
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-

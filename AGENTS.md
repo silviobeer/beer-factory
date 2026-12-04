@@ -30,4 +30,4 @@
 
 - Through Step 4, producing skills hand off via a copyable prompt to a new user-started session; checks and automatic cross-review finish in the current skill session. Do not replace this boundary with `/compact` or auto-invoke the next producing skill.
 
-- From Requirements Engineer (Step 2) onward, all newly authored artifacts are English; user conversation may remain in the user's language. Preserve identifiers, verbatim evidence and intended product localization.
+- From `beerfac_write-prd` (Step 2) onward, all newly authored artifacts are English; user conversation may remain in the user's language. Preserve identifiers, verbatim evidence and intended product localization.

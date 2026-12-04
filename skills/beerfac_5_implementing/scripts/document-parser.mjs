@@ -76,7 +76,7 @@ const PLAN_FORMAT = {
 // (`<stem>-review-decisions.md`, per PRD or per round, and `review-changelog.md`).
 export const isPrdFile = name => name.endsWith(".md") && !name.endsWith("-review-decisions.md") && name !== "review-changelog.md";
 
-// PRDs (beerfac_2_requirements-engineer template): `### US-<Z>: …` (or `## US-<Z> — …`), `- [ ] AC-<N>: …`.
+// PRDs (beerfac_2_write-prd template): `### US-<Z>: …` (or `## US-<Z> — …`), `- [ ] AC-<N>: …`.
 export const PRD_FORMAT = {
   story: /^#+ (US-\d+)(?!\d)/,
   ac: /^- \[.\] (AC-[A-Za-z0-9._-]+):\s*(.*)$/,

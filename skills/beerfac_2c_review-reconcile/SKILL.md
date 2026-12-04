@@ -1,6 +1,6 @@
 ---
 name: beerfac_review-reconcile
-description: "Resolve a developer or stakeholder review of finished PRDs by going through the raised gaps point by point, deciding each with the product owner or deferring it to a developer meeting, then reconciling the agreed outcomes back into the PRDs, concept, and mockups. Use after beerfac_requirements-engineer (and any handoff) when a review comes back with gaps, ambiguities, or open questions on the PRDs. Records a decision log, keeps unresolved items as an explicit developer-meeting agenda, and maintains a handoff-facing changelog so external teams (UI/UX, devs) can follow what changed since the version they reviewed. Sibling of beerfac_concept-sync on the Product Discovery track."
+description: "Resolve a developer or stakeholder review of finished PRDs by going through the raised gaps point by point, deciding each with the product owner or deferring it to a developer meeting, then reconciling the agreed outcomes back into the PRDs, concept, and mockups. Use after beerfac_write-prd (and any handoff) when a review comes back with gaps, ambiguities, or open questions on the PRDs. Records a decision log, keeps unresolved items as an explicit developer-meeting agenda, and maintains a handoff-facing changelog so external teams (UI/UX, devs) can follow what changed since the version they reviewed. Sibling of beerfac_concept-sync on the Product Discovery track."
 ---
 
 # Review Reconcile — Resolve PRD Review Feedback Into The Artifacts
@@ -9,14 +9,14 @@ description: "Resolve a developer or stakeholder review of finished PRDs by goin
 
 ## Artifact Language
 
-From Requirements Engineer (Step 2) onward, write all newly authored artifacts
+From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
 in English: PRDs, plans, decision records, handoff packages/prompts, findings,
 worker reports, QA evidence summaries, documentation and PR descriptions.
 Converse with the user in their language. Preserve identifiers, file paths,
 verbatim source evidence and the product's required UI/localization language.
 Concepts and discovery inputs may use another language; derive English artifacts
 from them. Before CP1 approval, return non-English canonical PRD ACs to
-Requirements Engineer for an approved English revision before downstream
+`beerfac_write-prd` for an approved English revision before downstream
 verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
@@ -39,14 +39,14 @@ It produces a durable decision record, an explicit agenda of items that still ne
 
 ## When To Use
 
-- PRDs exist (`beerfac_requirements-engineer` is done) and a review of them came back.
+- PRDs exist (`beerfac_write-prd` is done) and a review of them came back.
 - The review raises gaps, contradictions, open questions, or "decisions to resolve".
 - The product owner needs to decide each point and have the PRDs updated to match.
 - External teams (UI/UX, developers) will later need to see what changed and why.
 
 ## When To Skip
 
-- No PRDs exist yet — write them first with `beerfac_requirements-engineer` (2).
+- No PRDs exist yet — write them first with `beerfac_write-prd` (2).
 - The feedback is pure copyediting with no scope/behavior decisions (just edit the PRD directly).
 - The change is a fresh mockup iteration, not a PRD review — use `beerfac_prototyping` (1d) + `beerfac_concept-sync` (1e).
 
