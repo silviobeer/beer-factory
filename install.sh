@@ -12,7 +12,7 @@
 # Keep this file bash-3.2-safe so stock macOS reaches the bash hint, not a syntax error.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_dir="" scope_given=""
 while [ $# -gt 0 ]; do
   case "$1" in

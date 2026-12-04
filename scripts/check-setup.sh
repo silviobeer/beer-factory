@@ -2,7 +2,7 @@
 # Check this machine against the current checkout; run it after pulling. Read-only.
 # Reports tools below the minimums in requirements.sh, installed skill copies that differ
 # from this checkout (changed, missing or retired folders). Exits 1 when
-# ./scripts/install.sh is needed.
+# ./install.sh is needed.
 # Keep this file bash-3.2-safe so stock macOS reaches the bash hint, not a syntax error.
 set -euo pipefail
 
@@ -78,5 +78,5 @@ if [ "$problems" = 0 ]; then
   echo "Setup is up to date with this checkout."
   exit 0
 fi
-echo "$problems problem(s): run ./scripts/install.sh to fix them."
+echo "$problems problem(s): run ./install.sh to fix them."
 exit 1

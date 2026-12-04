@@ -120,7 +120,7 @@ factory_config_write() {
   case " $FACTORY_SETTINGS " in *" $key "*) ;; *) echo "chain config $action: unknown setting '$key' (known: $FACTORY_SETTINGS)" >&2; return 64 ;; esac
   case "$value" in *$'\n'*|*$'\r'*) echo "chain config set: the value must be one line" >&2; return 64 ;; esac
   real="$(factory_env_target)" && [ -f "$real" ] \
-    || { echo "chain config $action: no factory .env found; run ./scripts/install.sh in your factory checkout first" >&2; return 1; }
+    || { echo "chain config $action: no factory .env found; run ./install.sh in your factory checkout first" >&2; return 1; }
   tmp="$(mktemp)"
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
@@ -146,7 +146,7 @@ factory_workspace_init() {
   local force="${1:-}" base marker='<!-- beer-factory:workspace -->' file name
   [ -n "${FACTORY_PROJECTS_DIR:-}" ] || { echo "chain workspace: FACTORY_PROJECTS_DIR is not set; this is single-repo mode, there is no workspace to mark (docs/modes.md)" >&2; return 1; }
   base="$(factory_base_dir)"
-  [ -n "$base" ] || { echo "chain workspace: no factory .env found; run ./scripts/install.sh in your factory checkout first" >&2; return 1; }
+  [ -n "$base" ] || { echo "chain workspace: no factory .env found; run ./install.sh in your factory checkout first" >&2; return 1; }
   [ -d "$base" ] || { echo "chain workspace: the workspace folder $base does not exist (FACTORY_WORKSPACE_DIR); create it first" >&2; return 1; }
   file="$base/WORKSPACE.md"
   if [ -e "$file" ] && ! grep -qF "$marker" "$file" && [ "$force" != --force ]; then
@@ -222,6 +222,6 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     printf '%s\n' "${!1:-}"
     exit 0
   fi
-  echo "# file: $(factory_env_file || echo 'none (run ./scripts/install.sh in your factory checkout to create its .env)')"
+  echo "# file: $(factory_env_file || echo 'none (run ./install.sh in your factory checkout to create its .env)')"
   for key in $FACTORY_SETTINGS; do printf '%s=%s\n' "$key" "${!key:-}"; done
 fi

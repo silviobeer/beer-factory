@@ -125,7 +125,7 @@ run() { # run [answer]: install into a scratch home, answering the prompt (none:
     CLAUDE_HOME="$TMP/home/.claude" AGENTS_HOME="$TMP/home/.agents" \
     FAKE_LOG="$LOG" FAKE_REAL="$REAL" FAKE_BIN="$BIN" FAKE_FAKES="$FAKES" \
     FAKE_APT_FAILS="${FAKE_APT_FAILS:-}" $([ -n "${KEEP_ENV:-}" ] || echo FACTORY_ENV=/dev/null) \
-    "$(command -v bash)" "${INSTALL_ROOT:-$ROOT}/scripts/install.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
+    "$(command -v bash)" "${INSTALL_ROOT:-$ROOT}/install.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
 }
 installed_nothing() {
   [ ! -e "$TMP/home/.claude" ] && [ ! -e "$TMP/home/.agents" ] || fail "$1: skills copied despite missing prerequisites"

@@ -317,7 +317,7 @@ enforces it.
 From your own clone of this repository:
 
 ```bash
-./scripts/install.sh   # creates .env from .env.example; see docs/installation.md#settings-env
+./install.sh   # creates .env from .env.example; see docs/installation.md#settings-env
 ```
 
 It checks the prerequisites ([Claude Code](https://code.claude.com/docs/en/setup),
@@ -334,7 +334,7 @@ Windows (WSL2) notes are in [docs/installation.md](docs/installation.md).
 
 After pulling updates, run `./scripts/check-setup.sh`: it reports tools below
 the checkout's required versions and installed skills that no longer match it,
-and exits 1 when `./scripts/install.sh` is needed (it can also run from an
+and exits 1 when `./install.sh` is needed (it can also run from an
 optional local git hook)
 ([details](docs/installation.md#after-pulling-updates)).
 

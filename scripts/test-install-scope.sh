@@ -85,7 +85,7 @@ rc=0; env HOME="$H3" bash "$ROOT/scripts/uninstall.sh" --project "$TMP/does-not-
 # --- install.sh rejects bad scope arguments before it touches anything ---
 for args in "--project" "--project $TMP/does-not-exist" "--bogus"; do
   rc=0; # shellcheck disable=SC2086
-  env HOME="$TMP/home5" bash "$ROOT/scripts/install.sh" $args >/dev/null 2>&1 </dev/null || rc=$?
+  env HOME="$TMP/home5" bash "$ROOT/install.sh" $args >/dev/null 2>&1 </dev/null || rc=$?
   [ "$rc" = 2 ] || fail "install.sh $args should exit 2, got $rc"
 done
 [ ! -e "$TMP/home5" ] || fail "install.sh created HOME content on a bad argument"

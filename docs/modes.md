@@ -69,7 +69,7 @@ clones or creates the `factory-projects` and `docs` checkouts, writes the `.env`
 `chain config unset`, runs `chain workspace init`, verifies with `chain mode` in every repo and names the next
 skill per code repo. The steps below are what it does, for doing it by hand.
 
-**Single repo** — do nothing. Install the skills (`./scripts/install.sh`), run `beerfac_intake` in the repo (`beerfac_bootstrap`
+**Single repo** — do nothing. Install the skills (`./install.sh`), run `beerfac_intake` in the repo (`beerfac_bootstrap`
 for a new repo without code), and the first PROJ creates `specs/PROJ-<X>-<theme>/`. Commit `specs/` with the code.
 
 **Multi-repo**

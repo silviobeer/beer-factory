@@ -5,7 +5,7 @@
 From the repository root:
 
 ```bash
-./scripts/install.sh
+./install.sh
 ```
 
 It verifies `claude`, `codex`, bash >= 4.4, `git`, `gh` >= 2.40 (GitHub, the default) or `glab` >= 1.53 (GitLab), `jq` >= 1.7 and Node.js >= 22 (the
@@ -55,7 +55,7 @@ The settings below only matter for **multi-repo** mode; without them every repo 
 
 Each developer keeps their own settings in a `.env` in their factory checkout.
 The repository ships only the template, `.env.example`; a global
-`./scripts/install.sh` copies it to `.env` when the checkout has none and never
+`./install.sh` copies it to `.env` when the checkout has none and never
 overwrites an existing `.env`. The per-provider installers do not create it.
 
 | Setting | Default |
@@ -88,8 +88,8 @@ The skills go either to your user folders (**global**, the default) or into a si
 | `--project <dir>` | `<dir>/.claude/skills/` | `<dir>/.agents/skills/` |
 
 ```bash
-./scripts/install.sh --global             # both providers, your user folders
-./scripts/install.sh --project ~/work/app # both providers, only that project
+./install.sh --global             # both providers, your user folders
+./install.sh --project ~/work/app # both providers, only that project
 ./scripts/install-claude.sh --project .   # one provider alone, same flags
 ```
 
@@ -191,7 +191,7 @@ PROJ-end Quality Gate uses two separate tools with separate logins:
 | SonarQube CLI | `sonar` | Login, issues, API, quality-gate and measure data |
 | SonarScanner CLI | `sonar-scanner` | The analysis itself (uploads a report) |
 
-`./scripts/install.sh` offers both when missing, per user and without `sudo`:
+`./install.sh` offers both when missing, per user and without `sudo`:
 
 - `sonar`: SonarSource's install script
   (`curl -o- https://raw.githubusercontent.com/SonarSource/sonarqube-cli/refs/heads/master/user-scripts/install.sh | bash`),
@@ -240,7 +240,7 @@ It changes nothing and reports:
   `beerfac_` prefix (`1_concept`, `chain`, ...) and the old `beer_` names: the next install removes them, so
   no skill is listed twice.
 
-It exits 1 when anything needs fixing; `./scripts/install.sh`
+It exits 1 when anything needs fixing; `./install.sh`
 fixes all of it (it treats a tool below its minimum like a missing one and
 offers the upgrade and reinstalls the skills).
 

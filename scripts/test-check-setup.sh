@@ -69,7 +69,7 @@ sed_i 's/^REQ_CODEX=$/REQ_CODEX=0.200/' "$CO/scripts/requirements.sh"
 run
 [ "$rc" = 1 ] || fail "raised minimum should exit 1, got $rc"
 has_line "  ✗ codex: found 0.163.0, need >= 0.200: macOS: brew install --cask codex; elsewhere: curl"
-has_line "1 problem(s): run ./scripts/install.sh to fix them."
+has_line "1 problem(s): run ./install.sh to fix them."
 mv "$CO/scripts/requirements.sh.bak" "$CO/scripts/requirements.sh"
 
 # A pull changes a skill: that folder is flagged for both providers, until each is reinstalled.

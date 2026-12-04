@@ -52,7 +52,7 @@ Stop and report the error, installing nothing, when:
 
 - no checkout is linked: the skills were installed some other way. Ask the
   developer to clone this repository from GitHub where they
-  keep it and run `./scripts/install.sh` there once (it creates the `.env`);
+  keep it and run `./install.sh` there once (it creates the `.env`);
 - the checkout has uncommitted changes to tracked files: the developer commits
   or stashes them first;
 - the fetch, the switch to the ref, or the fast-forward pull fails (offline, no

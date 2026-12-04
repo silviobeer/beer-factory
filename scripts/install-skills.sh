@@ -81,7 +81,7 @@ if [ -z "$PROJECT" ] && [ -z "${SKILLCHAIN_SKILLS_HOME:-}" ]; then
   else
     ln -sfn "$ROOT/.env" "$LINK"
   fi
-  [ -f "$ROOT/.env" ] || echo "install: no .env in $ROOT yet; run ./scripts/install.sh or copy .env.example to .env to set the projects and docs folders (defaults apply until then)" >&2
+  [ -f "$ROOT/.env" ] || echo "install: no .env in $ROOT yet; run ./install.sh or copy .env.example to .env to set the projects and docs folders (defaults apply until then)" >&2
 fi
 
 # Older installs put the Codex chain in ~/.codex/skills, which Codex still reads: both folders would

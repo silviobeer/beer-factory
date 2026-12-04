@@ -202,7 +202,7 @@ jq empty "$ROOT/skills/beerfac_bugfixing/evals/evals.json" 2>/dev/null || \
   fail "beerfac_bugfixing evals do not parse"
 while IFS= read -r sh; do
   bash -n "$sh" || fail "bash syntax error: $sh"
-done < <(find "$ROOT/skills" "$ROOT/runner" "$ROOT/scripts" -name '*.sh' -type f)
+done < <(find "$ROOT/install.sh" "$ROOT/skills" "$ROOT/runner" "$ROOT/scripts" -name '*.sh' -type f)
 if command -v node >/dev/null; then
   while IFS= read -r mjs; do
     node --check "$mjs" 2>/dev/null || fail "node syntax error: $mjs"

@@ -1,6 +1,6 @@
 ---
 name: beerfac_setup
-description: "Set up a folder for the factory: detect what exists, pick single-repo (artifacts in the code repo's own specs/) or multi-repo (factory-projects and docs checkouts next to the code repos), clone or create the missing repositories, write the factory .env settings, mark the workspace top folder, verify with chain mode, and hand each code repo off to beerfac_intake, beerfac_bootstrap or beerfac_product-vision. Use when: (1) a developer starts using the chain on a repo or on a product split across repos, (2) chain mode shows the wrong mode or a missing folder, (3) a code repo joins an existing workspace. Re-runnable: it only adds what is missing. Not for: installing or updating the skills (scripts/install.sh, beerfac_update-chain), the curated docs baseline of a repo (beerfac_intake, beerfac_bootstrap), product scope (beerfac_product-vision)."
+description: "Set up a folder for the factory: detect what exists, pick single-repo (artifacts in the code repo's own specs/) or multi-repo (factory-projects and docs checkouts next to the code repos), clone or create the missing repositories, write the factory .env settings, mark the workspace top folder, verify with chain mode, and hand each code repo off to beerfac_intake, beerfac_bootstrap or beerfac_product-vision. Use when: (1) a developer starts using the chain on a repo or on a product split across repos, (2) chain mode shows the wrong mode or a missing folder, (3) a code repo joins an existing workspace. Re-runnable: it only adds what is missing. Not for: installing or updating the skills (./install.sh, beerfac_update-chain), the curated docs baseline of a repo (beerfac_intake, beerfac_bootstrap), product scope (beerfac_product-vision)."
 ---
 
 # Setup — Prepare a Repo or Multi-repo Folder for the Factory
@@ -56,11 +56,11 @@ bash "$CHAIN" mode
 - **No factory checkout linked** (the skills came from a project install or a
   copy): stop. The developer clones the factory repository where the workspace
   will live (in multi-repo, its parent folder becomes the workspace) and runs
-  `./scripts/install.sh` there once; it creates the `.env` and the link. Then
+  `./install.sh` there once; it creates the `.env` and the link. Then
   run this skill again.
 - **`check-setup.sh` reports a problem** (a tool below its minimum, installed
   skills that differ from the checkout): report it with the command it names
-  (`./scripts/install.sh`). Settings work without it, so continue unless a
+  (`./install.sh`). Settings work without it, so continue unless a
   required tool is missing outright.
 - **A setting comes from the shell** (`chain mode` says "set in the shell", or
   `chain config` differs from the `.env`): the shell wins over the file. Say
