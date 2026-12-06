@@ -38,7 +38,7 @@ explanations may use the user's language.
 |---|---|---|
 | `concept` | `1_concept/PROJ-<X>-concept.md` | product coherence, buildability, boundaries, grounding |
 | `requirements` | the complete `2_PRDs/PROJ-<X>-PRD-*.md` set | concept and UI traceability, story/AC testability, edge behavior, cross-PRD consistency, architecture leakage |
-| `architecture` | `3-4_plan/PROJ-<X>-architecture.md` | decisions, feasibility, traceability, risk, Summary fidelity |
+| `architecture` | `3-4_plan/PROJ-<X>-architecture.md` | decisions, feasibility, traceability, risk, baseline changes, module design, quality-lens triage and answers, Release Plan completeness, Summary fidelity |
 | `plan` | wave plans and gate config | executability, coverage, sequencing, scope |
 | `qa` | QA summary/evidence plus implementation diff | evidence integrity, adversarial coverage, finding quality, release decision; `--personas` runs seven isolated discipline reviewers (or the subset named by `--personas <list>`) |
 | `docs` | curated documentation | factual truth, staleness, cap-gaming, durable-rule quality, every new Trap against [the trap test](../../../CONCEPT.md#trap-test-and-rule-placement) |

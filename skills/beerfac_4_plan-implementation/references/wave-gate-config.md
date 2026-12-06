@@ -1,75 +1,200 @@
 # wave-gate-config.json
 
-Feeds `factory gate wave` (Skill 5); its commands are the ones Ralph runs. Structure
-is enforced by `factory check plan` — write from the example, run the
-validator, fix what it reports. This file covers only what it cannot check.
+Feeds `factory gate wave` (`beerfac_implementing`, Step 5); its commands are the ones the outer Ralph verification loop runs.
+Structure is enforced by `factory check plan` — write from the example below, run the validator, and fix what it reports.
+This reference covers the schema, judgment rules, and hook/resource contracts the validator cannot infer on its own.
+
+## Example
 
 ```json
 {
   "build_cmd": "npm run build",
   "sonar_cmd": "npm run sonar",
-  "timeouts": { "ac_seconds": 300, "ralph_stall_seconds": 300, "build_seconds": 600, "browser_seconds": 120 },
+  "timeouts": {
+    "ac_seconds": 300,
+    "ralph_stall_seconds": 300,
+    "build_seconds": 600,
+    "browser_seconds": 120
+  },
   "auth_provider_rate_limited": true,
-  "auth_budget": { "preflight_cmd": "npm run auth:budget-check", "rate_limit_evidence_cmd": "npm run auth:rate-limit-check", "exhausted_exit_code": 75 },
+  "auth_budget": {
+    "preflight_cmd": "npm run auth:budget-check",
+    "rate_limit_evidence_cmd": "npm run auth:rate-limit-check",
+    "exhausted_exit_code": 75
+  },
   "frontend": {
     "dev_cmd": "npm run dev",
     "dev_url": "http://localhost:3000",
     "readiness": { "path": "/health", "timeout_seconds": 60, "interval_seconds": 2 },
-    "routes": [{ "wave": "1", "path": "/account", "expected_url": "http://localhost:3000/account", "expected_text": "Your account", "protected": true, "auth_state": "tests/e2e/.auth/user.json" }]
+    "routes": [
+      {
+        "wave": "1",
+        "path": "/account",
+        "expected_url": "http://localhost:3000/account",
+        "expected_text": "Your account",
+        "protected": true,
+        "auth_state": "tests/e2e/.auth/user.json"
+      }
+    ]
   },
-  "phase_commands": [{ "label": "hosted browser auth regression", "phase": "nightly", "command": "npm run test:e2e -- tests/e2e/auth.spec.ts", "test_files": ["tests/e2e/auth.spec.ts"], "auth_consuming": true, "workflow_file": ".gitlab-ci.yml" }],
+  "phase_commands": [
+    {
+      "label": "hosted browser auth regression",
+      "phase": "nightly",
+      "command": "npm run test:e2e -- tests/e2e/auth.spec.ts",
+      "test_files": ["tests/e2e/auth.spec.ts"],
+      "auth_consuming": true,
+      "workflow_file": ".gitlab-ci.yml"
+    }
+  ],
   "waves": {
     "1": {
       "codex_effort": "high",
       "advisory_severities": ["medium", "low"],
-      "ac_commands": [{ "id": "PROJ-1-PRD-1-US-1-AC-1", "task": "Task PROJ-1-PRD-1-US-1-T1", "command": "npm test -- src/auth/password.test.ts", "test_files": ["src/auth/password.test.ts"], "auth_consuming": false }],
-      "regression_commands": [{ "label": "auth regression suite", "command": "npm test -- src/auth", "test_files": ["src/auth/password.test.ts", "src/auth/session.test.ts"], "auth_consuming": false, "require_non_empty_selection": true }]
+      "ac_commands": [
+        {
+          "id": "PROJ-1-PRD-1-US-1-AC-1",
+          "task": "Task PROJ-1-PRD-1-US-1-T1",
+          "command": "npm test -- src/auth/password.test.ts",
+          "test_files": ["src/auth/password.test.ts"],
+          "auth_consuming": false
+        },
+        {
+          "id": "PROJ-1-PRD-1-US-1-AC-2",
+          "task": "Task PROJ-1-PRD-1-US-1-T2",
+          "command": "npm run test:e2e -- tests/e2e/login-callback.spec.ts",
+          "test_files": ["tests/e2e/login-callback.spec.ts"],
+          "auth_consuming": true,
+          "wave_required_reason": "Verifies hosted OAuth callback state that cannot be mocked locally before CI"
+        }
+      ],
+      "regression_commands": [
+        {
+          "label": "auth regression suite",
+          "command": "npm test -- src/auth",
+          "test_files": ["src/auth/password.test.ts", "src/auth/session.test.ts"],
+          "auth_consuming": false,
+          "require_non_empty_selection": true,
+          "reuse_passed": true,
+          "inputs": ["src/auth", "packages/auth-core/**"]
+        }
+      ]
     }
   }
 }
 ```
 
-Optional top-level keys: `lint_cmd` (default `npm run lint`), `build_artifacts` (final-wave build reuse, deterministic builds only), `coverage_cmd` + `coverage_artifacts` (split coverage out of a Sonar wrapper; `sonar_cmd` then stays scanner-only). `sonar_cmd` is the repo's real entry point, run once at the PROJ-end Quality Gate. `complexity_cmd` and `arch_rules_cmd` (both optional strings) are static checks the wave gate runs last in the AC pass, once the ACs are green, with `WAVE_BASE_SHA` in the environment; absent → skipped. Each must exit 0 and print an analysed-file count above zero (`Analysed N files`, `N files checked`, `N modules cruised`), otherwise the gate fails it as a silent no-op. Optional `timeouts.complexity_seconds` / `arch_rules_seconds` default to `ac_seconds`. `mutation_cmd` (optional string) runs once at the PROJ-end Quality Gate, never per wave: it gets `BASE_SHA` (the P0 base tag) and `CHANGED_FILES_FILE` (absolute path to a temporary NUL-separated file list from `git diff -z --name-only --diff-filter=d BASE_SHA..HEAD`, deletions excluded) in its environment and must scope itself to them, must print the mutants tested (`Mutants: N`, positive control) and the survivors (`Survivors: N`), and exit 0 = threshold met, exactly 1 = survivors (with `Survivors: N` above zero; exit 1 without it is no evidence), any other non-zero = failed run (wrap tools whose exit codes differ; gitignore their temp and report directories); set `timeouts.mutation_seconds` explicitly. `timeouts` needs `ac_seconds`, `build_seconds`, `browser_seconds` (plus `coderabbit_seconds` only when CodeRabbit is enabled) — the gate (not the validator) fails without them; `ralph_stall_seconds` is optional (defaults to `ac_seconds`). See `coderabbit` below for the opt-in.
+Optional top-level keys (`lint_cmd`, `build_artifacts`, `coverage_cmd` + `coverage_artifacts`, `complexity_cmd`, `arch_rules_cmd`, `mutation_cmd`, `coderabbit`, `ac_only_defer_after_red`, `sonar_required`, `resources`, `app_root`, `worktree_links`) are omitted until needed. `resources.test_workers` has no default and is omitted deliberately so it is not copied blindly.
 
-**`ac_only_defer_after_red` (optional top-level boolean, default `false` = off).** Opt-in, for waves whose AC commands are slow: in a `--ac-only` RERUN (an earlier round left a red record for an AC with the same id and command) the gate stops spending time on ACs that were not red before as soon as a previously red AC is red again. Those ACs that are not cached for the current code are recorded as `deferred` (rc `-1`, 0 selected, empty log; printed as `deferred, NOT run`) and the round fails with `ralph_status: failed`. Still taken from the cache for free: ACs that passed for identical code. Still run: every other previously red AC, so failures stay bundled. Static checks stay unevaluated. Never deferred: round 1 (no red record), a full gate run (it runs every AC), a run whose history is missing or unreadable, and any AC whose id or command changed. A deferred AC is not a pass: it never satisfies the cache, is not counted as passed anywhere (first-pass yield, route coverage, round counts, `factory timeline`), and the round can never succeed with one. The pass that turns every previously red AC green runs the rest in the same invocation. Trade-off: the failures of the deferred ACs show up one round later, so use it only when a round on a red wave costs minutes, not seconds. Any non-boolean value is a config error (gate exit 64, validator rejects it).
+## Schema Reference
 
-**`coderabbit` (optional top-level object, `{ "enabled": true }`).** CodeRabbit is opt-in and **off by default**: absent, `{}` or `enabled: false` switch only the CodeRabbit part of the wave gate's build/review phase off. The build still runs (same timeout, log, failure handling), but there is no `coderabbit review`, no 150-file scope limit, no normalization and no CodeRabbit ledger ingest; `timeouts.coderabbit_seconds` is optional (still validated if present). Preflight skips the `coderabbit` tool and auth hard checks, and setup does not copy `.coderabbit.yaml`. The gate logs `CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config)` and writes the same line into the PASSED block instead of `attempt N ingested`. Only `enabled: true` turns the review on: then CodeRabbit is a hard tool, `timeouts.coderabbit_seconds` and the wave's `advisory_severities` are required, and the gate runs the pre-checks below. Any other shape (non-boolean `enabled`, unknown sub-key, non-object) is a config error (gate exit 64; validator and preflight reject it), never a silent skip. **Cost of the default:** no automatic code review runs in the wave gate; ACs, declared regressions, smoke, static checks, build and the PROJ-end Quality Gate (with QA) remain. Never set `true` automatically: only when the user explicitly asks for it.
+### Top-level keys
 
-**Gate pre-checks.** Before any test stage (skipped for `--ac-only`) the gate fails in seconds on verdicts the committed HEAD and the ledger already decide: an open ledger finding whose severity is not in the wave's `advisory_severities` (with CodeRabbit on or off), and, with CodeRabbit on, a missing `coderabbit` tool or wave base and a review scope above 150 files (`WAVE_BASE..HEAD`; generated evidence under the PROJ's `5_progress/` and the findings ledgers is not counted). The ledger check repeats after review ingestion. **Review range.** The first review of a wave is `WAVE_BASE..HEAD`. After a completed, ingested review the gate writes `5_progress/coderabbit-wave-<N>-reviewed.json` (reviewed commit, scope fingerprint over wave base, gate config, `.coderabbit.yaml`/`.yml` and the scope rules; gate-owned, evidence file); a retry then reviews only `<last reviewed commit>..HEAD` when that commit exists and is an ancestor of HEAD, the wave base is an ancestor of it, the fingerprint is unchanged and a findings ledger exists. Timed-out, failed, unauthenticated, output-less or half-ingested reviews leave no record; an empty or invalid record, rewritten history or any changed input means a full `WAVE_BASE..HEAD` review with a `FULL WAVE` line naming the reason. An empty fix diff (only evidence changed since the recorded commit) also gets the full review. The 150-file limit stays wave-wide (`WAVE_BASE..HEAD`) on retries, and the verdict always comes from the cumulative ledger, never from the narrow diff. The gate output and the PASSED block name the range (`range reviewed: full wave|fix diff <sha>..<sha> [full|fix]`). Preflight warns, without failing, when an existing `.coderabbit.yaml` lacks `"!specs/**/5_progress/**"` and `"!specs/**/findings.json"` in `reviews.path_filters`. The gate does not tag the next wave's base (its HEAD precedes its own evidence commit); the wave-start step tags it after that commit.
+| Key | Type / Required | Purpose |
+| --- | --- | --- |
+| `build_cmd` | string (required by gate) | Project build command run in the build/review phase. |
+| `sonar_cmd` | non-empty string (required) | Real Sonar entry point for the PROJ-end Quality Gate; keep non-empty even when unconfigured. |
+| `sonar_required` | boolean (optional) | Forces mandatory Sonar analysis (`false` never overrides root `sonar-project.properties`). |
+| `timeouts` | object (required by gate) | Required: `ac_seconds`, `build_seconds`, `browser_seconds` (+ `coderabbit_seconds` if CodeRabbit enabled; enforced by gate, not validator). Optional: `ralph_stall_seconds`, `complexity_seconds`, `arch_rules_seconds` (default `ac_seconds`), `mutation_seconds`. |
+| `lint_cmd` | non-empty string (optional) | Lint command (default `npm run lint`). |
+| `build_artifacts` | non-empty string[] (optional) | Output paths for final-wave build reuse (deterministic builds only). |
+| `coverage_cmd` | non-empty string (optional) | Standalone coverage command keeping `sonar_cmd` scanner-only. Requires `coverage_artifacts`; must not duplicate a `phase: "quality"` command. |
+| `coverage_artifacts` | non-empty string[] (with `coverage_cmd`) | Coverage report paths produced by `coverage_cmd`. |
+| `complexity_cmd` | non-empty string (optional) | Static complexity/duplication check run last in the AC pass (`WAVE_BASE_SHA` in env). |
+| `arch_rules_cmd` | non-empty string (optional) | Static dependency-direction check run last in the AC pass (`WAVE_BASE_SHA` in env). |
+| `mutation_cmd` | non-empty string (optional) | Mutation test wrapper run once at PROJ-end Quality Gate (never per wave). |
+| `coderabbit` | `{ "enabled"?: boolean }` (optional) | Opt-in CodeRabbit switch (default off; invalid shape → gate exits `64`, validator/preflight reject). |
+| `ac_only_defer_after_red` | boolean (optional, default `false`) | Opt-in fast-fail deferral for slow `--ac-only` reruns (non-boolean → gate exits `64`, validator rejects). |
+| `auth_provider_rate_limited` | boolean (optional) | Marks hosted auth rate-limited; requires `auth_budget` with `rate_limit_evidence_cmd`. |
+| `auth_budget` | object (required if any `auth_consuming: true` or `auth_provider_rate_limited: true`) | `{ preflight_cmd, exhausted_exit_code, rate_limit_evidence_cmd? }`. `exhausted_exit_code` is a required explicit integer `1..255` (conventionally `75`). |
+| `frontend` | object (optional) | Dev server, readiness probe, and smoke routes. Omit for backend-only PROJs. |
+| `phase_commands` | object[] (optional) | Post-wave `quality` suites and CI/nightly deferred suites. |
+| `resources` | object (optional) | Host admission thresholds and concurrency caps (`min_available_mb`, `max_memory_psi_full_avg10`, `wait_seconds`, `max_parallel_commands`, `test_workers`). |
+| `app_root` | relative path (optional, default `.`) | Directory without `..` holding `package.json` and lockfile in nested-app repos. |
+| `worktree_links` | `{ path, target }[]` (optional) | Non-empty array of relative paths without `..` recreating ignored dev-asset symlinks. |
+| `waves` | object (required) | Map of wave number strings (`"1"`, `"2"`, …) matching each `PROJ-*-wave-<N>-plan.md`. |
 
-Host resources: optional `resources` (`{"min_available_mb":1024,"max_memory_psi_full_avg10":20,"wait_seconds":300,"max_parallel_commands":2}`; every key optional, defaults as shown; `test_workers` has no default and is deliberately left out of this example so it is not copied). The shared `compat.sh` admission guard checks ACs, regressions, builds, reviews, static checks and browser launches. It reads `MemAvailable` capped by the active cgroup v2 path from `/proc/self/cgroup` and its limiting ancestors and memory pressure-stall `full avg10`; macOS uses free + inactive + speculative pages from `vm_stat` without PSI. Missing telemetry is reported and command-capacity admission continues. Low headroom/pressure waits at most `wait_seconds`, then returns infrastructure exit 77 without launching the command; wave gates record `infrastructure_failed` and do not certify that command. `wait_seconds:0` checks immediately; zero memory/PSI thresholds are valid. Invalid, unknown or null policy values return configuration error 64; both worker/cap counts must be positive integers. `test_workers` exports `VITEST_MAX_WORKERS` while preserving an explicit existing value; CLI worker flags and other test runners remain configured in their commands. **Set `test_workers` deliberately:** unset, the runner uses its own default, and a small fixed value (such as `2`) caps every suite far below what the host offers — roughly half the cores is a sound start when `max_parallel_commands` is `1`–`2` and the suites' databases and connection limits allow it. Measure one suite at two settings before committing to a value.
+### Wave keys (`waves.<N>`)
 
-`resource_run CONFIG LABEL command args…` reserves one shared host slot for the admitted command tree until it exits, with default capacity 2 so build and review can overlap. Nested guarded calls with a live inherited lease recheck headroom and share that slot. `resource_check CONFIG LABEL` performs admission only for model orchestrators that launch guarded tools. Use the same `max_parallel_commands` policy across participating commands on one host; this pool does not control unrelated processes or arbitrary nested tool parallelism and is not an OOM guarantee. Locks live in a private per-user temporary directory; on systems without kernel locks, interrupted-process cleanup releases portable mkdir slots, but an uncatchable kill can leave a stale slot that must be removed after verifying its owner is gone. No existing process is killed to create headroom, and timeout/exit codes are never interpreted as proof of OOM.
+| Key | Type / Required | Purpose |
+| --- | --- | --- |
+| `ac_commands` | non-empty object[] (required) | Structured AC proofs, one per declared wave AC. |
+| `regression_commands` | non-empty object[] (required) | Broad regression suites covering shared behaviour touched by wave `<N>` (at least one). |
+| `advisory_severities` | string[] (required if CodeRabbit enabled) | Open ledger severities that do not block the gate (e.g. `["medium", "low"]`). |
+| `codex_effort` | string (optional) | Review effort level: default `"high"`, `"medium"` for polish waves. |
 
-Nested app: optional `app_root` (relative directory, no `..`, default `.`) names the directory holding `package.json` and the lockfile. `factory worktree prepare` installs there, preflight checks the package manager there, and the wave gate's registry check scans `<app_root>/src`. Optional `worktree_links` (`[{"path": "1d_prototypes/x/node_modules", "target": "app/node_modules"}]`, both relative, `path` git-ignored) makes `prepare` recreate ignored dev-asset symlinks after the install, because a fresh worktree has none; `target` must exist after the install. Declared links are tolerated by cleanup; any other ignored payload still retains the worktree.
+**Structured entry schemas:**
 
-Sonar policy: optional `sonar_required` must be a boolean. Analysis is required when it is `true` or root `sonar-project.properties` exists; `false` never overrides project configuration. A wrapper/alternate properties path without root `sonar-project.properties`, or an explicit user requirement, must set `sonar_required: true`. Keep the required non-empty `sonar_cmd` even for optional, unconfigured projects: its presence alone does not require analysis. P0 hard-fails missing scanner engine/auth for required analysis; otherwise it records `sonar: project not configured` in its preflight skips. Quality Gate refuses both Sonar skip reasons for required analysis; missing prerequisites stop the run.
+- **`ac_commands[]`:** requires `id`, `task`, `command` (exact match to task Gate command; single test runner, no `&&`, `||`, or `;`), `test_files` (exact set match to task `Files` `Test:`), and `auth_consuming` (boolean). Requires `wave_required_reason` (non-empty string explaining why hosted auth is needed before CI) whenever `auth_consuming: true`. Optional `external_dependency` (`{ reason, decided_by, decided_at, check_command }`, `decided_at` ISO-8601 with `Z` or `±HH:MM`).
+- **`regression_commands[]`:** requires `label`, `command` (single test runner, no `&&`, `||`, or `;`), `test_files` (non-empty; must not duplicate an AC's command + `test_files`), and `auth_consuming` (boolean). Requires `wave_required_reason` whenever `auth_consuming: true`. Optional: `require_non_empty_selection`, `reuse_passed` (forbidden with `auth_consuming: true`), `inputs` (non-empty repo-relative files/dirs, no `..` or globs except optional trailing `/**`; requires `reuse_passed: true`), `parallel_group` (non-empty string; forbidden with `auth_consuming: true`), `selection_check_cmd`.
+- **`phase_commands[]`:** requires `label`, `phase` (`"quality" | "ci" | "nightly"`), `command`, `test_files`, `auth_consuming`. `quality` entries need unique `label`s and must not duplicate `coverage_cmd`. `ci`/`nightly` entries require `workflow_file` (`.gitlab-ci.yml`, a `.github/workflows/` file, or an included file) containing that exact `command` on a non-comment line.
+- **`frontend`:** requires `routes` array; non-empty `routes` requires `dev_cmd`, `dev_url`, and `readiness` (`{ path, timeout_seconds > 0, interval_seconds > 0 }`). Each route needs `wave`, `path`, `expected_url` (pathname must match `path`), `expected_text`, `protected`. Protected routes require `auth_state` or `authenticated_e2e_test_files`; every file in `authenticated_e2e_test_files` must also appear in that wave's `ac_commands[].test_files` or `regression_commands[].test_files`.
 
 ## Judgment rules
 
-- **Static checks (`complexity_cmd`, `arch_rules_cmd`):** the project supplies the command; thresholds live in the tool's own config, not here. Set them looser than for humans at first (agents hold more in short-term memory) and tighten with evidence from `Variant Notes`. `complexity_cmd` covers complexity/duplication rules on the wave's changed files; `arch_rules_cmd` enforces the dependency direction `beerfac_3_architecture` records. Wrap the real tool in a script that prints the analysed-file count when it does not. Failures are gate failures with verbatim tool output, not ledger findings.
+- **AC commands:**
+  - Pick the cheapest deterministic proof of the new behaviour using one test runner (no shell chaining).
+  - Output must print a parseable selected-test count (`Running N tests`, `Tests N passed`, `# tests N`, `N passed`) — zero or unparseable counts block.
+  - Set `auth_consuming: true` only when the story changes auth or nothing cheaper proves it, and justify it in `wave_required_reason`.
+- **Regressions, caching & parallelism:**
+  - Choose the smallest suite covering shared behaviour the wave touches — never a replay of prior ACs, auth suites, or the full E2E inventory, and never full-file AC coverage repeated inside a larger command.
+  - Set `require_non_empty_selection: true` for runners that can silently select zero tests.
+  - Use `reuse_passed: true` only for deterministic suites with no dependencies outside the repo — never auth, browser, or shared/remote-DB checks (a throwaway DB provisioned by the suite is fine). Clear cached Ralph evidence after dependency, runtime, or environment changes. Reuse keys on a content fingerprint of committed code, so evidence/ledger/state/context commits do not invalidate it.
+  - Add `inputs` (with `reuse_passed: true`) so later waves skip a suite when its declared inputs, root lockfiles/`package.json`/`tsconfig*`/test-runner config, command, and Node version are unchanged since an earlier pass. List every imported workspace package (unlisted paths go unnoticed); trailing `/**` is allowed while other globs and `..` are rejected; the final wave always runs fresh; an input matching no committed file fails the gate.
+  - Use `parallel_group` to run matching regressions concurrently up to `resources.max_parallel_commands` — only for independent, non-auth suites without shared mutable state (e.g. a DB-free web suite alongside an API suite).
+  - Filtered browser suites add a read-only `selection_check_cmd` using the same selector, listing tests without browser/DB/auth and printing a supported positive count (e.g. `Running 3 tests`); the gate runs it in Phase 0 before ACs.
+- **Making repeated suites cheap:**
+  - Measure first from the runner's JSON or JUnit reporter and optimise the files that dominate, not the ones that feel slow.
+  - Add `reuse_passed` + `inputs` for deterministic suites repeated across waves, and `parallel_group` for independent non-auth suites (`factory check plan` notes regressions repeating in 3+ waves without `reuse_passed`).
+  - For DB-backed suites, provision one template database (keyed by migration-file hash + CLI/server version) and clone per test file instead of migrating from scratch every time; keep real replay for migration tests.
+  - Set worker count (`resources.test_workers` or runner CLI flags) from host cores after measuring one suite at two settings; preflight prints host core count beside the configured value.
+- **Phase commands:**
+  - Move full hosted-auth and Playwright suites here (`quality` runs once after all waves; `ci`/`nightly` require a `workflow_file` running that exact command). Deferral never replaces the wave's own AC proof.
+- **Frontend routes & browser files:**
+  - Use `authenticated_e2e_test_files` instead of `auth_state` only when that scenario truly verifies the route. A redirect to login is never smoke success. Omit `frontend` for backend-only PROJs.
+  - **Test file size:** the gate warns on any declared AC or regression test file above 800 lines without failing or auto-splitting; split only at a planned boundary and update task, config, and route mappings together.
+  - **Browser suites:** keep one scenario file per wave or cohesive feature with a named owner (e.g. `tests/e2e/wave-<N>.test.mjs`) and colocate wave fixture cleanup; list shared proof helpers in both task `Test:` and `test_files`; use the project's runner (`node --test` only without inherited lock descriptors).
+  - **Splits & helper refresh:** never split suites automatically — a deliberate split updates task/config/route mappings together, reruns affected suites, invalidates cached evidence, and keeps old certificates as historical proof only. Refresh helpers at a quiet setup/resume boundary before using new config fields, as older gates ignore them.
+- **CodeRabbit, `advisory_severities` & `codex_effort`:**
+  - `coderabbit: { "enabled": true }` is opt-in and **off by default** (absent, `{}`, or `enabled: false`). Never enable automatically — only on explicit user request. Invalid shapes (non-object, unknown key, non-boolean `enabled`) are config errors (gate exits `64`; validator and preflight reject), never silently skipping.
+  - **When disabled:** the build still runs unchanged, while `coderabbit review`, the 150-file wave-scope cap, normalization, and CodeRabbit ledger ingest turn off; `timeouts.coderabbit_seconds` is optional (still validated if present), preflight skips CodeRabbit tool/auth hard checks, setup skips `.coderabbit.yaml`, and the gate writes `CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config)` in logs and the PASSED block. Cost of the default: no automatic code review runs in the wave gate (ACs, regressions, smoke, static checks, build, and PROJ-end Quality Gate/QA remain).
+  - **When enabled:** `coderabbit` is a hard tool, `timeouts.coderabbit_seconds` and wave `advisory_severities` are required, and pre-checks enforce missing tool/wave base plus a 150-file wave-scope cap (`WAVE_BASE..HEAD`, excluding `5_progress/` evidence and findings ledgers). Incremental retry-range mechanics live in `beerfac_implementing`'s `references/wave-gate.md`.
+  - **Gate pre-checks & `advisory_severities`:** before tests (skipped on `--ac-only`), the gate fast-fails on any open ledger finding outside `advisory_severities`, with CodeRabbit on or off (absent = every open finding blocks). Normally `["medium", "low"]`; add `"high"` only for low-risk polish/doc/test waves; never `"critical"`, `"blocker"`, or `"error"` without explicit user acceptance.
+  - **`codex_effort`:** default `"high"`; `"medium"` for polish waves.
+- **`ac_only_defer_after_red`:**
+  - Opt-in boolean (default `false`; non-boolean → gate exits `64`, validator rejects) for multi-minute waves.
+  - In a `--ac-only` rerun where a prior round left a red record for an AC (same `id` and `command`), once a previously red AC fails again, uncached non-previously-red ACs are skipped as `deferred` (rc `-1`, 0 selected, empty log; printed `deferred, NOT run`) and the round fails (`ralph_status: failed`).
+  - Cached passes for identical code are still reused for free; every other previously red AC still runs so failures stay bundled; static checks stay unevaluated.
+  - Never defers round 1, full gate runs, runs with missing/unreadable history, or ACs whose `id` or `command` changed.
+  - Deferred is never a pass (excluded from cache, first-pass yield, route coverage, round counts, `factory timeline`; round cannot succeed). Turning all previously red ACs green runs the remaining ACs in the same invocation. Trade-off: deferred failures appear one round later.
+- **Sonar policy (`sonar_required`, `sonar_cmd`):**
+  - Analysis is required when `sonar_required` is `true` or root `sonar-project.properties` exists (`false` never overrides). Set `sonar_required: true` for wrappers/alternate properties paths or explicit user requirements.
+  - Keep a non-empty `sonar_cmd` even for unconfigured projects (its presence alone does not require analysis). P0 hard-fails missing scanner engine/auth when required, else records `sonar: project not configured`; the Quality Gate refuses both Sonar skip reasons when required.
+- **`external_dependency`:**
+  - Keep the AC's `command` and `test_files` unchanged and runnable once approved; record the real decision in `decisions.md` (never invent it).
+  - Read-only `check_command` exits `0` only for a valid approval matching current scope/revision, `76` when absent (gate marks `blocked_external` and exits `76` without certifying or unlocking dependents), or any other code for checker failure. Replan independent dependencies instead of descoping the AC.
+- **Nested apps (`app_root`, `worktree_links`):**
+  - `app_root` (relative path without `..`, default `.`) holds `package.json` and the lockfile; used by `factory worktree prepare`, preflight, and registry scan (`<app_root>/src`).
+  - `worktree_links` (`[{ "path": "1d_prototypes/x/node_modules", "target": "app/node_modules" }]`, both relative without `..`, `path` git-ignored, `target` existing after install) makes `factory worktree prepare` recreate ignored dev-asset symlinks; cleanup tolerates declared links while other ignored payloads still retain the worktree.
+- **Legacy string `ac_commands`:**
+  - Unsupported — convert each entry by hand to `{ id, task, command, test_files, auth_consuming }`, re-validate, and get approval again.
 
-- **AC commands:** cheapest deterministic proof of the new behaviour. Output must print a selected-test count (`Running N tests`, `Tests N passed`, `# tests N`, `N passed`) — zero/unparseable blocks. Auth-consuming only when the story changes auth or nothing cheaper proves it.
-- **Regressions:** smallest suite covering shared behaviour the wave actually touches — not a replay of prior ACs, auth suites, or the E2E inventory, and never full-file AC coverage repeated inside a larger command. `require_non_empty_selection: true` for runners that can silently select nothing. `reuse_passed: true` only for deterministic suites that depend on nothing outside the repository, never auth, browser, or shared/remote-DB checks (a suite that provisions its own throwaway database is fine); clear cached Ralph evidence after dependency, runtime, or environment changes. Reuse is keyed on a content fingerprint of the committed code, so commits that only add gate evidence, ledger, state or context files do not invalidate it. **`inputs`** (optional array of repo-relative files or directories, no globs; requires `reuse_passed: true`) also lets a later wave skip a suite whose declared inputs, the root lockfiles/`package.json`/`tsconfig*`/test-runner config, the command and the Node version are unchanged since an earlier wave passed it — list every workspace package the suite imports, because anything not listed is not noticed; the final wave always runs it fresh, and an input matching no committed file fails the gate. **`parallel_group`** (optional string) runs the regressions that share it concurrently, up to `resources.max_parallel_commands`: only for independent, non-auth suites without shared mutable state (for example a DB-free web suite next to an API suite). Filtered browser suites add a read-only `selection_check_cmd` using the same selector, listing tests without browser/DB/auth and printing a supported positive count (e.g. `Running 3 tests`); the gate runs it in Phase 0, before ACs.
-- **Phase commands:** full hosted-auth and Playwright suites go here (`quality` runs once after all waves; `ci`/`nightly` name in `workflow_file` the pipeline file, `.gitlab-ci.yml`, a `.github/workflows/` file or a file it includes, that runs that exact command). Deferral never replaces the wave's own AC proof.
-- **Auth hooks:** `preflight_cmd` exits `exhausted_exit_code` (75) when the budget is gone. `rate_limit_evidence_cmd` runs after a failed auth-consuming command and checks provider/server state outside the test log: `0` + decisive evidence = rate-limited, `1` = not, other = infra failure; gets `WAVE`, `WAVE_GATE_CONFIG`, `RALPH_STATE`, `AC_ID`, `AC_LOG`. With `FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1`, preflight reports exhaustion without consuming an identity and the evidence hook exits 0 with simulated evidence.
-- **Routes:** `authenticated_e2e_test_files` (instead of `auth_state`) only if that scenario really verifies the route. A redirect to login is never smoke success. Omit `frontend` for backend-only PROJs.
-- **`advisory_severities`** (severities of open ledger findings that do not block, whatever their source; honored whether or not CodeRabbit is enabled, required only while it is; absent = every open finding blocks): `["medium","low"]` normally; add `high` only for low-risk polish/doc/test waves; never `critical`/`blocker`/`error` without explicit user acceptance. **`codex_effort`:** default `high`, `medium` for polish waves.
-- **`external_dependency`** on an AC awaiting a named external approval (`reason`, `decided_by`, `decided_at`, `check_command`): keep the AC's command and test mapping unchanged and runnable once approved; record the real decision in `decisions.md`, never invent it. The read-only checker returns 0 only for a valid approval matching the current scope/revision, 76 = absent, other = checker failure. The gate marks the AC `blocked_external` and returns 76 without certifying the wave or unlocking dependents. To continue independent work, replan dependencies; never descope the AC.
-- **Test file size:** the gate prints an advisory warning for any declared AC or regression test file above 800 lines. It never fails the gate and never splits the file; split only at a planned boundary and update task, config and route mappings together.
-- **Browser files:** one scenario file per wave or cohesive feature with a named owner (e.g. `tests/e2e/wave-<N>.test.mjs`); keep wave fixture cleanup with its scenarios; list shared helpers that affect the proof in both task `Test:` and `test_files`; use the project's runner (`node --test` only without inherited lock descriptors). Don't split existing suites automatically: a deliberate split updates task/config/route mappings together, reruns the affected suites, invalidates cached evidence, and keeps old certificates as historical proof only. Refresh helpers at a quiet setup/resume boundary before using new config fields — old gates ignore them and cannot enforce their contracts.
-- **Legacy string `ac_commands`:** convert by hand (regression and auth choices need judgment), re-validate, get approval again.
+## Hook, Wrapper & Resource Contracts
 
-### Making repeated suites cheap
+### Static checks (`complexity_cmd`, `arch_rules_cmd`)
 
-- Measure first: take per-file durations from the runner's json or junit reporter, and optimise the files that dominate, not the ones that feel slow.
-- A suite that runs in every wave: declare `reuse_passed` plus `inputs` when it is deterministic, and a `parallel_group` for independent non-auth suites. `factory check plan` notes a regression that repeats in three or more waves without `reuse_passed`.
-- DB-backed suites: provision the test database once (a template database keyed by a hash of the migration files and the CLI/server version) and clone it per test file instead of migrating from scratch per file. Keep the real replay for the tests that verify the migrations themselves.
-- Set the runner's worker count from the host's cores (`resources.test_workers` or the runner's own flag) after measuring one suite at two settings; preflight prints the host's core count next to the configured value.
+- Run last in the AC pass once ACs are green, with `WAVE_BASE_SHA` in env; absent → skipped. Optional `timeouts.complexity_seconds` and `timeouts.arch_rules_seconds` default to `ac_seconds`.
+- Each must exit `0` and print a positive analysed-file count (`Analysed N files`, `N files checked`, `N modules cruised`); otherwise the gate fails it as a silent no-op. Wrap tools that omit file counts.
+- `complexity_cmd` checks complexity/duplication on the wave's changed files; `arch_rules_cmd` enforces `beerfac_architecture` (Step 3) dependency direction. Thresholds live in the tool's own config — start looser than human defaults (agents hold more in short-term memory) and tighten based on observed run metrics.
+- Failures are gate failures carrying verbatim tool output, not ledger findings.
 
-## Mutation wrapper scope (breaking change)
+### Mutation testing (`mutation_cmd`)
 
-`CHANGED_FILES` is no longer exported, even if the parent shell sets it. Existing wrappers must migrate to `CHANGED_FILES_FILE`; there is no legacy or whole-repo fallback. The list exists only during the command and is removed after success, wrapper failure, timeout, or handled cancellation (SIGINT, SIGTERM, SIGHUP, SIGQUIT). Abrupt termination of the helper itself (for example SIGKILL or a runtime crash) may leave its private temporary directory behind. Read NUL records without line splitting, shell expansion, or `eval`; an empty list must never mean “mutate everything”. For example, adapt this Bash wrapper to the project's mutation tool:
+- Runs once at the PROJ-end Quality Gate, never per wave; set `timeouts.mutation_seconds` explicitly.
+- Receives `BASE_SHA` (P0 base tag) and `CHANGED_FILES_FILE` (absolute path to a temp NUL-separated file list from `git diff -z --name-only --diff-filter=d BASE_SHA..HEAD`, deletions excluded). `CHANGED_FILES` is no longer exported even if set in the parent shell — no legacy or whole-repo fallback.
+- Must scope to listed files, filter unsupported types inside the wrapper (fail with an explanation if none remain; never widen scope), print `Mutants: N` (positive control) and `Survivors: N`, and exit `0` = threshold met, `1` = survivors (`Survivors: N` > 0; exit `1` without it = no evidence), other non-zero = failed run (wrap tools with different exit codes; gitignore temp/report dirs).
+- Read NUL records without line splitting, shell expansion, or `eval`; an empty list must never mutate the whole repo. `CHANGED_FILES_FILE` is deleted on exit, failure, timeout, or handled signals (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`); `SIGKILL` or a crash may leave its private temp dir behind. Never persist or reuse `CHANGED_FILES_FILE`.
+- Node currently buffers Git path output up to 1 MiB; larger lists fail without invoking the wrapper or widening scope (stream the list if a project reaches this limit).
 
 ```bash
 set -euo pipefail
@@ -77,12 +202,25 @@ set -euo pipefail
 [[ -f "$CHANGED_FILES_FILE" && -r "$CHANGED_FILES_FILE" ]] || exit 2
 mapfile -d '' -t changed_files < "$CHANGED_FILES_FILE"
 ((${#changed_files[@]} > 0)) || { echo 'No changed files; no mutation scope' >&2; exit 2; }
-# Pass the array to the real tool's file-selection interface; retain its scope.
-# Example for a tool accepting literal paths after --:
+# Filter unsupported file types here; fail if none remain (never widen scope).
+# Pass the array to the real tool's file-selection interface:
 # project-mutation-tool -- "${changed_files[@]}"
 # Normalize its exit status and print actual Mutants: N and Survivors: N counts.
 ```
 
-Filter unsupported file types explicitly inside the wrapper. If none remain, fail with an explanation; never silently widen the scope. Do not persist or reuse `CHANGED_FILES_FILE` after the command returns.
+### Auth budget hooks (`auth_budget`)
 
-The helper currently buffers Git’s path output up to Node’s default 1 MiB limit. A larger list fails the run without invoking the wrapper or widening its scope; stream the list if a real project reaches this limit.
+- **`preflight_cmd`:** exits `exhausted_exit_code` (explicit integer `1..255`, conventionally `75`) when hosted-auth budget is exhausted.
+- **`rate_limit_evidence_cmd`:** runs after a failed auth-consuming command (required when `auth_provider_rate_limited: true`) to check provider/server state outside the test log. Receives `WAVE`, `WAVE_GATE_CONFIG`, `RALPH_STATE`, `AC_ID`, `AC_LOG`. Exit `0` + decisive evidence = rate-limited; `1` = not rate-limited; other = infrastructure failure.
+- **Negative control:** with `FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1`, `preflight_cmd` reports exhaustion without consuming an identity and `rate_limit_evidence_cmd` exits `0` with simulated evidence.
+
+### Host resources (`resources`, `resource_run`, `resource_check`)
+
+- **Defaults & validation:** optional `resources` defaults to `{ "min_available_mb": 1024, "max_memory_psi_full_avg10": 20, "wait_seconds": 300, "max_parallel_commands": 2 }` (`test_workers` has no default). Non-negative integers; `test_workers` and `max_parallel_commands` must be positive (`>= 1`); `0` is valid for memory/PSI thresholds and `wait_seconds` (`0` checks immediately). Invalid, unknown, or `null` values exit `64`.
+- **Admission guard (`compat.sh`):** guards ACs, regressions, builds, reviews, static checks, and browser launches. Reads Linux `MemAvailable` capped by `/proc/self/cgroup` limiting ancestors + memory PSI `full avg10` (macOS: free + inactive + speculative via `vm_stat`, no PSI). Missing telemetry is reported while command-capacity admission continues.
+- **Wait & failure:** waits at most `wait_seconds`, then exits `77` without launching (`infrastructure_failed`, uncertified). Never kills existing processes for headroom, and never treats timeouts or exit codes as proof of OOM.
+- **Worker tuning (`test_workers`):** exports `VITEST_MAX_WORKERS` without overriding an explicit existing value (other runners use CLI flags). Unset uses the runner default; avoid small fixed caps like `2` — roughly half the host's cores is a sound starting point when `max_parallel_commands` is `1`–`2` and DB/connection limits allow. Measure one suite at two settings first.
+- **Pool primitives:**
+  - `resource_run CONFIG LABEL command args…` reserves one shared host slot until exit (default capacity `2` so build and review overlap); nested guarded calls with a live inherited lease recheck headroom and share that slot.
+  - `resource_check CONFIG LABEL` performs admission only for orchestrators launching guarded tools.
+  - Keep the same `max_parallel_commands` policy across participating commands on one host (does not control unrelated processes or nested tool parallelism, and is not an OOM guarantee). Locks live in a private per-user temp dir; without kernel locks, interrupted-process cleanup releases portable `mkdir` slots, but an uncatchable kill can leave a stale slot that must be removed after verifying its owner is gone.

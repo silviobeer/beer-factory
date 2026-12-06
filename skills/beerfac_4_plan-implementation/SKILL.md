@@ -1,58 +1,35 @@
 ---
 name: beerfac_plan-implementation
-description: "Create wave-based implementation plans from architecture + PRDs. One plan file per wave. Use when: (1) the PROJ architecture is approved and PRDs exist, (2) user stories across PRDs need to be grouped into parallel execution waves, (3) before any code is written. Not for: high-level design (use beerfac_architecture), requirements gathering, or direct implementation."
+description: "Create wave-based implementation plans (one plan file per wave), wave-gate-config.json, and optional api-contracts.md from the PROJ architecture and PRDs. Use when: (1) the PROJ architecture is approved and PRDs exist, (2) user stories across PRDs need to be grouped into parallel execution waves, (3) before any code is written. Not for: high-level design (use beerfac_architecture), requirements gathering, or direct implementation."
 ---
 
-# Plan Implementation (Step 4: wave plans)
+# Plan Implementation (Step 4)
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Turn the PROJ architecture and PRDs into **one plan file per wave** (`3-4_plan/PROJ-<X>-wave-<N>-plan.md`), `3-4_plan/wave-gate-config.json`, and optional `api-contracts.md`. A wave groups independent user stories (possibly across PRDs) whose prerequisites are complete. Plans state **WHAT** and in what order; workers derive **HOW** (DRY, YAGNI, TDD, frequent commits).
 
-## External handoff inputs (conditional)
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below lives inside it, one `PROJ-<X>-<theme>/` folder per PROJ; if omitted, ask which PROJ to use instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from code.
 
-In external mode, replace local PRD globs in cross-review command examples with the manifest and all referenced scoped baseline/response/engineering inputs; follow `beerfac_cross-review`'s external-ground-truth rules. Do not execute an absent `2_PRDs/` glob as if it covered the external baseline.
+## Core Rules
 
-For `external-handoff.json`, read [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) before extracting stories. Use its resolved inventory in the existing gates instead of requiring locally authored PRDs. The local-only extraction/repair directions below do not authorize rewriting received files: route product gaps to `beerfac_handoff-refinement`, and product-owned revisions to `beerfac_review-reconcile`.
+- **English artifacts:** Write all newly authored artifacts (plans, configs, contracts, findings, prompts) in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required product UI/localization language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before verbatim copying (external received ACs stay in their source language as immutable quoted evidence). On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval (change sealed ACs only via explicit user-authorized revision + owning review, never silent translation).
+- **Behaviour, not code:** Give exact file paths and observable behaviour with concrete inputs/outputs (e.g., "reject empty X with 400 and message Y"). No pre-written test, implementation, or literal SQL/DDL code — cite `migration-design.md` by decision. Keep each task body ≤ 55 non-blank lines; never include narrated-diff text (`Post-cross-review`, `an earlier draft`). ACs must be deterministically verifiable for the wave gate's verification loop.
+- **Source-of-truth boundaries:** Cite architecture decisions by ID (`per architecture Decision 4`) without restating rationale. Never silently alter PRDs, architecture, or received external files — return defects to their owning skill (`beerfac_write-prd`, `beerfac_architecture`, `beerfac_handoff-refinement`, or `beerfac_review-reconcile`) and its cross-review.
+- **Current PROJ only (sibling PROJs):** Plan only the current PROJ's stories. Sibling PROJs are prerequisites, external contracts, or future dependents — never plan waves for them. Respect cross-PROJ prerequisites: if a prerequisite sibling is incomplete, mark dependent stories blocked and do not plan those waves. Shared design language may be referenced, but UI tasks map to current-PROJ PRDs and mockups.
+- **Session boundary:** Finish validation, cross-review, and blocker reporting in this session, then stop (never auto-invoke Step 5; `/compact` is not a new session; write no separate session-context file). End with a copyable start prompt naming the next skill, PROJ, input paths, and any blockers.
 
-Preserve source IDs and AC text verbatim; use explicit local story/AC aliases from the inventory and keep engineering criteria separately identified. Plan only the selected repository's assigned scope. Record pinned external dependencies, ownership, integration tests and release ordering; check aggregate source coverage in the coordination location instead of duplicating every product requirement into every repo. Carry approved responses and engineering constraints into worker context. Optional declared engineering stories use `PROJ-<X>-ENG-US-<N>` with `ENG-AC-*` criteria and normal task/test/gate mappings; include their prerequisites in the same wave graph. Keep a technical task inside its product story when it has no independently verifiable outcome. Route missing or incorrectly split engineering stories back to `beerfac_handoff-refinement`, not product PRD authoring. New or changed inputs invalidate affected plans/reviews and compiled contexts; reconcile and rerun gates before handoff. Existing linear plans need no new manifest or approval.
+## Inputs & Preconditions
 
-## Artifact Language
-
-From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
-in English: PRDs, plans, decision records, handoff packages/prompts, findings,
-worker reports, QA evidence summaries, documentation and PR descriptions.
-Converse with the user in their language. Preserve identifiers, file paths,
-verbatim source evidence and the product's required UI/localization language.
-Concepts and discovery inputs may use another language; derive English artifacts
-from them. Before CP1 approval, return non-English canonical PRD ACs to
-`beerfac_write-prd` for an approved English revision before downstream
-verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
-verbatim; a newer language policy alone must not reopen approval. New records
-remain English. Change sealed canonical ACs only through an explicit user-
-authorized revision and the owning review; never silently translate them.
-External received ACs are quoted evidence: preserve their source language even
-before CP1; the local-authoring language revision rule above does not authorize
-translation or rewriting of an immutable package.
-
-
-## Session Boundary
-
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
-
-
-Turn the PROJ architecture + all PRDs into **one plan file per wave** plus `wave-gate-config.json`. A wave is a set of user stories (possibly across PRDs) that can run in parallel. Plans say WHAT and in what order; workers derive HOW. DRY, YAGNI, TDD, frequent commits.
-
-## Inputs
-
-All under `<projects>/PROJ-<X>-<theme>/`:
+Under `<projects>/PROJ-<X>-<theme>/` (plus `agent.md` in the code repo):
 
 | Source | Owns |
 |---|---|
-| `3-4_plan/PROJ-<X>-architecture.md` | the repositories touched, how each PRD is built on the current system, cross-cutting decisions (data model, tech, dependencies) |
-| `2_PRDs/PROJ-<X>-PRD-*.md` | user stories and ACs |
-| `1d_prototypes/implementation-handoff.md` (UI PROJs with prototypes) | project mode, reuse, new component candidates, tokens, interaction contract, mockup tolerance. A compact-track PROJ has no prototypes: the PRD's `UI Implementation Notes` (components to reuse) carry the same reuse information |
+| `3-4_plan/PROJ-<X>-architecture.md` | repositories touched, current-system fit per PRD, cross-cutting decisions, dependencies, release plan |
+| `2_PRDs/PROJ-<X>-PRD-*.md` (or `external-handoff.json`) | user stories and ACs |
+| `1d_prototypes/implementation-handoff.md` (UI PROJs with prototypes) | project mode, reuse, new component candidates, tokens, interaction contract, mockup tolerance (compact-track fallback: PRD `UI Implementation Notes`) |
 | `3-4_plan/PROJ-<X>-migration-design.md` (if present) | migration SQL/trigger detail — cite by decision, never copy |
+| `src/features/<feature>/agent.md` (code repo, if present) | feature gotchas to carry into tasks |
 
-Before processing the inputs, run both structure gates:
+**Structure gates (mandatory before planning):**
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
@@ -61,40 +38,44 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory check architecture \
   <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
-Failure blocks planning. Return malformed inputs to the owning skill and its
-review, then repeat these checks. Older documents need their missing fields
-corrected explicitly; no automatic rewrite or bypass.
+Failure blocks planning; return malformed inputs to the owning skill + review, then re-run. Older documents require explicit correction of missing fields — no auto-rewrite or bypass.
 
-Also read the feature's `agent.md` (e.g. `src/features/<feature>/agent.md`) if present and carry its gotchas into tasks. For any UI work (`frontend.routes` or frontend-implementer tasks), regenerate the component registry first — even on greenfield, where it writes an empty one:
+**UI component registry:** For any UI work (`frontend.routes` or `frontend-implementer`), regenerate `docs/components.md` first — even on greenfield (writes an empty registry):
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry
 # nested app root: bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry <app> --out docs/components.md
 ```
 
-`docs/components.md` is generated from code; fix undocumented components in the code, never in the registry.
+Fix undocumented components in code, never by editing `docs/components.md`.
 
-**Sibling PROJs:** plan only the current PROJ's stories. Siblings are prerequisites, external contracts, or future dependents — no waves for them. If a prerequisite sibling is incomplete, mark dependent stories blocked and don't plan those waves. Shared design language may be referenced, but UI tasks map to current-PROJ PRDs and mockups.
+### External handoff mode (when `external-handoff.json` exists)
+
+- Read [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) first; use its resolved inventory instead of `2_PRDs/` in gates and cross-review (never pass an absent `2_PRDs/` glob; follow `beerfac_cross-review`'s external-ground-truth rules).
+- Never rewrite received files: route product gaps and missing/mis-split engineering stories to `beerfac_handoff-refinement` (not `beerfac_write-prd`), and product-owned revisions to `beerfac_review-reconcile`.
+- Preserve source IDs and verbatim AC text (using ```` ```external-ac ```` blocks when needed per the input contract); use inventory local story/AC aliases and keep `ENG-AC-*` separately identified.
+- Plan only this repo's assigned scope. Record pinned external dependencies, ownership, integration tests, and release ordering; verify aggregate source coverage in the coordination location rather than duplicating every product requirement into every repo. Carry approved responses and engineering constraints into worker context.
+- Optional declared engineering stories use `PROJ-<X>-ENG-US-<N>` with `ENG-AC-*` criteria and normal task/test/gate mappings in the same wave graph. Keep a technical task inside its product story when it has no independently verifiable outcome.
+- New or changed inputs invalidate affected plans, reviews, and compiled contexts — reconcile and rerun gates before handoff. Existing linear plans need no new manifest or re-approval.
 
 ## Workflow
 
 ### 1. Extract stories
 
-Extract every user story and AC verbatim. IDs: story `PROJ-<X>-PRD-<Y>-US-<Z>`, criterion `PROJ-<X>-PRD-<Y>-US-<Z>-AC-<N>` (globally unique; `<N>` is the AC number in the PRD, never a renumbering). The AC wording in the plan is an exact copy of the PRD entry, taken from the word after the checkbox and `AC-<N>:` prefix. `factory check plan` compares it against `2_PRDs/` and fails on any deviation or missing PRD entry, provided `2_PRDs/` exists in the project (without the folder, i.e. a legacy project, it only prints a note and compares nothing); only line endings, trailing whitespace per line and blank lines at the end of the AC are ignored. A multi-line AC runs until the next AC line, a heading, `---` or a label line (`**Smoke Test:**` and the like); indented code blocks belong to the AC. Fix a wrong AC in the PRD (via `beerfac_write-prd`), never in the plan. Check the codebase for relevant files, patterns, and conventions.
+- Extract every story and AC verbatim: `PROJ-<X>-PRD-<Y>-US-<Z>` and `PROJ-<X>-PRD-<Y>-US-<Z>-AC-<N>` (`<N>` = PRD AC number; never renumber).
+- Copy each AC verbatim starting after `- [ ] AC-<N>:`. Multi-line ACs run until the next AC, heading, `---`, or label line (`**Smoke Test:**`, etc.); indented code blocks stay inside the AC. `factory check plan` compares against `2_PRDs/` (ignoring only line endings, trailing spaces, and trailing blank lines; legacy projects without `2_PRDs/` print a note and skip comparison).
+- Fix wrong ACs in `beerfac_write-prd`, never in the plan. Inspect the codebase for files, patterns, and conventions.
 
 ### 2. Build the dependency graph and waves
 
-All stories from all PRDs go into one graph; cross-PRD edges are allowed. A wave = stories with no mutual dependency whose prerequisites are complete.
+- Build one cross-PRD dependency graph; a wave = stories with no mutual dependency whose prerequisites are done. Put the dependency analysis into Wave 1's plan as a reference.
+- **Vertical stories:** Every story yields one independently verifiable outcome across all needed layers (schema/API/UI are tasks, not separate stories; backend-only/enabling stories qualify when their contract is testable). Return stories without a standalone outcome to `beerfac_write-prd` (+ cross-review, then re-check architecture).
+- **Wide migrations** without a vertical slice: use `expand → migrate (bounded batches, explicit blocking edges) → contract`. Missing stage stories/ACs → `beerfac_write-prd` (never invent plan-only stories). Every wave must pass AC + regression gates — if intermediate waves cannot stay green, return to `beerfac_architecture` (+ cross-review); never waive gates.
+- **Plans are the wave shape:** `beerfac_implementing` (Step 5) reads `## User Stories in this Wave` and `## Execution` via `factory render slice` (and JSON via `factory check plan --stories <plan>`). Never copy the wave shape into another file.
 
-- **Vertical stories.** Each story must yield one independently verifiable outcome through every layer it needs. Schema/API/UI are tasks within a story, not separate stories. Backend-only and enabling stories qualify when their contract is testable. A story with no standalone verifiable outcome goes back to `beerfac_write-prd` (plus its PRD cross-review, then re-check affected architecture). Never silently change PRD text.
-- **Wide migrations** without a useful vertical slice: `expand → migrate (bounded batches, explicit blocking edges) → contract`. Missing stories/ACs for those stages go back to `beerfac_write-prd`; never invent plan-only stories. Every wave must still pass its AC and regression gates — if intermediate waves can't stay green, return to `beerfac_architecture` (and its cross-review); never waive the gate.
-- **The plans are the wave shape.** Step 5's lead reads each plan's `## User Stories in this Wave` table and `## Execution` block through `factory render slice` (the table as JSON through `factory check plan --stories <plan>`); never copy the shape into another file.
-- **`**PRDs involved:**` is machine-read.** The context compiler puts only the architecture decisions whose `Affects` names one of these PRDs into the wave's worker files, so list every PRD that owns a story in the wave.
-- Put the dependency analysis into the Wave 1 plan as a reference.
+### 3. Author wave plans (and `api-contracts.md`)
 
-### 3. Write one plan per wave
-
-Each task = one testable, committable unit of behaviour, nested under its story, described as behaviour to test (not test code). Foundational work (schema, routing) goes to the earliest story that needs it. Save to `3-4_plan/PROJ-<X>-wave-<N>-plan.md`:
+Each task = one testable, committable unit of behaviour under its story. Put foundational work (schema, routing) in the earliest story that needs it. Save to `3-4_plan/PROJ-<X>-wave-<N>-plan.md`:
 
 ````markdown
 # PROJ-<X> Wave <N> Implementation Plan
@@ -177,26 +158,39 @@ Each task = one testable, committable unit of behaviour, nested under its story,
 - New dependencies: —
 ````
 
-Field rules:
-- **Complexity** (Skill 5 picks the model from it): `sonnet` by default — CRUD, forms, straightforward components/routes/services, test-only refactors, polish. `opus` for architecture-sensitive work — state machines, concurrency, cross-feature contracts, DB migrations, auth/session, money, crypto. Name the reason when not obvious. No haiku.
-- **Execution mode:** `parallel` only with no dependency **and** no shared runtime hazard; `sequential` when stories contend on a dev server/port, hosted DB or other mutable service, browser profile, cache, or shared harness. Runtime constraints name the owner; file contact stays in the cross-US note. `Execution`, not `Can start when`, decides concurrent dispatch.
-- **DB/browser isolation:** state the real fixture namespace and lock layer, not just the tool. Prefer run/scenario/retry-scoped projects and row IDs over one shared mutable fixture where RLS, global state, and teardown allow. Remote browser fixtures are committed and cleaned up, never hidden in an outer rollback. Plan a small isolation proof before parallelizing an existing shared harness. Independent lifecycles may use `factory worktree with-shared-lock --shared`; migrations/resets and overlapping fixtures stay exclusive on the same lock file. Budget lock wait separately from test time; measure browser startup before proposing session reuse. See beerfac_implementing's `references/worker-lifecycle.md`.
-- **`Agent Type` decides the worker context.** Step 5 compiles one worker file per story, with the role rules and project context of the role named in this column; the lead spawns that role. Use the canonical names `implementer` (full-stack), `frontend-implementer`, `backend-implementer` — exactly one per story, no `A then B` or `A + B`: a story that needs both a backend and a frontend worker is `Split: contract` instead. One table row per story, and the row and the story section must agree: `Scope` (table vs `**Scope:**`), the `→ agent` in `**Scope:**`, and `Split` (`contract` contradicts a single-sided `frontend` or `backend` scope). A missing, duplicate, or unsupported entry stops `compile` and `check` with exit 2, naming the story and plan file.
-- **Split:** `contract` = full-stack story split into backend + frontend workers against the wave's section in `api-contracts.md`; `fan-out` = same-shaped units over disjoint files, parallelized after the first unit exists.
-- **`api-contracts.md`** (this skill writes it, at `<projects>/PROJ-<X>-<theme>/api-contracts.md`): required for every `contract` split and for parallel stories that share an interface. One `## Wave <N>: <interface>` section per wave — request/response shape, who implements and who consumes, error cases; no code. The bundle compiler injects only the sections whose heading names the running wave, so a contract outside such a heading reaches no worker.
-- **Libraries:** a task that implements a capability listed in the architecture's `## Dependencies` names the coverage recorded there (package, existing code or platform feature) in its GREEN step; plan a hand-built version only where that section records it as hand-built. A generic capability that section does not cover goes back to `beerfac_architecture`.
-- **Current system:** a task builds on the parts the architecture's `## Implementation on the Current System` names for its PRD (extend the named part, never a parallel one) and stays in the repositories of `## Repositories Touched`; a task that needs another repository or contradicts that section goes back to `beerfac_architecture`. Where that section says `decoupled`, the tasks keep the new code in the named module or service and change existing code only at the named contract.
-- **Release Plan:** every `code` step of the architecture's `## Release Plan` lands in a task of the earliest story that needs it, and that task's **What to build** cites it as `Release Plan R<n>` (several steps in one task: `Release Plan R1, R2`); `factory check plan` fails on a `code` step no plan cites. Steps of the other phases are not tasks: `factory render pr` puts them in the PR body. A `code` step no story can carry goes back to `beerfac_architecture`.
-- **Post-Wave Notes** stay empty — Skill 7 fills them after QA.
-- **Commits:** `feat(PROJ-<X>-PRD-<Y>): implement [task name]`, Y = the task's story's PRD.
+#### Wave & story metadata
+
+- **`PRDs involved`:** Machine-read by the context compiler for `Affects` filtering; list every PRD owning a story in the wave.
+- **`Complexity`:** Step 5 selects the worker model: `sonnet` default (CRUD, forms, standard UI/routes/services, test refactors, polish); `opus` for architecture-sensitive work (state machines, concurrency, cross-feature contracts, DB migrations, auth/session, money, crypto) — note the reason when non-obvious. No `haiku`.
+- **`Agent Type`:** Canonical names only — `implementer` (full-stack), `frontend-implementer`, `backend-implementer` — one per story (no `A then B` or `A + B`; use `Split: contract` for backend + frontend). One table row per story; table `Scope`, `**Scope:** → agent`, and `**Split:**` must agree (`contract` contradicts single-sided `frontend`/`backend`). Missing, duplicate, or unsupported entries exit 2 in context check/compile.
+- **`Split`:** `none`, `contract` (backend + frontend workers against `api-contracts.md`), or `fan-out` (same-shaped units over disjoint files, parallelized after the first unit).
+- **UI stories/tasks:** Frontend/full-stack stories need `Smoke Test` + `UI Implementation Notes`; UI tasks need explicit `Components` + `UI handoff constraints` (never raw mockup interpretation).
+- **`Post-Wave Notes`:** Stay empty (`beerfac_documentation` fills them after QA).
+- **`Commits`:** `feat(PROJ-<X>-PRD-<Y>): implement [task name]` (`Y` = story's PRD).
+
+#### Architecture & platform alignment
+
+- **Libraries:** Match architecture `## Dependencies` (package, existing code, or platform feature) in `GREEN`; plan hand-built code only where recorded. Uncovered generic capability → `beerfac_architecture`.
+- **Current system:** Extend parts in `## Implementation on the Current System` (never a parallel one) within `## Repositories Touched`. Where `decoupled`, keep new code in the named module/service and edit existing code only at the named contract. Violations → `beerfac_architecture`.
+- **Release Plan:** Every `code` step in `## Release Plan` lands in the earliest needing story's task and is cited in `**What to build:**` as `Release Plan R<n>` (multiple: `Release Plan R1, R2`); `factory check plan` fails on uncited `code` steps. Non-`code` phases go to the PR body via `factory render pr`. Unassignable `code` step → `beerfac_architecture`.
+- **Platform authority:** Every deployment/platform value (region, runtime, API feature, env setting) names the platform query, CLI, or deployment response that validates it. Mutating commands (e.g., `config:push`) are not verification without read-back and comparison.
+
+#### Execution mode & isolation
+
+- **Execution mode:** `parallel` only with no dependency **and** no shared runtime hazard; `sequential` when contending on dev server/port, hosted DB/mutable service, browser profile, cache, or shared harness. Name the owner in `Runtime constraints`; keep file contact in cross-US notes. `Execution` (not `Can start when`) governs concurrent dispatch.
+- **DB/browser isolation:** State the real fixture namespace and lock layer. Prefer run/scenario/retry-scoped projects and row IDs over one shared mutable fixture where RLS, global state, and teardown allow. Remote browser fixtures are committed and cleaned up (never hidden in an outer rollback). Plan a small isolation proof before parallelizing a shared harness. Independent lifecycles may use `factory worktree with-shared-lock --shared`; migrations/resets and overlapping fixtures stay exclusive on the same lock file. Budget lock wait separately from test time; measure browser startup before proposing session reuse (see `beerfac_implementing`'s `references/worker-lifecycle.md`).
+
+#### `api-contracts.md`
+
+Write `<projects>/PROJ-<X>-<theme>/api-contracts.md` whenever any story uses `Split: contract` or parallel stories share an interface. Add one `## Wave <N>: <interface>` section per wave (request/response shape, implementer, consumer, error cases; no code). The context compiler injects only sections whose heading names the running wave.
 
 ### 4. Write `wave-gate-config.json`
 
-Write `3-4_plan/wave-gate-config.json` from the example and judgment rules in [references/wave-gate-config.md](references/wave-gate-config.md). The validator enforces structure. CodeRabbit is opt-in: the wave gate runs its automatic review only with `coderabbit: { "enabled": true }` (default off), documented there. Never set it on your own, only when the user explicitly asks for it.
+Write `3-4_plan/wave-gate-config.json` per [references/wave-gate-config.md](references/wave-gate-config.md); the validator enforces structure. `coderabbit` is opt-in and off by default — set `coderabbit: { "enabled": true }` only on explicit user request, never automatically.
 
-### 5. Self-review and validate
+### 5. Validate and self-review
 
-Run the validator first — it checks plan/config structure, AC↔task↔command↔test mapping, AC wording against the PRDs, task length, literal SQL/DDL, and narrated-diff text. Failure blocks review and handoff; re-run after every plan/config change:
+Run both validators (failure blocks cross-review and handoff; re-run after every edit):
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory check plan \
@@ -204,32 +198,24 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory check plan \
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory render context check <X> <theme> --roles-dir @SKILLS_HOME@/beerfac_5_implementing/manifests/roles
 ```
 
-The `check` compiles every wave's worker and role files in memory (writes nothing).
-Before P0, use the installed role manifests explicitly: project roles may still
-await synchronization. A green installed-role check does not authorize implementation;
-P0 must reconcile sync conflicts and pass the default project-role check without
-`--roles-dir` before execution.
-It exits 1 when a role would exceed its budget at P0, and 2 when a story cannot be
-assigned a role — fix it now while the architecture is
-open: tighten the Summary lines or the verbatim sections, or move a PRD to
-another wave. It also fails on a malformed decision or key flow, or one whose PRDs are in no wave; return
-that to `beerfac_architecture`.
+- `factory check plan` validates structure, AC↔task↔command↔test mapping, exact PRD AC wording, 55-line cap, no SQL/DDL, `Release Plan` citations, and no narrated-diff text.
+- `factory render context check` compiles all waves in memory (writes nothing). Pre-P0 uses installed roles via `--roles-dir` (project roles may await sync); a green installed-role check does **not** authorize implementation until P0 reconciles sync conflicts and passes without `--roles-dir`.
+- Exit `1` = P0 token budget exceeded (tighten `Summary`/verbatim sections or move a PRD while architecture is open); exit `2` = role-assignment error. Malformed decisions, key flows, or unreferenced `Affects` PRDs → `beerfac_architecture`.
 
-Then check with fresh eyes what it can't:
+Fresh-eyes checklist:
 
-1. No TBD/TODO or "What to build" without concrete inputs/outputs; tasks fit in under an hour.
-2. Every story delivers a standalone verifiable outcome. Wide migrations: expand/migrate/contract ordered so each wave stays green.
-3. **Story size:** one story = one worker (its tasks may share files, so they never run in parallel). A story ~2× its siblings or >~6 tasks → own wave, or a valid `Split` (`contract` needs `api-contracts.md`; `fan-out` needs named disjoint file sets). Still too big → `beerfac_write-prd` splits the PRD story (with cross-review), then replan.
-4. File paths match the project; each wave can run after its predecessors; same-wave stories touching the same file/module are flagged.
-5. Every UI task has `Reuse:`/`Create new:` against a freshly generated registry, with semantic neighbours named (Badge/Chip/Tag, Card/Panel, Drawer/Sheet). Every frontend/full-stack story has UI Implementation Notes and every UI task its handoff constraints.
-6. Every plan has `Execution`, a complete `**PRDs involved:**` line, and every story the empty Post-Wave Notes block.
-7. **Platform authority:** each deployment/platform value (region, runtime, API feature, env setting) names the platform query, CLI, or deployment response that validates it. A mutating command (e.g. `config:push`) is not verification unless it reads back and compares.
+1. No TBD/TODO; concrete inputs/outputs in every `What to build`; tasks < 1h.
+2. Vertical outcomes; wide migrations keep intermediate waves green.
+3. **Story size:** One story = one worker (tasks don't parallelize inside a story). ~2× siblings or >~6 tasks → own wave or valid `Split` (`contract` + `api-contracts.md`, or `fan-out` + disjoint files); still too big → split in `beerfac_write-prd` (+ cross-review), then replan.
+4. Accurate file paths, valid wave/cross-PROJ ordering, and same-wave shared-file flags.
+5. UI tasks check `Reuse:`/`Create new:` against fresh `docs/components.md` naming semantic neighbours (Badge/Chip/Tag, Card/Panel, Drawer/Sheet); UI stories/tasks have `Smoke Test`, `UI Implementation Notes`, and `UI handoff constraints`.
+6. Complete `Execution`, `**PRDs involved:**`, empty `Post-Wave Notes`, and `Platform authority` read-backs.
 
-Fix plan-only issues inline and re-validate; return PRD or architecture defects to their owning skill and its cross-review before regenerating.
+Fix plan-only issues inline and re-validate; return PRD/architecture defects to their owning skill + cross-review before regenerating.
 
 ### 6. Cross-review (automatic)
 
-Right after the validator passes, in the same turn and without asking, review the **complete** set:
+Immediately after validation passes, in the same turn and without asking, review the **complete** set:
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory review plan <X> <theme> \
@@ -246,28 +232,30 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review plan <X> <theme> \
 <!-- /only -->
 ```
 
-- Drop paths that don't exist (the script fails on missing files). If the context cap rejects the input, tell the user what you dropped — drop ground truth before any wave plan.
-- Follow cross-review's reconcile/re-review loop through round 3 while any findings remain; stop early when clean. Escalate remaining Critical/High before execution; ask only about unresolved product decisions. Manual extra rounds are unlimited.
-- `--persist` is required: CP1's fast path reads `.cross_review[]` in state.json and the ledger; without it CP1 always runs the full interactive loop.
+- External handoff mode: replace `2_PRDs/` with `external-handoff.json` and referenced scoped baseline/response/engineering inputs per `beerfac_cross-review`.
+- Drop non-existent paths (missing files fail). If the context cap rejects input, drop ground truth before any wave plan and tell the user.
+- Reconcile/re-review through round 3 while findings remain (stop early when clean). Escalate remaining Critical/High before execution; ask only about unresolved product decisions. Manual extra rounds are unlimited.
+- `--persist` is required for CP1's fast path (`.cross_review[]` in `state.json` + ledger).
 
-### 7. Hand off to Step 5
+### 7. Hand off to Step 5 (`beerfac_implementing`)
 
-Present waves, stories per wave, execution mode, and the cross-review result. Don't ask for approval — Checkpoint 1 approves architecture and plans together (auto-approves when both cross-reviews are clean). Then **end the turn** and provide the next-session start prompt. The user opens a new session and invokes **beerfac_implementing** (Step 5), which runs CP1 and P0 through its checkpoint and setup subskills before any implementation. The session boundary adds no new approval gate. Report a blocker instead only if Critical/High findings remain after round 3, a product decision is open, a PRD/architecture handback is unresolved, or the user wants to review the plans first.
+Present waves, stories per wave, execution mode, and cross-review result. Do **not** ask for approval — CP1 approves architecture and plans together (auto-approving when both cross-reviews are clean), and the session boundary adds no new gate. Report a blocker (owning skill + issue) only if Critical/High remain after round 3, a product decision is open, a PRD/architecture handback is unresolved, or the user wants to review first.
 
-Say once, then end the turn:
+Say once, include the copyable start prompt, and **end the turn**:
 
-> "Plans complete in `<projects>/PROJ-<X>-<theme>/3-4_plan/` (wave plans + `wave-gate-config.json`). Open a new session, then `/beerfac_5_implementing`: it runs CP1 and P0 (branch + preflight) through the Step 5 subskills; the setup subskill installs the gate scripts and preflights `jq`, `coderabbit` (unless `coderabbit.enabled=false`), and browser tooling in the PROJ worktree. Quality Gate and QA follow the last wave automatically.
+> Plans complete in `<projects>/PROJ-<X>-<theme>/3-4_plan/` (wave plans + `wave-gate-config.json`). Open a new session, then `/beerfac_5_implementing`: it runs CP1 and P0 (branch + preflight) through the Step 5 subskills; the setup subskill installs the gate scripts and preflights `jq`, `coderabbit` (when `coderabbit.enabled=true`), and browser tooling in the PROJ worktree. Quality Gate and QA follow the last wave automatically.
 >
-> Once P0 is done, Step 5 asks whether to run P5 to a PR unattended or continue interactively."
+> Once P0 is done, Step 5 asks whether to run P5 to a PR unattended or continue interactively.
 
-## Rules
-
-- Exact file paths. Precise behaviour ("reject empty X with 400 and message Y").
-- No pre-written test, implementation, or SQL/DDL code — describe it, or cite `migration-design.md` by decision.
-- Cite architecture decisions by ID ("per architecture Decision 4"); don't restate rationale.
-- ACs must be deterministically verifiable — Ralph runs real test commands.
-- Frontend/full-stack stories need a Smoke Test; UI tasks need explicit handoff constraints, not raw mockup interpretation.
-- Waves respect the dependency graph, including cross-PROJ prerequisites.
+```text
+/beerfac_5_implementing PROJ-<X>-<theme>
+Inputs:
+- <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md
+- <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-wave-*-plan.md
+- <projects>/PROJ-<X>-<theme>/3-4_plan/wave-gate-config.json
+- <projects>/PROJ-<X>-<theme>/api-contracts.md (if present)
+Blockers: none (or list any unresolved blockers and their owning skill)
+```
 
 ## Git Commit
 
