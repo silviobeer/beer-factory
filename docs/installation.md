@@ -366,7 +366,7 @@ not a remote branch, and never silently discards project-specific adaptations.
   again; do not try to push from `~/.claude/skills/`, `~/.agents/skills/` or `~/.gemini/config/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.
+- The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_debt-collector_security`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates
