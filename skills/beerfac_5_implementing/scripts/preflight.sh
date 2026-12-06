@@ -49,7 +49,8 @@ resolve_helper() { # <name> -> path on stdout, or return 1
   for p in "$SCRIPT_DIR/$n" \
            "$HOME/.claude/skills/beerfac_5_implementing/scripts/$n" \
            "$HOME/.agents/skills/beerfac_5_implementing/scripts/$n" \
-           "$HOME/.codex/skills/beerfac_5_implementing/scripts/$n"; do
+           "$HOME/.codex/skills/beerfac_5_implementing/scripts/$n" \
+           "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills/beerfac_5_implementing/scripts/$n"; do
     [ -f "$p" ] && { echo "$p"; return 0; }
   done
   return 1

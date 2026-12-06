@@ -38,6 +38,19 @@ This skill is aligned with the Claude variant. In Codex:
 - Everything else — the artifacts, the cap, the rules for the cut, the
   revision round — is identical.
 <!-- /only -->
+<!-- only:antigravity -->
+
+## Antigravity Adaptation
+
+This skill is aligned with the Claude variant. In Antigravity:
+
+- Use `ask_question` for multiple-choice decisions and single questions in the
+  conversation for open-ended interview topics (wait for each answer before
+  the next one).
+- Reusable skill assets live under `@SKILLS_HOME@/...`.
+- Everything else — the artifacts, the cap, the rules for the cut, the
+  revision round — is identical.
+<!-- /only -->
 
 Both fill `docs/PRODUCT.md`. Neither overwrites the other: if the file
 exists, this is a **revision round** — every existing statement stays unless

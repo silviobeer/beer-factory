@@ -30,6 +30,16 @@ assets live under `~/.agents/skills/...`; collect the point-by-point
 decisions through structured questions in the conversation (there is no
 AskUserQuestion tool).
 <!-- /only -->
+<!-- only:antigravity -->
+
+## Antigravity Adaptation
+
+This subskill is aligned with the Claude variant. In Antigravity: reusable
+skill assets live under `@SKILLS_HOME@/...`; start the prepare and apply
+subagents with `invoke_subagent` (`TypeName: "self"`, `Workspace: "inherit"`);
+collect the point-by-point decisions with `ask_question` (for multiple-choice
+options) or structured questions in the conversation.
+<!-- /only -->
 
 ## Roles — Subagents Do The Work, The Orchestrator Owns The Conversation
 
@@ -163,6 +173,9 @@ Walk the package one point at a time (AskUserQuestion or guided
 <!-- /only -->
 <!-- only:codex -->
 Walk the package one point at a time (structured questions in the
+<!-- /only -->
+<!-- only:antigravity -->
+Walk the package one point at a time (`ask_question` or structured questions in the
 <!-- /only -->
 conversation — never one bulk "any comments?" prompt). For each point:
 

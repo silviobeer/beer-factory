@@ -13,7 +13,7 @@ fail() { echo "test-factory-env: $*" >&2; exit 1; }
 FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
 H="$TMP/home"; mkdir -p "$H/.claude" "$H/.agents"
 config() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR \
-  HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" "$@" bash "$FACTORY" config; }
+  HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" ANTIGRAVITY_HOME="$H/.gemini/config" "$@" bash "$FACTORY" config; }
 value() { local key="$1"; shift; config "$@" | sed -n "s/^$key=//p"; }
 
 # No .env anywhere: empty values and a hint where the file goes.
@@ -39,6 +39,15 @@ ln -s "$TMP/dev.env" "$H/.claude/factory.env"
 [ "$(env HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" bash "$FACTORY" config FACTORY_DOCS_DIR)" = "$H/Product/docs" ] || fail "factory config KEY wrong"
 rc=0; env HOME="$H" CLAUDE_HOME="$H/.claude" bash "$FACTORY" config CODEX_MODEL >/dev/null 2>&1 || rc=$?
 [ "$rc" = 64 ] || fail "a model is no .env setting and should exit 64, got $rc"
+
+# Skills run from Antigravity's home find the link next to its skills/: ${ANTIGRAVITY_HOME:-~/.gemini/config}/factory.env.
+ag="$TMP/ag-home"; mkdir -p "$ag/.gemini/config" "$TMP/ag-custom"; printf 'FACTORY_DOCS_DIR=/from-antigravity\n' >"$TMP/ag.env"
+agc() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR -u CLAUDE_HOME -u AGENTS_HOME -u ANTIGRAVITY_HOME HOME="$ag" "$@" bash "$FACTORY" config FACTORY_DOCS_DIR; }
+[ -z "$(agc)" ] || fail "an empty Antigravity home must give no settings"
+ln -s "$TMP/ag.env" "$ag/.gemini/config/factory.env"
+[ "$(agc)" = /from-antigravity ] || fail "~/.gemini/config/factory.env not found: $(agc)"
+rm "$ag/.gemini/config/factory.env"; ln -s "$TMP/ag.env" "$TMP/ag-custom/factory.env"
+[ "$(agc ANTIGRAVITY_HOME="$TMP/ag-custom")" = /from-antigravity ] || fail "ANTIGRAVITY_HOME/factory.env not found: $(agc ANTIGRAVITY_HOME="$TMP/ag-custom")"
 
 # FACTORY_ENV is exclusive: another file wins, /dev/null means no settings at all.
 printf 'FACTORY_DOCS_DIR=/other\n' >"$TMP/other.env"

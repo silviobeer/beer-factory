@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # install.sh: missing prerequisites are all reported with an install offer; declining or a
 # failed install copies nothing; accepting installs them and continues; with every
-# prerequisite present both skill sets install and no plugin command ever runs. PATH is a farm
+# prerequisite present both skill sets install and no plugin command ever runs; the Antigravity set
+# follows only when Antigravity is on the machine (agy, ~/.gemini/config or ~/.gemini/antigravity-cli), otherwise a hint. PATH is a farm
 # of the real tools minus the ones under test, with stubbed claude/codex and fake
 # installers (sudo, apt-get, curl, brew) that log calls and drop stubs into the farm,
 # so whatever is installed on the host never counts and nothing real is installed.
@@ -119,13 +120,15 @@ run() { # run [answer]: install into a scratch home, answering the prompt (none:
     for f in .local/share/sonarqube-cli/bin/sonar .local/bin/sonar-scanner; do printf '#!/bin/sh\nexit 0\n' >"$TMP/home/$f"; chmod +x "$TMP/home/$f"; done
   fi
   if [ -n "${SEED_NVM:-}" ]; then mkdir -p "$TMP/home/.nvm"; cp "$FAKES/nvm.sh" "$TMP/home/.nvm/nvm.sh"; fi
+  if [ -n "${SEED_GEMINI:-}" ]; then mkdir -p "$TMP/home/.gemini"; fi
+  if [ -n "${SEED_AG_CONFIG:-}" ]; then mkdir -p "$TMP/home/.gemini/config"; fi
   if [ -n "${SEED_RETIRED:-}" ]; then mkdir -p "$TMP/home/.claude/skills/$SEED_RETIRED"; echo old >"$TMP/home/.claude/skills/$SEED_RETIRED/SKILL.md"; fi
   rc=0
   { if [ $# -gt 0 ]; then printf '%s\n' "$1"; fi; } | env -i FACTORY_FORGE="$FACTORY_FORGE" PATH="$BIN" HOME="$TMP/home" \
     CLAUDE_HOME="$TMP/home/.claude" AGENTS_HOME="$TMP/home/.agents" \
     FAKE_LOG="$LOG" FAKE_REAL="$REAL" FAKE_BIN="$BIN" FAKE_FAKES="$FAKES" \
     FAKE_APT_FAILS="${FAKE_APT_FAILS:-}" $([ -n "${KEEP_ENV:-}" ] || echo FACTORY_ENV=/dev/null) \
-    "$(command -v bash)" "${INSTALL_ROOT:-$ROOT}/install.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
+    "$(command -v bash)" "${INSTALL_ROOT:-$ROOT}/install.sh" ${INSTALL_ARGS:-} >"$TMP/out" 2>"$TMP/err" || rc=$?
 }
 installed_nothing() {
   [ ! -e "$TMP/home/.claude" ] && [ ! -e "$TMP/home/.agents" ] || fail "$1: skills copied despite missing prerequisites"
@@ -243,6 +246,35 @@ for provider in claude codex; do
 done
 ! grep -q 'plugin' "$LOG" || fail "a fresh install must never run a plugin command: $(cat "$LOG")"
 ! grep -q 'newly installed' "$TMP/err" || fail "sign-in reminder without new installs"
+# No Antigravity on the machine: its skills are not installed, a one-line hint names the installer.
+[ ! -e "$TMP/home/.gemini" ] || fail "antigravity skills installed without Antigravity"
+grep -q 'install: Antigravity not found.*\./scripts/install-antigravity\.sh' "$TMP/err" || fail "antigravity hint missing: $(cat "$TMP/err")"
+! grep -q 'agy' "$LOG" && ! grep -qE '^  - agy' "$TMP/err" || fail "agy installed or required: $(cat "$LOG" "$TMP/err")"
+
+# Plain ~/.gemini alone (e.g. standalone Gemini CLI) does not trigger an Antigravity install.
+farm; SEED_GEMINI=1 run
+[ "$rc" = 0 ] || fail "install with plain ~/.gemini should exit 0, got $rc: $(cat "$TMP/err")"
+[ ! -e "$TMP/home/.gemini/config/skills" ] || fail "plain ~/.gemini must not trigger antigravity install"
+grep -q 'install: Antigravity not found' "$TMP/err" || fail "antigravity hint missing for plain ~/.gemini: $(cat "$TMP/err")"
+# Antigravity present (agy on PATH, or ~/.gemini/config): its skills go to ~/.gemini/config/skills; agy itself
+# is never installed or offered.
+farm; printf '#!/bin/sh\necho "agy $*" >>"$FAKE_LOG"\n' >"$BIN/agy"; chmod +x "$BIN/agy"; run
+[ "$rc" = 0 ] || fail "install with agy should exit 0, got $rc: $(cat "$TMP/err")"
+[ -f "$TMP/home/.gemini/config/skills/beerfac_0_guide/SKILL.md" ] || fail "antigravity skills not installed with agy on PATH"
+[ -d "$TMP/home/.gemini/config/skills/beerfac_5_implementing/runner" ] || fail "antigravity runner not installed"
+! grep -q 'Antigravity not found' "$TMP/err" || fail "antigravity hint despite agy"
+! grep -q '^agy' "$LOG" || fail "agy ran: $(cat "$LOG")"
+farm; SEED_AG_CONFIG=1 run
+[ -f "$TMP/home/.gemini/config/skills/beerfac_0_guide/SKILL.md" ] || fail "antigravity skills not installed with ~/.gemini/config present"
+
+# --project: Claude and Codex into the project, Antigravity stays global (same .agents/skills as Codex), with a hint.
+mkdir -p "$TMP/proj"
+farm; SEED_AG_CONFIG=1 INSTALL_ARGS="--project $TMP/proj" run
+[ "$rc" = 0 ] || fail "project install should exit 0, got $rc: $(cat "$TMP/err")"
+[ -f "$TMP/proj/.claude/skills/beerfac_0_guide/SKILL.md" ] && [ -f "$TMP/proj/.agents/skills/beerfac_0_guide/SKILL.md" ] || fail "project install missing a provider"
+[ "$(cat "$TMP/proj/.agents/skills/.factory-provider")" = codex ] || fail "project .agents/skills not marked as codex"
+[ ! -e "$TMP/home/.gemini/config/skills" ] || fail "a project install wrote the global antigravity skills"
+grep -q 'Antigravity reads the same .*/.agents/skills as Codex' "$TMP/err" || fail "project antigravity hint missing: $(cat "$TMP/err")"
 
 # A global install creates the checkout's .env from .env.example once and never overwrites it
 # (on a copy of the tracked files; the other cases pass FACTORY_ENV so the real checkout stays as is).

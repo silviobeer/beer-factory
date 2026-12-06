@@ -51,7 +51,12 @@ bash $FACTORY review architecture <X> <theme> \
     <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
   --ground-truth docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md \
   --also-focus concept,requirements \
+<!-- only:claude,codex -->
   --author-provider <current-writer> --persist --round 1
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --persist --round 1
+<!-- /only -->
 ```
 
 Drop ground-truth paths that do not exist; add any stakeholder brief and the existing source files that support the architecture decisions (named extension points, reused components). Keep the mode `architecture` and `--persist`: CP1's fast path reads that record. Reconcile findings of any severity and re-review with `--round 2`, then `--round 3`, while findings remain. Remaining Critical/High findings after round 3, or exit `1`, block the handoff.

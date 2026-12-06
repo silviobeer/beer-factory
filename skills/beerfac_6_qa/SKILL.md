@@ -119,20 +119,23 @@ fix-controller loop.
 <!-- only:claude -->
 This Claude skill uses the Codex QA skill as the behavioral source of truth. Keep the gates, persona roles, severity rules, durable-context candidate behavior, and handoff behavior aligned with the Codex copy. Claude-specific differences are limited to tool invocation:
 <!-- /only -->
-<!-- only:codex -->
-This skill was imported from a Claude workflow. In Codex, follow these overrides before any older wording below:
+<!-- only:codex,antigravity -->
+This skill was imported from a Claude workflow. In @AGENT@, follow these overrides before any older wording below:
 <!-- /only -->
 
 <!-- only:codex -->
 - Do not use Claude `Agent` tool syntax, `subagent_type`, `run_in_background`, `/compact`, or Claude permission modes.
+<!-- /only -->
+<!-- only:antigravity -->
+- Do not use Claude `Agent` tool syntax, `subagent_type`, `run_in_background`, or Claude permission modes.
 <!-- /only -->
 - Use Playwright or the current agent browser/browser automation tools when available; otherwise run the repo's test commands and clearly report the E2E gap.
 <!-- only:claude -->
 - The persona panel runs through `factory review`; the finder itself spawns no review subagents. Explore-type spawns for locating code are fine. If subagents are unavailable, run QA locally and keep artifacts summarized.
 - Collect durable-context candidates for project-root `AGENTS.md`; `CLAUDE.md` must stay a pointer-only file that tells Claude to read `AGENTS.md`.
 <!-- /only -->
-<!-- only:codex -->
-- Use Codex subagents only when the active Codex instructions allow delegation. If delegation is not available or not allowed, run the QA locally and keep artifacts summarized.
+<!-- only:codex,antigravity -->
+- Use @AGENT@ subagents only when the active @AGENT@ instructions allow delegation. If delegation is not available or not allowed, run the QA locally and keep artifacts summarized.
 - Collect candidates for project-root `AGENTS.md`.
 <!-- /only -->
 - Keep long screenshots, transcripts, logs, and persona reviews out of the main final answer; summarize findings with file/line, reproduction, severity, and evidence path.
@@ -220,8 +223,8 @@ The opposite-provider persona review is a diff-level review source, not a separa
 <!-- only:claude -->
 QA's persona review is the opposite-provider panel below; there is no in-session panel. **Framework run (state.json exists):** the read-only finder skips this section; the P6 controller runs the panel on the stored finder report before triage. When this QA skill runs interactively in Claude, it is not complete until the independent Codex persona workers the QA Profile calls for (seven for `full`) have reviewed the QA evidence. After documenting QA results and before making a release recommendation, run:
 <!-- /only -->
-<!-- only:codex -->
-QA's persona review is the opposite-provider panel below; there is no in-session panel. **Framework run (state.json exists):** the read-only finder skips this section; the P6 controller runs the panel on the stored finder report before triage. When this QA skill runs interactively in Codex, it is not complete until the independent opposite-provider persona workers the QA Profile calls for (seven for `full`) have reviewed the QA evidence. After documenting QA results and before making a release recommendation, run:
+<!-- only:codex,antigravity -->
+QA's persona review is the opposite-provider panel below; there is no in-session panel. **Framework run (state.json exists):** the read-only finder skips this section; the P6 controller runs the panel on the stored finder report before triage. When this QA skill runs interactively in @AGENT@, it is not complete until the independent opposite-provider persona workers the QA Profile calls for (seven for `full`) have reviewed the QA evidence. After documenting QA results and before making a release recommendation, run:
 <!-- /only -->
 
 ```bash
@@ -239,7 +242,12 @@ fi
 bash scripts/factory review qa <X> <theme> \
   --artifacts "$QA_REPORT" \
   --ground-truth "$BASE/3-4_plan/PROJ-<X>-architecture.md" "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md "${RULES[@]}" \
+<!-- only:claude,codex -->
   --author-provider @PROVIDER@ --persist --personas \
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --persist --personas \
+<!-- /only -->
   --diff-base "$BASE_SHA" \
   --diff-paths . ':(exclude)specs/**' ':(exclude)**/*.test.*' \
     ':(exclude)**/*.spec.*' ':(exclude)tests/**' ':(exclude)e2e/**' \
@@ -251,6 +259,9 @@ The workers are Chen (security), Weber (architecture), Sharma (performance), Mue
 <!-- /only -->
 <!-- only:codex -->
 The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Claude is the opposite provider here. If it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Codex workers; tell the user that independent-provider review was unavailable. Critical/High findings enter `findings.json` through `factory findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`factory review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
+<!-- /only -->
+<!-- only:antigravity -->
+The workers are Chen (security), Weber (architecture), Sharma (performance), Mueller (reliability), Rodriguez (cross-wave architecture), Takahashi (minimalism), and Gruber (standards: `docs/GUIDELINES.md` and `AGENTS.md` against the diff). With `QA panel: <list>` other than `all`, add that list after `--personas` (`--personas weber,takahashi,chen`); the review record then names the personas that ran. Without a list, all seven run. Antigravity hosts only this session; the panel runs through the `claude` and `codex` CLIs. `--author-model` decides the route: a Claude model routes like a Claude author (Codex is preferred; if it is missing or unauthenticated, the script prints a visible degraded-mode notice, records `degraded_fallback: true`, and runs the same seven personas as seven separate Claude workers on the strongest Claude model), any other model (Gemini) goes to the strongest Claude model, or to Codex when Claude is unavailable, which is still another vendor and not degraded. When a degraded fallback ran, tell the user that independent-provider review was unavailable and which model substituted. Critical/High findings enter `findings.json` through `factory findings` and block the release decision. Rodriguez and Takahashi also emit one `low` finding with category `retrospective` (their retrospective); it is not a defect and does not keep the loop running. The panel runs once per QA pass (a fast panel that exits 3 gets the one escalation call described in § QA Profile); fixes are not re-reviewed by the panel. Fix orchestration stays with the P6 controller (or, interactively, the user's fix session): one opposite-provider reviewer checks each fix batch against the findings it claims to fix (`factory review qa` without `--personas`), up to three rounds per finding. Then escalate remaining Critical/High findings and report or defer Medium/Low.
 <!-- /only -->
 
 Quota/rate-limit exhaustion during inference also means provider unavailability,
@@ -475,7 +486,7 @@ stay the human-readable evidence, never a second queue.
 <!-- only:claude -->
 While testing, collect project-wide rules that future agents should know. These become candidates — not direct edits — for the project-root `AGENTS.md`. Skill 7 (documentation) asks the user to approve each candidate before merging. Do not propose durable rules for `CLAUDE.md`; that file is pointer-only and must only tell Claude to read `AGENTS.md`.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 While testing, collect project-wide rules that future agents should know. These become candidates — not direct edits — for the project-root `AGENTS.md`. Skill 7 (documentation) asks the user to approve each candidate before merging.
 <!-- /only -->
 
@@ -493,7 +504,7 @@ Typical sources during QA:
 <!-- only:claude -->
 **Append candidates to the `## AGENTS.md Candidates` section** of `<projects>/PROJ-<X>-<theme>/5_progress/PROJ-<X>-progress.md`. If the section does not exist yet, create it. Do NOT write to `AGENTS.md` directly — Skill 7 does the merge after user approval. Never write durable rules to `CLAUDE.md`.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 **Append candidates to the `## AGENTS.md Candidates` section** of `<projects>/PROJ-<X>-<theme>/5_progress/PROJ-<X>-progress.md`. If the section does not exist yet, create it. Do NOT write to `AGENTS.md` directly — Skill 7 does the merge after user approval.
 <!-- /only -->
 
@@ -566,7 +577,7 @@ Standalone run (no state.json): QA is not the end of the pipeline. After the req
 <!-- only:claude -->
 Skipping Skill 7 means `docs/PROJECT.md`, `README.md`, `docs/TECHNICAL.md`, and approved `AGENTS.md` entries don't get updated — the feature ships but the docs rot.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 Skipping Skill 7 means `docs/PROJECT.md`, `README.md`, `AGENTS.md` don't get updated — the feature ships but the docs rot.
 <!-- /only -->
 </HARD-GATE>

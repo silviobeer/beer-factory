@@ -3,7 +3,7 @@ name: beerfac_documentation
 <!-- only:claude -->
 description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (factory check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 description: "Create and curate human-readable project documentation after QA passes. Produces README.md, docs/PROJECT.md, docs/TECHNICAL.md, conditionally merges approved AGENTS.md candidates, keeps CLAUDE.md pointer-only when present, and in framework runs curates the long-lived docs/ baseline behind the P7 gates (factory check caps for form, cross-review for truth). Use when: (1) a feature has passed QA, (2) the user asks for app documentation, feature documentation, technical documentation, diagrams, data model notes, or data-flow explanation, (3) before handoff. Not for: writing PRDs, API reference generation, or first-run onboarding flows."
 <!-- /only -->
 ---
@@ -56,7 +56,7 @@ Update only what needs updating, but do not keep the docs shallow when the featu
 <!-- only:claude -->
 | `CLAUDE.md` | Pointer-only Claude entry file; must tell Claude to read `AGENTS.md` | Missing, or contains durable rules instead of only a pointer | <= 5 lines; no curated rules |
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 | `CLAUDE.md` | Pointer-only Claude entry file; must tell Claude to read `AGENTS.md` | Missing when Claude compatibility is expected, or contains durable rules instead of only a pointer | <= 5 lines; no curated rules |
 <!-- /only -->
 
@@ -74,8 +74,8 @@ Send integration corrections to a follow-up worker. The lead may edit covered
 files locally only when delegation is unavailable or prohibited, and must report
 the reason explicitly.
 <!-- /only -->
-<!-- only:codex -->
-When Codex subagents are available and permitted, workers own all product-source,
+<!-- only:codex,antigravity -->
+When @AGENT@ subagents are available and permitted, workers own all product-source,
 test, defect-fix, and human-documentation edits this workflow requires. The lead
 owns decomposition, dispatch, integration, deterministic verification, gates,
 and operational records. Dispatch independent tasks with disjoint file ownership
@@ -131,8 +131,8 @@ Do not re-derive what structured inputs already provide. If a Wave PASSED block 
 <!-- only:claude -->
 This Claude skill uses the Codex beerfac_documentation skill as the behavioral source of truth. Keep gates, output structure, diagrams, content ownership, and `AGENTS.md` merge behavior aligned with the Codex copy. Claude-specific differences are limited to tool invocation and the pointer-only `CLAUDE.md` file:
 <!-- /only -->
-<!-- only:codex -->
-This skill was imported from a Claude workflow. In Codex, follow these overrides:
+<!-- only:codex,antigravity -->
+This skill was imported from a Claude workflow. In @AGENT@, follow these overrides:
 <!-- /only -->
 
 - Use project-root `AGENTS.md` for durable agent context.
@@ -146,6 +146,12 @@ This skill was imported from a Claude workflow. In Codex, follow these overrides
 - Do not use `/compact`, Claude `Agent` syntax, Claude interactive helpers, `run_in_background`, or Claude permission modes.
 - Ask the user directly before merging any `AGENTS.md` candidate unless the current user request explicitly authorizes automatic merging.
 - Apply the mandatory delegation contract whenever the active Codex instructions allow delegation.
+<!-- /only -->
+<!-- only:antigravity -->
+- Keep project-root `CLAUDE.md` pointer-only if it exists or Claude compatibility is expected. It must reference `AGENTS.md` as required reading and must not contain curated rules.
+- Do not use Claude `Agent` syntax, Claude interactive helpers, `run_in_background`, or Claude permission modes.
+- Ask the user directly before merging any `AGENTS.md` candidate unless the current user request explicitly authorizes automatic merging.
+- Apply the mandatory delegation contract whenever the active Antigravity instructions allow delegation.
 <!-- /only -->
 - Keep documentation edits scoped to triggered files.
 
@@ -191,7 +197,7 @@ Start with `5_progress/PROJ-<X>-progress.md`. Then collect only the extra inputs
 <!-- only:claude -->
 - `CLAUDE.md`: missing, or contains durable rules instead of only a pointer to `AGENTS.md`
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 - `CLAUDE.md`: missing when Claude compatibility is expected, or contains durable rules instead of only a pointer to `AGENTS.md`
 <!-- /only -->
 
@@ -421,7 +427,7 @@ Never edit `AGENTS.md` without explicit approval per entry. The user owns this f
 <!-- only:claude -->
 Runs if `CLAUDE.md` is missing or contains durable rules.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 Runs if `CLAUDE.md` is missing while Claude compatibility is expected, or if it contains durable rules.
 <!-- /only -->
 
@@ -498,7 +504,7 @@ failing.
 
 ```bash
 bash scripts/factory state set <X> <theme> '.authorship["docs-delta"]' \
-  '{"author_provider":"<claude|codex>","author_model":"<model>"}'
+  '{"author_provider":"<claude|codex|antigravity>","author_model":"<model>"}'
 ```
 
 **7c. FORM gate:** `bash scripts/factory check caps` — exit != 0 means a

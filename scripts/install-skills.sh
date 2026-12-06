@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # Render skills/ for one provider and install it:
-#   install-skills.sh <claude|codex> [--global | --project <dir>]
+#   install-skills.sh <claude|codex|antigravity> [--global | --project <dir>]
 #
-#   --global (default)  the user's skills folder: ${CLAUDE_HOME:-~/.claude}/skills or
+#   --global (default)  the user's skills folder: ${CLAUDE_HOME:-~/.claude}/skills,
 #                       ${AGENTS_HOME:-~/.agents}/skills (the folder the Codex docs list;
-#                       older versions of this installer used ~/.codex/skills)
-#   --project <dir>     that project only: <dir>/.claude/skills (Claude) or
-#                       <dir>/.agents/skills (Codex: the repo-level folder its docs list)
+#                       older versions of this installer used ~/.codex/skills) or
+#                       ${ANTIGRAVITY_HOME:-~/.gemini/config}/skills (the folder the Antigravity
+#                       docs list; ANTIGRAVITY_HOME is this installer's override, not Antigravity's)
+#   --project <dir>     that project only: <dir>/.claude/skills (Claude) or <dir>/.agents/skills
+#                       (Codex and Antigravity: the repo-level folder both docs list)
 #
 # The skills' own commands are rendered with the folder they were installed into, so a
-# custom CLAUDE_HOME/AGENTS_HOME or a project install runs its own copy. A global install
-# also links this checkout's .env as <home>/factory.env (see factory-env.sh).
+# custom CLAUDE_HOME/AGENTS_HOME/ANTIGRAVITY_HOME or a project install runs its own copy. A global
+# install also links this checkout's .env as <home>/factory.env (see factory-env.sh).
+# A project install writes <dest>/.factory-provider naming the provider. Codex and Antigravity share
+# <dir>/.agents/skills, so a project holding the other one's copy is refused (exit 2): a marker naming
+# it, or beerfac_* folders without a marker (an install from before the marker: Codex, the only
+# provider that used that folder then). Remove that copy with uninstall.sh --project first.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/requirements.sh" # RETIRED_SKILLS
-usage() { echo "usage: install-skills.sh <claude|codex> [--global | --project <dir>]" >&2; exit 2; }
+usage() { echo "usage: install-skills.sh <claude|codex|antigravity> [--global | --project <dir>]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 PROVIDER="$1"; shift
 PROJECT=""
@@ -29,14 +35,31 @@ done
 case "$PROVIDER" in
   claude) GLOBAL_DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; PROJECT_SUB=".claude/skills"; DEFAULT_DEST="$HOME/.claude/skills"; LABEL=Claude ;;
   codex) GLOBAL_DEST="${AGENTS_HOME:-$HOME/.agents}/skills"; PROJECT_SUB=".agents/skills"; DEFAULT_DEST="$HOME/.agents/skills"; LABEL=Codex ;;
+  antigravity) GLOBAL_DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"; PROJECT_SUB=".agents/skills"; DEFAULT_DEST="$HOME/.gemini/config/skills"; LABEL=Antigravity ;;
   *) echo "install-skills.sh: unknown provider $PROVIDER" >&2; exit 2 ;;
 esac
 
 RENDER_ARGS=()
+PROVIDER_MARKER=.factory-provider
 if [ -n "$PROJECT" ]; then
   [ -d "$PROJECT" ] || { echo "install-skills.sh: project folder not found: $PROJECT" >&2; exit 2; }
   DEST="$(cd "$PROJECT" && pwd -P)/$PROJECT_SUB"
   RENDER_ARGS=(--skills-home "$DEST")
+  # Codex and Antigravity both read <dir>/.agents/skills: one provider's copy per project.
+  if [ "$PROJECT_SUB" = .agents/skills ] && [ -d "$DEST" ]; then
+    owner=""
+    if [ -f "$DEST/$PROVIDER_MARKER" ]; then owner="$(tr -d '[:space:]' <"$DEST/$PROVIDER_MARKER")"
+    else
+      for skill in "$DEST"/beerfac_*; do
+        if [ -d "$skill" ]; then owner=codex; break; fi # a copy from before the marker
+      done
+    fi
+    if [ -n "$owner" ] && [ "$owner" != "$PROVIDER" ]; then
+      echo "install-skills.sh: $DEST already holds the $owner skills; Codex and Antigravity share that folder, so one project holds only one of them." >&2
+      echo "install-skills.sh: remove the $owner copy first with ./uninstall.sh --project $PROJECT; $PROVIDER can use its global install meanwhile." >&2
+      exit 2
+    fi
+  fi
 else
   DEST="$GLOBAL_DEST"
   # the default location keeps the readable ~/.<provider>/skills in the skills' text
@@ -73,6 +96,8 @@ done
 rm -rf "${DEST:?}/beerfac_5_implementing/runner"
 cp -R "$ROOT/runner" "$DEST/beerfac_5_implementing/runner"
 rm -f "$DEST"/beerfac_5_implementing/runner/spike-*.sh
+
+if [ -n "$PROJECT" ]; then echo "$PROVIDER" >"$DEST/$PROVIDER_MARKER"; fi
 
 echo "Installed $LABEL skills to $DEST"
 

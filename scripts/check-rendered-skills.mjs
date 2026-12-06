@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 // Checks the rendered skill trees (see render-skills.mjs) against the hard rules of the
-// Agent Skills spec / Claude Code / Codex, and scans for other-provider leaks.
-//   node scripts/check-rendered-skills.mjs <rendered-root>     (root holds claude/skills, codex/skills)
+// Agent Skills spec / Claude Code / Codex / Antigravity, and scans for other-provider leaks.
+//   node scripts/check-rendered-skills.mjs <rendered-root>  (root holds claude/skills, codex/skills, antigravity/skills)
 //
 // Fails (exit 1):
 //   - SKILL.md frontmatter: name <= 64 chars of [a-z0-9_-], no "claude"/"anthropic";
 //     description non-empty, <= 1024 chars, no "<" or ">"
-//   - markdown that names the OTHER provider's install path or tools, unless it is listed in
-//     scripts/provider-leak-allowlist.txt with its exact hit count (a stale count fails too)
+//   - markdown that names ANOTHER provider's install path or tools (each tree is scanned for the
+//     other two providers' patterns), unless it is listed in scripts/provider-leak-allowlist.txt with
+//     its exact count of matching lines (a stale count fails too)
 //   - a file under a skill that SKILL.md does not name but another referenced file does (Anthropic:
 //     "keep references one level deep from SKILL.md", or Claude may read them only partially)
+//   - antigravity tree: a markdown file over 800 lines or 46,080 bytes (Antigravity reads at most
+//     that much of a file in one view)
 // Warns (exit 0): name+description of all skills exceed the Codex skill-list budget (8000 chars
-//   when the context window is unknown).
+//   when the context window is unknown); antigravity tree: a SKILL.md body (after the frontmatter)
+//   over 24,000 bytes (Antigravity truncates a preloaded body there, keeping the top).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,12 +26,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const errors = [];
 const err = m => errors.push(m);
 
-// What only the other provider has: its install path and its tool names. Scripts are not
-// scanned (cross-review/preflight legitimately handle both providers); markdown is.
-const FOREIGN = {
-  claude: { re: /~\/\.codex\b|\.codex\/|\.agents\/skills|spawn_agent|codex exec/, label: 'Codex' },
-  codex: { re: /~\/\.claude\b|\.claude\/|AskUserQuestion|subagent_type|claude -p/, label: 'Claude' },
+// What only one provider has: its install path and its tool names. Each rendered tree is scanned for
+// the patterns of the other two. Codex's project folder .agents/skills is foreign only to Claude:
+// Antigravity reads the same folder. Scripts are not scanned (cross-review/preflight legitimately
+// handle every provider); markdown is.
+const OWN = {
+  claude: { re: /~\/\.claude\b|\.claude\/|AskUserQuestion|subagent_type|claude -p/, label: 'Claude' },
+  codex: { re: /~\/\.codex\b|\.codex\/|spawn_agent|codex exec/, label: 'Codex' },
+  antigravity: { re: /~\/\.gemini\b|\.gemini\/|invoke_subagent|ask_question|agy -p/, label: 'Antigravity' },
 };
+const SHARED_CODEX_FOLDER = /\.agents\/skills/; // Codex's, foreign in the claude tree only
+const FOREIGN = Object.fromEntries(Object.keys(OWN).map(provider => [provider,
+  Object.keys(OWN).filter(p => p !== provider).map(p => ({
+    re: provider === 'claude' && p === 'codex' ? new RegExp(`${OWN.codex.re.source}|${SHARED_CODEX_FOLDER.source}`) : OWN[p].re,
+    label: OWN[p].label,
+  }))]));
+// Antigravity: one file view reads at most 800 lines or 46,080 bytes; a preloaded SKILL.md body is cut at 24,000 bytes.
+const AG_MAX_LINES = 800, AG_MAX_BYTES = 46080, AG_BODY_BYTES = 24000;
 const DESC_BUDGET = 8000;
 // A markdown path as skills cite them: `references/x.md`, `subskills/y.md`, ./z.md
 const MD_REF = /(?:^|[\s`(\[])((?:\.\/)?(?:[\w.-]+\/)*[\w.-]+\.md)\b/g;
@@ -79,6 +94,18 @@ function frontmatter(text) {
   return out;
 }
 
+// Antigravity reads at most AG_MAX_LINES lines or AG_MAX_BYTES bytes of a file in one view (fail), and
+// cuts a preloaded SKILL.md body at AG_BODY_BYTES (warn: the top survives).
+function antigravityLimits(rel, text, bytes) {
+  const lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  if (lines > AG_MAX_LINES || bytes > AG_MAX_BYTES)
+    err(`antigravity: ${rel} has ${lines} lines / ${bytes} bytes; Antigravity reads at most ${AG_MAX_LINES} lines or ${AG_MAX_BYTES} bytes of a file in one view (split it into references)`);
+  if (path.basename(rel) !== 'SKILL.md') return;
+  const body = Buffer.byteLength(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ''));
+  if (body > AG_BODY_BYTES)
+    console.warn(`check-rendered-skills: warning: antigravity: ${rel} body is ${body} bytes; Antigravity truncates a preloaded SKILL.md body at ${AG_BODY_BYTES} bytes, keeping the top`);
+}
+
 const allow = new Map();
 const allowFile = process.env.FACTORY_LEAK_ALLOWLIST || path.join(here, 'provider-leak-allowlist.txt'); // env: tests
 if (fs.existsSync(allowFile)) {
@@ -119,11 +146,15 @@ for (const provider of Object.keys(FOREIGN)) {
   if (budget > DESC_BUDGET)
     console.warn(`check-rendered-skills: warning: ${provider} name+description total ${budget} chars; Codex lists at most ${DESC_BUDGET} when the context window is unknown`);
 
-  const { re, label } = FOREIGN[provider];
+  const foreign = FOREIGN[provider];
   for (const file of walk(dir).filter(f => f.endsWith('.md')).sort()) {
     const rel = path.relative(dir, file);
-    const hits = fs.readFileSync(file, 'utf8').split('\n')
-      .map((l, i) => [i + 1, l]).filter(([, l]) => re.test(l));
+    const buf = fs.readFileSync(file);
+    const text = buf.toString('utf8');
+    if (provider === 'antigravity') antigravityLimits(rel, text, buf.length);
+    // one hit per line, however many foreign names it carries
+    const hits = text.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => foreign.some(f => f.re.test(l)));
+    const label = foreign.filter(f => hits.some(([, l]) => f.re.test(l))).map(f => f.label).join('/') || foreign.map(f => f.label).join('/');
     const key = `${provider} ${rel}`;
     const allowed = allow.get(key);
     if (allowed !== undefined) used.add(key);

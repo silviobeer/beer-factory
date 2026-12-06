@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # check-setup.sh after a pull: up to date passes; a raised minimum in requirements.sh, a
 # changed / new skill in the checkout, a retired folder still installed, or no install
-# at all fails with the reason; foreign skills are ignored;
+# at all fails with the reason; foreign skills are ignored; Antigravity (optional) is compared only
+# when its skills folder exists;
 # nothing on the machine is changed. "Pulls" are edits to a copied checkout. PATH is a
 # farm of real tools plus fake claude/codex with fixed versions. Also unit-tests version_ge.
 set -euo pipefail
@@ -45,7 +46,7 @@ install_all() { # install_all: both skill sets from the checkout into a fresh sc
 }
 run() { # run: check-setup from the checkout; exit code in $rc, output in $TMP/out
   rc=0
-  env -i FACTORY_FORGE="$FACTORY_FORGE" PATH="$BIN" HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" \
+  env -i FACTORY_FORGE="$FACTORY_FORGE" PATH="$BIN" HOME="$H" CLAUDE_HOME="$H/.claude" AGENTS_HOME="$H/.agents" ANTIGRAVITY_HOME="$H/.gemini/config" \
     "$(command -v bash)" "$CO/scripts/check-setup.sh" >"$TMP/out" 2>&1 || rc=$?
 }
 has_line() { grep -qF -- "$1" "$TMP/out" || fail "expected '$1' in: $(cat "$TMP/out")"; }
@@ -60,6 +61,7 @@ run
 [ "$rc" = 0 ] || fail "up-to-date setup should exit 0, got $rc: $(cat "$TMP/out")"
 has_line "  ✓ codex 0.163.0"; has_line "  ✓ glab 1.60.0 (>= 1.53)"; has_line "  ✓ claude: $total skills match"; has_line "  ✓ codex: $total skills match"
 has_line "Setup is up to date with this checkout."
+! grep -q 'antigravity' "$TMP/out" || fail "antigravity compared although not installed: $(cat "$TMP/out")"
 after="$(snapshot)"
 [ "$after" = "$before" ] || fail "check-setup changed the machine: $(diff <(echo "$before") <(echo "$after"))"
 
@@ -98,6 +100,25 @@ rm -rf "$CO/skills/zz_new"
 rm -rf "$H"; mkdir -p "$H"; run
 [ "$rc" = 1 ] || fail "no install should exit 1, got $rc"
 has_line "  ✗ claude: not installed in $H/.claude/skills"; has_line "  ✗ codex: not installed in $H/.agents/skills"
+
+# Foreign Antigravity skills alone (no factory install, no factory.env) must not be flagged.
+install_all; mkdir -p "$H/.gemini/config/skills/my-own-skill"; run
+[ "$rc" = 0 ] || fail "foreign antigravity skills alone must exit 0, got $rc: $(cat "$TMP/out")"
+! grep -q 'antigravity' "$TMP/out" || fail "foreign antigravity skills should not trigger comparison: $(cat "$TMP/out")"
+
+# Antigravity installed: compared like the others, a changed skill flagged until it is reinstalled.
+install_all; HOME="$H" ANTIGRAVITY_HOME="$H/.gemini/config" bash "$CO/scripts/install-antigravity.sh" >/dev/null 2>&1
+run
+[ "$rc" = 0 ] || fail "up-to-date antigravity install should exit 0, got $rc: $(cat "$TMP/out")"
+has_line "  ✓ antigravity: $total skills match"
+echo "pulled change" >>"$CO/skills/beerfac_6_qa/SKILL.md"
+HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CO/scripts/install-claude.sh" >/dev/null
+HOME="$H" AGENTS_HOME="$H/.agents" bash "$CO/scripts/install-codex.sh" >/dev/null
+run
+[ "$rc" = 1 ] || fail "changed antigravity skill should exit 1, got $rc"
+has_line "  ✗ antigravity: changed in this checkout: beerfac_6_qa"; has_line "1 problem(s)"
+rm -rf "$H/.gemini/config/skills"/*; run
+has_line "  ✗ antigravity: not installed in $H/.gemini/config/skills"
 
 # Old Codex copies in ~/.codex/skills (a second folder): warned, not a problem.
 install_all; mkdir -p "$H/.codex/skills/beerfac_0_guide"; run

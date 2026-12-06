@@ -14,7 +14,7 @@ P0 is script-driven: run the scripts and record their results. Bounded
 <!-- only:claude -->
 judgment validates the ground file (step 6a) and selects a safe fallback
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 judgment validates the ground file (step 5a) and selects a safe fallback
 <!-- /only -->
 negative control when no auth budget is configured. There are no user questions in P0.
@@ -56,6 +56,22 @@ This subskill is aligned with the Claude variant. In Codex:
 - The preflight itself is host-neutral: `claude` stays a HARD tool
   (it hosts the phase pipeline) and `codex` stays degradable, regardless
   of which CLI runs this subskill.
+
+<!-- /only -->
+<!-- only:antigravity -->
+## Antigravity Adaptation
+
+This subskill is aligned with the Claude variant. In Antigravity:
+
+- Do not require `claude --dangerously-skip-permissions` or
+  `bypassPermissions` for THIS session. Use the session's permission mode
+  (the user-level Antigravity permission settings); there is no per-project
+  settings file and no permission-merge step. (The preflight installs no hook
+  and does not touch `.claude/settings.json`.)
+- Reusable skill assets live under `@SKILLS_HOME@/...`.
+- The preflight itself is host-neutral: `claude` stays a HARD tool
+  (it hosts the phase pipeline) and `codex` stays degradable: the `claude`
+  CLI must be installed even though Antigravity runs this subskill.
 
 <!-- /only -->
 ## Input
@@ -229,7 +245,7 @@ continuing. Never use `--roles-dir` to bypass this gate.
 <!-- only:claude -->
 ### 2. Permission preflight (Claude host)
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 2. CodeRabbit config preflight
 <!-- /only -->
 
@@ -259,7 +275,7 @@ CodeRabbit is opt-in. Unless `coderabbit.enabled` is `true` in `wave-gate-config
 (absent, `{}` and `false` all mean off), skip this step: copy nothing (the
 `Bash(coderabbit review*)` allowlist entry stays; it is harmless unused). Otherwise, if `.coderabbit.yaml`/`.coderabbit.yml` is missing
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 CodeRabbit is opt-in. Unless `coderabbit.enabled` is `true` in `wave-gate-config.json`
 (absent, `{}` and `false` all mean off), skip this step and copy nothing. Otherwise,
 if `.coderabbit.yaml`/`.coderabbit.yml` is missing
@@ -271,7 +287,7 @@ at repo root, copy
 <!-- only:claude -->
 ### 4. Tool + auth preflight
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 3. Tool + auth preflight
 <!-- /only -->
 
@@ -324,7 +340,7 @@ migration without blocking.
 <!-- only:claude -->
 ### 5. Copy framework scripts + templates into the repo
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 4. Verify synchronized framework scripts + templates
 <!-- /only -->
 
@@ -370,7 +386,7 @@ P0 is sealed.
 <!-- only:claude -->
 ### 5a. Verify the verifier
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 4a. Verify the verifier
 <!-- /only -->
 
@@ -380,7 +396,7 @@ honor `FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1` without consuming a hosted
 <!-- only:claude -->
 identity. After step 5 copied the gate, first commit what the setup has
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 identity. After step 4 verifies the synchronized gate, first commit what the setup has
 <!-- /only -->
 written so far (synced helpers, templates, manifest, state) as a checkpoint:
@@ -415,7 +431,7 @@ verifier is not a P0 success.
 <!-- only:claude -->
 ### 5b. Static-check candidates (suggest only)
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 4b. Static-check candidates (suggest only)
 <!-- /only -->
 
@@ -431,14 +447,14 @@ taken (key left absent = silently skipped) under the defaulted decisions in
 <!-- only:claude -->
 ### 6. Worker context (compile worker files, ground file)
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 5. Worker context (compile worker files, ground file)
 <!-- /only -->
 
 <!-- only:claude -->
 **6a. Generate the ground file** — bounded assumption validation in P0.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 **5a. Generate the ground file** — bounded assumption validation in P0.
 <!-- /only -->
 Write `<projects>/PROJ-<X>-<theme>/ground-file.md`: assumptions the plans rely
@@ -450,7 +466,7 @@ before the compile, so the worker files carry it from the first run.
 <!-- only:claude -->
 **6b. Compile the worker files for every wave** (once, after the ground file).
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 **5b. Compile the worker files for every wave** (once, after the ground file).
 <!-- /only -->
 
@@ -478,7 +494,7 @@ sealing P0.
 <!-- only:claude -->
   — only `factory-*` files are ever written, existing agents
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
   for the Claude lanes the runner will start — only `factory-*` files are ever written, existing agents
 <!-- /only -->
   are never touched — and sweeps up leftovers of the old layout (`bundle-*`,
@@ -487,7 +503,7 @@ sealing P0.
 <!-- only:claude -->
 **6c. Delivery — there is nothing to activate.** No hook: the lead (or the
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 **5c. Delivery — there is nothing to activate.** No hook: the lead (or the
 <!-- /only -->
 runner's lane prompt) names the worker file by path in each spawn prompt, and the
@@ -501,6 +517,11 @@ merges the execution permission allowlist. Never paste file contents into spawn
 execution permission allowlist into `.claude/settings.json`, exists only in the
 Claude tree and is not a Codex step.) Never paste file contents into spawn
 <!-- /only -->
+<!-- only:antigravity -->
+`.claude/settings.json`. (`merge-project-settings.sh`, which merges the
+execution permission allowlist into `.claude/settings.json`, exists only in the
+Claude tree and is not an Antigravity step.) Never paste file contents into spawn
+<!-- /only -->
 prompts. After `sync` the lead runs `compile --wave N` in the same step; no worker
 starts in between (lead discipline: a worker holding a path to an outdated file is
 not caught).
@@ -508,7 +529,7 @@ not caught).
 <!-- only:claude -->
 ### 7. Seal P0
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 ### 6. Seal P0
 <!-- /only -->
 

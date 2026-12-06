@@ -9,7 +9,7 @@
 # Usage:
 #   cross-review.sh <concept|requirements|architecture|plan|qa|docs> <proj-x> <theme>
 #     --artifacts <file...> [--ground-truth <file...>]
-#     [--author-provider claude|codex] [--author-model M] [--author-key K]
+#     [--author-provider claude|codex|antigravity] [--author-model M] [--author-key K]
 #     [--also-focus <concept|requirements|architecture|plan,...>]
 #     [--joint] [--personas [chen,weber,...]] [--persist] [--require-provider claude|codex]
 #     [--round N] [--diff-base SHA] [--diff-paths <git-pathspec...>] [--timeout S]
@@ -26,7 +26,7 @@ if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-}"; PROJ="${2:-}"; THEME="${3:-}"
 usage() {
-  echo "Usage: cross-review.sh <concept|requirements|architecture|plan|qa|docs> <proj-x> <theme> --artifacts <file...> [--ground-truth <file...>] [--author-provider claude|codex] [--author-model M] [--author-key K] [--also-focus M,...] [--joint] [--personas [chen,weber,...]] [--persist] [--require-provider claude|codex] [--round N] [--diff-base SHA] [--diff-paths <git-pathspec...>] [--timeout S]" >&2
+  echo "Usage: cross-review.sh <concept|requirements|architecture|plan|qa|docs> <proj-x> <theme> --artifacts <file...> [--ground-truth <file...>] [--author-provider claude|codex|antigravity] [--author-model M] [--author-key K] [--also-focus M,...] [--joint] [--personas [chen,weber,...]] [--persist] [--require-provider claude|codex] [--round N] [--diff-base SHA] [--diff-paths <git-pathspec...>] [--timeout S]" >&2
   exit 64
 }
 [ -n "$MODE" ] && [ -n "$PROJ" ] && [ -n "$THEME" ] || usage
@@ -80,7 +80,7 @@ done
 for m in ${ALSO_FOCUS[@]+"${ALSO_FOCUS[@]}"}; do
   case "$m" in concept|requirements|architecture|plan) [ "$m" != "$MODE" ] || { echo "cross-review.sh: --also-focus repeats mode '$m'" >&2; exit 64; } ;; *) echo "cross-review.sh: --also-focus takes concept|requirements|architecture|plan, got '$m'" >&2; exit 64 ;; esac
 done
-case "$AUTHOR_PROVIDER" in ""|claude|codex) ;; *) echo "cross-review.sh: --author-provider must be claude or codex" >&2; exit 64 ;; esac
+case "$AUTHOR_PROVIDER" in ""|claude|codex|antigravity) ;; *) echo "cross-review.sh: --author-provider must be claude, codex or antigravity" >&2; exit 64 ;; esac
 case "$REQUIRED_PROVIDER" in ""|claude|codex) ;; *) echo "cross-review.sh: --require-provider must be claude or codex" >&2; exit 64 ;; esac
 # The persona panel reviews a diff: a bad base or an empty diff fails here, before any provider probe or worker.
 if [ "$QA_PERSONAS" -eq 1 ] && [ -n "$DIFF_BASE" ]; then
@@ -119,22 +119,33 @@ fi
 
 codex_available() { command -v codex >/dev/null 2>&1 && codex login status >/dev/null 2>&1; }
 claude_available() { command -v claude >/dev/null 2>&1 && claude auth status >/dev/null 2>&1; }
-pick_review_model() { # strongest Claude model that is not the author's (alias or full id), best first; QA personas take the strongest even when it is the author model
-  local m; for m in ${CLAUDE_MODEL_RANK:-fable opus sonnet}; do
+pick_review_model() { # strongest Claude model that is not the author's (alias or full id, case-insensitive), best first; QA personas take the strongest even when it is the author model
+  local author_lc m
+  author_lc="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
+  for m in ${CLAUDE_MODEL_RANK:-fable opus sonnet}; do
     [ "$QA_PERSONAS" -eq 1 ] && { echo "$m"; return 0; }
-    case "${1:-}" in *"$m"*) ;; *) echo "$m"; return 0 ;; esac
+    case "$author_lc" in *"$m"*) ;; *) echo "$m"; return 0 ;; esac
   done
   echo "cross-review.sh: no Claude model left after excluding author model '${1:-}'" >&2; return 1
 }
 REVIEW_MODEL="${CLAUDE_REVIEW_MODEL:-$(pick_review_model "$AUTHOR_MODEL")}"; REVIEWERS=(); DEGRADED_FALLBACK=false
+# The author's model vendor: Antigravity runs Gemini and Claude models, so its author routes like a Claude
+# author when the model names a Claude model, else as a third vendor (Gemini) that both Claude and Codex oppose.
+AUTHOR_VENDOR="$AUTHOR_PROVIDER"
+if [ "$AUTHOR_PROVIDER" = antigravity ]; then
+  case "$(printf '%s' "$AUTHOR_MODEL" | tr '[:upper:]' '[:lower:]')" in *claude*|*opus*|*sonnet*|*haiku*|*fable*) AUTHOR_VENDOR=claude ;; *) AUTHOR_VENDOR=gemini ;; esac
+fi
 if [ "$REQUIRED_PROVIDER" = codex ] && ! codex_available; then
   echo "cross-review.sh: Codex is required for this review but is unavailable or unauthenticated" >&2
   exit 1
 fi
 if [ "$JOINT" -eq 1 ]; then
   if codex_available; then REVIEWERS=("claude:${REVIEW_MODEL}" "codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); DEGRADED_FALLBACK=true; fi
-elif [ "$AUTHOR_PROVIDER" = claude ]; then
+elif [ "$AUTHOR_VENDOR" = claude ]; then
   if codex_available; then REVIEWERS=("codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); DEGRADED_FALLBACK=true; fi
+elif [ "$AUTHOR_VENDOR" = gemini ]; then # either reviewer is another vendor: Claude first, Codex when Claude is out (not degraded)
+  if [ "$REQUIRED_PROVIDER" = codex ] || { [ -z "$REQUIRED_PROVIDER" ] && ! claude_available && codex_available; }; then REVIEWERS=("codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); fi
+  [ "${REVIEWERS[0]}" != "codex:" ] || [ -n "$REQUIRED_PROVIDER" ] || echo "cross-review (${MODE}): Claude unavailable; the Gemini-authored artifact goes to Codex (another vendor, not degraded)" >&2
 elif ! claude_available && [ "$MODE" = qa ] && [ "$QA_PERSONAS" -eq 1 ] && codex_available; then REVIEWERS=("codex:"); DEGRADED_FALLBACK=true
 else REVIEWERS=("claude:${REVIEW_MODEL}"); fi
 [ -z "$REQUIRED_PROVIDER" ] || [ "${REVIEWERS[0]%%:*}" = "$REQUIRED_PROVIDER" ] || { echo "cross-review.sh: required reviewer $REQUIRED_PROVIDER was not selected" >&2; exit 1; }
@@ -144,8 +155,11 @@ for reviewer in "${REVIEWERS[@]}"; do
     exit 1
   fi
 done
-if [ "$DEGRADED_FALLBACK" = true ] && [ "$QA_PERSONAS" -eq 0 ] && [ -n "$AUTHOR_MODEL" ] && [ "$REVIEW_MODEL" = "$AUTHOR_MODEL" ]; then
-  echo "cross-review.sh: fallback reviewer equals author model" >&2; exit 1
+if [ "$DEGRADED_FALLBACK" = true ] && [ "$QA_PERSONAS" -eq 0 ] && [ -n "$AUTHOR_MODEL" ]; then
+  _am_lc="$(printf '%s' "$AUTHOR_MODEL" | tr '[:upper:]' '[:lower:]')"
+  _rm_lc="$(printf '%s' "$REVIEW_MODEL" | tr '[:upper:]' '[:lower:]')"
+  case "$_am_lc" in *"$_rm_lc"*) echo "cross-review.sh: fallback reviewer equals author model" >&2; exit 1 ;; esac
+  case "$_rm_lc" in *"$_am_lc"*) echo "cross-review.sh: fallback reviewer equals author model" >&2; exit 1 ;; esac
 fi
 PANEL_LABEL=seven; [ ${#PERSONA_SEL[@]} -eq 0 ] || [ ${#PERSONA_SEL[@]} -eq 7 ] || PANEL_LABEL="${#PERSONA_SEL[@]} selected"
 [ "$QA_PERSONAS" -eq 0 ] || [ "$DEGRADED_FALLBACK" = false ] || echo "cross-review (qa): opposite provider unavailable; continuing ${PANEL_LABEL} QA personas with ${REVIEWERS[0]%%:*} ${REVIEWERS[0]#*:} (degraded, same vendor, strongest model)" >&2
@@ -298,8 +312,9 @@ if [ "$QA_PERSONAS" -eq 1 ]; then
       alternative=codex; [ "${REVIEWERS[0]%%:*}" != codex ] || alternative=claude
       if "${alternative}_available"; then
         REVIEWERS=("$alternative:"); [ "$alternative" != claude ] || REVIEWERS=("claude:$REVIEW_MODEL")
-        DEGRADED_FALLBACK=true
-        echo "cross-review (qa): runtime provider unavailable; restarting all ${PANEL_LABEL} personas with $alternative (degraded); failed partial outputs are discarded" >&2
+        # For a Gemini author the other reviewer is still another vendor: not degraded.
+        fallback_note="another vendor, not degraded"; [ "$AUTHOR_VENDOR" = gemini ] || { fallback_note=degraded; DEGRADED_FALLBACK=true; }
+        echo "cross-review (qa): runtime provider unavailable; restarting all ${PANEL_LABEL} personas with $alternative ($fallback_note); failed partial outputs are discarded" >&2
         continue
       fi
     fi
@@ -310,7 +325,16 @@ elif [ ${#REVIEWERS[@]} -eq 2 ]; then
   run_checked_adapter "${REVIEWERS[1]}" "$OUT_B" & PID_B=$!
   set +e; wait "$PID_A"; RCS+=($?); wait "$PID_B"; RCS+=($?); set -e
 else
-  rc=0; run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" || rc=$?; RCS+=("$rc")
+  rc=0; run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" || rc=$?
+  if [ "$rc" -eq 75 ] && [ "$AUTHOR_VENDOR" = gemini ] && [ -z "$REQUIRED_PROVIDER" ]; then
+    alternative=codex; [ "${REVIEWERS[0]%%:*}" != codex ] || alternative=claude
+    if "${alternative}_available"; then
+      REVIEWERS=("$alternative:"); [ "$alternative" != claude ] || REVIEWERS=("claude:$REVIEW_MODEL")
+      echo "cross-review (${MODE}): runtime provider unavailable; retrying with $alternative (another vendor, not degraded)" >&2
+      rc=0; run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" || rc=$?
+    fi
+  fi
+  RCS+=("$rc")
 fi
 for rc in "${RCS[@]}"; do [ "$rc" -eq 0 ] || { echo "cross-review.sh: adapter failed (exit $rc) — review did not complete; no round recorded" >&2; if [ "$rc" -eq 64 ] || [ "$rc" -eq 77 ]; then exit "$rc"; fi; exit 1; }; done
 

@@ -152,6 +152,18 @@ fallback_output="$(cd "$sonar" && PATH="$sonar_path" \
   PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1 \
   bash scripts/preflight.sh 1 sonar)"
 grep -q '✓ worker context check' <<<"$fallback_output" || fail "installed compiler fallback failed"
+# The same fallback through Antigravity's global skills home (${ANTIGRAVITY_HOME:-~/.gemini/config}/skills).
+mkdir -p "$TMP/antigravity/skills"; ln -s "$installed" "$TMP/antigravity/skills/beerfac_5_implementing"
+node - "$PREFLIGHT" "$sonar/scripts/preflight.sh" "$TMP/no-such-home/beerfac_5_implementing" <<'NODE'
+const fs = require("node:fs");
+let text = fs.readFileSync(process.argv[2], "utf8");
+text = text.replaceAll('$HOME/.claude/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.agents/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.codex/skills/beerfac_5_implementing', process.argv[4]);
+fs.writeFileSync(process.argv[3], text);
+NODE
+fallback_output="$(cd "$sonar" && PATH="$sonar_path" ANTIGRAVITY_HOME="$TMP/antigravity" \
+  PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1 \
+  bash scripts/preflight.sh 1 sonar)"
+grep -q '✓ worker context check' <<<"$fallback_output" || fail "installed compiler fallback through ANTIGRAVITY_HOME failed"
 
 # No SubagentStart hook is installed, and settings.json is neither created nor changed.
 fresh="$TMP/hook-fresh"

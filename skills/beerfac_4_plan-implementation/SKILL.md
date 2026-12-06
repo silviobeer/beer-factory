@@ -238,7 +238,12 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review plan <X> <theme> \
     <projects>/PROJ-<X>-<theme>/api-contracts.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
     <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md docs/GUIDELINES.md \
+<!-- only:claude,codex -->
   --author-provider <current-writer> --persist --round 1
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --persist --round 1
+<!-- /only -->
 ```
 
 - Drop paths that don't exist (the script fails on missing files). If the context cap rejects the input, tell the user what you dropped — drop ground truth before any wave plan.

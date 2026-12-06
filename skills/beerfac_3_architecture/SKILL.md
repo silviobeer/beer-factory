@@ -155,6 +155,9 @@ Ask the user (`AskUserQuestion`) only about open cross-cutting questions, e.g.
 <!-- only:codex -->
 Ask the user directly only about open cross-cutting questions, e.g.
 <!-- /only -->
+<!-- only:antigravity -->
+Ask the user (`ask_question` for multiple-choice choices, or directly in chat) only about open cross-cutting questions, e.g.
+<!-- /only -->
 accounts and roles, cross-device sync, third-party integrations, migration
 rollback policy, or a UI handoff that conflicts with § Stack.
 
@@ -542,7 +545,12 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <them
     <design-language file read as input, local or shared> \
     <sibling PROJ files read as input> \
     <system docs pages read as input 1> \
+<!-- only:claude,codex -->
   --author-provider <current-writer> --persist --round 1
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --persist --round 1
+<!-- /only -->
 ```
 
 - Drop paths that don't exist (the script fails on missing files); never drop a

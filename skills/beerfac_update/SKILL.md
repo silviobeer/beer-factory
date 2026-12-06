@@ -17,7 +17,12 @@ Only the installed skill folders are replaced.
 ```bash
 PROVIDER=@PROVIDER@
 REF="${REF:-main}"
+<!-- only:claude,codex -->
 DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${AGENTS_HOME:-$HOME/.agents}/skills"
+<!-- /only -->
+<!-- only:antigravity -->
+DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
+<!-- /only -->
 TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
 CHECKOUT="$(dirname "${TARGET:-/nonexistent/.env}")"
 [ -d "$CHECKOUT/.git" ] || { echo "update: no factory checkout linked from $(dirname "$DEST")/factory.env" >&2; exit 1; }
@@ -27,8 +32,14 @@ git -C "$CHECKOUT" switch --quiet "$REF" 2>/dev/null || git -C "$CHECKOUT" switc
 if git -C "$CHECKOUT" symbolic-ref -q HEAD >/dev/null; then git -C "$CHECKOUT" pull --quiet --ff-only; fi
 git -C "$CHECKOUT" log -1 --format='Installing %h %s (%cd)' --date=short
 # What will change (read-only); no output means already up to date
+<!-- only:claude,codex -->
 # a custom CLAUDE_HOME/AGENTS_HOME is named in the installed text, so render the comparison the same way
 DEFAULT="$HOME/.${PROVIDER/codex/agents}/skills" # the provider's default skills folder
+<!-- /only -->
+<!-- only:antigravity -->
+# a custom ANTIGRAVITY_HOME is named in the installed text, so render the comparison the same way
+DEFAULT="$HOME/.gemini/config/skills" # the provider's default skills folder
+<!-- /only -->
 HOME_ARG=(); [ "$DEST" = "$DEFAULT" ] || HOME_ARG=(--skills-home "$DEST")
 RENDERED="$(mktemp -d)"
 node "$CHECKOUT/scripts/render-skills.mjs" "$PROVIDER" "$RENDERED" ${HOME_ARG[@]+"${HOME_ARG[@]}"}
@@ -41,6 +52,10 @@ The installer replaces every skill folder shipped by the repo, so local edits
 inside those folders are overwritten. Skills not shipped by the repo are left
 alone. This updates the global install; a project install is updated by running
 `bash "$CHECKOUT/scripts/install-$PROVIDER.sh" --project <project>` afterwards.
+<!-- only:codex,antigravity -->
+Codex and Antigravity share `<project>/.agents/skills`, so a project holds the
+copy of only one of them; the installer refuses to overwrite the other's copy.
+<!-- /only -->
 
 Report the installed commit and the changed skills from the diff. Then add one
 line: project helper copies (`scripts/factory state`, `factory gate wave`, …) are not

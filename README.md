@@ -1,7 +1,7 @@
 # Agentic Development Skill Factory
 
 Skills for agentic software development, written once in `skills/` and rendered
-for Claude and Codex at install time. They take a rough idea to a reviewed pull
+for Claude, Codex and (optionally) Antigravity at install time. They take a rough idea to a reviewed pull
 request: concept, requirements, architecture, plans, wave-by-wave
 implementation, QA, docs and delivery.
 
@@ -14,13 +14,14 @@ New here, or not a developer? Start with [docs/WHY.md](docs/WHY.md).
 ## Install
 
 ```bash
-./install.sh            # checks prerequisites, installs both skill sets, creates .env
+./install.sh            # checks prerequisites, installs the skill sets, creates .env
 ./scripts/check-setup.sh  # after pulling updates
 ./uninstall.sh          # remove again
 ```
 
 Needs Claude Code, Codex, bash >= 4.4, git, `gh` (or `glab`), jq >= 1.7 and
-Node.js >= 22. Details, settings, macOS and WSL2: [docs/installation.md](docs/installation.md).
+Node.js >= 22; Antigravity is optional (its skills install when `agy` or
+`~/.gemini/config` is present). Details, settings, macOS and WSL2: [docs/installation.md](docs/installation.md).
 
 ## The pipeline
 

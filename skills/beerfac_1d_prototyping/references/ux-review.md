@@ -33,6 +33,9 @@ Start it with the `Agent` tool (`general-purpose`, fresh context) and wait for i
 <!-- only:codex -->
 Start it with `spawn_agent` (default role) without the parent conversation, then wait for its result.
 <!-- /only -->
+<!-- only:antigravity -->
+Start it with `invoke_subagent` (`TypeName: "self"`, fresh context, without the parent conversation — not `research`, which lacks browser/network access), then wait for its result.
+<!-- /only -->
 
 The reviewer needs a browser tool (Playwright or the agent browser) to click through the screens. If it has none,
 capture every screen, state and opened dynamic element as screenshots in a scratch folder outside the PROJ folder (not

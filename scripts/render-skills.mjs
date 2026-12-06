@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // Render the single skills/ source tree for one provider.
 //
-//   node scripts/render-skills.mjs <claude|codex> <dest-dir> [--skills-home <path>] [--src <dir>]
+//   node scripts/render-skills.mjs <claude|codex|antigravity> <dest-dir> [--skills-home <path>] [--src <dir>]
 //
-// - Tokens: @SKILLS_HOME@ -> ~/.claude/skills or ~/.agents/skills (or --skills-home, which
-//   the installer sets to the folder it really installs into), @PROVIDER@ -> <provider>,
-//   @AGENT@ -> Claude | Codex. Any other @UPPER_CASE@ token is an error (a typo would
-//   otherwise ship unreplaced).
-// - Markdown blocks between `<!-- only:<provider> -->` and `<!-- /only -->` (each on
-//   its own line) are kept for that provider, without the marker lines, and dropped
-//   for the other one.
+// - Tokens: @SKILLS_HOME@ -> ~/.claude/skills, ~/.agents/skills or ~/.gemini/config/skills (or
+//   --skills-home, which the installer sets to the folder it really installs into),
+//   @PROVIDER@ -> <provider>, @AGENT@ -> Claude | Codex | Antigravity. Any other @UPPER_CASE@
+//   token is an error (a typo would otherwise ship unreplaced).
+// - Markdown blocks between `<!-- only:<provider>[,<provider>...] -->` and `<!-- /only -->`
+//   (each on its own line) are kept, without the marker lines, for every provider listed
+//   (e.g. `<!-- only:codex,antigravity -->`) and dropped for the others.
 // - Files listed for another provider in skills/provider-only.txt are not rendered.
 // - The destination is replaced, not merged: a folder made by an earlier render is emptied first
 //   (it carries a `.render-skills` marker), so no stale file survives. A non-empty folder without
@@ -19,10 +19,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PROVIDERS = { claude: 'Claude', codex: 'Codex' };
-// Where each provider discovers user-level skills (Codex: the folder its docs list).
-const DEFAULT_SKILLS_HOME = { claude: '~/.claude/skills', codex: '~/.agents/skills' };
-const usage = 'usage: render-skills.mjs <claude|codex> <dest-dir> [--skills-home <path>] [--src <dir>]';
+const PROVIDERS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
+// Where each provider discovers user-level skills (Codex, Antigravity: the folder its docs list).
+const DEFAULT_SKILLS_HOME = { claude: '~/.claude/skills', codex: '~/.agents/skills', antigravity: '~/.gemini/config/skills' };
+const usage = 'usage: render-skills.mjs <claude|codex|antigravity> <dest-dir> [--skills-home <path>] [--src <dir>]';
 const args = process.argv.slice(2);
 const positional = [];
 const opts = {};
@@ -61,11 +61,16 @@ function renderMarkdown(text, rel) {
   const out = [];
   let only = null;
   text.split(/(?<=\n)/).forEach((line, i) => {
-    const open = line.match(/^<!-- only:(\w+) -->\r?\n?$/);
+    const open = line.match(/^<!-- only:([^>]*?) -->\r?\n?$/);
     if (open) {
       if (only) throw new Error(`${rel}:${i + 1}: nested only block`);
-      if (!PROVIDERS[open[1]]) throw new Error(`${rel}:${i + 1}: unknown provider ${open[1]}`);
-      only = open[1];
+      const names = open[1].split(',');
+      for (const name of names) {
+        if (!name) throw new Error(`${rel}:${i + 1}: empty provider in only:${open[1]}`);
+        if (!PROVIDERS[name]) throw new Error(`${rel}:${i + 1}: unknown provider "${name}"`);
+      }
+      if (new Set(names).size !== names.length) throw new Error(`${rel}:${i + 1}: duplicate provider in only:${open[1]}`);
+      only = new Set(names);
       return;
     }
     if (/^<!-- \/only -->\r?\n?$/.test(line)) {
@@ -73,7 +78,7 @@ function renderMarkdown(text, rel) {
       only = null;
       return;
     }
-    if (only === null || only === provider) out.push(line);
+    if (only === null || only.has(provider)) out.push(line);
   });
   if (only) throw new Error(`${rel}: unclosed only block`);
   return out.join('');

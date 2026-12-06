@@ -510,6 +510,10 @@ invocations are headless, strictly read-only, and bounded. Claude uses a
 validated JSON Schema and the adapters normalize both providers into the
 same JSON-lines contract. `state.json` records the authoring lane for every
 reviewed artifact; a review from the same provider does not satisfy the gate.
+Antigravity (Google, `agy`) is a third, interactive host and author only: an
+Antigravity-authored artifact goes to the strongest Claude model (Codex when
+Claude is unavailable), or to Codex when the Antigravity session ran a Claude
+model (`--author-model`); it is never a reviewer or a runner lane.
 
 **Pattern sources:** grill-me-codex
 (github.com/chaseai-yt/grill-me-codex) for the adversarial-review thesis;
@@ -1052,6 +1056,15 @@ not the source of workflow semantics.
 | PR + CI polling | `gh` or `glab` | `gh` or `glab` | deterministic P8 scripts |
 | Morning notification | provider hook when available | provider hook when available | report file is canonical; notification is best-effort |
 | Status | provider UI adapter | provider UI adapter | `state.json` is canonical |
+
+**Antigravity as a third host.** The skills also render for Antigravity
+(`~/.gemini/config/skills`, or a project's `.agents/skills`, which it shares
+with Codex, so a project holds one of the two copies). An Antigravity session
+runs the interactive chain: subagents via `invoke_subagent` (`TypeName: "self"`,
+`Workspace: "inherit"`) with the worker file path in the prompt, `ask_question` or
+questions in the conversation, no permission merge.
+Headless lanes, the preflight and the reviews stay on `claude -p` and
+`codex exec`, so the `claude` CLI remains required on an Antigravity machine.
 
 **Stage 1 verification spike (~1h, one dummy artifact):** launch
 `claude -p` and `codex exec` concurrently from the runner, enforce
