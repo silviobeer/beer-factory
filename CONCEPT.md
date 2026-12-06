@@ -84,9 +84,8 @@ for Codex and Claude, at the current main branch
 Document gates: Step 2 checks PRD structure before user/provider review; Step 3
 checks PRD inputs and architecture output; Step 4 checks both inputs and its
 plan/config output. CP1 repeats all three before approval. Review owns meaning
-and completeness. Context compilation remains with execution and preserves
-legacy behavior for approved P5 runs; new explicit gates require older artifacts
-to be corrected by their owning skill.
+and completeness. Context compilation remains with execution; malformed
+artifacts are corrected by their owning skill.
 
 **Settled decisions (v0.2):**
 - The framework is optimized against our own product; distributability
@@ -901,9 +900,7 @@ follows the reading protocol below and is never injected.
   file.
 - The PROJ architecture references the baseline, never repeats it; its
   implementer view is compiled (decision and key-flow Summaries filtered to
-  the wave's PRDs), never hand-written as a second file. Projects planned
-  before Summary lines existed fall back to `architecture-delta.md`, else the
-  whole file unfiltered (no migration required).
+  the wave's PRDs), never hand-written as a second file.
 - `api-contracts` are scoped per wave/US, not injected as a whole-PROJ
   file.
 

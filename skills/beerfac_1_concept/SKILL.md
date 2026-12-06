@@ -54,7 +54,7 @@ A vague "yes" is not clarification. An answer only counts when it points at one 
 ➡️ <your recommended answer and why>
 ```
 
-**Facts are yours, decisions are the user's.** Look up anything the docs or code can answer (or send an Explore or [research](#research) agent) instead of asking; only questions downstream of that lookup wait. Never answer the user's side of a decision yourself.
+**Facts are yours, decisions are the user's.** Look up anything the docs or code can answer (or send a read-only search or [research](#research) subagent) instead of asking; only questions downstream of that lookup wait. Never answer the user's side of a decision yourself.
 
 **Open Questions instead of blocking.** A question the user cannot answer now, because it needs someone else, a prototype or a task first, becomes an `## Open Questions` item with its `via:` ([format](#open-questions)) instead of blocking the round. Do not push the user to decide questions whose answers they do not have yet.
 
@@ -78,7 +78,7 @@ Create a task for each item and complete them in order:
 
 ## Project Context
 
-Spawn one Explore agent (read-only) with this question list and keep only its ≤300-token answer in this context:
+Spawn one read-only search subagent with this question list and keep only its ≤300-token answer in this context:
 
 - which personas and roles (`docs/PRODUCT.md`, `docs/GLOSSARY.md` if present) the seed concerns;
 - existing behavior that already covers part of the need, with file references;
@@ -87,9 +87,19 @@ Spawn one Explore agent (read-only) with this question list and keep only its �
 - current routes/screens, components and registry (`docs/components.md`), API/schema entry points, deployment constraints (runtime, storage, env vars, cron, serverless limits);
 - PROJs that touch the same area (`<projects>/PROJ-*/1_concept/*-concept.md` titles + Scope sections only) and recent commits touching the area.
 
+<!-- only:claude -->
+Use the `Explore` agent type.
+<!-- /only -->
+<!-- only:codex -->
+Use `spawn_agent` with the `explorer` role.
+<!-- /only -->
+<!-- only:antigravity -->
+Use the built-in `research` subagent via `invoke_subagent`.
+<!-- /only -->
+
 The concept session itself reads only `docs/PRODUCT.md`, the seed of a `planned` PROJ (`0_context/seed.md`), and the stakeholder brief if one exists. Never read `docs/TECHNICAL.md`, `docs/PROJECT.md` or `docs/architecture/*` whole.
 
-**Discovery track.** Write the Explore answer to `0_context/existing-state.md` for later skills once the PROJ folder exists (step 4). When the work extends an existing product and no codebase is there to scan, capture its as-is state instead or in addition (greenfield skips this): ask what exists and record only what the user confirms or a reference clearly shows (you may fetch provided URLs and read screenshots). Write it to `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md`, with references in `0_context/references/`, in these sections: `## Existing Product / Surfaces` (URLs, screenshots), `## Design System / Brand` (Figma/Storybook/styleguide, colors, fonts, components to reuse), `## Domain Vocabulary` (term, meaning, do-not-rename spelling), `## Existing Constraints And Invariants`, `## Open Questions About The Existing State`. Name it in the concept's `Project Context` as the as-is source; wireframing, prototyping and the handoff package read it.
+**Discovery track.** Write the project-context answer to `0_context/existing-state.md` for later skills once the PROJ folder exists (step 4). When the work extends an existing product and no codebase is there to scan, capture its as-is state instead or in addition (greenfield skips this): ask what exists and record only what the user confirms or a reference clearly shows (you may fetch provided URLs and read screenshots). Write it to `<projects>/PROJ-<X>-<theme>/0_context/existing-state.md`, with references in `0_context/references/`, in these sections: `## Existing Product / Surfaces` (URLs, screenshots), `## Design System / Brand` (Figma/Storybook/styleguide, colors, fonts, components to reuse), `## Domain Vocabulary` (term, meaning, do-not-rename spelling), `## Existing Constraints And Invariants`, `## Open Questions About The Existing State`. Name it in the concept's `Project Context` as the as-is source; wireframing, prototyping and the handoff package read it.
 
 ## Clarification
 
@@ -193,7 +203,7 @@ A decision later replaced during mockup iteration is logged the same way, with `
 
 Grill the problem and the scope until you and the user share one understanding. Map the open decisions as a **design tree**: every decision branches into the ones that hang off it. The frontier is every open decision whose prerequisites are settled; ask the whole frontier as one [round](#interview-rules). A question that depends on another still open in this round waits for a later one.
 
-Seed the tree with what the project, the Explore answer and the clarification source leave open, not all up front:
+Seed the tree with what the project, the project-context answer and the clarification source leave open, not all up front:
 
 - **Required:** feature seed; primary users and concrete scenarios; current workflow or pain; success criteria as observable or measurable signals (outcomes, adoption, guardrails, baselines, targets); scope (in, out, later), without silently changing clarified non-goals; project boundary; constraints (technical, data, auth, privacy, compliance, mobile/desktop, timeline, operational, deployment).
 - **Conditional, only when relevant:** data ownership (created, read, updated, deleted, imported, exported, retained); permissions by role; failure handling for external services, database, uploads, model calls, background tasks; consequential edge cases or exceptions that could change direction or scope; migration or compatibility for existing users, data, APIs, URLs, settings, integrations; auditability (logs, history, approvals, rollback); shareability and deep links; volume and performance (counts, sizes, traffic, latency, concurrency); internationalization and time zones.

@@ -18,7 +18,6 @@ rejects() { printf '%s\n' "$3" >"$DOC"; if check; then fail "accepted: $1"; fi; 
 
 accepts "factory verbs"            'Run `bash scripts/factory state get 1 x .phase`, then `factory gate wave 2 1 x` and `factory findings add 1 x`.'
 accepts "script names in a table" '| `beerfac_5_implementing/scripts/state.sh`, `findings.mjs` | `scripts/` |'
-accepts "retired backup path"    'Review `scripts/plan.mjs.pre-split` before removing the backup.'
 accepts "new document gates"     'Run `factory check prds input`, then `factory check architecture arch input`.'
 accepts "plain prose"            'Nothing here calls a helper.'
 rejects "script name in prose"   "names script 'state.sh'"          'Run `bash scripts/state.sh get 1 x`.'

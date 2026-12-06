@@ -6,7 +6,7 @@ How beerfac_concept's [Clarification](../SKILL.md#clarification) pass reaches th
 
 Do the work yourself and let the user correct it; do not interrogate them.
 
-1. **Draft the chain.** From the seed, the stakeholder brief if any, the Explore answer and your own look at the docs and the code, write the "why" chain yourself: what was asked for → what the user is trying to get done → what it costs them (time, risk, money, compliance) → why the current product does not prevent it. Name the problem owner (a persona or role from `docs/PRODUCT.md`).
+1. **Draft the chain.** From the seed, the stakeholder brief if any, the project-context answer and your own look at the docs and the code, write the "why" chain yourself: what was asked for → what the user is trying to get done → what it costs them (time, risk, money, compliance) → why the current product does not prevent it. Name the problem owner (a persona or role from `docs/PRODUCT.md`).
 2. **Mark each step's source:** `seed`, `brief`, `you said`, `code: repo/path:line`, `docs: <file>`, or `my guess`. Facts the docs or code can settle are yours to look up, never a question.
 3. **Present it in one message** as a short numbered round ([round](../SKILL.md#interview-rules) format): the job to be done and the problem ([format](../SKILL.md#clarification)) as Q1, the chain as Q2, "yes" accepting each, plus one question per `my guess` step that would change the problem if wrong, each with your recommended reading. Skip guesses that would not change anything.
 4. **Fold in the answers** and repeat only while a step that matters is still a guess. Usually one or two rounds; when the seed or brief already states problem and cause clearly, one confirming round is enough.

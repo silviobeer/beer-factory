@@ -61,7 +61,7 @@ Read these inputs (the same PROJ locations on both delivery tracks):
 2. PRDs: `<projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md`
 3. Review changelog (if present): `<projects>/PROJ-<X>-<theme>/2_PRDs/review-changelog.md`
 4. Review decision records (if present): `<projects>/PROJ-<X>-<theme>/2_PRDs/*-review-decisions.md`
-5. Mockups + sitemap + UI handoff: read `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md` for execution mode and screen/source references, plus `sitemap.html`. Legacy handoffs without runtime metadata use the existing screen HTML files. For component mode, also read the mapped screenshots and flow descriptions.
+5. Mockups + sitemap + UI handoff: read `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md` for execution mode and screen/source references, plus `sitemap.html`. For component mode, also read the mapped screenshots and flow descriptions.
 6. Iteration log: `<projects>/PROJ-<X>-<theme>/1d_prototypes/iteration-log.md`
 7. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
 8. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
@@ -327,5 +327,3 @@ docs(PROJ-<X>): Assemble standalone handoff package for <theme>
 ```
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the dated run folder under `2b_handoff/` (and its ZIP) is the durable, distributable artifact.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

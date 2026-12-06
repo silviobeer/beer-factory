@@ -1023,9 +1023,6 @@ tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX"); jq --arg updated "$(now_iso)" '.ralph
 
 step "3/6 Browser smoke test"
 ROUTES_JSON=$(jq -c --arg wave "$WAVE" '[.frontend.routes[]? | select((.wave|tostring)==$wave)]' "$CFG")
-if [[ $(jq 'length' <<<"$ROUTES_JSON") -eq 0 ]]; then
-  ROUTES_JSON=$(jq -c "[${WAVE_KEY}.frontend_routes[]? | if type==\"string\" then {path:.,expected_url:.,expected_text:null,protected:false,auth_state:null} else . end]" "$CFG")
-fi
 ROUTE_COUNT=$(jq 'length' <<<"$ROUTES_JSON"); ROUTES_STR=backend-only
 if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; else
   ROUTES_STR=$(jq -r '[.[].path]|join(" ")' <<<"$ROUTES_JSON")
@@ -1047,7 +1044,7 @@ if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; e
   else
     command -v agent-browser >/dev/null || fail "agent-browser not installed but smoke routes are configured"
     command -v curl >/dev/null || fail "curl not installed but smoke routes are configured"
-    DEV_URL=$(jq -r '.frontend.dev_url // .dev_url // "http://localhost:3000"' "$CFG"); DEV_CMD=$(jq -r '.frontend.dev_cmd // .dev_cmd // empty' "$CFG")
+    DEV_URL=$(jq -r '.frontend.dev_url // "http://localhost:3000"' "$CFG"); DEV_CMD=$(jq -r '.frontend.dev_cmd // empty' "$CFG")
     READY_PATH=$(jq -r '.frontend.readiness.path // "/"' "$CFG"); READY_TIMEOUT=$(jq -r '.frontend.readiness.timeout_seconds // .timeouts.browser_seconds' "$CFG"); READY_INTERVAL=$(jq -r '.frontend.readiness.interval_seconds // 1' "$CFG")
     READY_URL="${DEV_URL%/}/${READY_PATH#/}"
     if ! curl -fsS --max-time 2 "$READY_URL" >/dev/null 2>&1; then

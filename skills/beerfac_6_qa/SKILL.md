@@ -105,19 +105,8 @@ fix-controller loop.
 
 ## @AGENT@ Adaptation
 
-<!-- only:claude -->
-This Claude skill uses the Codex QA skill as the behavioral source of truth. Keep the gates, persona roles, severity rules, durable-context candidate behavior, and handoff behavior aligned with the Codex copy. Claude-specific differences are limited to tool invocation:
-<!-- /only -->
-<!-- only:codex,antigravity -->
-This skill was imported from a Claude workflow. In @AGENT@, follow these overrides before any older wording below:
-<!-- /only -->
+The gates, persona roles, severity rules, durable-context candidate behavior, and handoff behavior are the same for every provider. Only tool invocation differs:
 
-<!-- only:codex -->
-- Do not use Claude `Agent` tool syntax, `subagent_type`, `run_in_background`, `/compact`, or Claude permission modes.
-<!-- /only -->
-<!-- only:antigravity -->
-- Do not use Claude `Agent` tool syntax, `subagent_type`, `run_in_background`, or Claude permission modes.
-<!-- /only -->
 - Use Playwright or the current agent browser/browser automation tools when available; otherwise run the repo's test commands and clearly report the E2E gap.
 <!-- only:claude -->
 - The persona panel runs through `factory review`; the finder itself spawns no review subagents. Explore-type spawns for locating code are fine. If subagents are unavailable, run QA locally and keep artifacts summarized.
@@ -155,7 +144,7 @@ run records it in the QA summary and runs the panel itself).
    `full` down. If the command is missing or exits non-zero (a project with an old helper
    copy: run `factory sync`), the profile is `full`.
 2. **What the script decides.** `fast` only when the concept's `Handoff Readiness` carries
-   `Authored via: concept compact track` (or the legacy `fast-track-spec`; no marker or no readable concept means `full`, always)
+   `Authored via: concept compact track` (no marker or no readable concept means `full`, always)
    and none of these shows up in non-spec, non-test, non-Markdown files (`.md` is prose; MDX, code
    under `docs/` and comment lines are scanned, since `//go:build` and `#if` carry behavior), matched on added and removed
    lines (a deleted guard counts as much as a new one), on the enclosing function git
@@ -581,5 +570,3 @@ Handoff message to the user (right before invoking Skill 7):
 ```
 test(PROJ-<X>): Add QA test results for <theme>
 ```
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

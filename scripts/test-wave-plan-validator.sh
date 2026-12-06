@@ -16,6 +16,8 @@ prepare_case() {
   mkdir -p "$CASE/plan"
   cp "$FIXTURES/$plan_fixture" "$CASE/plan/PROJ-1-wave-1-plan.md"
   cp "$FIXTURES/$config_fixture" "$CASE/plan/wave-gate-config.json"
+  mkdir -p "$CASE/2_PRDs"
+  cp "$FIXTURES/prd-wording.md" "$CASE/2_PRDs/PROJ-1-PRD-1-wording.md"
 }
 
 run_validator() { node "$VALIDATOR" "$CASE/plan" "$CASE"; }
@@ -220,6 +222,7 @@ mkdir -p "$EXT/code" "$EXT_PLAN"
 git -C "$EXT/code" init -q; git -C "$EXT/projects" init -q
 cp "$CASE/.gitlab-ci.yml" "$EXT/code/.gitlab-ci.yml"
 cp "$CASE/plan/"* "$EXT_PLAN/"
+cp -r "$CASE/2_PRDs" "$EXT/projects/PROJ-1-ext/2_PRDs"
 (cd "$EXT/code" && node "$VALIDATOR" "$EXT_PLAN") | grep -F "1 wave(s), 1 AC(s)" >/dev/null
 if (cd "$EXT/projects" && node "$VALIDATOR" "$EXT_PLAN") >"$CASE/output" 2>&1; then echo "workflow_file resolved outside the code repo" >&2; exit 1; fi
 grep -F "workflow_file does not exist" "$CASE/output" >/dev/null
@@ -237,8 +240,8 @@ assert.deepEqual(rows, [
   { id: "PROJ-1-PRD-1-US-2", scope: "full-stack", agentType: "`fullstack-implementer`", complexity: "opus (migration)", canStart: "US-1 merged", line: 8 },
 ]); // raw cells, fenced row ignored
 assert.equal(parseStoryTable(read("plan-valid.md")), null);
-const legacy = parseStoryTable(read("stories-duplicate.md"));
-assert.deepEqual(legacy.map((row) => [row.id, row.agentType, row.line]), [["PROJ-1-PRD-1-US-1", undefined, 7], ["PROJ-1-PRD-1-US-1", undefined, 8]]);
+const noAgentType = parseStoryTable(read("stories-duplicate.md"));
+assert.deepEqual(noAgentType.map((row) => [row.id, row.agentType, row.line]), [["PROJ-1-PRD-1-US-1", undefined, 7], ["PROJ-1-PRD-1-US-1", undefined, 8]]);
 
 const [one, two] = parseStories(read("stories-valid.md"));
 assert.deepEqual([one.id, one.heading, one.line, one.scope, one.agent, one.split], ["PROJ-1-PRD-1-US-1", "PROJ-1-PRD-1-US-1: One", 14, "backend", "backend-implementer", "none"]);
@@ -270,23 +273,19 @@ stories_fail stories-duplicate.md "duplicate story section"
 printf '# PROJ-1 Wave 1\n\nNo stories.\n' >"$CASE/empty.md"
 if node "$VALIDATOR" --stories "$CASE/empty.md" >/dev/null 2>&1 || [ $? -ne 2 ]; then echo "--stories accepted a plan without table and stories" >&2; exit 1; fi
 node "$VALIDATOR" --stories "$FIXTURES/stories-aliases.md" | jq -e '
-  map([.id, .role, .split, (.fallback // false)]) == [
-    ["PROJ-1-PRD-1-US-1", "backend-implementer", "none", false],
-    ["PROJ-1-PRD-1-US-2", "implementer", "contract", false],
-    ["PROJ-1-PRD-1-US-3", "implementer", "none", false],
-    ["PROJ-1-PRD-1-US-4", "implementer", "none", false]]
+  map([.id, .role, .split]) == [
+    ["PROJ-1-PRD-1-US-1", "backend-implementer", "none"],
+    ["PROJ-1-PRD-1-US-2", "implementer", "contract"],
+    ["PROJ-1-PRD-1-US-3", "implementer", "none"],
+    ["PROJ-1-PRD-1-US-4", "implementer", "none"]]
   and .[1].agentType == "full-stack-implementer" and .[0].scope == "backend (test-only)"' >/dev/null \
   || { echo "--stories alias normalization wrong" >&2; exit 1; }
-node "$VALIDATOR" --stories "$FIXTURES/stories-legacy.md" | jq -e '
-  map([.id, .role, .split, .fallback]) == [["PROJ-1-PRD-1-US-1", "implementer", "none", true], ["PROJ-1-PRD-1-US-2", "implementer", "contract", true]]' >/dev/null \
-  || { echo "--stories legacy fallback wrong" >&2; exit 1; }
-stories_fail stories-empty-table.md "story section has no row" # Agent Type header, no rows: not legacy
+for plan in stories-no-table.md stories-table-without-agent-type.md; do
+  if node "$VALIDATOR" --stories "$FIXTURES/$plan" >"$CASE/output" 2>&1 || [ $? -ne 2 ]; then echo "--stories accepted $plan" >&2; exit 1; fi
+  grep -qF "no story table with an Agent Type column" "$CASE/output" || { echo "--stories $plan: missing Agent Type message" >&2; exit 1; }
+done
+stories_fail stories-empty-table.md "story section has no row" # Agent Type header, no rows
 stories_fail stories-short-row.md "unsupported Agent Type '(missing cell)'"
-node "$VALIDATOR" --stories "$FIXTURES/stories-legacy-table.md" | jq -e '
-  map([.id, .role, .complexity, .canStart, .fallback]) == [
-    ["PROJ-1-PRD-1-US-1", "implementer", "sonnet", "immediately", true],
-    ["PROJ-1-PRD-1-US-2", "implementer", null, null, true]]' >/dev/null \
-  || { echo "--stories legacy table must keep Complexity/Can start when" >&2; exit 1; }
 stories_fail stories-ascii-arrow.md "contradicts the section's **Scope:** agent 'frontend-implementer'"
 node --input-type=module -e '
 import assert from "node:assert/strict";
@@ -303,7 +302,7 @@ node "$VALIDATOR" --stories "$FIXTURES/stories-valid.md" | jq -e 'map(.role) == 
 # AC wording, plan against ../2_PRDs (byte-exact after the checkbox/ID prefix)
 PLAN="$CASE/plan/PROJ-1-wave-1-plan.md"
 PRD="$CASE/2_PRDs/PROJ-1-PRD-1-wording.md"
-prepare_prd() { prepare_case plan-valid.md config-valid.json; mkdir -p "$CASE/2_PRDs"; cp "$FIXTURES/prd-wording.md" "$PRD"; }
+prepare_prd() { prepare_case plan-valid.md config-valid.json; }
 expect_output() { for text in "$@"; do grep -F -- "$text" "$CASE/output" >/dev/null || { echo "missing in output: $text" >&2; cat "$CASE/output" >&2; exit 1; }; done; }
 
 prepare_prd # same wording; PRD checkbox [x] vs plan [ ] is prefix, not wording
@@ -373,14 +372,13 @@ expect_failure "PROJ-1-PRD-1-US-1-AC-1-a: no PRD entry (AC-1-a under US-1)"
 sed_i 's/AC-1: The plan/AC-1-a: The plan/' "$PRD"
 run_validator | grep -F "1 wave(s), 1 AC(s)" >/dev/null
 
-prepare_case plan-valid.md config-valid.json # 2_PRDs as a file: note like a missing directory
-touch "$CASE/2_PRDs"
-run_validator >"$CASE/output" 2>&1
-expect_output "1 wave(s), 1 AC(s)" "note: AC wording not compared against PRDs: $CASE/2_PRDs is not a directory"
+prepare_case plan-valid.md config-valid.json # 2_PRDs as a file fails like a missing directory
+rm -rf "$CASE/2_PRDs"; touch "$CASE/2_PRDs"
+expect_failure "$CASE/2_PRDs is not a directory"
 
-prepare_case plan-valid.md config-valid.json # no 2_PRDs/ (legacy): note, exit 0
-run_validator >"$CASE/output" 2>&1
-expect_output "1 wave(s), 1 AC(s)" "note: AC wording not compared against PRDs: $CASE/2_PRDs is not a directory"
+prepare_case plan-valid.md config-valid.json # no 2_PRDs/: the AC wording cannot be checked
+rm -rf "$CASE/2_PRDs"
+expect_failure "$CASE/2_PRDs is not a directory"
 
 
 echo "wave-plan validator tests passed"
@@ -414,6 +412,9 @@ done
 prepare_repeat_case() { # $1 = number of waves that declare the identical regression
   local count="$1" wave
   prepare_case plan-valid.md config-valid.json
+  { printf '# PROJ-1-PRD-1: Plan Validation\n\n## User Stories\n'
+    for wave in $(seq 1 "$count"); do printf '\n### US-%s: story\n**Acceptance Criteria:**\n- [ ] AC-1: The plan is validated.\n' "$wave"; done
+  } >"$CASE/2_PRDs/PROJ-1-PRD-1-wording.md"
   for wave in $(seq 2 "$count"); do
     sed "s/US-1/US-$wave/g; s/Wave 1/Wave $wave/" "$CASE/plan/PROJ-1-wave-1-plan.md" >"$CASE/plan/PROJ-1-wave-$wave-plan.md"
     jq --arg w "$wave" '.waves[$w] = (.waves["1"] | tostring | gsub("US-1"; "US-" + $w) | fromjson)' \

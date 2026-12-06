@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # compile-context.mjs: one file per worker (story files with the slice,
-# role files per wave, contract/fan-out splits, cleanup, migration, show,
+# role files per wave, contract/fan-out splits, cleanup, show,
 # fail-before-write), the implementer view of the ONE PROJ architecture
 # document (wave filter, dropped diagrams, strict item parsing, scope reuse),
-# the pre-CP1 `check`, the legacy delta fallback and the `architecture-delta`
-# manifest alias.
+# the pre-CP1 `check` and the refusal of an architecture without Summary lines.
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
@@ -320,23 +319,20 @@ rm "$CTX/workers"
 run compile 1 demo >/dev/null
 snap | cmp - "$CASE/full.snap" || die "rerun after a write error is incomplete"
 
-# migration of a running PROJ: old bundles, lock and blocked roles vanish; a
-# rerun is a no-op; compile never touches .claude/settings.json
-for f in bundle-implementer.md bundle-implementer.claude.md bundle-reviewer.codex.md bundles.lock.json blocked-roles.json; do echo old >"$CTX/$f"; done
+# a rerun is a no-op; compile never touches .claude/settings.json
 printf '{"hooks":{"PreToolUse":[]},"env":{"FOO":"1"}}\n' >.claude/settings.json
 cp .claude/settings.json "$CASE/settings.before"
 run compile 1 demo --wave 1 >/dev/null
-ls "$CTX" | grep -qE '^bundle-|bundles.lock.json|blocked-roles.json' && die "old bundles/lock survived compile"
 for name in PROJ-1-PRD-1-US-1 PROJ-1-PRD-1-US-2.backend PROJ-1-PRD-1-US-2.frontend PROJ-1-PRD-1-US-3; do
-  [ -s "$CTX/workers/wave-1/$name.md" ] || die "migration: $name has no worker file"
+  [ -s "$CTX/workers/wave-1/$name.md" ] || die "rerun: $name has no worker file"
 done
 for role in implementer frontend-implementer backend-implementer reviewer; do
-  grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt' ".claude/agents/factory-$role.md" || die "migration: $role agent file lacks the path pointer"
+  grep -qF 'Dein vollständiger Auftrag steht in der Datei aus dem Spawn-Prompt' ".claude/agents/factory-$role.md" || die "rerun: $role agent file lacks the path pointer"
 done
 cmp -s .claude/settings.json "$CASE/settings.before" || die "compile must leave .claude/settings.json alone"
-snap >"$CASE/migrated.snap"
+snap >"$CASE/rerun.snap"
 run compile 1 demo --wave 1 >/dev/null
-snap | cmp - "$CASE/migrated.snap" || die "second compile after the migration changed something"
+snap | cmp - "$CASE/rerun.snap" || die "second compile changed something"
 rm .claude/settings.json
 run compile 1 demo --wave 1 >/dev/null
 [ ! -e .claude/settings.json ] || die "compile created .claude/settings.json"
@@ -484,11 +480,6 @@ for args in "compile 1 demo" "compile 1 demo --wave 1" "check 1 demo"; do
 done
 snap | cmp - "$CASE/empty.snap" || die "empty story table changed files"
 rm specs/PROJ-1-demo/3-4_plan/PROJ-1-wave-3-plan.md
-mkdir -p specs/PROJ-2-legacy/6_plan
-cp specs/PROJ-1-demo/3-4_plan/PROJ-1-wave-2-plan.md specs/PROJ-2-legacy/6_plan/PROJ-2-wave-1-plan.md
-sed_i 's/PROJ-1-PRD-2/PROJ-2-PRD-1/g' specs/PROJ-2-legacy/6_plan/PROJ-2-wave-1-plan.md
-run compile 2 legacy >/dev/null || die "6_plan project failed"
-[ -e specs/PROJ-2-legacy/context/workers/wave-1/PROJ-2-PRD-1-US-1.md ] || die "6_plan project got no story file"
 mkdir -p specs/PROJ-3-noplan
 [ "$(rc run compile 3 noplan)" -eq 2 ] || die "missing plan folder must exit 2"
 
@@ -529,7 +520,7 @@ grep -q '^wave 2:' "$CASE/check.out" || die "check must cover every wave"
 PLAN="$P/3-4_plan/PROJ-1-wave-1-plan.md"
 cp "$PLAN" "$CASE/plan.bak"
 for header in '**PRDs involved:** PROJ-1-PRD-2' '**PRDs involved:**' ''; do
-  printf '# Wave 1\n\n%s\n\n## PROJ-1-PRD-1-US-1: Create invoice\n' "$header" >"$PLAN"
+  printf '# Wave 1\n\n%s\n\n## User Stories in this Wave\n\n| US ID | Scope | Agent Type | Complexity | Can start when |\n|---|---|---|---|---|\n| PROJ-1-PRD-1-US-1 | full-stack | implementer | sonnet | immediately |\n\n## PROJ-1-PRD-1-US-1: Create invoice\n' "$header" >"$PLAN"
   for command in 'compile 1 demo --wave 1' 'check 1 demo'; do
     if run $command >"$CASE/prds.out" 2>&1; then die "$command accepted a header omitting PRD-1"; fi
     grep -qF 'PRDs involved' "$CASE/prds.out" && grep -qF 'PRD-1' "$CASE/prds.out" \
@@ -539,6 +530,14 @@ done
 cat >"$PLAN" <<'PLAN'
 # Wave 1
 **PRDs involved:** PROJ-1-PRD-1, PROJ-1-PRD-2
+
+## User Stories in this Wave
+
+| US ID | Scope | Agent Type | Complexity | Can start when |
+|---|---|---|---|---|
+| PROJ-1-PRD-1-US-1 | full-stack | implementer | sonnet | immediately |
+| PROJ-1-PRD-2-US-2 | full-stack | implementer | sonnet | immediately |
+
 ## PROJ-1-PRD-1-US-1: Create invoice
 ## PROJ-1-PRD-2-US-2: Export invoices
 ````markdown
@@ -550,10 +549,7 @@ cat >"$PLAN" <<'PLAN'
 ## PROJ-1-PRD-5-US-1: Another example
 ~~~
 PLAN
-run compile 1 demo --wave 1 >/dev/null 2>"$CASE/fallback.err"
-grep -qF "$PLAN1: no Agent Type column in the story table — every story falls back to implementer" "$CASE/fallback.err" \
-  || die "a plan without Agent Type column must print the fallback hint"
-head -1 "$CTX/workers/wave-1/PROJ-1-PRD-2-US-2.md" | grep -qF 'role implementer' || die "legacy fallback role must be implementer"
+run compile 1 demo --wave 1 >/dev/null
 grep -qF 'Decision 1: Server-side totals' "$B" && grep -qF 'Decision 2: Export queue' "$B" \
   || die "complete mixed-PRD header must include both decisions"
 run check 1 demo >/dev/null 2>&1 || die "check rejected a complete header or counted fenced examples"
@@ -575,7 +571,7 @@ rejects 's/^\*\*Affects:\*\* PRD-2$/**Affects:** PRD-9/' "Affects reaching no wa
 rejects '/^### Flow 1/d' "key flow content without a Flow item"
 cp "$CASE/arch.bak" "$A"
 
-# Explicit document validation rejects mixed Affects grammar; legacy context accepts it.
+# Explicit document validation rejects mixed Affects grammar; the compiler matches tokens without re-validating.
 node --input-type=module - "$ROOT" "$A" <<'JS'
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -587,31 +583,14 @@ validateArchitecture(text, process.argv[3], prds);
 assert.throws(() => validateArchitecture(text.replaceAll("**Affects:** PRD-2", "**Affects:** PRD-2, all"), process.argv[3], prds), /all alone/);
 JS
 sed_i 's/^\*\*Affects:\*\* PRD-2$/**Affects:** PRD-2, all/' "$A"
-run check 1 demo >/dev/null || die "legacy compiler must retain permissive Affects token matching"
+run check 1 demo >/dev/null || die "compiler must match Affects tokens without re-validating"
 cp "$CASE/arch.bak" "$A"
 
-# legacy PROJ: no Summary lines anywhere -> architecture-delta.md
+# an architecture without Summary lines is refused, nothing written
 sed_i '/^\*\*Summary:\*\*/d' "$P/3-4_plan/PROJ-1-architecture.md"
-echo "LEGACY_DELTA_TEXT" >"$P/architecture-delta.md"
-run compile 1 demo --wave all >/dev/null
-grep -qF 'LEGACY_DELTA_TEXT' "$B" || die "legacy delta fallback broken"
-grep -qF 'LEGACY_DELTA_TEXT' "$B2" && grep -qxF "## Architecture delta of this PROJ (specs/PROJ-1-demo/architecture-delta.md — legacy PROJ)" "$B" \
-  || die "legacy delta must reach every wave unfiltered under its own title"
-grep -qF 'Implementer view of' "$B" && die "legacy delta must not be reduced to the implementer view"
-grep -qF 'LEGACY_DELTA_TEXT' "$CTX/workers/wave-1/PROJ-1-PRD-1-US-1.md" || die "legacy delta missing from the story file"
-rm "$P/architecture-delta.md"
-run compile 1 demo >/dev/null
-grep -qF 'FULL_RATIONALE_ONE' "$B" || die "legacy full-document fallback broken"
-grep -q '^## PROJ architecture (.*legacy format without Summary lines, injected whole)$' "$B" || die "legacy full document must carry its own title"
-grep -qF 'Implementer view of' "$B" && die "legacy full document got a filtered view"
-grep -qF 'DIAGRAM_NODE' "$B" && grep -qF 'Decision 2: Export queue' "$B" && grep -qF 'Decision 1: Server-side totals' "$B2" && grep -qF 'UI_ONLY_CONSTRAINT' "$B" \
-  || die "legacy full document must come whole (diagrams, other waves' decisions, UI constraints) in every wave"
+snap >"$CASE/nosummary.snap"
+[ "$(rc run compile 1 demo)" -eq 2 ] && grep -qF 'no **Summary:** lines' "$CASE/err" || die "architecture without Summary lines must exit 2"
+snap | cmp - "$CASE/nosummary.snap" || die "refused architecture changed files"
 cp "$CASE/arch.bak" "$P/3-4_plan/PROJ-1-architecture.md"
-
-# repo manifests synced before the rename still say architecture-delta
-cp -r "$SKILL/manifests/roles" "$CASE/roles"
-sed_i 's/^  - proj-architecture$/  - architecture-delta/' "$CASE/roles/backend-implementer.md"
-node "$COMPILE" compile 1 demo --wave 1 --roles-dir "$CASE/roles" >/dev/null || die "legacy manifest id rejected"
-grep -qF 'Decision 1: Server-side totals' "$B" || die "legacy manifest id did not map to the architecture view"
 
 echo "compile-context-bundles: ok"

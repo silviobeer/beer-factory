@@ -7,7 +7,7 @@ description: "Plan how a PROJ is implemented on the current system across all it
 
 Turn all PRDs of a PROJ into one architecture document covering system fit (in-place vs. decoupled), touched repositories, quality attributes, and cross-cutting decisions. Written for the Checkpoint 1 approver, `beerfac_plan-implementation`, and implementers.
 
-**Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/` (legacy layouts: `beerfac_0_guide/references/legacy-layout.md`). Ask which PROJ to use (existing or new) if unspecified; never guess. Commit artifacts via `git -C <projects> …`, separate from code.
+**Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/`. Ask which PROJ to use (existing or new) if unspecified; never guess. Commit artifacts via `git -C <projects> …`, separate from code.
 
 ## Rules
 
@@ -58,7 +58,7 @@ Before loading inputs, ask the user's technical level in one question (skip it w
 Read inputs in order so every requirement is evaluated against the current system:
 
 1. **System docs:** Read `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR`: `AGENTS.md` and referenced pages, `ARCHITECTURE.md` (repo map, cross-repo contracts, system invariants such as tenancy or sync where applicable), `GUIDELINES.md`, `GLOSSARY.md`, and relevant ADRs/detail pages. If unconfigured, fall back to this repo's `docs/` and note fit is limited to this repo.
-2. **Prior-step specs:** List `<projects>/PROJ-<X>-<theme>/` and read Steps 0–2 outputs (legacy names count):
+2. **Prior-step specs:** List `<projects>/PROJ-<X>-<theme>/` and read Steps 0–2 outputs:
    - `0_context/`: seed and supplied briefs
    - `<projects>/_clarification/`: stakeholder brief named as the concept's source
    - `1_concept/PROJ-<X>-concept.md` (including its Concept Sync Log)
@@ -70,7 +70,7 @@ Read inputs in order so every requirement is evaluated against the current syste
 
 PRDs are authoritative (shared entities, auth, data flows, backend needs); earlier specs supply intent, boundaries, and assumed UI. On conflict, PRDs win and the contradiction becomes an open user question. Before System Fit, report in one line which prior steps had specs and which had none.
 
-**Never read:** Skip `PROJ-<X>-direction-log.md`, `2b_handoff/` (generated copy), `1d_prototypes/_dropped/`, and all Step 4–8 artifacts (wave plans, `wave-gate-config.json`, `5_progress/`, `6_qa/`, `7_documentation/`, `8_delivery/`, `context/`, `decisions.md`, `ground-file.md`, and legacy equivalents)—drop them if loaded. Step 3's prior outputs (`PROJ-<X>-architecture.md`, `PROJ-<X>-migration-design.md`, review findings) are under revision, not context. Note stale downstream artifacts in the handoff.
+**Never read:** Skip `PROJ-<X>-direction-log.md`, `2b_handoff/` (generated copy), `1d_prototypes/_dropped/`, and all Step 4–8 artifacts (wave plans, `wave-gate-config.json`, `5_progress/`, `6_qa/`, `7_documentation/`, `8_delivery/`, `context/`, `decisions.md`, `ground-file.md`)—drop them if loaded. Step 3's prior outputs (`PROJ-<X>-architecture.md`, `PROJ-<X>-migration-design.md`, review findings) are under revision, not context. Note stale downstream artifacts in the handoff.
 
 Validate the PRD inputs before processing:
 

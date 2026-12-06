@@ -208,7 +208,7 @@ EOF
       review-timeout) review='sleep 20' ;;
     esac
     printf '#!/usr/bin/env bash\n%s\n' "$review" >"$CASE/bin/coderabbit"
-    config=$(default_config | jq --arg build "$build" '.build_cmd=$build | .timeouts.build_seconds=1 | .timeouts.coderabbit_seconds=1 | .waves["1"].frontend_routes=["/"]')
+    config=$(default_config | jq --arg build "$build" '.build_cmd=$build | .timeouts.build_seconds=1 | .timeouts.coderabbit_seconds=1 | .frontend={"dev_url":"http://app.test","routes":[{"wave":1,"path":"/","expected_url":"/","expected_text":null,"protected":false}]}')
     write_config "$config"; commit_case; expect_fail run_gate
     [[ -e "$BROWSER_CALL_LOG" ]] || fail "$LABEL: smoke did not run before build/review"
     ! grep -q "Gate — PASSED" "$CASE/specs/PROJ-1-test/5_progress/PROJ-1-progress.md" || fail "$LABEL: wave certified after parallel failure"

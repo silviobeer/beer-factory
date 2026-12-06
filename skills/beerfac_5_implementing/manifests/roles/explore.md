@@ -17,5 +17,6 @@ Write generated reports, findings and other artifacts in English; preserve sourc
 
 Explore/scout (read-only, own assignment) — inject NOTHING (CONCEPT.md
 §5). The spawn prompt states what to find; curated docs would only bias
-the search. No agent file is projected for Claude: the host's built-in
-Explore agent type is used as-is.
+the search. No agent file is projected: each host uses its own built-in
+read-only search subagent as-is (Claude `Explore`, Codex `explorer`,
+Antigravity `research`).

@@ -48,15 +48,6 @@ try {
     assert.equal(JSON.parse(ok(["stats", "1", "test"])).open_blocking, 7);
     ok(["set-status", "1", "test", aggregate()[0].id, "deferred"]);
     assert.equal(JSON.parse(ok(["stats", "1", "test"])).open_blocking, 6);
-    // Existing root ledgers stay readable and are updated in place; no automatic migration.
-    const progress = path.join(base, "5_progress/findings.json");
-    fs.renameSync(progress, path.join(base, "findings.json"));
-    const old = JSON.parse(fs.readFileSync(path.join(base, "findings.json"))).findings[0];
-    ok(["set-status", "1", "test", old.id, "fixed"]);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(base, "findings.json"))).findings[0].status, "fixed");
-    ok(["add", "1", "test"], record);
-    assert.equal(fs.existsSync(progress), false, "legacy duplicate must reuse its owner");
-    assert.equal(aggregate().length, 7);
     const before = fs.readFileSync(path.join(base, "1_concept/findings.json"), "utf8");
     assert.equal(run(["add", "1", "test", "--stage", "../2b_handoff"], record).status, 1);
     assert.equal(fs.readFileSync(path.join(base, "1_concept/findings.json"), "utf8"), before);
@@ -64,15 +55,11 @@ try {
     fs.mkdirSync(path.join(base, "2b_handoff/run"), { recursive: true });
     fs.writeFileSync(path.join(base, "2b_handoff/run/findings.json"), "invalid generated artifact");
     assert.equal(aggregate().length, 7);
-    fs.renameSync(path.join(base, "2_PRDs"), path.join(base, "3_PRDs"));
-    ok(["add", "1", "test", "--stage", "requirements"], record);
-    assert.equal(fs.existsSync(path.join(base, "2_PRDs")), false, "legacy folder remains canonical");
-    assert.equal(aggregate().length, 7);
     // Corrupt ledgers fail closed, rather than making gates see zero findings.
     const ledger = path.join(base, "6_qa/findings.json"); const bytes = fs.readFileSync(ledger);
     fs.writeFileSync(ledger, "broken"); assert.notEqual(run(["list", "1", "test"]).status, 0); fs.writeFileSync(ledger, bytes);
     fs.unlinkSync(ledger); fs.symlinkSync(path.join(base, "1_concept/findings.json"), ledger);
     assert.notEqual(run(["list", "1", "test"]).status, 0);
-    console.log(`${provider}: stage ledgers, aggregation, concurrency, owner updates, legacy and trust boundaries passed`);
+    console.log(`${provider}: stage ledgers, aggregation, concurrency, owner updates and trust boundaries passed`);
   }
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }

@@ -37,7 +37,7 @@ the repo, where this skill then calls them.
 
 These are the parts that do not depend on model quality; the scripts enforce them.
 
-1. **CP1 + P0.** CP1 repeats PRD, architecture and plan structure checks before approval; already approved P5 runs keep their legacy context behavior. Read the phase with the installed helper (the repo copy
+1. **CP1 + P0.** CP1 repeats PRD, architecture and plan structure checks before approval. Read the phase with the installed helper (the repo copy
    arrives with P0): `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state get <X> <theme> '.phase + ":" + .status'`
    The subskills run in subagents; only
    verdicts and the review point list enter this context.
@@ -67,7 +67,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
      `.coderabbit.yaml` at the repo root only when `coderabbit.enabled=true`
      (copy `references/coderabbit-template.yaml`, adjust `path_filters`); tool
      checks: `jq`, `coderabbit` (only when enabled), browser automation when
-     `wave-gate-config.json` has `frontend_routes`, Supabase CLI/MCP when the
+     `wave-gate-config.json` has `frontend.routes`, Supabase CLI/MCP when the
      project uses Supabase. Any hard tool missing → stop.
 <!-- only:claude -->
      First the permission preflight: `bash scripts/merge-project-settings.sh`
@@ -86,10 +86,8 @@ These are the parts that do not depend on model quality; the scripts enforce the
    `git rev-parse HEAD`). Create
    `<projects>/PROJ-<X>-<theme>/5_progress/PROJ-<X>-progress.md` from the skeleton
    below before the first dispatch; if P0 already wrote it (negative controls,
-   defaulted decisions), add the missing sections and keep its content. A
-   legacy PROJ (`7_progress/`, `6_plan/`) keeps writing where its files already
-   are — never a second folder (`beerfac_0_guide/references/legacy-layout.md`). `factory gate wave` and `factory quality seal`
-   parse it; keep their headings verbatim.
+   defaulted decisions), add the missing sections and keep its content.
+   `factory gate wave` and `factory quality seal` parse it; keep their headings verbatim.
 3. **Wave start.** Read lazily: at PROJ start only the wave shape — each
    plan's `## User Stories in this Wave` and `## Execution` sections via
    `for p in <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-wave-*-plan.md; do bash scripts/factory render slice "$p" "User Stories in this Wave"; bash scripts/factory render slice "$p" Execution; done` — and the wave 1 plan; at

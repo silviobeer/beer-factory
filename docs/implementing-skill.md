@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-04
 
-CP1 repeats `factory check prds`, `factory check architecture` and `factory check plan` before approval, including after cascaded edits. Malformed inputs return to the owning skill. Existing approved P5 runs retain the context compiler's legacy fallbacks.
+CP1 repeats `factory check prds`, `factory check architecture` and `factory check plan` before approval, including after cascaded edits. Malformed inputs return to the owning skill.
 
 The `beerfac_implementing` skill (`skills/beerfac_5_implementing/`) is Step 5 in the 0-to-8 pipeline. It turns the wave plans from Step 4 into working code, one PROJ at a time, with deterministic verification once per wave and hard gates between waves.
 
@@ -22,7 +22,7 @@ Inputs:
 - Wave shape: each plan's `## User Stories in this Wave` and `## Execution`, sliced with `factory render slice` (read at PROJ start)
 - Wave plans in `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-wave-<N>-plan.md` (one per wave, read at that wave's start)
 - PRDs in `<projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md` (authoritative; opened only when a plan/PRD AC conflict is suspected)
-- Architecture in `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md` (on demand; workers get its compiled implementer view — their wave's decision Summaries — through their worker file; projects planned before Summary lines existed get `architecture-delta.md`, else the whole file unfiltered)
+- Architecture in `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md` (on demand; workers get its compiled implementer view — their wave's decision Summaries — through their worker file)
 - Gate config in `<projects>/PROJ-<X>-<theme>/3-4_plan/wave-gate-config.json`
 - UI handoff in `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`, when the PROJ has UI work
 

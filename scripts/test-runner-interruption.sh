@@ -55,16 +55,14 @@ set -e
 [ "$refused_rc" -ne 0 ] && [ ! -e "$FIXTURE_READY" ] || fail 'resource refusal launched provider'
 journal="$PWD/.git/factory-runs/PROJ-91-interrupted"
 jq -s -e 'any(.[]; .exit_code == 77 and .status == "failed" and .settled and .phase_outcome == "failed")' "$journal"/*.json >/dev/null || fail 'refusal77 receipt missing'
-# Supported legacy plans must keep their configured budget, not silently default.
+# The plan's configured budget must apply, not silently default.
 bash scripts/factory state transition 91 interrupted P5 running >/dev/null
-mv specs/PROJ-91-interrupted/3-4_plan specs/PROJ-91-interrupted/6_plan
-printf '{"resources":{"min_available_mb":32768,"max_memory_psi_full_avg10":100,"wait_seconds":0}}\n' > specs/PROJ-91-interrupted/6_plan/wave-gate-config.json
+printf '{"resources":{"min_available_mb":32768,"max_memory_psi_full_avg10":100,"wait_seconds":0}}\n' > specs/PROJ-91-interrupted/3-4_plan/wave-gate-config.json
 printf 'MemAvailable: 4194304 kB\n' > "$CASE/healthy-meminfo"
 printf 'full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' > "$CASE/healthy-psi"
-legacy_rc=0
-FACTORY_MEMINFO_FILE="$CASE/healthy-meminfo" FACTORY_CGROUP_DIR="$CASE/no-cgroup" FACTORY_PSI_FILE="$CASE/healthy-psi" "$ROOT/runner/run-phase.sh" P5 91 interrupted --timeout 5 > "$CASE/legacy-refused.out" 2>&1 || legacy_rc=$?
-[ "$legacy_rc" -ne 0 ] && [ ! -e "$FIXTURE_READY" ] || fail 'legacy resource budget ignored before provider launch'
-mv specs/PROJ-91-interrupted/6_plan specs/PROJ-91-interrupted/3-4_plan
+budget_rc=0
+FACTORY_MEMINFO_FILE="$CASE/healthy-meminfo" FACTORY_CGROUP_DIR="$CASE/no-cgroup" FACTORY_PSI_FILE="$CASE/healthy-psi" "$ROOT/runner/run-phase.sh" P5 91 interrupted --timeout 5 > "$CASE/budget-refused.out" 2>&1 || budget_rc=$?
+[ "$budget_rc" -ne 0 ] && [ ! -e "$FIXTURE_READY" ] || fail 'configured resource budget ignored before provider launch'
 bash scripts/factory state transition 91 interrupted P5 running >/dev/null
 printf '{"resources":{"min_available_mb":0,"max_memory_psi_full_avg10":100,"wait_seconds":0}}\n' > specs/PROJ-91-interrupted/3-4_plan/wave-gate-config.json
 set +e

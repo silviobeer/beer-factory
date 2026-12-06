@@ -42,7 +42,7 @@ Read these inputs:
 
 1. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md`
 2. Mockup iteration log: `<projects>/PROJ-<X>-<theme>/1d_prototypes/iteration-log.md`
-3. Current mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`; for legacy HTML handoffs without that section, read the screen HTML files in `1d_prototypes/`.
+3. Current mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`.
 4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
 5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
 6. Direction log: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md` (append-only; format in `beerfac_concept`). Ignore anything under `_dropped/`.
@@ -108,7 +108,7 @@ Ask one question at a time for anything unresolved. Only continue after the user
 
 ### 5. Signal Handoff Readiness
 
-Once the concept matches the mockups and the user approves, update the `## Handoff Readiness` section that `beerfac_concept` wrote at approval (create it only on a legacy concept that lacks it):
+Once the concept matches the mockups and the user approves, update the `## Handoff Readiness` section that `beerfac_concept` wrote at approval:
 
 ```markdown
 ## Handoff Readiness
@@ -150,5 +150,3 @@ docs(PROJ-<X>): Sync concept with mockup iterations for <theme>
 ```
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the reconciled concept file is the durable artifact.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

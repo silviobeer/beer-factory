@@ -61,7 +61,7 @@ Document dependencies between PRDs, including cross-PROJ dependencies, inside ea
 
 ## Delivery Track
 
-Detect how this PROJ will be delivered before writing PRDs. The concept's `Handoff Readiness` section (written by `beerfac_concept`, confirmed by `beerfac_concept-sync`) sets `Delivery track`. A legacy concept without it: ask the user once and write the answer into the concept.
+Detect how this PROJ will be delivered before writing PRDs. The concept's `Handoff Readiness` section (written by `beerfac_concept`, confirmed by `beerfac_concept-sync`) sets `Delivery track`. A concept without it is not approved: return to `beerfac_concept`.
 
 - **Full pipeline (in-repo build):** Steps 3–7 follow in this repo. Write PRDs normally, including the short `UI Implementation Notes` section (screen references and a pointer to the handoff).
 - **Discovery / Linear handoff:** There is no codebase here. You are producing a developer handoff that goes to Linear (https://linear.app). The developer who picks it up owns architecture and implementation. In this mode:
@@ -85,7 +85,7 @@ Read these inputs:
 
 1. `docs/PRODUCT.md` (30 lines) — purpose and audience
 2. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` — all sections except `Direction Log`, `Assumptions Confirmed`, `Risks And Trade-Offs`, `Testing Focus`
-3. UI mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`; for legacy HTML handoffs without that section, read the screen HTML files in `1d_prototypes/`.
+3. UI mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`.
 4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
 5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
 6. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
@@ -292,5 +292,3 @@ feat(PROJ-<X>-PRD-<Y>): Add PRD for <feature-name>
 ```
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the PRD files are the durable artifacts.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

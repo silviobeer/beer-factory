@@ -40,8 +40,10 @@ const usage = () => {
 // ---- shared ---------------------------------------------------------------
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 const findingsFor = readFindings;
-const gateConfigPath = (base) =>
-  ["3-4_plan", "6_plan"].map((dir) => join(base, dir, "wave-gate-config.json")).find(existsSync);
+const gateConfigPath = (base) => {
+  const path = join(base, "3-4_plan", "wave-gate-config.json");
+  return existsSync(path) ? path : undefined;
+};
 // One line per declared external prerequisite: a declaration, never a pass.
 const externalPrerequisites = (base) => {
   const configPath = gateConfigPath(base);
@@ -269,7 +271,7 @@ function pr([projX, theme, templateArg]) {
     ? `dependencies: ${state.worktree.dependency_install ?? "unknown"}; ` +
       `.env.local: ${state.worktree.env_link_status ?? "unknown"}; ` +
       `database/auth infrastructure: shared; dev port: ${state.worktree.dev_port ?? "—"}`
-    : "legacy run — no PROJ worktree metadata";
+    : "no PROJ worktree recorded";
 
   const worktreeCleanup = state.worktree
     ? `${state.worktree.cleanup_status ?? "pending"}` +
@@ -353,7 +355,7 @@ function morning([specsArg]) {
         : "- **Worktree:** not recorded",
       wt
         ? `- **Isolation:** dependencies ${wt.dependency_install ?? "unknown"}; .env.local ${wt.env_link_status ?? "unknown"}; database/auth infrastructure shared; dev port ${wt.dev_port ?? "—"}`
-        : "- **Isolation:** legacy run",
+        : "- **Isolation:** not recorded",
       s.degraded ? `- **Degradation:** ${degradedLine(s)}` : "- **Degradation:** none",
     ];
     if (s.status === "blocked") {
@@ -412,7 +414,7 @@ function stop(rest) {
     `- Branch: \`${s.branch ?? "—"}\` (base ${s.base_sha ?? "—"})`,
     s.worktree
       ? `- Worktree: \`${s.worktree.path}\` from control \`${s.worktree.control_path}\` (${cleanupDisplay(s.worktree)}${s.worktree.cleanup_reason ? ` — ${s.worktree.cleanup_reason}` : ""})`
-      : "- Worktree: not recorded (legacy run)",
+      : "- Worktree: not recorded",
     s.worktree
       ? `- Isolation: dependencies ${s.worktree.dependency_install ?? "unknown"}; .env.local ${s.worktree.env_link_status ?? "unknown"}; database/auth infrastructure shared; dev port ${s.worktree.dev_port ?? "—"}`
       : null,

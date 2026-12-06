@@ -1,4 +1,4 @@
-# PROJ-1 Wave 1 (legacy table without Agent Type)
+# PROJ-1 Wave 1 (story table without Agent Type)
 
 ## User Stories in this Wave
 

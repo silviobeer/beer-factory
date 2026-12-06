@@ -70,7 +70,7 @@ Read these inputs:
 2. Target PRDs: `<projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md`.
 3. The canonical scope/decisions source if one exists (e.g. an explicitly supplied source document) — **read it first** so no decision contradicts a canonical rule.
 4. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` (if it exists), `Scope` and `Key Behaviors And Flows` sections.
-5. Mockups: screen/source references in `1d_prototypes/implementation-handoff.md` + `iteration-log.md`. Legacy handoffs without screen references use the existing screen HTML files.
+5. Mockups: screen/source references in `1d_prototypes/implementation-handoff.md` + `iteration-log.md`.
 
 If the review references decision IDs, rules, or sections, resolve them in the source documents before interpreting the gap — an answer that violates a canonical rule is wrong even if it closes the gap.
 
@@ -181,5 +181,3 @@ docs(PROJ-<X>): Reconcile <review> feedback into PRDs and mockups for <theme>
 ```
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the decision record, updated PRDs, and changelog are the durable artifacts.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

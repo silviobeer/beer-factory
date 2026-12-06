@@ -121,12 +121,7 @@ Do not re-derive what structured inputs already provide. If a Wave PASSED block 
 
 ## @AGENT@ Adaptation
 
-<!-- only:claude -->
-This Claude skill uses the Codex beerfac_documentation skill as the behavioral source of truth. Keep gates, output structure, diagrams, content ownership, and `AGENTS.md` merge behavior aligned with the Codex copy. Claude-specific differences are limited to tool invocation and the pointer-only `CLAUDE.md` file:
-<!-- /only -->
-<!-- only:codex,antigravity -->
-This skill was imported from a Claude workflow. In @AGENT@, follow these overrides:
-<!-- /only -->
+Gates, output structure, diagrams, content ownership, and `AGENTS.md` merge behavior are the same for every provider. Only tool invocation and the `CLAUDE.md` pointer handling differ:
 
 - Use project-root `AGENTS.md` for durable agent context.
 <!-- only:claude -->
@@ -136,13 +131,11 @@ This skill was imported from a Claude workflow. In @AGENT@, follow these overrid
 <!-- /only -->
 <!-- only:codex -->
 - Keep project-root `CLAUDE.md` pointer-only if it exists or Claude compatibility is expected. It must reference `AGENTS.md` as required reading and must not contain curated rules.
-- Do not use `/compact`, Claude `Agent` syntax, Claude interactive helpers, `run_in_background`, or Claude permission modes.
 - Ask the user directly before merging any `AGENTS.md` candidate unless the current user request explicitly authorizes automatic merging.
 - Apply the mandatory delegation contract whenever the active Codex instructions allow delegation.
 <!-- /only -->
 <!-- only:antigravity -->
 - Keep project-root `CLAUDE.md` pointer-only if it exists or Claude compatibility is expected. It must reference `AGENTS.md` as required reading and must not contain curated rules.
-- Do not use Claude `Agent` syntax, Claude interactive helpers, `run_in_background`, or Claude permission modes.
 - Ask the user directly before merging any `AGENTS.md` candidate unless the current user request explicitly authorizes automatic merging.
 - Apply the mandatory delegation contract whenever the active Antigravity instructions allow delegation.
 <!-- /only -->
@@ -589,5 +582,3 @@ Framework runs: seal the phase afterwards — `bash scripts/factory state transi
 
 - After Step 6 QA passes for a PROJ-X.
 - When the user explicitly asks for documentation, feature docs, technical docs, diagrams, data model explanation, or data-flow explanation.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

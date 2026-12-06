@@ -54,7 +54,7 @@ Fix undocumented components in code, never by editing `docs/components.md`.
 ### 1. Extract stories
 
 - Extract every story and AC verbatim: `PROJ-<X>-PRD-<Y>-US-<Z>` and `PROJ-<X>-PRD-<Y>-US-<Z>-AC-<N>` (`<N>` = PRD AC number; never renumber).
-- Copy each AC verbatim starting after `- [ ] AC-<N>:`. Multi-line ACs run until the next AC, heading, `---`, or label line (`**Smoke Test:**`, etc.); indented code blocks stay inside the AC. `factory check plan` compares against `2_PRDs/` (ignoring only line endings, trailing spaces, and trailing blank lines; legacy projects without `2_PRDs/` print a note and skip comparison).
+- Copy each AC verbatim starting after `- [ ] AC-<N>:`. Multi-line ACs run until the next AC, heading, `---`, or label line (`**Smoke Test:**`, etc.); indented code blocks stay inside the AC. `factory check plan` compares against `2_PRDs/` (ignoring only line endings, trailing spaces, and trailing blank lines; a missing `2_PRDs/` fails).
 - Fix wrong ACs in `beerfac_write-prd`, never in the plan. Inspect the codebase for files, patterns, and conventions.
 
 ### 2. Build the dependency graph and waves
@@ -250,5 +250,3 @@ Blockers: none (or list any unresolved blockers and their owning skill)
 ## Git Commit
 
 `docs(PROJ-<X>): Add wave-<N> implementation plan` — one per wave file, or all together.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

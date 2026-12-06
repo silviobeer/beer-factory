@@ -47,8 +47,8 @@ function tokens(s) { return Math.ceil(s.length / 4); } // documented heuristic: 
 
 if (!existsSync(BASE)) fail(`${BASE} not found — run from the repo root of an active PROJ`, 2);
 // The one plan-folder resolution every plan read uses.
-const PLAN_DIR = ["3-4_plan", "6_plan"].map((d) => join(BASE, d)).find((d) => existsSync(d))
-  ?? fail(`${BASE} has neither 3-4_plan/ nor 6_plan/`, 2);
+const PLAN_DIR = join(BASE, "3-4_plan");
+if (!existsSync(PLAN_DIR)) fail(`${BASE} has no 3-4_plan/`, 2);
 const PLAN_RE = new RegExp(`^PROJ-${projX}-wave-(\\d+)-plan\\.md$`);
 const PLAN_WAVES = readdirSync(PLAN_DIR).map((f) => f.match(PLAN_RE)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
 const planPath = (w) => join(PLAN_DIR, `PROJ-${projX}-wave-${w}-plan.md`);
@@ -108,9 +108,6 @@ const SOURCE_IDS = [
   "ground-file", "test-conventions", "design-system", "components", "review-checklist",
   "api-contracts-own-wave", "security-baseline", "review-criteria", "diff-scope",
 ];
-// Repo manifest copies synced before the rename (sync-framework never
-// overwrites a locally edited manifest) still name the old id.
-const SOURCE_ALIASES = { "architecture-delta": "proj-architecture" };
 
 function loadManifests() {
   const dir = rolesDir();
@@ -122,7 +119,6 @@ function loadManifests() {
       if (fm[req] === undefined) fail(`${f}: missing required manifest field '${req}'`);
     // the name becomes a file name (roles/wave-N/<name>.md, .claude/agents/factory-<name>.md)
     if (typeof fm.name !== "string" || !/^[a-z][a-z0-9-]*$/.test(fm.name)) fail(`${f}: manifest name '${fm.name}' must match ^[a-z][a-z0-9-]*$`);
-    fm.inject = fm.inject.map((id) => SOURCE_ALIASES[id] ?? id);
     for (const id of fm.inject)
       if (!SOURCE_IDS.includes(id)) fail(`${f}: unknown inject source id '${id}' (closed vocabulary: ${SOURCE_IDS.join(", ")})`);
     manifests.push({ ...fm, preamble: body, file: join(dir, f) });
@@ -172,9 +168,8 @@ function apiContractsOwnWave(wave) {
 // injected docs/ARCHITECTURE.md rule it overrides), and only the items whose
 // Affects names a PRD of the wave (or `all`). Wave plans cite these same IDs.
 // Parsing is strict: a malformed item heading, a doubled field or an Affects
-// that names no PRD fails instead of vanishing from the file. PROJs planned
-// before Summary lines existed fall back to architecture-delta.md, then to
-// the full document.
+// that names no PRD fails instead of vanishing from the file. A document
+// without Summary lines fails: `factory check architecture` requires them.
 const DROPPED_SECTIONS = ["PRDs Covered", "Implementation on the Current System", "System Boundaries", "Quality Attributes"];
 const itemReached = new Map();   // item id -> listed in at least one compiled view (read by `check`)
 
@@ -218,11 +213,9 @@ function implementerView(text, path, scope, wave, prds) {
 
 function projArchitecture(scope, wave, prds) {
   const arch = join(PLAN_DIR, `PROJ-${projX}-architecture.md`);
-  const delta = join(BASE, "architecture-delta.md");
   const text = existsSync(arch) ? readFileSync(arch, "utf8") : null;
   if (text && /^\*\*Summary:\*\*/m.test(text)) return { title: `PROJ architecture (${arch})`, text: implementerView(text, arch, scope, wave, prds) };
-  if (existsSync(delta)) return { title: `Architecture delta of this PROJ (${delta} — legacy PROJ)`, text: readFileSync(delta, "utf8").trim() };
-  if (text) return { title: `PROJ architecture (${arch} — legacy format without Summary lines, injected whole)`, text: text.trim() };
+  if (text) fail(`${arch} has no **Summary:** lines — return to beerfac_architecture (factory check architecture)`, 2);
   return { title: "PROJ architecture", text: `_(source missing: ${arch} — no decisions recorded)_` };
 }
 
@@ -323,7 +316,7 @@ function renderWave(wave, manifests) {
     files.set(join(OUT_DIR, "workers", `wave-${wave}`, `${target.name}.md`), `${head(target.role)}${body}\n## Your Story\n\n${storyText}`);
     storyReport.push(`${target.name} (${target.role}, story ${tokens(storyText)} tokens)`);
   }
-  return { files, breaches, stories, fallback: stories.some((s) => s.fallback) ? path : null,
+  return { files, breaches, stories,
     report: `wave ${wave}: roles ${report.join(", ")} · workers ${storyReport.join(", ")}` };
 }
 
@@ -361,8 +354,6 @@ if (cmd === "compile") {
     .map((m) => [join(".claude", "agents", `factory-${m.name}.md`), agentFileContent(m)]);
   // Only now touch the disk. A write error leaves a partial set: exit 1, rerun.
   try {
-    for (const f of existsSync(OUT_DIR) ? readdirSync(OUT_DIR) : [])
-      if (/^bundle-.*\.md$/.test(f) || f === "bundles.lock.json" || f === "blocked-roles.json") rmSync(join(OUT_DIR, f), { force: true });
     for (const dir of [...waveDirs("workers"), ...waveDirs("roles")]) {
       const w = Number(dir.match(/wave-(\d+)$/)[1]);
       if (waves.includes(w) || !PLAN_WAVES.includes(w)) rmSync(dir, { recursive: true, force: true });
@@ -395,7 +386,6 @@ if (cmd === "compile") {
   }
   for (const r of rendered) {
     console.log(r.report);
-    if (r.fallback) console.warn(`⚠ ${r.fallback}: no Agent Type column in the story table — every story falls back to implementer`);
   }
   console.log(`✓ ${rendered.reduce((n, r) => n + r.files.size, 0)} file(s) -> ${OUT_DIR}/{workers,roles}/wave-{${waves.join(",")}} · ${agentFiles.length} agent file(s) -> .claude/agents/factory-*.md`);
 } else if (cmd === "check") {
@@ -407,7 +397,6 @@ if (cmd === "compile") {
   for (const w of PLAN_WAVES) {
     const r = renderWave(w, manifests);
     console.log(r.report);
-    if (r.fallback) console.warn(`⚠ ${r.fallback}: no Agent Type column in the story table — every story falls back to implementer`);
     for (const b of r.breaches) { console.error(`✗ ${b} — compile would refuse at P0`); breached = true; }
   }
   const unreached = [...itemReached].filter(([, reached]) => !reached).map(([id]) => id);

@@ -63,12 +63,11 @@ Storage inside a PROJ:
 | Documentation | `7_documentation/findings.json` |
 | Delivery | `8_delivery/findings.json` |
 
-`factory findings list` aggregates these files and an existing legacy root ledger
-without writing a central copy. IDs remain unique per PROJ; status and attempt
-updates find the owning file automatically. Use `list --stage <mode>` for one
-stage. Review the aggregated ledger when reconciling open findings. Retain fixed
-and deferred records in their original folder. Existing legacy folders remain
-in use; no automatic move of existing ledgers.
+`factory findings list` aggregates these files without writing a central copy.
+IDs remain unique per PROJ; status and attempt updates find the owning file
+automatically. Use `list --stage <mode>` for one stage. Review the aggregated
+ledger when reconciling open findings. Retain fixed and deferred records in
+their original folder.
 
 Example:
 

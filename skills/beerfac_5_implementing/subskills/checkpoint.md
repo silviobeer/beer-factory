@@ -21,24 +21,22 @@ Three call sites, one loop:
 | **CP1** (Step 5 lead — main) | architecture + wave plans + gate config + api-contracts | `state.json` → `CP1:approved` — the ONLY thing that unlocks P0 |
 | **Bootstrap** (via beerfac_0b_intake) | intake first drafts (all nine baseline files) | curated baseline commit — no state.json |
 | **CP2** (via delivery, 8) | PR review comments | classified comments: fix now / debt / reject |
+
+## @AGENT@ Adaptation
+
+<!-- only:claude -->
+Spawn the prepare and apply subagents with the `Agent` tool (foreground);
+collect the point-by-point decisions with `AskUserQuestion`.
+<!-- /only -->
 <!-- only:codex -->
-
-## Codex Adaptation
-
-This subskill is aligned with the Claude variant. In Codex: reusable skill
-assets live under `~/.agents/skills/...`; collect the point-by-point
-decisions through structured questions in the conversation (there is no
-AskUserQuestion tool).
+Collect the point-by-point decisions through structured questions in the
+conversation.
 <!-- /only -->
 <!-- only:antigravity -->
-
-## Antigravity Adaptation
-
-This subskill is aligned with the Claude variant. In Antigravity: reusable
-skill assets live under `@SKILLS_HOME@/...`; start the prepare and apply
-subagents with `invoke_subagent` (`TypeName: "self"`, `Workspace: "inherit"`);
-collect the point-by-point decisions with `ask_question` (for multiple-choice
-options) or structured questions in the conversation.
+Start the prepare and apply subagents with `invoke_subagent` (`TypeName: "self"`,
+`Workspace: "inherit"`); collect the point-by-point decisions with
+`ask_question` (for multiple-choice options) or structured questions in the
+conversation.
 <!-- /only -->
 
 ## Roles — Subagents Do The Work, The Orchestrator Owns The Conversation
@@ -94,7 +92,7 @@ itself.
 
 ## Input
 
-1. `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md` (legacy delta-only projects must first return to `beerfac_architecture` to supply this document)
+1. `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`
 2. `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-wave-<N>-plan.md` (all waves) + `wave-gate-config.json`
 3. `<projects>/PROJ-<X>-<theme>/api-contracts.md` (if present)
 4. Open pre-mortem risks / plan self-review findings (if present)
@@ -231,8 +229,7 @@ before execution.
 This is a hard pre-approval gate. It checks unique AC IDs, their task/command
 mapping, bidirectional task/test-file agreement, broad regressions, auth-budget
 hooks, and protected-route coverage through auth state or mapped authenticated
-E2E files. Do not seal CP1 while it is red. For a legacy layout, use the
-existing `6_plan/` directory for both architecture and plan paths instead.
+E2E files. Do not seal CP1 while it is red.
 </HARD-GATE>
 
 ### 5. Seal the approval
@@ -240,10 +237,8 @@ existing `6_plan/` directory for both architecture and plan paths instead.
 Only after the cascade is clean:
 
 1. Read the `state.json` created with the local PROJ folder by beerfac_concept (1).
-   Never reset existing state. For a legacy PROJ without state, recover once from
-   its owning repository root with
-   `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme>`;
-   it must still be `CP1:pending` before this checkpoint approves it.
+   Never reset existing state; it must still be `CP1:pending` before this
+   checkpoint approves it.
 2. `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state transition <X> <theme> CP1 running` (first
    round, or resuming from `CP1:blocked`), then `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state transition <X> <theme> CP1 approved`
    (the installed helper — the repo copy arrives with P0)
@@ -294,5 +289,3 @@ Specialised loop for the intake drafts: `beerfac_0b_intake/references/bootstrap-
 ```text
 docs(PROJ-<X>): CP1 approved — decision log + cascaded plan updates
 ```
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

@@ -52,15 +52,13 @@ Detect which delivery track applies before recommending a next step.
 
 A requested external `beerfac_handoff-package` is also available in the full pipeline; it does not switch tracks.
 
-Discovery track when any holds: the concept's `Handoff Readiness` sets `Delivery track: discovery (Linear handoff)` (written by `beerfac_concept` at approval; a legacy concept without it: ask once); a `1d_prototypes/iteration-log.md` exists with stakeholder iterations but the repo has no application code; the user says they do discovery/PM only.
+Discovery track when any holds: the concept's `Handoff Readiness` sets `Delivery track: discovery (Linear handoff)` (written by `beerfac_concept` at approval); a `1d_prototypes/iteration-log.md` exists with stakeholder iterations but the repo has no application code; the user says they do discovery/PM only.
 
 Notes: the folder structure is identical to the full pipeline (`beerfac_concept` creates it); git is optional (skip commit recommendations without a repo); brownfield discovery captures the existing product into `0_context/existing-state.md` during concept; `2b_handoff/` runs are immutable generated snapshots — after source artifacts change, recommend a new `beerfac_handoff-package` run, never edit a prior one.
 
 ## Detect Current State
 
 **Rule 0 (baseline):** the curated baseline comes before any other pipeline step (framework runs need it for the P0 context bundles). `docs/PRODUCT.md` missing and code exists → **beerfac_intake** (0b). `docs/PRODUCT.md` missing and no code → **beerfac_product-vision** (0a). `docs/PRODUCT.md` present, but no application code and no `docs/ARCHITECTURE.md` § Stack → **beerfac_bootstrap** (0c), which scaffolds the repo and seeds the rest of the baseline; never intake on an empty repo. The discovery track skips bootstrap and intake (no codebase). Discovery for a single feature in an existing product → **beerfac_concept**, which captures the existing state into `0_context/`.
-
-**Legacy layout rule:** PROJ folders with pre-rename subfolder names are detected as their current equivalents and never reported as "step missing". Mention the old layout once and offer the rename as an option, never a precondition: `references/legacy-layout.md`.
 
 **Project list rule:** run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`
 before recommending anything. It prints every PROJ folder with its project
@@ -83,7 +81,7 @@ Scan `<projects>/PROJ-*/` folders to find the latest PROJ. For each PROJ, check:
    - `layout-decision.md` lists `Carried Forward` → several candidates are still live; step 1d is not done whatever exists in `1d_prototypes/`; recommend `beerfac_prototyping` (1d) until one remains.
 3. Project-mode detection: prefer `1b_visual-companion/layout-decision.md` → `Project Mode`. Fallback: scan for existing app shell/components/tokens. If no reusable app shell, component set, design tokens, or real screens exist → greenfield. If existing screens/components/tokens/navigation meaningfully constrain the feature → brownfield. If some structure exists but important design/component gaps remain → hybrid.
 4. `1c_design/design-language.md` exists → step 1c done
-5. `1d_prototypes/sitemap.html` + `1d_prototypes/implementation-handoff.md` + the screen sources referenced by the handoff — mockups and UI handoff present? → step 1d done. For legacy handoffs without screen references, check the screen HTML files (the sitemap alone is not a screen). Do not require HTML screens for component mode or a currently running server to recognize completed artifacts.
+5. `1d_prototypes/sitemap.html` + `1d_prototypes/implementation-handoff.md` + the screen sources referenced by the handoff — mockups and UI handoff present? → step 1d done. Do not require HTML screens for component mode or a currently running server to recognize completed artifacts.
    - `1d_prototypes/iteration-log.md` with any entry marked `Affects concept: yes` **and** the concept has no `Concept Sync Log` entry covering that iteration → concept drifted, recommend `beerfac_concept-sync` (1e) before requirements.
    - The concept still lists `Candidate Directions` and `layout-decision.md` has a `Selected Direction` → recommend `beerfac_concept-sync` (1e) before requirements.
    - Concept contains a `Concept Sync Log` → step 1e done (`Handoff Readiness` alone does not count: `beerfac_concept` writes it at approval).
@@ -96,7 +94,6 @@ Scan `<projects>/PROJ-*/` folders to find the latest PROJ. For each PROJ, check:
    - Count equals the number of wave plans? → step 5 done
    - Any `2_PRDs/PROJ-<X>-PRD-*.md` has a `## QA Test Results` section, or `state.json` is at `P6:done` or later? → step 6 done
 10. Check `docs/PROJECT.md` for the current PROJ **and** that the latest `docs(PROJ-<X>): Update project documentation` commit is newer than the latest `feat(PROJ-<X>-PRD-<Y>)`/`test(PROJ-<X>)` commit → step 7 done. Skill 7 may additionally update `README.md`, `docs/TECHNICAL.md`, approved `AGENTS.md` entries, and pointer-only `CLAUDE.md`, but only `docs/PROJECT.md` is guaranteed to exist.
-11. For back-compat, also check flat old-style paths (`<projects>/PROJ-*-spec.md`, `<projects>/PROJ-*-plan.md`, `<projects>/concepts/`) — treat as legacy, still recognise but recommend the new structure for new work.
 
 ## New-Task Triage
 
