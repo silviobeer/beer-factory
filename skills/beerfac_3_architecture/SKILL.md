@@ -148,7 +148,7 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory check architecture \
   <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
-Technical soundness and baseline-override need remain review judgments. Once it passes, run cross-review without asking:
+Technical soundness, baseline-override need, and the lens triage and answers (§ 5) remain review judgments: the lenses produce the content, cross-review checks it. Once it passes, run cross-review without asking:
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <theme> \
