@@ -241,7 +241,6 @@ while IFS= read -r line || [ -n "$line" ]; do
 done <"$TMPL" >"$PROMPT_FILE"
 
 RESOURCE_CONFIG="$BASE/3-4_plan/wave-gate-config.json"
-[ -f "$RESOURCE_CONFIG" ] || RESOURCE_CONFIG="$BASE/6_plan/wave-gate-config.json"
 run_adapter() { local provider="${1%%:*}" model="${1#*:}" out="$2" prompt="${3:-$PROMPT_FILE}"; local args=(--prompt "$prompt" --timeout "$TIMEOUT" --resource-config "$RESOURCE_CONFIG"); [ -n "$model" ] && args+=(--model "$model"); bash "$SCRIPT_DIR/review-with-${provider}.sh" "${args[@]}" >"$out"; }
 run_checked_adapter() {
   local reviewer="$1" out="$2" prompt="${3:-$PROMPT_FILE}" rc=0

@@ -148,16 +148,14 @@ for provider in claude codex; do
   # no marker and a missing concept are full, always
   fresh no-marker;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect no-marker full 'no .Authored via: concept compact track. marker'
-  fresh marker-elsewhere;  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n\n## Notes\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-elsewhere;  printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n\n## Notes\n- Authored via: concept compact track\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-elsewhere full 'no .Authored via: concept compact track. marker'
-  fresh marker-prefix;     printf '# Concept\n\n## Handoff Readiness\n- Authored via: fast-track-spec-disabled\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-prefix;     printf '# Concept\n\n## Handoff Readiness\n- Authored via: concept compact track-disabled\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-prefix full 'no .Authored via: concept compact track. marker'
-  fresh marker-formatted;  printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`\n- `Authored via: fast-track-spec`\n\n## Next Step\n- x\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-formatted;  printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`\n- `Authored via: concept compact track`\n\n## Next Step\n- x\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-formatted fast 'no risk signal'
-  fresh marker-inline;     printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`; `Authored via: fast-track-spec`\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
+  fresh marker-inline;     printf '# Concept\n\n## Handoff Readiness\n- `Delivery track: full pipeline (in-repo build)`; `Authored via: concept compact track`\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect marker-inline full 'no .Authored via: concept compact track. marker'
-  fresh marker-legacy;     printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: fast-track-spec\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
-  expect marker-legacy fast 'no risk signal'
   fresh no-concept;    rm specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md; printf 'export const x = 1;\n' >src/x.js
   expect no-concept full 'no readable concept'
 

@@ -47,11 +47,11 @@ DIR="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
 CONCEPT="$DIR/1_concept/PROJ-${PROJ}-concept.md"
 if [ ! -r "$CONCEPT" ]; then full "no readable concept at $CONCEPT"; finish; fi
 # The marker counts only as its own line of the Handoff Readiness section (formatting characters stripped, optional
-# `-`/`+` bullet) whose whole value is `concept compact track` (or the legacy `fast-track-spec` that the retired 1f
-# wrote): not anywhere else in the file, not as a prefix like fast-track-spec-disabled and not sharing a line with
+# `-`/`+` bullet) whose whole value is `concept compact track`: not anywhere else in the file, not as a prefix like
+# `concept compact track-disabled` and not sharing a line with
 # other text (beerfac_concept's compact track dictates two own-line bullets).
 awk '/^#+[[:space:]]/ { in_section = ($0 ~ /^#+[[:space:]]+Handoff Readiness[[:space:]]*$/); next } in_section { gsub(/[`*]/, ""); print }' "$CONCEPT" \
-  | grep -Eq '^[[:space:]]*([-+][[:space:]]+)?Authored via:[[:space:]]*(concept compact track|fast-track-spec)[[:space:]]*$' \
+  | grep -Eq '^[[:space:]]*([-+][[:space:]]+)?Authored via:[[:space:]]*concept compact track[[:space:]]*$' \
   || { full "no 'Authored via: concept compact track' marker in the concept's Handoff Readiness (full pipeline PROJ)"; finish; }
 
 if [ -z "$BASE_SHA" ]; then

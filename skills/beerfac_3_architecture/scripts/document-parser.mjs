@@ -144,8 +144,7 @@ const normalizeRole = (value) => {
 
 // One record per story of a wave plan: the worker role comes from the table's
 // `Agent Type` column (normalized), checked fail-closed against the story
-// sections. A plan without that column (legacy) maps every story to
-// `implementer` with `fallback: true`. Throws an Error naming story and plan.
+// sections. Throws an Error naming story and plan.
 export function resolveStories(text, planFile) {
   const fail = (id, message) => { throw new Error(`${planFile}: ${id}: ${message}`); };
   const stories = parseStories(text);
@@ -160,13 +159,7 @@ export function resolveStories(text, planFile) {
     return split;
   };
   const rows = parseStoryTable(text);
-  if (!rows?.columns.includes("agent type")) {
-    if (stories.length === 0) fail("-", "no story table with an Agent Type column and no story section");
-    return stories.map((story) => {
-      const row = rows?.find((entry) => clean(entry.id ?? "") === story.id);
-      return { id: story.id, scope: story.scope, role: "implementer", agentType: null, complexity: row?.complexity ?? null, canStart: row?.canStart ?? null, split: splitOf(story), fallback: true };
-    });
-  }
+  if (!rows?.columns.includes("agent type")) fail("-", "no story table with an Agent Type column (## User Stories in this Wave)");
   const resolved = new Map();
   for (const row of rows) {
     const id = clean(row.id ?? "");

@@ -365,5 +365,3 @@ docs(PROJ-<X>): Add UI mockups and sitemap for <theme>
 ```
 
 Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the mockup files and `iteration-log.md` are the durable artifacts.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

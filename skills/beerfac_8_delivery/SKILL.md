@@ -29,26 +29,26 @@ data — the PR body comes from `state.json` + `findings.json` via a
 template script, never freehand. The human's job at CP2 is reviewing
 and merging; this skill's job is making that reviewable.
 
+## @AGENT@ Adaptation
+
+A `micro-fixer` is the role in
+`@SKILLS_HOME@/beerfac_5_implementing/manifests/roles/micro-fixer.md`.
+
+<!-- only:claude -->
+Spawn it as the `factory-micro-fixer` agent type (the agent file `compile`
+writes at P0); without that file, spawn a generic subagent and name the role
+file by path in the prompt.
+<!-- /only -->
 <!-- only:codex -->
-## Codex Adaptation
-
-This skill is aligned with the Claude variant. In Codex: use
-`spawn_agent` roles (`worker` or default) for fix tasks named `micro-fixer` —
-do not assume Claude's Agent tool, `subagent_type`, or
-`run_in_background` exist. Reusable skill assets live under
-`~/.agents/skills/...`.
-
+Dispatch each fix task with `spawn_agent` (`agent_type: "worker"`) and name
+the role file by path in the prompt.
 <!-- /only -->
 <!-- only:antigravity -->
-## Antigravity Adaptation
-
-This skill is aligned with the Claude variant. In Antigravity: start fix
-tasks with `invoke_subagent` (`TypeName: "self"`, `Role: "micro-fixer"`,
+Start each fix task with `invoke_subagent` (`TypeName: "self"`, `Role: "micro-fixer"`,
 `Workspace: "inherit"` — neither `branch` nor `share`, since each fix is
-committed on the PROJ branch) — do not assume Claude's Agent tool or
-`run_in_background` exist. Reusable skill assets live under `@SKILLS_HOME@/...`.
-
+committed on the PROJ branch) and name the role file by path in the prompt.
 <!-- /only -->
+
 ## Delegation Contract
 
 Whenever @AGENT@ subagents are available and permitted, every delivery-time

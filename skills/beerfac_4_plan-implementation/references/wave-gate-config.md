@@ -191,7 +191,7 @@ Optional top-level keys (`lint_cmd`, `build_artifacts`, `coverage_cmd` + `covera
 ### Mutation testing (`mutation_cmd`)
 
 - Runs once at the PROJ-end Quality Gate, never per wave; set `timeouts.mutation_seconds` explicitly.
-- Receives `BASE_SHA` (P0 base tag) and `CHANGED_FILES_FILE` (absolute path to a temp NUL-separated file list from `git diff -z --name-only --diff-filter=d BASE_SHA..HEAD`, deletions excluded). `CHANGED_FILES` is no longer exported even if set in the parent shell — no legacy or whole-repo fallback.
+- Receives `BASE_SHA` (P0 base tag) and `CHANGED_FILES_FILE` (absolute path to a temp NUL-separated file list from `git diff -z --name-only --diff-filter=d BASE_SHA..HEAD`, deletions excluded). `CHANGED_FILES` is never exported, even if set in the parent shell — no whole-repo fallback.
 - Must scope to listed files, filter unsupported types inside the wrapper (fail with an explanation if none remain; never widen scope), print `Mutants: N` (positive control) and `Survivors: N`, and exit `0` = threshold met, `1` = survivors (`Survivors: N` > 0; exit `1` without it = no evidence), other non-zero = failed run (wrap tools with different exit codes; gitignore temp/report dirs).
 - Read NUL records without line splitting, shell expansion, or `eval`; an empty list must never mutate the whole repo. `CHANGED_FILES_FILE` is deleted on exit, failure, timeout, or handled signals (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`); `SIGKILL` or a crash may leave its private temp dir behind. Never persist or reuse `CHANGED_FILES_FILE`.
 - Node currently buffers Git path output up to 1 MiB; larger lists fail without invoking the wrapper or widening scope (stream the list if a project reaches this limit).

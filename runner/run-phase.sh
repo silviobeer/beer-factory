@@ -275,7 +275,6 @@ launch_lane() { # provider role promptfile outfile — sets LANE_PID/LANE_MODEL 
   receipt="$(journal start "$$" "$PHASE" "$provider" "$role" "$out")"
   local admission_rc=0
   local resource_config="$BASE/3-4_plan/wave-gate-config.json"
-  [ -f "$resource_config" ] || resource_config="$BASE/6_plan/wave-gate-config.json"
   resource_check "$resource_config" "runner-${PHASE}-${role}" || admission_rc=$?
   if [ "$admission_rc" -ne 0 ]; then
     journal finish "$receipt" "$admission_rc" 0

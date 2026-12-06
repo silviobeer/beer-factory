@@ -142,7 +142,6 @@ detect_dev_port() {
 plan_config() {
   local plan_dir
   plan_dir="$(proj_base "$1" "$2" "$3")/3-4_plan"
-  [ -d "$plan_dir" ] || plan_dir="$(proj_base "$1" "$2" "$3")/6_plan"
   echo "$plan_dir/wave-gate-config.json"
 }
 
@@ -224,8 +223,7 @@ validate_env_source() {
 validate_wave_plan() {
   local control="$1" proj="$2" theme="$3" plan_dir self_dir validator
   plan_dir="$(proj_base "$control" "$proj" "$theme")/3-4_plan"
-  [ -d "$plan_dir" ] || plan_dir="$(proj_base "$control" "$proj" "$theme")/6_plan"
-  [ -d "$plan_dir" ] || die "wave plan directory is missing (expected 3-4_plan/ or legacy 6_plan/)"
+  [ -d "$plan_dir" ] || die "wave plan directory is missing (expected 3-4_plan/)"
   self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   validator="$self_dir/validate-wave-plan.mjs"
   if [ ! -f "$validator" ]; then validator="$self_dir/../../beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs"; fi

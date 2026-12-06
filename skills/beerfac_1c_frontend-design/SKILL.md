@@ -388,5 +388,3 @@ After the design language is approved, hand off to `beerfac_prototyping` in a ne
 - **Registered components must be real** — the registry is generated from code, so a paper component is impossible by construction. Keep it that way: never hand-edit `docs/components.md`.
 - **One writer per artifact** — never copy the component inventory into `docs/DESIGN-SYSTEM.md`. Two lists drift, and both are paid for in every agent's context budget.
 - **English** — all documentation in English
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

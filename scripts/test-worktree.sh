@@ -28,6 +28,8 @@ init_repo() { # path proj theme env-mode [remote]
   cp "$FACTORY_SOURCE" "$repo/scripts/factory"
   cp "$PLAN_FIXTURES/plan-valid.md" "$repo/specs/PROJ-${proj}-${theme}/3-4_plan/PROJ-${proj}-wave-1-plan.md"
   cp "$PLAN_FIXTURES/config-valid.json" "$repo/specs/PROJ-${proj}-${theme}/3-4_plan/wave-gate-config.json"
+  mkdir -p "$repo/specs/PROJ-${proj}-${theme}/2_PRDs"
+  cp "$PLAN_FIXTURES/prd-wording.md" "$repo/specs/PROJ-${proj}-${theme}/2_PRDs/PROJ-1-PRD-1-wording.md"
   chmod +x "$repo/scripts/state.sh" "$repo/scripts/factory"
   git -C "$repo" init -q -b main
   git -C "$repo" config user.name Test
@@ -632,9 +634,9 @@ ok "stale-receipt restart routes to registered worktree before parking state"
 
 PREFLIGHT="$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh"
 grep -F 'git "$FORGE_CLI" claude node jq coderabbit unlink' "$PREFLIGHT" >/dev/null || fail "preflight hard-tool list lacks worktree lifecycle tools"
-jq -e '[.waves[]?.frontend_routes[]?, .frontend.routes[]?] | length > 0' "$PLAN_FIXTURES/config-protected-e2e-valid.json" >/dev/null || fail "structured frontend routes were not detected"
-grep -F '[.waves[]?.frontend_routes[]?, .frontend.routes[]?] | length > 0' "$PREFLIGHT" >/dev/null || fail "preflight does not use structured frontend detection"
-ok "preflight hard-checks worktree tools and detects structured frontend routes"
+jq -e '[.frontend.routes[]?] | length > 0' "$PLAN_FIXTURES/config-protected-e2e-valid.json" >/dev/null || fail "frontend routes were not detected"
+grep -F '[.frontend.routes[]?] | length > 0' "$PREFLIGHT" >/dev/null || fail "preflight does not use frontend route detection"
+ok "preflight hard-checks worktree tools and detects frontend routes"
 
 grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
 if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
@@ -760,24 +762,6 @@ rc=0
 [ "$rc" -eq 77 ] || fail "install pressure must return 77, got $rc: $(cat "$TMP_ROOT/pressure.log")"
 [ ! -e "$RESOURCE_INSTALL_MARKER" ] || fail "install pressure launched npm"
 ok "dependency installer refuses pressure before launch"
-
-# Legacy plans must apply their own installer resource policy.
-legacy_repo="$TMP_ROOT/legacy-pressure/control"
-mkdir -p "$(dirname "$legacy_repo")"
-init_repo "$legacy_repo" 92 legacy absent
-printf '{"name":"legacy-resource-fixture","private":true}\n' >"$legacy_repo/package.json"
-printf '{"lockfileVersion":3,"packages":{}}\n' >"$legacy_repo/package-lock.json"
-mv "$legacy_repo/specs/PROJ-92-legacy/3-4_plan" "$legacy_repo/specs/PROJ-92-legacy/6_plan"
-legacy_config="$legacy_repo/specs/PROJ-92-legacy/6_plan/wave-gate-config.json"
-jq '.resources={min_available_mb:1024,wait_seconds:0}' "$legacy_config" >"$TMP_ROOT/legacy-config-new"
-mv "$TMP_ROOT/legacy-config-new" "$legacy_config"
-git -C "$legacy_repo" add .
-git -C "$legacy_repo" commit -qm "legacy pressure fixture"
-rc=0
-(cd "$legacy_repo" && PATH="$fake_bin:$PATH" FACTORY_MEMINFO_FILE="$TMP_ROOT/meminfo" FACTORY_CGROUP_DIR="$TMP_ROOT/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP_ROOT/resources" "$HELPER" prepare 92 legacy >"$TMP_ROOT/legacy-pressure.log" 2>&1) || rc=$?
-[ "$rc" -eq 77 ] || fail "legacy install pressure must return 77, got $rc: $(cat "$TMP_ROOT/legacy-pressure.log")"
-[ ! -e "$RESOURCE_INSTALL_MARKER" ] || fail "legacy install pressure launched npm"
-ok "legacy dependency installer uses the validated plan policy"
 }
 
 SHARD=""

@@ -40,21 +40,6 @@ function safePath(root, relative) {
   return current;
 }
 
-// Older manifests name the retired skill folders (before CP1/P0 moved into 5_executing and the dispatcher
-// into its own skill), the folder names from before every skill got a prefix, the old beer_ prefix,
-// the Step 4/5 folders before 5_executing became 5_implementing and 4_writing-plans 4_plan-implementation,
-// and the Step 2 folder before 2_requirements-engineer became 2_write-prd.
-const currentSource = source => String(source)
-  .replace(/^4b_setup\/(scripts|manifests)\//, "5_executing/$1/")
-  .replace(/^4a_checkpoint\/(scripts|templates)\//, "5_executing/$1/")
-  .replace(/^5_executing\/scripts\/(chain|factory-env\.sh)$/, "chain/scripts/$1")
-  .replace(/^beer_/, "")
-  .replace(/^(?!beerfac_)/, "beerfac_")
-  .replace(/^beerfac_5_executing\//, "beerfac_5_implementing/")
-  .replace(/^beerfac_4_writing-plans\//, "beerfac_4_plan-implementation/")
-  .replace(/^beerfac_2_requirements-engineer\//, "beerfac_2_write-prd/")
-  .replace(/^beerfac_chain\/scripts\/chain$/, "beerfac_factory/scripts/factory")
-  .replace(/^beerfac_chain\//, "beerfac_factory/");
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const signature = file => fs.existsSync(file) ? hash(fs.readFileSync(file)) : null;
 
@@ -92,17 +77,6 @@ function main() {
     const manifestPath = safePath(target, ".factory-helpers.json");
     const previous = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : { version: 1, files: {} };
     if (previous.version !== 1 || !previous.files || typeof previous.files !== "object" || Array.isArray(previous.files)) throw new Error("invalid .factory-helpers.json");
-    const legacyPath = safePath(target, "scripts/plan.mjs");
-    const legacyHash = signature(legacyPath);
-    let backupPath = null;
-    const migrationHelp = "Rename scripts/plan.mjs to scripts/plan.mjs.pre-split; sync the new files; transfer relevant adaptations from the backup; run tests; then --adopt each new adapted file. Keep the backup for review and start no PROJ run until complete.";
-    if (legacyHash !== null) {
-      const old = previous.files["scripts/plan.mjs"];
-      if (!old || currentSource(old.source) !== "beerfac_5_implementing/scripts/plan.mjs" || !/^[a-f0-9]{64}$/.test(old.source_hash) || legacyHash !== old.source_hash)
-        throw new Error(`no files changed; old scripts/plan.mjs has modified or unknown provenance. ${migrationHelp}`);
-      backupPath = safePath(target, "scripts/plan.mjs.pre-split");
-      if (fs.existsSync(backupPath)) throw new Error(`no files changed; backup scripts/plan.mjs.pre-split already exists. Review and move the existing backup before sync. ${migrationHelp}`);
-    }
     const next = { version: 1, files: {} };
     const updates = [], conflicts = [];
     for (const [source, destination] of inventory) {
@@ -110,7 +84,7 @@ function main() {
       if (!fs.statSync(from).isFile()) throw new Error(`installed helper missing: ${source}`);
       const bytes = fs.readFileSync(from);
       const sourceHash = hash(bytes), localHash = signature(to), old = previous.files[destination];
-      const oldIsValid = old && currentSource(old.source) === source && /^[a-f0-9]{64}$/.test(old.source_hash) && /^[a-f0-9]{64}$/.test(old.local_hash);
+      const oldIsValid = old && old.source === source && /^[a-f0-9]{64}$/.test(old.source_hash) && /^[a-f0-9]{64}$/.test(old.local_hash);
       const unchanged = oldIsValid && old.local_hash === localHash;
       const reviewed = unchanged && old.source_hash === sourceHash;
       const replaceable = localHash === null || localHash === sourceHash || (unchanged && old.local_hash === old.source_hash);
@@ -127,22 +101,16 @@ function main() {
       next.files[destination] = { source, source_hash: sourceHash, local_hash: keepLocal ? localHash : sourceHash };
     }
     if (conflicts.length) {
-      throw new Error(`no files changed; reconcile these helpers:\n${conflicts.join("\n")}\nFor older validate-wave-plan.mjs or story-slice.mjs copies: back them up under other names, sync fresh files, transfer relevant adaptations, test and --adopt the new files. Compare with the installed source. After merging and testing an adaptation, rerun with --adopt <path> for each reviewed file. Do not adopt an outdated copy merely to bypass this check.`);
+      throw new Error(`no files changed; reconcile these helpers:\n${conflicts.join("\n")}\nCompare with the installed source. After merging and testing an adaptation, rerun with --adopt <path> for each reviewed file. Do not adopt an outdated copy merely to bypass this check.`);
     }
     const serialized = JSON.stringify(next, null, 2) + "\n";
     const manifestChanged = !fs.existsSync(manifestPath) || fs.readFileSync(manifestPath, "utf8") !== serialized;
     if (check) {
-      if (backupPath || updates.length || manifestChanged) throw new Error(`helper refresh required (${updates.length} files; manifest ${manifestChanged ? "needs update" : "current"}); run sync-framework.mjs without --check`);
+      if (updates.length || manifestChanged) throw new Error(`helper refresh required (${updates.length} files; manifest ${manifestChanged ? "needs update" : "current"}); run sync-framework.mjs without --check`);
       console.log("Framework helpers current (reviewed adaptations preserved).");
       return;
     }
     // Plan first: missing sources or conflicts above must not cause a partial refresh.
-    if (backupPath) {
-      safePath(target, "scripts/plan.mjs");
-      safePath(target, "scripts/plan.mjs.pre-split");
-      if (signature(legacyPath) !== legacyHash || fs.existsSync(backupPath)) throw new Error("legacy file or backup changed during sync; no files changed");
-      fs.renameSync(legacyPath, backupPath);
-    }
     for (const { bytes, to, mode, expected } of updates) {
       if (signature(to) !== expected) throw new Error(`file changed during sync: ${to}`);
       fs.mkdirSync(path.dirname(to), { recursive: true });

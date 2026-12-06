@@ -19,61 +19,41 @@ judgment validates the ground file (step 5a) and selects a safe fallback
 <!-- /only -->
 negative control when no auth budget is configured. There are no user questions in P0.
 
-
-**Split-helper upgrades:** sync backs up the unchanged retired monolith to
-`scripts/plan.mjs.pre-split`. Keep that backup for review, then remove it manually
-after verification. A modified, adopted or unknown old helper blocks sync:
-rename it to that backup path, sync fresh helpers, transfer relevant changes,
-run tests and `factory sync --adopt <new-path>` for every reviewed adaptation.
-Do not start a PROJ until this is complete. If copies from before consolidation
-already occupy the new paths, back them up under other names first and follow
-the same sync/transfer/test/adopt procedure; never adopt old copies blindly.
-
 ## Subagent Contract
 
 - **Input from the orchestrator:** `<X> <theme>` and the control checkout
   path. Everything else is on disk.
-- **Never ask the user.** The two prompts below (missing design system,
-  legacy folder layout) take their stated default — skip / keep the
-  existing layout — are recorded in `5_progress/PROJ-<X>-progress.md`,
-  and are listed in the return so the orchestrator can relay them.
+- **Never ask the user.** The prompt below (missing design system) takes
+  its stated default — skip — is recorded in `5_progress/PROJ-<X>-progress.md`,
+  and is listed in the return so the orchestrator can relay it.
 - **Return ≤ 300 tokens:** final `phase:status`, `.worktree.path`,
   branch, `base_sha`, `degraded`, the stop reason when blocked, and the
   defaulted decisions. Logs stay in this context.
 
+## @AGENT@ Adaptation
+
+The preflight is host-neutral: `claude` stays a HARD tool (it hosts the
+phase pipeline) and `codex` stays degradable, whichever CLI runs this
+subskill.
+
+<!-- only:claude -->
+This session runs with the permissions set up by the settings merge
+step; the preflight installs no hook.
+<!-- /only -->
 <!-- only:codex -->
-## Codex Adaptation
-
-This subskill is aligned with the Claude variant. In Codex:
-
-- Do not require `claude --dangerously-skip-permissions` or
-  `bypassPermissions` for THIS session. Use the current Codex session
-  permissions and the normal approval/sandbox policy; there is no
-  permission-merge step. (The preflight installs no hook and does not touch
-  `.claude/settings.json`.)
-- Reusable skill assets live under `~/.agents/skills/...` instead of
-  `~/.claude/skills/...`.
-- The preflight itself is host-neutral: `claude` stays a HARD tool
-  (it hosts the phase pipeline) and `codex` stays degradable, regardless
-  of which CLI runs this subskill.
-
+Use the current Codex session permissions and the normal approval/sandbox
+policy; this session needs no permission bypass and there is no
+permission-merge step. The preflight installs no hook and does not touch
+`.claude/settings.json`.
 <!-- /only -->
 <!-- only:antigravity -->
-## Antigravity Adaptation
-
-This subskill is aligned with the Claude variant. In Antigravity:
-
-- Do not require `claude --dangerously-skip-permissions` or
-  `bypassPermissions` for THIS session. Use the session's permission mode
-  (the user-level Antigravity permission settings); there is no per-project
-  settings file and no permission-merge step. (The preflight installs no hook
-  and does not touch `.claude/settings.json`.)
-- Reusable skill assets live under `@SKILLS_HOME@/...`.
-- The preflight itself is host-neutral: `claude` stays a HARD tool
-  (it hosts the phase pipeline) and `codex` stays degradable: the `claude`
-  CLI must be installed even though Antigravity runs this subskill.
-
+Use the session's permission mode (the user-level Antigravity permission
+settings); this session needs no permission bypass, there is no per-project
+settings file and no permission-merge step. The preflight installs no hook
+and does not touch `.claude/settings.json`. The `claude` CLI must be
+installed even though Antigravity runs this subskill.
 <!-- /only -->
+
 ## Input
 
 - `<projects>/PROJ-<X>-<theme>/state.json` at `CP1:approved` (sealed by the
@@ -100,15 +80,11 @@ would correctly trip its clean-checkout gate.
 Before changing state or creating a worktree, run the plan consistency gate:
 
 ```bash
-PLAN_DIR=<projects>/PROJ-<X>-<theme>/3-4_plan
-[ -d "$PLAN_DIR" ] || PLAN_DIR=<projects>/PROJ-<X>-<theme>/6_plan
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check plan "$PLAN_DIR"
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check plan <projects>/PROJ-<X>-<theme>/3-4_plan
 ```
 
-Any non-zero exit is a hard stop: route back to **beerfac_plan-implementation**. For a
-legacy PROJ, select the existing `6_plan/` directory as above; never create a
-parallel current-layout directory. `factory worktree prepare` repeats this exact
-validation before it creates anything.
+Any non-zero exit is a hard stop: route back to **beerfac_plan-implementation**.
+`factory worktree prepare` repeats this exact validation before it creates anything.
 </HARD-GATE>
 
 ### 1. Persistent PROJ worktree + BASE_SHA
@@ -491,8 +467,7 @@ sealing P0.
 <!-- only:codex,antigravity -->
   for the Claude lanes the runner will start — only `factory-*` files are ever written, existing agents
 <!-- /only -->
-  are never touched — and sweeps up leftovers of the old layout (`bundle-*`,
-  `bundles.lock.json`, `blocked-roles.json`).
+  are never touched.
 
 <!-- only:claude -->
 **6c. Delivery — there is nothing to activate.** No hook: the lead (or the
@@ -561,5 +536,3 @@ Any hard preflight failure or git error is a stop condition (§8): state
 written, nothing half-configured left silently in place. P0 is
 idempotent — after fixing the cause, re-run this subskill; completed steps
 (existing branch, identical script copies) are skipped, not duplicated.
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

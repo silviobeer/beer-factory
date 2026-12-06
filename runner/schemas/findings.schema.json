@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Factory findings ledger",
-  "description": "A stage-local findings ledger under specs/PROJ-<X>-<theme>/<stage>/findings.json, written ONLY via factory findings. Readers aggregate known stage folders and an existing legacy root ledger. IDs are unique per PROJ; PR bodies and reports use the aggregate without creating another ledger.",
+  "description": "A stage-local findings ledger under specs/PROJ-<X>-<theme>/<stage>/findings.json, written ONLY via factory findings. Readers aggregate the known stage folders. IDs are unique per PROJ; PR bodies and reports use the aggregate without creating another ledger.",
   "type": "object",
   "required": ["proj", "updated_at", "findings"],
   "properties": {

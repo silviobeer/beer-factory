@@ -195,10 +195,10 @@ function validateMain(args) {
   // line (all dropped by parseStories on both sides): plan PROJ-X-PRD-Y-US-Z-AC-N against
   // AC-N under US-Z in ../2_PRDs/PROJ-X-PRD-Y-*.md (first entry wins). Several such files (e.g. a
   // stray copy): the one whose first H1 is `# PROJ-X-PRD-Y` (or `# PROJ-X PRD-Y`) wins; 2c's
-  // review records never count (isPrdFile). No 2_PRDs/ directory: legacy, note only.
+  // review records never count (isPrdFile). No 2_PRDs/ directory fails when the plan words ACs.
   const prdDir = path.join(planDir, "..", "2_PRDs");
   if (!fs.statSync(prdDir, { throwIfNoEntry: false })?.isDirectory()) {
-    if (wordedAcs.length) console.error(`note: AC wording not compared against PRDs: ${prdDir} is not a directory (legacy project)`);
+    if (wordedAcs.length) fail(`${prdDir} is not a directory — the plan's AC wording needs the PRDs (beerfac_write-prd)`);
   } else {
     const prdNames = fs.readdirSync(prdDir).filter(isPrdFile);
     const titleOf = (name) => fs.readFileSync(path.join(prdDir, name), "utf8").match(/^# .*$/m)?.[0].match(/^# PROJ-(.+?)[- ]PRD-(\d+)(?!\d)/)?.slice(1).join("/");

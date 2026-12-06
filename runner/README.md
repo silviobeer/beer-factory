@@ -21,7 +21,7 @@ files on disk. No conversation history crosses a phase boundary.
 | `schemas/state.schema.json`, `schemas/findings.schema.json` | documented contracts for the two machine files (validation is embedded in `factory state` / `factory findings`) |
 
 Report inputs include state, findings where used, and the PROJ's
-`3-4_plan/wave-gate-config.json` (falling back to legacy `6_plan/`).
+`3-4_plan/wave-gate-config.json`.
 Stop/morning reports and the P8 PR renderer list declared external prerequisites
 with AC ID, wave, reason, decision author/date, readiness command and evidence
 path. These are declarations, not passing or current-readiness evidence; rendering

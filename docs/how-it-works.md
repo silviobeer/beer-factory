@@ -27,7 +27,7 @@ Not behind `factory`: `env-local.sh` and `compat.sh` (libraries the gates `sourc
 
 Document structure is checked where it is produced: Step 2 runs `factory check prds <prd-directory>` before user/provider review and after edits. Step 3 validates its PRD inputs, then runs `factory check architecture <architecture-file> <prd-directory>` before architecture review. Step 4 checks both inputs before planning and checks its plan/config output. CP1 repeats all three gates before approval. These gates do not judge completeness or technical sense. New validators exit 0 for valid structure, 1 for invalid documents, 2 for unreadable input and 64 for wrong invocation; they write nothing.
 
-The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers while keeping historical exit codes and legacy architecture fallbacks. Older artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill; already approved P5 runs gain no retrospective document gate.
+The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers. Malformed artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill.
 
 ## The phases at a glance
 
@@ -151,8 +151,8 @@ Reviews inside a PROJ retain findings beside their phase artifacts: concept in
 `1_concept/`, requirements in `2_PRDs/`, architecture and plans in `3-4_plan/`,
 implementation in `5_progress/`, QA in `6_qa/`, documentation in
 `7_documentation/`, delivery in `8_delivery/`; each file is named `findings.json`.
-`factory findings list <X> <theme>` aggregates all stage ledgers plus an existing
-legacy root ledger. There is no generated central copy. IDs are unique per
+`factory findings list <X> <theme>` aggregates all stage ledgers. There is no
+generated central copy. IDs are unique per
 PROJ, status updates preserve the owning file, and gates/reports read the
 aggregate. `factory findings add <X> <theme> --stage <mode>` selects a phase; the
 default is implementation. Concept and requirements persist without runtime

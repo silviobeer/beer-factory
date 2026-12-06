@@ -315,5 +315,3 @@ Do not transition until the user has explicitly selected or approved a direction
 | User stories and acceptance criteria | `beerfac_write-prd` |
 | Technical architecture | `beerfac_architecture` |
 | Production implementation | `beerfac_implementing` |
-
-Legacy PROJ folders: see `beerfac_0_guide/references/legacy-layout.md`.

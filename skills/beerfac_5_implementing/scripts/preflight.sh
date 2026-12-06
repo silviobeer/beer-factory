@@ -14,7 +14,7 @@
 #   - codex missing/unauth/probe-fail -> NOT fatal: degraded single-provider
 #                                 run, recorded in state.json and flagged in
 #                                 the morning report + PR body (never silent)
-#   - agent-browser            -> hard when legacy frontend_routes or structured frontend.routes exist
+#   - agent-browser            -> hard when frontend.routes exist
 # Env: PREFLIGHT_PROBE_TIMEOUT (default 90) · PREFLIGHT_SKIP_LIVE_PROBE=1 · PREFLIGHT_CODEX_INACTIVE=1
 #      skips the LLM probes (test use only — never for real overnight runs)
 # Writes the preflight block into state.json via state.sh when it exists;
@@ -39,7 +39,6 @@ if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
 BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
 GATE_CFG="$BASE/3-4_plan/wave-gate-config.json"
-[ -f "$GATE_CFG" ] || GATE_CFG="$BASE/6_plan/wave-gate-config.json"
 
 # Sibling Stage 2 helpers may not be next to this script yet (preflight runs
 # BEFORE the framework copy step on a fresh target): fall back to the
@@ -141,8 +140,8 @@ else
   say "– npm/pnpm: no $APP_ROOT/package.json, not required"
 fi
 
-# agent-browser — hard for legacy per-wave routes and structured top-level routes
-if [ -f "$GATE_CFG" ] && jq -e '[.waves[]?.frontend_routes[]?, .frontend.routes[]?] | length > 0' "$GATE_CFG" >/dev/null 2>&1; then
+# agent-browser — hard when frontend routes are planned
+if [ -f "$GATE_CFG" ] && jq -e '[.frontend.routes[]?] | length > 0' "$GATE_CFG" >/dev/null 2>&1; then
   if have agent-browser && agent_browser_contract; then
     say "✓ agent-browser (frontend waves planned; open/snapshot/errors contract)"
   else
@@ -361,7 +360,7 @@ if ! grep -qxF '.state.lock' .gitignore 2>/dev/null; then
 fi
 
 # --- worker context: compile check once a plan folder exists (HARD) -------
-if [ -d "$BASE/3-4_plan" ] || [ -d "$BASE/6_plan" ]; then
+if [ -d "$BASE/3-4_plan" ]; then
   if COMPILER="$(resolve_helper compile-context.mjs)" \
      && node "$COMPILER" check "$PROJ" "$THEME" >/dev/null 2>&1; then
     say "✓ worker context check (every story maps to a role, budgets hold)"
@@ -370,7 +369,7 @@ if [ -d "$BASE/3-4_plan" ] || [ -d "$BASE/6_plan" ]; then
     HARD_MISSING+=("context-check")
   fi
 else
-  say "– worker context check skipped: no plan folder ($BASE/3-4_plan or 6_plan) yet"
+  say "– worker context check skipped: no plan folder ($BASE/3-4_plan) yet"
 fi
 
 # --- repo structure: migration state of the curated baseline -------------
