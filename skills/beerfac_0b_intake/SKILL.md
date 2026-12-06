@@ -123,15 +123,9 @@ entries and every other system docs page stay untouched, and a contradiction
 in them is recorded in `decisions.md` for the system docs' owner instead. When
 `<docs>/ARCHITECTURE.md` has no repository map, ask the developer where the
 entry goes; never restructure the system docs. A drift audit updates the
-existing entry the same way.
-
-## External workspace context (optional)
-
-When routed by `beerfac_handoff-refinement`, use its [workspace contract](../beerfac_2e_handoff-refinement/references/workspace-contract.md). This lifecycle is per code repository, independent of incoming features. Reuse a complete team-accepted baseline at its recorded commit; check visible intake branches/PRs and coordinate with their owner before starting another. Resume incomplete/interrupted intake even when `docs/PRODUCT.md` already exists, preserving the interview, merge and seal rules below. Missing documents alone do not authorize overwriting existing ones. A new handoff never triggers a fresh intake or drift audit; suspected drift requires an explicit audit request.
-
-Read external product requirements as proposed future context only. Never document unimplemented requirements as current code truth. The repo's `docs/PRODUCT.md` states its responsibility and may reference shared product context without rewriting product-owned feature requirements. When `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR` prints a folder, read the system docs there on this repo's role and its neighbours as shared context: cite them, never copy them into `docs/`, and the code stays the current truth. The only thing intake writes there is this repo's own entry (previous section). Coordination-only repositories are exempt from application intake. A planned code repository is stood up by `beerfac_bootstrap` (0c) once its checkout exists and never runs intake; until then it stays blocked.
-
-At handoff, report the local seal commit/check evidence separately from any accepted team revision and its review evidence. An unmerged PR or local seal is not team acceptance. Return those facts to workspace onboarding with a copyable next-session prompt; do not update feature state or auto-run intake in another repo. These team rules add no PR gate to standalone linear intake.
+existing entry the same way. Read the system docs on this repo's role and its
+neighbours as shared context: cite them, never copy them into `docs/`; the code
+stays the current truth.
 
 ## Workflow
 

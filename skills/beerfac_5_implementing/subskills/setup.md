@@ -80,12 +80,6 @@ This subskill is aligned with the Claude variant. In Antigravity:
   **checkpoint** subskill at Checkpoint 1)
 - `<projects>/PROJ-<X>-<theme>/3-4_plan/` — wave plans + `wave-gate-config.json`
 
-## External handoff setup
-
-When `external-handoff.json` exists, read [the receiving input contract](../../beerfac_2e_handoff-refinement/references/input-contract.md). Before state changes or worktree creation, run `factory check inputs <project-directory>` using the installed helper if necessary. Verify the pinned bundle is self-contained, accepted for this repository and consistent with CP1. Missing/tampered inputs, unresolved product scope or missing dependency evidence return a blocker; P0 cannot decide product answers or infer acceptance.
-
-Set up only this repo's checkout/worktree and state. Other repositories keep separate runs. Reuse the actual bound app workspace; do not launch a session in the coordination checkout with instructions merely to `cd` elsewhere. Preserve the pinned source bundle through setup and normal framework sync; never generate replacement PRDs to satisfy the local-format gate.
-
 ## Workflow
 
 ### 0. Gate on approval
@@ -357,7 +351,7 @@ Commit the manifest and changed helpers/templates with setup. Do not manually ov
 | `beerfac_2_write-prd/scripts/validate-prds.mjs`; `beerfac_3_architecture/scripts/validate-architecture.mjs` | `scripts/` |
 | `beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs`, `document-parser.mjs`; `beerfac_3_architecture/scripts/architecture-parser.mjs` | `scripts/` |
 | `beerfac_1_concept/scripts/validate-concept.mjs`, `proj-questions.mjs` | `scripts/` |
-| `beerfac_factory/scripts/factory`, `resolve-inputs.mjs`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs` | `scripts/` |
+| `beerfac_factory/scripts/factory`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs` | `scripts/` |
 | `beerfac_5_implementing/manifests/roles/*.md` | `templates/roles/` |
 | `beerfac_5_implementing/templates/decisions.md.tmpl`, `morning-report.md.tmpl`, `stop-report.md.tmpl` | `templates/` |
 | `beerfac_cross-review/scripts/cross-review.sh`, `review-with-claude.sh`, `review-with-codex.sh` | `scripts/` |

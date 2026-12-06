@@ -9,11 +9,11 @@ import { execFileSync } from "node:child_process";
 const inventory = [
   ["beerfac_2_write-prd/scripts/validate-prds.mjs", "scripts/validate-prds.mjs"],
   ["beerfac_3_architecture/scripts/validate-architecture.mjs", "scripts/validate-architecture.mjs"],
-  ...["validate-wave-plan.mjs", "document-parser.mjs", "resolve-inputs.mjs"].map(name => [`beerfac_4_plan-implementation/scripts/${name}`, `scripts/${name}`]),
+  ...["validate-wave-plan.mjs", "document-parser.mjs"].map(name => [`beerfac_4_plan-implementation/scripts/${name}`, `scripts/${name}`]),
   ["beerfac_3_architecture/scripts/architecture-parser.mjs", "scripts/architecture-parser.mjs"],
   ...["validate-concept.mjs", "proj-questions.mjs"].map(name => [`beerfac_1_concept/scripts/${name}`, `scripts/${name}`]),
   ...["factory", "factory-env.sh", "projects.sh"].map(name => [`beerfac_factory/scripts/${name}`, `scripts/${name}`]),
-  ...["render.mjs", "integration-status.mjs", "compile-context.mjs", "story-slice.mjs", "state.sh", "preflight.sh", "env-local.sh", "projects-root.mjs", "compat.sh", "worktree.sh", "migration-drift-check.sh", "sync-framework.mjs"].map(name => [`beerfac_5_implementing/scripts/${name}`, `scripts/${name}`]),
+  ...["render.mjs", "compile-context.mjs", "story-slice.mjs", "state.sh", "preflight.sh", "env-local.sh", "projects-root.mjs", "compat.sh", "worktree.sh", "migration-drift-check.sh", "sync-framework.mjs"].map(name => [`beerfac_5_implementing/scripts/${name}`, `scripts/${name}`]),
   ...["backend-implementer", "explore", "frontend-implementer", "implementer", "micro-fixer", "reviewer"].map(name => [`beerfac_5_implementing/manifests/roles/${name}.md`, `templates/roles/${name}.md`]),
   ...["decisions", "morning-report", "stop-report"].map(name => [`beerfac_5_implementing/templates/${name}.md.tmpl`, `templates/${name}.md.tmpl`]),
   ...["cross-review.sh", "review-with-claude.sh", "review-with-codex.sh"].map(name => [`beerfac_cross-review/scripts/${name}`, `scripts/${name}`]),

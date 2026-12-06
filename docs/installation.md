@@ -33,9 +33,8 @@ install them and asks before running anything:
 
 The CLI of your repository host (`gh` or `glab`) is a prerequisite whichever skills you run. The host is
 `FACTORY_FORGE` (`github` or `gitlab`), else the host of `origin`. Sign in once with `gh auth login` (or
-`glab auth login`): P0 preflight stops without an authenticated CLI, delivery (Step 8) opens a GitHub pull request or
-GitLab merge request and polls its CI, and `beerfac_handoff-refinement` (2e) uses it to check and create the
-coordination repository.
+`glab auth login`): P0 preflight stops without an authenticated CLI and delivery (Step 8) opens a GitHub pull request or
+GitLab merge request and polls its CI.
 
 An old bash, or tools without a supported package manager, stay manual. Any
 answer but `y` (or a non-interactive stdin) declines; then, or when an install
@@ -173,8 +172,6 @@ This copies the bundled skills into:
 ~/.claude/skills/
 ```
 
-The optional receiving skills and their references/helpers are included by both
-installers. Their presence does not activate external mode in existing projects.
 For a disposable installation check, use temporary destinations:
 
 ```bash
@@ -369,7 +366,7 @@ not a remote branch, and never silently discards project-specific adaptations.
   again; do not try to push from `~/.claude/skills/`, `~/.agents/skills/` or `~/.gemini/config/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
-- The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the optional receiving step `beerfac_2e_handoff-refinement`, and the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.
+- The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.
 - `CLAUDE.md` is not installed as a skill. It is a repo-level pointer file only.
 
 ## Updating an existing PROJ for the optimized gates

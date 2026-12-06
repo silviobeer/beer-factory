@@ -1,6 +1,6 @@
 ---
 name: beerfac_bootstrap
-description: "Turn an approved product vision into a running, empty new repository: decide the stack and record it once in docs/ARCHITECTURE.md § Stack, run the real scaffold command, verify build and tests green, and seed the curated baseline (root AGENTS.md, CLAUDE.md pointer, GUIDELINES, review-checklist, test-conventions, security-baseline). Use when: (1) docs/PRODUCT.md exists (beerfac_product-vision) and the repository has no application code yet, (2) an external handoff names a new code repository that must be created. Not for: a repo that already has code (use beerfac_intake), product scope (use beerfac_product-vision), PROJ-level tech design (use beerfac_architecture), per-PROJ P0 setup (run by Step 5)."
+description: "Turn an approved product vision into a running, empty new repository: decide the stack and record it once in docs/ARCHITECTURE.md § Stack, run the real scaffold command, verify build and tests green, and seed the curated baseline (root AGENTS.md, CLAUDE.md pointer, GUIDELINES, review-checklist, test-conventions, security-baseline). Use when docs/PRODUCT.md exists (beerfac_product-vision) and the repository has no application code yet. Not for: a repo that already has code (use beerfac_intake), product scope (use beerfac_product-vision), PROJ-level tech design (use beerfac_architecture), per-PROJ P0 setup (run by Step 5)."
 ---
 
 # Bootstrap — Stack, Scaffold, Baseline for a New Repo
@@ -69,14 +69,6 @@ shows the mode and both folders.
   the team knows, an existing account, a customer's platform.
 - Multi-repo: the system docs (`factory config FACTORY_DOCS_DIR`) — the repo's
   intended role and the stack decisions other repos already made.
-- Optional external-workspace route: a new repository named by
-  `beerfac_handoff-refinement` uses the approved scope and shared decisions it
-  pinned as product input. Read the
-  [workspace contract](../beerfac_2e_handoff-refinement/references/workspace-contract.md).
-  Write this repo's `docs/PRODUCT.md` (its responsibility, not the whole
-  product) from that scope without repeating product discovery or presenting
-  future features as implemented; resolve actual missing product decisions
-  with their owner. Ordinary greenfield starts need no workspace manifest.
 
 ## Workflow
 
@@ -177,7 +169,7 @@ aspirations, no invented rules; P7 curation grows every file from here.
 
 | File | Seed | Cap |
 |---|---|---|
-| `docs/PRODUCT.md` | exists from 0a — never rewritten here (external route: written as in Input) | ≤30 non-blank lines |
+| `docs/PRODUCT.md` | exists from 0a — never rewritten here | ≤30 non-blank lines |
 | `docs/ARCHITECTURE.md` | step 3 | ≤200 lines |
 | `docs/GUIDELINES.md` | target-state rules the user states now, grouped by topic, plus an empty `## Traps` (≤10 top-level entries later; [trap test](../../../CONCEPT.md#trap-test-and-rule-placement)) | ≤120 lines |
 | `docs/review-checklist.md` | `## Antipatterns` and `## Known Debt` headers, both may be empty | ≤80 lines |

@@ -7,10 +7,6 @@ description: "Create detailed feature PRDs with user stories, acceptance criteri
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## External product ownership
-
-This skill authors product-owned sources. An incoming external package routes to `beerfac_handoff-refinement`; do not copy it into `2_PRDs/` and revise it as a new canonical contract. Developer technical constraints belong in the receiving refinement, not product PRDs. Product-approved changes return through `beerfac_review-reconcile` in the source project and, when needed, a new `beerfac_handoff-package` run. Local authoring below is unchanged.
-
 ## Artifact Language
 
 From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts

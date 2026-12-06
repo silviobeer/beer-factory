@@ -7,12 +7,6 @@ description: "Step 5 of the pipeline: run Checkpoint 1 and P0 setup through its 
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## External handoff inputs (conditional)
-
-For `external-handoff.json`, follow [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) before CP1/setup or resume: verify input hashes, the accepted team revision, repository scope and applicable readiness. The resolved baseline, explicit approved responses and separately identified engineering criteria replace local PRD lookup below; worker briefs carry the applicable approved responses and engineering constraints. Never edit received PRDs, translate source ACs, or treat a model review or CP1 decision as product approval. Never supersede a worker slice by an assumed product decision: verify the pinned response, repair derived artifacts and recompile.
-
-Use one bound repo checkout/worktree, one state, its own tests and PR per run (a prompt that merely says `cd` does not bind a new app session); verify pinned dependency revisions before dependent waves and keep integration evidence and outstanding cross-repo work in the coordination location. A product gap returns to `beerfac_handoff-refinement` and blocks affected tasks until an explicit response; do not auto-defer it as engineering debt. Passing this repo's gates or opening its PR does not establish shared integration acceptance.
-
 ## Artifact Language
 
 From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
@@ -27,9 +21,6 @@ verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
 authorized revision and the owning review; never silently translate them.
-External received ACs are quoted evidence: preserve their source language even
-before CP1; the local-authoring language revision rule above does not authorize
-translation or rewriting of an immutable package.
 
 Step 5 of the pipeline. It keeps every deterministic contract (state, progress
 file, wave tag, wave gate, Outer Ralph recovery, Quality Gate proof, Skill 6
@@ -178,7 +169,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
     `fix(PROJ-<X>-PRD-<Y>): address review findings for [US-N]`,
     `fix(PROJ-<X>): address quality gate findings`.
 
-12. **Scope (linear mode; external mode follows the input contract above).** The PRDs in `2_PRDs/` are the authoritative requirements. The
+12. **Scope.** The PRDs in `2_PRDs/` are the authoritative requirements. The
     plan cross-review and CP1 traced the plan's ACs against them and Skill 6
     tests them again, so the lead opens a PRD story only when a plan/PRD AC
     conflict is suspected.

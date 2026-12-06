@@ -16,7 +16,7 @@ Turn all PRDs of a PROJ into one architecture document covering system fit (in-p
 - **Fit first:** Assess compatibility with the current architecture before designing (Workflow § 2). Reuse or extend what fits; decouple rather than bend existing code. Name what exists by repository and path; a fresh design for something the system already has is a defect.
 - **Stack is inherited:** Each touched repo's `docs/ARCHITECTURE.md` § Stack is authoritative—never restate or reopen it. Cross-repo rules live in system docs. Never edit `docs/` or system docs here; `beerfac_documentation` (Step 7) promotes built changes.
 - **Explicit baseline overrides:** Any decision changing system docs or a repo's `docs/ARCHITECTURE.md` (new stack layer, closed `open` Stack row, moved boundary, new data ownership, changed invariant, or new service) must carry `**Changes baseline:** docs/ARCHITECTURE.md § <section>` and state in `**Summary:**` what it supersedes.
-- **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user, or to `beerfac_handoff-refinement` in external mode.
+- **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user.
 - **Decomposed PROJs:** Treat sibling PROJs as external dependencies/consumers; document only the contract (ownership, dependency direction, shared entities, rollout assumptions), never internals.
 - **Reconcile, don't narrate:** Rewrite changed decisions cleanly—no "Correction (post-review)" or "an earlier draft said" notes.
 - **Subagents read, the lead decides:** Subagents only read and report; every verdict, decision, and document edit stays with you. Brief each one with its inputs, its question, and the exact return format, and keep only what it returns. Code reading, prototype digests, library scans, and lens runs use the standard tier; the Design-it-twice drafts (§ 4) use the strongest model.
@@ -55,8 +55,6 @@ Before loading inputs, ask the user's technical level in one question (skip it w
 
 ### 1. Load Inputs and Validate PRDs
 
-**External mode:** if the PROJ contains `external-handoff.json`, read [external-mode.md](references/external-mode.md) and [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) first; its inputs replace `2_PRDs/` throughout this workflow.
-
 Read inputs in order so every requirement is evaluated against the current system:
 
 1. **System docs:** Read `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR`: `AGENTS.md` and referenced pages, `ARCHITECTURE.md` (repo map, cross-repo contracts, system invariants such as tenancy or sync where applicable), `GUIDELINES.md`, `GLOSSARY.md`, and relevant ADRs/detail pages. If unconfigured, fall back to this repo's `docs/` and note fit is limited to this repo.
@@ -74,7 +72,7 @@ PRDs are authoritative (shared entities, auth, data flows, backend needs); earli
 
 **Never read:** Skip `PROJ-<X>-direction-log.md`, `2b_handoff/` (generated copy), `1d_prototypes/_dropped/`, and all Step 4–8 artifacts (wave plans, `wave-gate-config.json`, `5_progress/`, `6_qa/`, `7_documentation/`, `8_delivery/`, `context/`, `decisions.md`, `ground-file.md`, and legacy equivalents)—drop them if loaded. Step 3's prior outputs (`PROJ-<X>-architecture.md`, `PROJ-<X>-migration-design.md`, review findings) are under revision, not context. Note stale downstream artifacts in the handoff.
 
-Validate the PRD inputs (local or external) before processing:
+Validate the PRD inputs before processing:
 
 ```bash
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
@@ -98,12 +96,12 @@ Answer in order: does the current architecture fit this PROJ, and how should it 
    - Building `strains` in place needs explicit justification (e.g., atomic transaction or indivisible ownership).
    - Record decoupling as a decision stating boundary, sole contract, and why in-place was rejected (`**Summary:**` names where new code lives and the sole change point in existing code; new services add `**Changes baseline:**` for the repo map).
    - Report verdict and approach in two lines before designing; ask the user to confirm before adding a new deployable.
-5. **Stop on blocking conflicts or gaps:** An unavoidable `conflict` or requirement gap (too open/inconsistent to place) stops this skill until the PRD changes. Finish steps 1–4 across **all** PRDs first so every blocker surfaces in one pass; write no architecture or decision (leave existing files untouched). End with a stop report in the conversation language, worded for the user's level (§ 0; product terms at level 1): per finding, list IDs (PRD, story, AC), what is missing/inconsistent, why the system blocks it in plain words, the product decision needed, and one developer evidence line (doc page + code path). Give no start prompt and name no earlier skill; this skill reruns on the updated PRD. In external mode, point to `beerfac_handoff-refinement`. Never plan around an invariant.
+5. **Stop on blocking conflicts or gaps:** An unavoidable `conflict` or requirement gap (too open/inconsistent to place) stops this skill until the PRD changes. Finish steps 1–4 across **all** PRDs first so every blocker surfaces in one pass; write no architecture or decision (leave existing files untouched). End with a stop report in the conversation language, worded for the user's level (§ 0; product terms at level 1): per finding, list IDs (PRD, story, AC), what is missing/inconsistent, why the system blocks it in plain words, the product decision needed, and one developer evidence line (doc page + code path). Give no start prompt and name no earlier skill; this skill reruns on the updated PRD. Never plan around an invariant.
 6. **Fix repository set:** Repos with `extend`/`new` are touched (read-only repos are not); new services are `new`; unchecked-out repos are `not verified` (noting what went unchecked); changed cross-repo contracts name both sides.
 
 ### 3. Library Scan (Build vs. Buy)
 
-List generic PRD capabilities (Excel/CSV/PDF, dates/time zones, uploads, charts, rich text, i18n, validation, auth, payments, search, etc.) and settle coverage in order: (1) existing code, (2) installed dependency, (3) platform/framework, (4) new library. Hand-building needs a stated reason (`no fit`, `license`, `size`, `security`). Delegate multi-capability scans to one subagent. Verify candidates live against their registry (`npm view <pkg>`, PyPI, crates.io)—never from memory—checking exact name/source, license, last release, maintenance, advisories, server/client and bundle fit with § Stack, and AC coverage. Prefer the smallest fit; compare 2–3 options only when non-obvious. Raise a product question (adapt the AC or accept the heavier option) for the user, or `beerfac_handoff-refinement` in external mode, only when no acceptable option meets an AC unchanged.
+List generic PRD capabilities (Excel/CSV/PDF, dates/time zones, uploads, charts, rich text, i18n, validation, auth, payments, search, etc.) and settle coverage in order: (1) existing code, (2) installed dependency, (3) platform/framework, (4) new library. Hand-building needs a stated reason (`no fit`, `license`, `size`, `security`). Delegate multi-capability scans to one subagent. Verify candidates live against their registry (`npm view <pkg>`, PyPI, crates.io)—never from memory—checking exact name/source, license, last release, maintenance, advisories, server/client and bundle fit with § Stack, and AC coverage. Prefer the smallest fit; compare 2–3 options only when non-obvious. Raise a product question (adapt the AC or accept the heavier option) for the user only when no acceptable option meets an AC unchanged.
 
 ### 4. Draft Architecture and Deep Module Design
 
@@ -168,8 +166,6 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <them
 <!-- /only -->
 ```
 
-In external mode, replace the `2_PRDs/` glob as [external-mode.md](references/external-mode.md) says.
-
 - Drop nonexistent paths (missing files fail the call), never drop a PRD. If the context cap rejects the call, tell the user which non-PRD inputs you left out.
 - `--persist` is mandatory (Checkpoint 1 reads the persisted round and ledger).
 - Reconcile and re-review through round 3 while findings remain, keeping revised `**Summary:**` lines in sync and re-running the structure gate after edits. Further rounds only on user request.
@@ -187,4 +183,4 @@ Summarize decisions, cross-review results, and open questions for the user's lev
 
 ## Artifact Language
 
-Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation. External received ACs are quoted evidence and keep their source language, even before CP1.
+Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation.

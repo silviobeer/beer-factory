@@ -64,12 +64,11 @@ discovery** track stops at Step 2 and hands the PRD over:
 
 **Optional skills** outside the main flow: `beerfac_bugfixing`,
 `beerfac_vibecoder`, `beerfac_debt-collector_code`,
-`beerfac_debt-collector_tests`, `beerfac_2e_handoff-refinement`,
-`beerfac_setup`, `beerfac_update`, `beerfac_factory`, `beerfac_sonar-cli`,
-`beerfac_supabase-local-dev`. `beerfac_cross-review` is called automatically
+`beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_update`,
+`beerfac_factory`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`. `beerfac_cross-review` is called automatically
 by the producing skills, never directly.
 
-Full flow, session boundaries, external handoffs and optional skills:
+Full flow, session boundaries and optional skills:
 [docs/skill-pipeline.md](docs/skill-pipeline.md).
 
 ## Single repo or multi-repo
