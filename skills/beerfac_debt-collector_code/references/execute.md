@@ -34,6 +34,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
    - No new runtime dependencies
    - Existing automated verification commands (tests, typecheck, lint, build) are available in the repo (verified green in Step 2 inside the clean worktree before any package is drafted)
 4. **Hard stop on any failure:** If **any** criterion fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
+   - **`beerfac_debt-collector_security`** when the work is primarily security hardening or touches auth/tenancy/security controls,
    - **Promote → `beerfac_architecture`** when it is still a behavior-preserving production-code refactor (e.g., medium/large effort, moderate/high risk, cross-boundary impact, or a `docs/ARCHITECTURE.md` change), or
    - **`beerfac_concept`** when it changes observable product behavior, UI, or public contracts.
 5. Check active branches and worktrees (`git worktree list`) so this execution stays completely out of the way of any in-flight PROJ or parallel work. If target files overlap with an active worktree or in-flight branch, warn the user and stop rather than colliding with ongoing work.

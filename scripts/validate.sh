@@ -30,6 +30,7 @@ OPTIONAL_SKILLS=(
   beerfac_bugfixing
   beerfac_debt-collector_code
   beerfac_debt-collector_tests
+  beerfac_debt-collector_security
   beerfac_setup
   beerfac_sonar-cli
   beerfac_supabase-local-dev

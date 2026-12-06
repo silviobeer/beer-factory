@@ -30,7 +30,7 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 - **Assumptions:** <product/roadmap assumptions, risk appetite, refactor horizon>
 - **Protected Constraints:** <observable behavior, public APIs, schemas, auth, billing, or deployment invariants that must hold>
 - **Evidence Sources:** <repo instructions, docs, git history, static searches, code inspection, scouts run>
-- **What This Run Will Not Do:** <no code/schema/test edits, no automatic PROJ creation, no test-suite debt opportunities>
+- **What This Run Will Not Do:** <no code/schema/test edits, no automatic PROJ creation, no test-suite debt opportunities (`beerfac_debt-collector_tests`), no dedicated security audits (`beerfac_debt-collector_security`)>
 ```
 
 ### Prioritization Rubric
@@ -57,13 +57,13 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 ## Opportunity <N>: <Name>
 
 **Status:** candidate | recommended | postpone
-**Type:** architecture | code | data-flow | documentation | infrastructure | process | UX | security
+**Type:** architecture | code | data-flow | documentation | infrastructure | process | UX
 **Behavior change:** none (pure refactor) | yes (product/contract change)
 **Scope:** <modules/files/features>
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | none
+**Recommended pipeline entry:** direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none
 
 ### Problem
 <What no longer fits the current product/codebase and why it slows delivery or raises risk.>
@@ -124,6 +124,18 @@ End `debt-collector-report.md` with a short hand-off section for `beerfac_debt-c
 
 If scouts noticed no test-suite issues, write the single line `None observed.` under `## Test-Debt Hand-Off`.
 
+### Security-Debt Hand-Off
+
+Follow with a short hand-off section for `beerfac_debt-collector_security`. Never turn dedicated security-audit or hardening findings into code-debt opportunities in this report:
+
+```markdown
+## Security-Debt Hand-Off
+
+- `<path or surface>`: <one-line security observation — auth/authz gap, injection/secret risk, unsafe default, or missing hardening — for `beerfac_debt-collector_security`>
+```
+
+If scouts noticed no security issues, write the single line `None observed.` under `## Security-Debt Hand-Off`.
+
 ---
 
 ## 2. `pipeline-input.md`
@@ -140,6 +152,7 @@ If scouts noticed no test-suite issues, write the single line `None observed.` u
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting technical decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
 | Existing PROJ already has approved PRDs and approved architecture | `beerfac_plan-implementation` | Feed into wave planning for that PROJ. |
 | Main gap is missing or outdated documentation | `beerfac_documentation` | Run `beerfac_documentation` to bring docs in sync. |
+| Finding is primarily security hardening rather than structural code debt | `beerfac_debt-collector_security` | Hand off to `beerfac_debt-collector_security` (do not run as a code-debt refactor). |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
 Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends both a pure refactor and a product-changing opportunity, use the template for the primary recommendation and note the secondary entry briefly). When the top recommendation is `direct execute (via Execute)`, Template A can still be used (adjusting `Recommended Next Action` to `Execute Opportunity <N>`) so the scope, invariants, and verification commands are ready in one place.
@@ -304,7 +317,7 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 - **Feature Flow Tracer:** <concise flow summaries and pain points>
 - **Architecture Historian:** <concise decision timeline and strained decisions>
 - **Simplicity Refactorer:** <concise simplification targets and risks>
-- **Refactor Safety Reviewer:** <concise safety net, fitness candidates, and any test-debt hand-off notes>
+- **Refactor Safety Reviewer:** <concise safety net, fitness candidates, and any test-debt or security-debt hand-off notes>
 - **Delivery Impact Strategist:** <concise ranking rationale and recommended entry>
 - **Execution note:** <parallel subagents used | ran locally because subagents were unavailable>
 ```

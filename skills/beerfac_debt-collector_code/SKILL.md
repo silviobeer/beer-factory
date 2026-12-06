@@ -1,6 +1,6 @@
 ---
 name: beerfac_debt-collector_code
-description: "Collect code debt: run a read-only 2-wave architecture drift and refactor discovery pass over production code, optionally execute a small low-risk pure refactor on an isolated branch, or promote a larger pure refactor straight into the pipeline. In Discover mode (default), model-tiered scouts analyze module boundaries, flows, history, simplification, safety, and delivery impact to produce 3-5 evidence-backed opportunities. In Execute mode, runs an approval-gated small, low-risk, reversible pure refactor on an isolated branch with model-tiered workers and second-opinion review. In Promote mode, scaffolds a PROJ with a seed and validated refactor PRD straight into beerfac_architecture. Use for code debt, architecture drift, refactor ideas, 'Code-Schulden', 'Architektur-Drift', 'Refactoring-Ideen', or executing/promoting a finding. Not for test-suite debt (beerfac_debt-collector_tests) or single bug fixes (beerfac_bugfixing)."
+description: "Collect code debt: run a read-only 2-wave architecture drift and refactor discovery pass over production code, optionally execute a small low-risk pure refactor on an isolated branch, or promote a larger pure refactor straight into the pipeline. In Discover mode (default), model-tiered scouts analyze module boundaries, flows, history, simplification, safety, and delivery impact to produce 3-5 evidence-backed opportunities. In Execute mode, runs an approval-gated small, low-risk, reversible pure refactor on an isolated branch with model-tiered workers and second-opinion review. In Promote mode, scaffolds a PROJ with a seed and validated refactor PRD straight into beerfac_architecture. Use for code debt, architecture drift, refactor ideas, 'Code-Schulden', 'Architektur-Drift', 'Refactoring-Ideen', or executing/promoting a finding. Not for test-suite debt (beerfac_debt-collector_tests), security audits/hardening (beerfac_debt-collector_security), or single bug fixes (beerfac_bugfixing)."
 ---
 
 # Debt collector: code
@@ -21,6 +21,7 @@ Find 3–5 high-value, evidence-backed production-code refactor opportunities �
 
 - **Discover** and **Promote** never edit production code, tests, schemas, package files, or app behavior. **Execute** edits code only in an isolated git worktree on a new branch, only after explicit user approval, and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
 - Do **not** propose test-suite work as an opportunity. Refactoring, consolidating, speeding up, or expanding tests belongs to `beerfac_debt-collector_tests`; record any noticed test-suite issues in the report's **Test-debt hand-off** section only.
+- Do **not** treat code-debt runs as security audits. Dedicated security audits and hardening belong to `beerfac_debt-collector_security`; record any accidental security observations in the report's **Security-debt hand-off** section only.
 - Do **not** create a PROJ during **Discover** or **Execute**. Create a PROJ only during **Promote** after explicit user selection.
 - Do **not** promote behavior-changing product, UI, or public-contract changes straight to `beerfac_architecture` — route them to `beerfac_concept` unless narrowed with the user to a pure behavior-preserving refactor slice.
 - Every proposal needs concrete code, doc, or history evidence; no speculative rewrites from taste.
@@ -110,8 +111,8 @@ Merge Wave 1 findings and local evidence into **3–5 buildable candidate opport
 
 Pass the synthesized Phase 3 candidate list (with evidence and initial classification) to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](references/scouts.md) in parallel using the **strong** model tier defined there:
 
-5. **Refactor Safety Reviewer** — characterization tests, rollback risks, fitness functions, validation commands, and one-line `beerfac_debt-collector_tests` hand-off notes.
-6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_architecture (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_plan-implementation`, `beerfac_documentation`, or `none`), and what to postpone.
+5. **Refactor Safety Reviewer** — characterization tests, rollback risks, fitness functions, validation commands, and optional one-line `beerfac_debt-collector_tests` and `beerfac_debt-collector_security` hand-off notes.
+6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_architecture (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_plan-implementation`, `beerfac_documentation`, `beerfac_debt-collector_security`, or `none`), and what to postpone.
 
 Score every surviving opportunity 1–5 across the 7 criteria defined in [references/artifacts.md](references/artifacts.md) and finalize rankings.
 
@@ -119,7 +120,7 @@ Score every surviving opportunity 1–5 across the 7 criteria defined in [refere
 
 Write all five required artifacts in the run folder following the templates and schemas in [references/artifacts.md](references/artifacts.md):
 
-- `debt-collector-report.md` — Run Frame, scored PRD-ready opportunities, and **Test-debt hand-off** section
+- `debt-collector-report.md` — Run Frame, scored PRD-ready opportunities, and **Test-debt hand-off** / **Security-debt hand-off** sections
 - `pipeline-input.md` — concise, paste-ready pipeline seed for the top recommended opportunity
 - `adr-candidates.md` — proposed ADR entries ready to land via checkpoint decisions
 - `fitness-functions.md` — concrete checks preventing drift recurrence
@@ -133,7 +134,7 @@ Keep the final chat response concise (do not paste the full report):
 - Top 3 recommendations with classification (`Execute` vs. `Promote -> beerfac_architecture` vs. `beerfac_concept`)
 - How to trigger **Execute** for small, low-risk pure refactors (e.g., `"execute Opportunity <N> from <run-folder>"`) or **Promote** for larger pure refactors (e.g., `"promote Opportunity <N> from <run-folder>"`)
 - Major limitations (missing coverage, unavailable subagents, or uninspected areas)
-- One line recommending `beerfac_debt-collector_tests` if scouts observed test-suite debt
+- Optional one-line hand-off recommending `beerfac_debt-collector_tests` if scouts observed test-suite debt, and/or `beerfac_debt-collector_security` if scouts observed security issues
 
 ## Promote Workflow
 

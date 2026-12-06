@@ -19,11 +19,12 @@ Promote turns a user-selected, **behavior-preserving** refactor opportunity from
    - `adr-candidates.md`
    - `fitness-functions.md`
    - `evidence-index.md`
-3. Confirm which Opportunity `<N>` (or cohesive bundle of closely coupled opportunities) the user selected, and propose a short kebab-case `<theme>` slug for the new PROJ (e.g., `order-boundary`, `auth-state-cleanup`).
-4. **Behavior-preservation gate:** Verify `Behavior change: none (pure refactor)` on every selected opportunity.
+3. Confirm which Opportunity `<N>` (or cohesive bundle of closely coupled opportunities) the user selected, and propose a short kebab-case `<theme>` slug for the new PROJ (e.g., `order-boundary`, `state-store-cleanup`).
+4. **Behavior-preservation & scope gate:** Verify `Behavior change: none (pure refactor)` on every selected opportunity and confirm it is structural code debt (not security hardening or test-suite debt).
    - If the opportunity alters observable user behavior, UI flows, or breaking public APIs/schemas without an already-approved contract, **stop promotion immediately** (do not allocate a PROJ number or write PRDs). Ask the user whether to:
      - **(a)** route it to `beerfac_concept` (using the Concept Seed in `pipeline-input.md` if it covers the selected opportunity, or deriving a concise Concept Seed from that opportunity's section in `debt-collector-report.md`), or
      - **(b)** narrow the scope to a purely behavior-preserving preparatory refactor slice first.
+   - If the opportunity is primarily security hardening or test-suite debt rather than structural production-code refactoring, **stop promotion immediately** and redirect to `beerfac_debt-collector_security` or `beerfac_debt-collector_tests`.
 5. Confirm there are **no blocking product open questions**. If product-level scope, UX, or contract trade-offs remain unsettled, stop promotion and route to `beerfac_concept`.
 
 ---

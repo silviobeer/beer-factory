@@ -10,7 +10,7 @@ Every scout obeys these rules:
 - **Not alone:** other scouts and the lead agent are inspecting the codebase concurrently. Stay within your mission and do not duplicate another scout's deliverable.
 - **Evidence-first:** every claim must cite concrete file paths (with line numbers or symbol names where helpful), git commits, or doc sections. Unverified intuition is discarded by the lead.
 - **Concise structured output:** return only the fields listed under your role's **Required Return Format**. Do not paste raw command logs, full file contents, or long transcripts.
-- **Scope boundary:** production code and architecture only. Do not audit test-suite quality, speed, or general test coverage; note any accidental test-suite observations in one line for the `beerfac_debt-collector_tests` hand-off.
+- **Scope boundary:** production code and architecture only. Do not audit test-suite quality, speed, or general test coverage (`beerfac_debt-collector_tests`), and do not perform dedicated security audits or hardening (`beerfac_debt-collector_security`); note any accidental test-suite or security observations in one line for the respective hand-off.
 
 ### Scout Model Tiers
 
@@ -41,7 +41,7 @@ All scouts and the lead judge proposals against the same principles:
 - **Architecture fitness functions:** propose measurable, automated checks (import boundaries, contract checks, schema guards, lint rules) whenever the same drift could recur.
 - **ADR discipline:** every durable structural decision needs context, alternatives considered, decision, consequences, and status.
 - **Cognitive load:** shape modules and boundaries around what a maintainer can understand and change safely without holding the whole repo in memory.
-- **Technical debt categories:** classify debt accurately across `architecture`, `code`, `data-flow`, `documentation`, `infrastructure`, `process`, `UX`, and `security`. Test debt is out of scope (`beerfac_debt-collector_tests`).
+- **Technical debt categories:** classify debt accurately across `architecture`, `code`, `data-flow`, `documentation`, `infrastructure`, `process`, and `UX`. Test debt (`beerfac_debt-collector_tests`) and dedicated security-audit/hardening debt (`beerfac_debt-collector_security`) are out of scope.
 - **Behavior-preserving vs. product work:** a **pure refactor** preserves observable user-facing behavior, UI, and public contracts (eligible for **Execute** when small, low-risk, and easily reversible, or **Promote** straight into `beerfac_architecture`). Any change that alters user experience, product semantics, or public API contracts is **behavior-changing** product work and must route to `beerfac_concept`.
 
 ---
@@ -110,7 +110,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Identify where missing protection makes a candidate risky, and specify concrete **behavior-preserving characterization tests** needed prior to refactoring.
 - Propose **architecture fitness functions** (dependency-boundary checks, import lint rules, schema/API contract tests, type boundaries, E2E smoke guards) that prevent drift from returning. Avoid proposing heavy new tooling unless the repo already supports it or the payoff is unmistakable.
 - Flag rollback hazards (migrations, persisted data formats, external contracts, feature-flag needs) and concrete validation commands available in the repo.
-- Do **not** audit the test suite's general health, speed, or structure. If you notice test-suite debt while checking coverage of candidate files, capture it in one line per item for the `beerfac_debt-collector_tests` hand-off.
+- Do **not** audit the test suite's general health, speed, or structure, and do **not** run a dedicated security audit. If you notice test-suite debt or security issues while checking candidate files, capture them in one line per item for the `beerfac_debt-collector_tests` or `beerfac_debt-collector_security` hand-off.
 
 **Required Return Format:**
 - **Per-candidate safety review:** for each Opportunity `N`, provide:
@@ -121,6 +121,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `validation_commands`: existing repo commands that prove behavior holds
 - **Fitness function candidates:** for each proposed guard, give `target_opportunity`, `drift_prevented`, `mechanism` (lint rule, boundary test, contract check, CI check), and `tooling_fit` (uses existing stack vs. small addition).
 - **Test-debt hand-off notes (optional):** one-line observations for `beerfac_debt-collector_tests`, with file paths, strictly separated from code opportunities.
+- **Security-debt hand-off notes (optional):** one-line observations for `beerfac_debt-collector_security`, with file paths, strictly separated from code opportunities.
 
 ### 6. Delivery Impact Strategist
 
@@ -137,10 +138,11 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `beerfac_concept` — behavior-changing work, product/UX tradeoffs, or broad scope needing concept approval
   - `beerfac_plan-implementation` — existing PROJ already has approved PRDs and approved architecture
   - `beerfac_documentation` — primary gap is missing or stale human/system docs rather than code structure
+  - `beerfac_debt-collector_security` — finding is primarily security hardening rather than structural code debt
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose pure-refactor status is questionable (hidden UX, API, or data-contract change) and whether it can be narrowed to a pure slice.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Top sequencing note:** which 1–2 opportunities give the highest leverage first and whether any opportunity unlocks another.

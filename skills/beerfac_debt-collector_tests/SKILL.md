@@ -1,6 +1,6 @@
 ---
 name: beerfac_debt-collector_tests
-description: "Collect test debt: run a read-only baseline and 2-wave parallel lens/evaluation scan over a repository's tests, execute bounded test-only work packages on an isolated branch, or promote large architectural test-infrastructure initiatives straight into the pipeline. In Discover mode (default), measures baseline timing and coverage and runs model-tiered scouts for 3-5 evidence-backed opportunities. In Execute mode (opt-in or pre-approved for non-protected items), applies model-tiered packages on an isolated branch with flake stress runs and second-opinion review. In Promote mode, scaffolds a PROJ with seed and validated refactor PRD straight into beerfac_architecture. Use for test debt, slow/flaky suites, test cleanup, coverage gaps, 'Tests optimieren', 'Testschulden', 'Test-Suite aufräumen', or executing/promoting findings. Not for single bug fixes (beerfac_bugfixing), feature QA (beerfac_qa), or production-code refactors (beerfac_debt-collector_code)."
+description: "Collect test debt: run a read-only baseline and 2-wave lens/evaluation scan over repo tests, execute bounded test-only work packages on an isolated branch, or promote large test-infrastructure initiatives straight into the pipeline. In Discover mode (default), measures baseline timing and coverage and runs model-tiered scouts for 3-5 evidence-backed opportunities. In Execute mode (opt-in or pre-approved for non-protected items), applies model-tiered packages on an isolated branch with flake stress runs and second-opinion review. In Promote mode, scaffolds a PROJ with seed and validated refactor PRD straight into beerfac_architecture. Use for test debt, slow/flaky suites, test cleanup, coverage gaps, 'Tests optimieren', 'Testschulden', 'Test-Suite aufräumen', or executing/promoting findings. Not for single bug fixes (beerfac_bugfixing), feature QA (beerfac_qa), production-code refactors (beerfac_debt-collector_code), or security audits/hardening (beerfac_debt-collector_security)."
 ---
 
 # Debt collector: tests
@@ -17,12 +17,13 @@ Learn the stack directly from the repository (no special docs required) and prod
 - **Large or architectural test-infrastructure initiatives** (test-runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, `docs/ARCHITECTURE.md` changes) → **Promote** straight into `beerfac_architecture` (skipping `beerfac_concept`).
 - **Product bugs exposed by failing tests** → **`beerfac_bugfixing`** (never fix product code here).
 - **Production-code testability or architecture debt** → **Code-debt hand-off** for **`beerfac_debt-collector_code`**.
+- **Dedicated security audits and hardening** (beyond single product bugs) → **`beerfac_debt-collector_security`**.
 - **Product-behavior or acceptance-criteria changes** → **`beerfac_concept`**.
 
 ## Hard Rules
 
 - **Discover** and **Promote** never edit production code or tests; **Execute** edits tests and test infrastructure only, inside an isolated git worktree on a new branch, only after approval (or explicit pre-approval for non-protected items), and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
-- Never change production code in any mode. Failing tests caused by product bugs become `fixme`/`skip` with the observed failure and route to `beerfac_bugfixing`; production-code testability refactors go into **Code-debt hand-off** for `beerfac_debt-collector_code`.
+- Never change production code in any mode. Failing tests caused by product bugs become `fixme`/`skip` with the observed failure and route to `beerfac_bugfixing`; production-code testability refactors go into **Code-debt hand-off** for `beerfac_debt-collector_code`; dedicated security audits and hardening (beyond single product bugs) belong to `beerfac_debt-collector_security` (note noticed security flaws for hand-off rather than auditing them here).
 - Never create a PROJ during **Discover** or **Execute**. Create a PROJ only during **Promote** after explicit user selection.
 - **Protected items always wait for the user**, even in pre-approved mode: removing or altering a test tied to a decision record, a regression guard, the sole proof of an acceptance criterion, or any judgment-based removal without conclusive evidence.
 - Never weaken assertions or silently drop unique coverage just to get green or faster.
