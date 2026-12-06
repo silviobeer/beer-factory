@@ -91,7 +91,7 @@ Spawn one read-only search subagent with this question list and keep only its â‰
 Use the `Explore` agent type.
 <!-- /only -->
 <!-- only:codex -->
-Use `spawn_agent` with the `explorer` role.
+Use `spawn_agent` with `agent_type: "explorer"`.
 <!-- /only -->
 <!-- only:antigravity -->
 Use the built-in `research` subagent via `invoke_subagent`.

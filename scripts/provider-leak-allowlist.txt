@@ -3,16 +3,8 @@
 # The count must match exactly: a new leak fails, and so does a stale entry. Prefer fixing a leak
 # with @SKILLS_HOME@ / <!-- only:<provider> --> over listing it here.
 
-# --- intentional: provider adaptation notes ("In Codex: no AskUserQuestion tool ...", "Do not use ... `subagent_type`") ---
-codex beerfac_0a_product-vision/SKILL.md 2
-codex beerfac_0b_intake/SKILL.md 2
-codex beerfac_8_delivery/SKILL.md 1
-codex beerfac_6_qa/SKILL.md 1
-codex beerfac_5_implementing/subskills/checkpoint.md 1
-antigravity beerfac_6_qa/SKILL.md 1
-
 # --- intentional: Claude project files (.claude/settings.json, .claude/agents/) are real artifacts of the project (the runner's Claude lanes), not of the Codex/Antigravity install ---
-codex beerfac_5_implementing/subskills/setup.md 5
+codex beerfac_5_implementing/subskills/setup.md 4
 codex beerfac_5_implementing/references/unattended-handoff.md 5
 antigravity beerfac_5_implementing/subskills/setup.md 4
 antigravity beerfac_5_implementing/references/unattended-handoff.md 5

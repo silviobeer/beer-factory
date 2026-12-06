@@ -54,14 +54,6 @@
         "tools": { "type": "string", "description": "Comma-separated tool allowlist for the agent file" },
         "model": { "type": "string", "description": "Model override; empty = inherit" }
       }
-    },
-    "codex": {
-      "type": "object",
-      "description": "Codex delivery: the lane prompt names the worker file path",
-      "properties": {
-        "delivery": { "enum": ["prompt-file"], "description": "Codex lanes read the file whose path the lane prompt names (specs/.../context/workers/wave-N/<US-ID>.md, or context/roles/wave-N/<role>.md without a story) before implementing" },
-        "sandbox": { "type": "string", "description": "Codex sandbox mode the role runs under, e.g. workspace-write / read-only" }
-      }
     }
   }
 }

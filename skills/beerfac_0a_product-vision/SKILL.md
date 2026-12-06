@@ -11,8 +11,9 @@ description: "Establish what a product IS before any feature is designed: interv
 
 Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
 
+## Why This Skill
 
-the pipeline's highest zoom level. `beerfac_concept` (1) turns ONE idea into ONE
+**The pipeline's highest zoom level.** `beerfac_concept` (1) turns ONE idea into ONE
 buildable PROJ concept; it has no artifact above the PROJ. So on a new
 product the question "what is this thing, and what is it deliberately not"
 gets discussed once, decomposed into PROJs, and then evaporates — and every
@@ -25,32 +26,6 @@ This skill fills that slot. It is the greenfield counterpart of `beerfac_intake`
 |---|---|---|
 | New product, no code | **this skill** | interview → decide |
 | Existing codebase | `beerfac_0b_intake` | scan → provenance-marked drafts → interview |
-<!-- only:codex -->
-
-## Codex Adaptation
-
-This skill is aligned with the Claude variant. In Codex:
-
-- No AskUserQuestion tool: ask the six interview topics as single questions
-  in the conversation and wait for each answer before the next one.
-- Reusable skill assets live under `~/.agents/skills/...` instead of
-  `~/.claude/skills/...`.
-- Everything else — the artifacts, the cap, the rules for the cut, the
-  revision round — is identical.
-<!-- /only -->
-<!-- only:antigravity -->
-
-## Antigravity Adaptation
-
-This skill is aligned with the Claude variant. In Antigravity:
-
-- Use `ask_question` for multiple-choice decisions and single questions in the
-  conversation for open-ended interview topics (wait for each answer before
-  the next one).
-- Reusable skill assets live under `@SKILLS_HOME@/...`.
-- Everything else — the artifacts, the cap, the rules for the cut, the
-  revision round — is identical.
-<!-- /only -->
 
 Both fill `docs/PRODUCT.md`. Neither overwrites the other: if the file
 exists, this is a **revision round** — every existing statement stays unless
@@ -91,6 +66,19 @@ No repo is required. This skill runs before the project exists.
 Six topics, in this order. Each answer is one or two sentences, not a
 document. Stop as soon as a topic is genuinely settled; do not perform
 thoroughness.
+
+<!-- only:claude -->
+Use `AskUserQuestion` for multiple-choice decisions (alternatives, the cut);
+ask open-ended topics as single questions in the conversation.
+<!-- /only -->
+<!-- only:codex -->
+Ask each topic as a single question in the conversation and wait for the
+answer before the next one; offer alternatives as a numbered list.
+<!-- /only -->
+<!-- only:antigravity -->
+Use `ask_question` for multiple-choice decisions (alternatives, the cut);
+ask open-ended topics as single questions in the conversation.
+<!-- /only -->
 
 1. **What is it?** One sentence a stranger understands. Not the feature
    list — the thing.
@@ -216,8 +204,8 @@ not be yet — the files are the durable artifact either way):
 `docs: product vision — PRODUCT.md + N planned PROJs` (the PROJ folders in
 the projects folder's own repository, when that is a different one)
 
-Run `bash scripts/factory check caps` if it is already in the repo; otherwise
-count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
+Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check caps`; where it cannot
+run yet (no repo), count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
 vision is carrying feature detail — cut it, never raise the cap.
 
 → NEXT ACTION: `beerfac_bootstrap` (0c) in the new repo — it decides the stack

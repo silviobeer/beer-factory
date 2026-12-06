@@ -43,36 +43,33 @@ sources, and this skill needs both.** Code tells what IS. Only the
 developer tells what is INTENDED — product scope and non-goals, security
 requirements, which of two inconsistent conventions is the rule going
 forward. This is a collaborative session, not a batch job.
+
+## @AGENT@ Adaptation
+
+The workflow is the same for every provider — provenance markers, the
+interview queue, the checkpoint reconcile, the seal check. Only the tooling
+differs:
+
+<!-- only:claude -->
+- Spawn the prepare and apply subagents with the `Agent` tool (foreground)
+  and use `Explore` agents for the scan passes. Inline where subagents are
+  unavailable.
+- Walk the interview with `AskUserQuestion` for multiple-choice items and
+  numbered question blocks in the conversation for open-ended ones.
+<!-- /only -->
 <!-- only:codex -->
-
-## Codex Adaptation
-
-This skill is aligned with the Claude variant. In Codex:
-
-- Reusable skill assets live under `~/.agents/skills/...` instead of
-  `~/.claude/skills/...`.
-- No AskUserQuestion tool and no Explore subagents: run the prepare step
-  (the three scan passes and the drafting) and the apply step inline, and
-  run the interview as numbered question blocks in the conversation (one topic per block, wait for the
-  answers before the next block).
-- Everything else — provenance markers, the interview queue, the
-  checkpoint reconcile, the seal check — is identical.
+- Run the prepare step (the three scan passes and the drafting) and the
+  apply step inline.
+- Run the interview as numbered question blocks in the conversation (one
+  topic per block, wait for the answers before the next block).
 <!-- /only -->
 <!-- only:antigravity -->
-
-## Antigravity Adaptation
-
-This skill is aligned with the Claude variant. In Antigravity:
-
-- Reusable skill assets live under `@SKILLS_HOME@/...`.
 - Start the prepare and apply subagents with `invoke_subagent` (`TypeName: "self"`,
   fresh context) and wait for each result; the scan passes may use the built-in
   `research` subagent to locate code. Inline where subagents are unavailable.
 - Use `ask_question` for multiple-choice choices and numbered question blocks
   in the conversation for open-ended items (one topic per block, wait for the
   answers before the next block).
-- Everything else — provenance markers, the interview queue, the
-  checkpoint reconcile, the seal check — is identical.
 <!-- /only -->
 
 ## Output (the baseline — all nine files)
@@ -147,8 +144,8 @@ drafting below and returns only the numbered interview queue (≤ 300
 tokens plus artifact paths) — scan output and drafts never sit in the
 interview session.
 
-Run three read passes over the repo (spawn Explore agents where useful —
-they locate, the prepare subagent judges):
+Run three read passes over the repo (spawn read-only search subagents where
+useful — they locate, the prepare subagent judges):
 
 - **Arch Hat:** entry points, module boundaries, data flow, persistence,
   integrations → ARCHITECTURE draft (+ `docs/architecture/` for detail).

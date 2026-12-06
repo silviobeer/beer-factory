@@ -61,7 +61,7 @@ function rolesDir() {
 }
 
 // Minimal YAML subset for the manifest frontmatter: flat `key: value`,
-// string lists (`- item`), one-level nested maps under `claude:`/`codex:`.
+// string lists (`- item`), one-level nested maps under `claude:`.
 function parseFrontmatter(text, file) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) fail(`${file}: missing frontmatter`);
@@ -84,7 +84,7 @@ function parseFrontmatter(text, file) {
     currentMap = null;
     if (valRaw === "") {
       // either a list (items follow) or a nested map (indented lines follow)
-      if (key === "claude" || key === "codex") { out[key] = {}; currentMap = out[key]; currentKey = null; }
+      if (key === "claude") { out[key] = {}; currentMap = out[key]; currentKey = null; }
       else { out[key] = []; currentKey = key; }
     } else if (valRaw === "[]") {
       out[key] = []; currentKey = null;

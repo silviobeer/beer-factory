@@ -9,9 +9,6 @@ claude:
   agent_file: false
   tools: "Read,Grep,Glob"
   model: ""
-codex:
-  delivery: prompt-file
-  sandbox: read-only
 ---
 Write generated reports, findings and other artifacts in English; preserve source evidence and intended product localization.
 
