@@ -14,7 +14,7 @@ Turn all PRDs of a PROJ into one architecture document covering system fit (in-p
 - **No code:** State WHAT and WHY, never HOW—no SQL, TypeScript, or API snippets. Only `PROJ-<X>-migration-design.md` may contain DDL.
 - **Architecturally significant only:** Record a decision only if it spans multiple PRDs/waves or is load-bearing alone (irreversible live-data migration, security/trust boundary, external integration ownership). Leave component trees, routes, field lists, validation shapes, and folder/test layout to wave plans and implementers. When in doubt, omit it.
 - **Fit first:** Assess compatibility with the current architecture before designing (Workflow § 2). Reuse or extend what fits; decouple rather than bend existing code. Name what exists by repository and path; a fresh design for something the system already has is a defect.
-- **Stack is inherited:** Each touched repo's `docs/ARCHITECTURE.md` § Stack (`beerfac_bootstrap` 0c / `beerfac_intake` 0b) is authoritative—never restate or reopen it. Cross-repo rules live in system docs. Never edit `docs/` or system docs here; `beerfac_documentation` (Step 7) promotes built changes.
+- **Stack is inherited:** Each touched repo's `docs/ARCHITECTURE.md` § Stack is authoritative—never restate or reopen it. Cross-repo rules live in system docs. Never edit `docs/` or system docs here; `beerfac_documentation` (Step 7) promotes built changes.
 - **Explicit baseline overrides:** Any decision changing system docs or a repo's `docs/ARCHITECTURE.md` (new stack layer, closed `open` Stack row, moved boundary, new data ownership, changed invariant, or new service) must carry `**Changes baseline:** docs/ARCHITECTURE.md § <section>` and state in `**Summary:**` what it supersedes.
 - **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user, or to `beerfac_handoff-refinement` in external mode.
 - **Decomposed PROJs:** Treat sibling PROJs as external dependencies/consumers; document only the contract (ownership, dependency direction, shared entities, rollout assumptions), never internals.
@@ -39,23 +39,13 @@ Turn all PRDs of a PROJ into one architecture document covering system fit (in-p
 <!-- only:antigravity -->
   Use `ask_question` (multiple-choice) or ask in chat
 <!-- /only -->
-  worded for the user's level (Workflow § 0), only for open cross-cutting questions (accounts/roles, cross-device sync, third-party integrations, migration rollback policy, or UI handoffs conflicting with § Stack).
+  only for the user level (Workflow § 0) and open cross-cutting questions (accounts/roles, cross-device sync, third-party integrations, migration rollback policy, or UI handoffs conflicting with § Stack), worded for the user's level.
 
 ## Workflow
 
 ### 0. User Level
 
-Before loading inputs, ask the user's technical level in one question (skip it when the start prompt already states it):
-<!-- only:claude -->
-use `AskUserQuestion`
-<!-- /only -->
-<!-- only:codex -->
-ask the user directly
-<!-- /only -->
-<!-- only:antigravity -->
-use `ask_question`
-<!-- /only -->
-with the options `1 non-technical`, `2 technical`, `3 expert`. The level changes only how you talk to the user (questions, reports, handoff summary), never the architecture document, its sections, or its rigor.
+Before loading inputs, ask the user's technical level in one question (skip it when the start prompt already states it) with the options `1 non-technical`, `2 technical`, `3 expert`. The level changes only how you talk to the user (questions, reports, handoff summary), never the architecture document, its sections, or its rigor.
 
 | Level | Talk to the user |
 |---|---|
@@ -65,7 +55,7 @@ with the options `1 non-technical`, `2 technical`, `3 expert`. The level changes
 
 ### 1. Load Inputs and Validate PRDs
 
-**External mode:** if the PROJ contains `external-handoff.json`, apply [Policies § External Handoff Inputs](#external-handoff-inputs-conditional) first; its inputs replace `2_PRDs/` throughout this workflow.
+**External mode:** if the PROJ contains `external-handoff.json`, read [external-mode.md](references/external-mode.md) and [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) first; its inputs replace `2_PRDs/` throughout this workflow.
 
 Read inputs in order so every requirement is evaluated against the current system:
 
@@ -94,7 +84,7 @@ A non-zero exit blocks architecture work; return malformed PRDs to `beerfac_writ
 
 ### 2. System Fit
 
-Answer in order: does the current architecture fit this PROJ, and how should it be built? Docs show where to look; code is the evidence. Read [design-guidelines.md](references/design-guidelines.md) (deep-module principles for services, modules, and interfaces; classes/functions stay with implementers) before judging fit.
+Answer in order: does the current architecture fit this PROJ, and how should it be built? Docs show where to look; code is the evidence. Read [design-guidelines.md](references/design-guidelines.md) before judging fit.
 
 1. **Locate:** For each PRD (per story if they diverge), inspect code read-only to locate touched repos, modules, endpoints, entities, screens, components, jobs, and messages (repos from `ARCHITECTURE.md` sit beside the docs folder). Keep file paths. Delegate the code reading: one subagent per repo, and within a repo one per PRD (or per story group) once the PROJ has 3 or more PRDs. Each returns, per requirement, the code paths found and its proposed classification (step 2) with evidence; you check and own the classification.
 2. **Classify:** Tag each requirement `reuse` (as-is), `extend` (changes existing code), `new` (missing; name repo and layer), or `conflict` (breaks a documented invariant or cross-repo contract like tenancy, published API, or sync).
@@ -117,30 +107,30 @@ List generic PRD capabilities (Excel/CSV/PDF, dates/time zones, uploads, charts,
 
 ### 4. Draft Architecture and Deep Module Design
 
-Re-apply [design-guidelines.md](references/design-guidelines.md) (read in § 2) and read [output-template.md](references/output-template.md), then write `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`.
+Read [output-template.md](references/output-template.md), then write `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`.
 
 Make every added or reshaped module **deep** (substantial behavior behind a small interface):
 1. **Hide a design decision:** State what each `New`/`Extends` module encapsulates; merge shallow pass-throughs.
-2. **Describe the interface first:** State operations, invariants, ordering, and error modes in 1–2 sentences; keep the common case simple and pull complexity downward instead of exposing flags, config knobs, or raw errors.
+2. **Describe the interface first:** State operations, invariants, ordering, and error modes in 1–2 sentences; pull complexity downward instead of exposing flags or raw errors.
 3. **Design it twice:** Compare two fundamentally different designs on depth, hidden information, and existing code changed; note the rejected option in one clause of the decision body. For a decoupled part (`strains`/`does not fit`), launch two independent subagents with the same PRDs, System Fit findings, and design-guidelines.md, each told to draft one design that differs fundamentally from the obvious one in its boundary or interface (they never see each other's draft). Each returns: boundary and repo, interface (operations, invariants, error modes), the decision it hides, existing code changed, and its main weakness. Choose or combine; for in-place parts, compare the two designs yourself.
 4. **Run the red-flag check:** Audit against [design-guidelines.md](references/design-guidelines.md) before the structure gate; fix every hit or record why it stays.
 
-**Output contract:** Follow [output-template.md](references/output-template.md) for template, section rules, Mermaid rules, `PROJ-<X>-migration-design.md` DDL escape valve, and `factory render context` rules. Always write `Repositories Touched`, `Implementation on the Current System`, and `Quality Attributes`, and place everything an implementer must obey (hidden decisions, caller contract, reused parts not to duplicate, baseline overrides, `migration-design.md` pointer) in a `Decision N` or `Flow N` `**Summary:**` (the only line workers see).
+**Output contract:** Follow [output-template.md](references/output-template.md) (template, section and Mermaid rules, the `PROJ-<X>-migration-design.md` DDL escape valve, render-context rules). Always write `Repositories Touched`, `Implementation on the Current System`, and `Quality Attributes`, and place everything an implementer must obey (hidden decisions, caller contract, reused parts not to duplicate, baseline overrides, `migration-design.md` pointer) in a `Decision N` or `Flow N` `**Summary:**` (the only line workers see).
 
 ### 5. Quality Lenses
 
 Review the draft through all eight lenses before the structure gate—findings may add or revise decisions.
 
-| Lens | Applies when the PROJ… | Questions |
-|---|---|---|
-| Security | adds/changes entry point, role/permission, personal/tenant data, upload, secret, or external integration | [lens-security.md](references/lens-security.md) |
-| Scalability | handles data/traffic growing with tenants/users/time, bulk work, fan-out, jobs, or queues | [lens-scalability.md](references/lens-scalability.md) |
-| Performance | adds/changes a user-waiting path: list, search, report, sync, app start, heavy query, or payload | [lens-performance.md](references/lens-performance.md) |
-| Reliability | calls an external system, writes to multiple systems, consumes messages, retries, or syncs | [lens-reliability.md](references/lens-reliability.md) |
-| Observability | adds a flow, job, consumer, integration, service, or a failure no user would report | [lens-observability.md](references/lens-observability.md) |
-| Operational Excellence | ships multiple repos, or adds a deployable, config, feature flag, or manual step | [lens-operational-excellence.md](references/lens-operational-excellence.md) |
-| Data Migration | changes existing data: live schema, backfill, moved, or reformatted data | [lens-data-migration.md](references/lens-data-migration.md) |
-| Cost | adds a resource, usage-priced call (third party, messaging, model API), or growing storage | [lens-cost.md](references/lens-cost.md) |
+| Lens (questions) | Applies when the PROJ… |
+|---|---|
+| [Security](references/lens-security.md) | adds/changes entry point, role/permission, personal/tenant data, upload, secret, or external integration |
+| [Scalability](references/lens-scalability.md) | handles data/traffic growing with tenants/users/time, bulk work, fan-out, jobs, or queues |
+| [Performance](references/lens-performance.md) | adds/changes a user-waiting path: list, search, report, sync, app start, heavy query, or payload |
+| [Reliability](references/lens-reliability.md) | calls an external system, writes to multiple systems, consumes messages, retries, or syncs |
+| [Observability](references/lens-observability.md) | adds a flow, job, consumer, integration, service, or a failure no user would report |
+| [Operational Excellence](references/lens-operational-excellence.md) | ships multiple repos, or adds a deployable, config, feature flag, or manual step |
+| [Data Migration](references/lens-data-migration.md) | changes existing data: live schema, backfill, moved, or reformatted data |
+| [Cost](references/lens-cost.md) | adds a resource, usage-priced call (third party, messaging, model API), or growing storage |
 
 1. **Triage:** Mark each lens `yes`/`no` (one-line reason for `no`) and report triage in one line.
 2. **Run `yes` lenses in parallel:** Launch one read-only subagent per `yes` lens with its lens file, PRDs, System Fit findings/paths, draft decisions/flows, and named system docs. Each returns per risk: one-sentence risk, evidence (doc/path), severity (`High`/`Medium`/`Low`), and proposed resolution (existing mechanism by path, new/revised decision, or product question); Operational Excellence and Data Migration also propose Release Plan rows. Keep only the returned lists.
@@ -178,7 +168,7 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <them
 <!-- /only -->
 ```
 
-In external mode, replace the `2_PRDs/` glob as [Policies § External Handoff Inputs](#external-handoff-inputs-conditional) says.
+In external mode, replace the `2_PRDs/` glob as [external-mode.md](references/external-mode.md) says.
 
 - Drop nonexistent paths (missing files fail the call), never drop a PRD. If the context cap rejects the call, tell the user which non-PRD inputs you left out.
 - `--persist` is mandatory (Checkpoint 1 reads the persisted round and ledger).
@@ -186,7 +176,7 @@ In external mode, replace the `2_PRDs/` glob as [Policies § External Handoff In
 
 ### 7. Handoff
 
-Summarize decisions, cross-review results, and open questions for the user's level (§ 0), then stop (Checkpoint 1 approves architecture and wave plans together).
+Summarize decisions, cross-review results, and open questions for the user's level (§ 0), then stop: never start another producing skill (`/compact` is not a new session) and write no separate session-context file. Checkpoint 1 approves architecture and wave plans together.
 
 - **When ready:**
   1. Commit in `<projects>`: `docs(PROJ-<X>): Add architecture for <theme>`
@@ -195,20 +185,6 @@ Summarize decisions, cross-review results, and open questions for the user's lev
   3. Give a copyable start prompt for **`beerfac_plan-implementation`** (Step 4) in a new session naming workspace, PROJ, architecture path, PRD directory, touched repositories, and approach (in-place or decoupled)—plus a note if stale Step 4–8 artifacts exist.
 - **When blocked:** On Critical/High findings after round 3, review failure (exit `1` is not a round), or an open product decision, hand off the blocker to its owning skill instead of claiming readiness.
 
-## Policies
+## Artifact Language
 
-### External Handoff Inputs (conditional)
-
-When the PROJ contains `external-handoff.json`, read [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md). Its resolved product baseline, approved responses, and engineering requirements replace local `2_PRDs/` while retaining structure gates; a malformed marker blocks instead of falling back to local PRDs.
-
-In external mode, replace local PRD globs in cross-review with the manifest and all referenced scoped baseline, response, and engineering inputs per `beerfac_cross-review`'s external-ground-truth rules—never run an absent `2_PRDs/` glob. Keep received files and source AC text unchanged (including verbatim source language), returning product changes to `beerfac_handoff-refinement`. Cover standalone engineering stories in `Engineering Stories Covered` and target their decisions/flows with `Affects: ENG-US-<N>` where appropriate (technical scope with its own authority, not product PRDs).
-
-Check each implementation repo's accepted baseline before designing scope. In shared architecture, name repo owners, versioned interfaces, cross-repo dependencies, compatible revisions, and required integration evidence. Derive repo architecture from that shared revision; one repo's readiness does not clear another's blockers. A coordination-only repo needs no application intake. Hand off only applicable unblocked scope in a new user-started session.
-
-### Artifact Language
-
-From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts in English (PRDs, plans, decisions, handoffs, findings, worker reports, QA summaries, docs, PR descriptions). Converse in the user's language; preserve identifiers, paths, verbatim source evidence, and required UI/localization language. Concepts/discovery inputs may use another language; derive English artifacts from them. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval. New records remain English; change sealed canonical ACs only via explicit user-authorized revision and owning review (never silently translate). External received ACs are quoted evidence: preserve their source language even before CP1; local-authoring rules do not authorize translating or rewriting an immutable package.
-
-### Session Boundary
-
-Finish checks, cross-review, and user review in this session, then stop—never start another producing skill here (`/compact` is not a new session). End with a copyable start prompt naming the next skill, PROJ, input paths, and blockers (or, when blocked, the owning skill and issue instead of claiming readiness). Exception: the System Fit stop report (Workflow § 2.5) ends with no start prompt. Write no separate session-context file.
+Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation. External received ACs are quoted evidence and keep their source language, even before CP1.
