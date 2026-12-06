@@ -21,7 +21,7 @@ cd "$FIX"
 git init -q -b main; git config user.email t@local; git config user.name t
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' >docs/ARCHITECTURE.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_factory/scripts/factory-env.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/resolve-inputs.mjs beerfac_5_implementing/scripts/integration-status.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
+for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_factory/scripts/factory-env.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
          beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
          beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/

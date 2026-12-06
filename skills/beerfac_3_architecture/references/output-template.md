@@ -15,10 +15,6 @@ The filename (`PROJ-<X>-architecture.md`) and the document's single H1 heading (
 ## PRDs Covered
 - PROJ-<X>-PRD-1: <short description>
 
-## Engineering Stories Covered
-<!-- External mode only, when standalone engineering stories exist for this repo -->
-- PROJ-<X>-ENG-US-1: <short description>
-
 ## Repositories Touched
 | Repository | Change | PRDs | Baseline | Depends on |
 |---|---|---|---|---|
@@ -50,7 +46,7 @@ flowchart LR
 ## Key Flows
 <!-- Optional: omit if none -->
 ### Flow 1: <title>
-**Affects:** PRD-1, PRD-3 | ENG-US-1 | all
+**Affects:** PRD-1, PRD-3 | all
 **Summary:** <one sentence: ordering or guarantee implementers must keep>
 
 ```mermaid
@@ -61,7 +57,7 @@ sequenceDiagram
 
 ## Cross-Cutting Tech Decisions
 ### Decision 1: <title>
-**Affects:** PRD-1, PRD-3 | ENG-US-1 | all
+**Affects:** PRD-1, PRD-3 | all
 <!-- Only when this decision changes the baseline; omit the line otherwise -->
 **Changes baseline:** docs/ARCHITECTURE.md § <section>
 **Summary:** <one sentence: WHAT + short WHY>
@@ -105,7 +101,6 @@ Every section appears at most once. **Required** sections must exist and be non-
 
 - **Overview** *(required)*: 2–3 sentences describing what this PROJ builds and how it fits the current system.
 - **PRDs Covered** *(required)*: List every input PRD exactly once using its full `PROJ-<X>-PRD-<Y>` ID. Never include bare `PRD-<Y>` tokens in this section.
-- **Engineering Stories Covered** *(conditional — external mode)*: Required when standalone engineering stories exist for this repository. List every declared story exactly once using its full `PROJ-<X>-ENG-US-<N>` ID (no bare `ENG-US-<N>` tokens). These are technical scope with their own authority, not product PRDs.
 - **Repositories Touched** *(always write)*: List every repository that changes, ordered by required shipping sequence.
   - `Baseline` is `own` (repo has `docs/ARCHITECTURE.md`), `system docs only` (no repo baseline yet), or `new` (this PROJ creates a new service repository).
   - Mark any repository not checked out locally as `not verified` and note what could not be checked.
@@ -120,7 +115,7 @@ Every section appears at most once. **Required** sections must exist and be non-
 - **Key Flows** *(optional — omit if none)*: 0–3 flows that cross system boundaries or are architecturally significant (auth, real-time, async work, external integrations, multi-system writes). Each item follows the same `### Flow N: <title>`, `**Affects:**`, and `**Summary:**` contract as decisions, plus a Mermaid `sequenceDiagram`. A non-empty `## Key Flows` section must define at least one `### Flow N: <title>` item.
 - **Cross-Cutting Tech Decisions** *(required)*:
   - Every item uses `### Decision N: <title>` with a unique ID, a non-empty title, and exactly one non-empty `**Affects:**` and `**Summary:**` line.
-  - `**Affects:**` (for both decisions and flows) must be either `all` alone or a comma-separated list of known `PRD-<Y>` and/or declared `ENG-US-<N>` IDs.
+  - `**Affects:**` (for both decisions and flows) must be either `all` alone or a comma-separated list of known `PRD-<Y>` IDs.
   - Include `**Changes baseline:** <doc § section>` (non-empty) whenever a decision supersedes baseline docs — including a new service updating the repository map. Omit the line otherwise.
   - `**Summary:**` is one sentence giving WHAT and a short WHY — the only line implementers see.
   - Body is 3–6 sentences stating the decision and its core rationale. Cite requirements by ID (`per PRD-2 US-2 AC-9`) without quoting them. Keep `Decision N` numbers stable across reconciliation rounds because wave plans and quality rows cite them.
@@ -185,7 +180,7 @@ When a live-data migration decision can only be verified with DDL-level detail (
 Workers never read `PROJ-<X>-architecture.md` raw; `factory render context` compiles a bounded implementer view from it:
 
 - **Included verbatim (fenced blocks stripped):** `Overview`, `Repositories Touched`, `Data Model`, `Release Plan`, `Cross-PROJ Dependencies`, `Dependencies`, and — for non-backend roles only — `UI Implementation Constraints`. Keep these sections tight because they consume every worker's token budget (checked by `beerfac_plan-implementation` once waves exist).
-- **Dropped:** `PRDs Covered`, `Engineering Stories Covered`, `Implementation on the Current System`, `System Boundaries`, `Quality Attributes`, and every fenced code block / diagram. (`Implementation on the Current System` is consumed by approvers, reviewers, and `beerfac_plan-implementation`, which translates it into wave tasks.)
-- **Collapsed & wave-filtered:** Each `### Decision N` and `### Flow N` becomes a single line — `- **Decision N: <title>** (Affects: <affects>) — <summary>` (and similarly for `Flow N`), plus an override note when `**Changes baseline:**` is set — filtered to items whose `Affects` matches a PRD or `ENG-US` of the running wave (or `all`).
-- **Fail-closed parsing:** Compilation fails rather than silently dropping content on any malformed `### Decision N:` / `### Flow N:` heading, missing or duplicate `**Affects:**` / `**Summary:**` line, duplicate or empty `**Changes baseline:**` line, an `Affects` naming no `PRD-<n>`, `ENG-US-<n>`, or `all`, non-empty `Key Flows` or `Cross-Cutting Tech Decisions` section with no valid items, or (during `check`) an item whose `Affects` reaches no wave.
+- **Dropped:** `PRDs Covered`, `Implementation on the Current System`, `System Boundaries`, `Quality Attributes`, and every fenced code block / diagram. (`Implementation on the Current System` is consumed by approvers, reviewers, and `beerfac_plan-implementation`, which translates it into wave tasks.)
+- **Collapsed & wave-filtered:** Each `### Decision N` and `### Flow N` becomes a single line — `- **Decision N: <title>** (Affects: <affects>) — <summary>` (and similarly for `Flow N`), plus an override note when `**Changes baseline:**` is set — filtered to items whose `Affects` matches a PRD of the running wave (or `all`).
+- **Fail-closed parsing:** Compilation fails rather than silently dropping content on any malformed `### Decision N:` / `### Flow N:` heading, missing or duplicate `**Affects:**` / `**Summary:**` line, duplicate or empty `**Changes baseline:**` line, an `Affects` naming no `PRD-<n>` or `all`, non-empty `Key Flows` or `Cross-Cutting Tech Decisions` section with no valid items, or (during `check`) an item whose `Affects` reaches no wave.
 - **Authoring rule:** Put everything an implementer must obey — including existing parts they must build on or avoid duplicating, baseline overrides, and any `migration-design.md` pointer — inside a decision or flow `**Summary:**`.

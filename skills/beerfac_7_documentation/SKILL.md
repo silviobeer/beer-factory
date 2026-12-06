@@ -12,10 +12,6 @@ description: "Create and curate human-readable project documentation after QA pa
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## External handoff inputs (conditional)
-
-When `external-handoff.json` exists, use [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) for requirement lookup instead of the local PRD paths below. Link the immutable baseline and explicit product responses with their version/hash provenance; keep engineering constraints and proposals distinguishable. Document implemented, verified behavior in this repository and name outstanding integration dependencies. Never edit received artifacts or present engineering assumptions, local seals, open PRs or unverified cross-repo behavior as accepted product truth.
-
 ## Artifact Language
 
 From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
@@ -30,9 +26,6 @@ verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
 verbatim; a newer language policy alone must not reopen approval. New records
 remain English. Change sealed canonical ACs only through an explicit user-
 authorized revision and the owning review; never silently translate them.
-External received ACs are quoted evidence: preserve their source language even
-before CP1; the local-authoring language revision rule above does not authorize
-translation or rewriting of an immutable package.
 
 
 Run after QA passes for a PROJ-X. The goal is not a short changelog; the goal is curated documentation a human can use to understand:

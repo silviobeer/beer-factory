@@ -6,9 +6,8 @@ From `beerfac_write-prd` (Step 2) onward, all newly authored artifacts are
 English, including PRDs, review findings, plans, handoffs, worker/QA reports,
 documentation and PR descriptions. Conversation may use the user's language.
 Identifiers, verbatim source evidence and required product localization are
-preserved. In the local authoring path, non-English canonical ACs are revised and approved
-in their owning PRD before downstream verbatim copying; a planner does not
-translate them. Received product ACs remain verbatim in their original language.
+preserved. Non-English canonical ACs are revised and approved in their owning
+PRD before downstream verbatim copying; a planner does not translate them.
 
 ## Flow
 
@@ -64,102 +63,6 @@ Through Step 4, each producing skill has its own user-started session, including
 
 `beerfac_cross-review`, `beerfac_factory`, `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_update` and `beerfac_vibecoder` intentionally sit outside this flow. Step 5 is one skill, `beerfac_5_implementing`: its SKILL.md holds the invariants and lead-only decisions, its `references/` the procedure it points to, and `validate.sh` caps the SKILL.md at 350 lines. `beerfac_cross-review` is a mechanism, not a step — it is invoked by producing skills and never routed to directly, which is why it carries no step number. Concept, requirements, architecture, and plan reviews start automatically as soon as their outputs are saved and applicable structure/cap checks pass, before user approval or handoff. Concept and requirements repeat the review automatically after user-requested changes. P6 QA and P7 documentation also require it. Use `beerfac_bugfixing` for a reported defect that needs reproduction, a narrow repair, regression-test proof, and test-escape analysis without starting a feature PROJ. Launch `beerfac_debt-collector_code` separately for a long-form architecture drift/refactor discovery run over production code, then feed its `pipeline-input.md` into the appropriate pipeline step. Use `beerfac_debt-collector_tests` for test debt: it measures the suite, bundles speed-ups, removals, merges and missing tests into model-tiered work packages, and after approval executes them on an isolated branch. Use `beerfac_setup` once per repo or multi-repo folder before the first factory skill, and again when a code repo joins a workspace: it picks the mode, checks out what the mode needs, writes the settings and hands each code repo to its entry skill. Use `beerfac_sonar-cli` separately for SonarScanner/SonarQube CLI setup, analysis runs, and issue triage. Use `beerfac_vibecoder` for a freeform exploratory coding session on a scratch branch: it keeps a live journal while you experiment, then distills it into a `pipeline-input.md` that feeds `beerfac_1_concept` as raw input.
 
-## External product handoffs
-
-This optional receiving step is numbered `2e` because it sits on the
-engineering side of Stage 2 and joins the existing pipeline at architecture:
-`beerfac_handoff-refinement` (2e) → beerfac_architecture (3) → plans
-(4) → per-repo execution, QA and delivery → shared integration verification.
-From Step 3 on, the receiving route runs in the production repository like the
-linear pipeline. Each producing
-skill hands off through a copyable prompt to a new user-started session.
-The linear route requires no workspace inventory, external marker, additional
-approval or migration.
-
-[`beerfac_handoff-refinement`](../skills/beerfac_2e_handoff-refinement/SKILL.md) first discovers
-the team coordination remote and reuses its checkout, safely clones it, or creates a
-missing remote within the user's authorization. The repository that produced the
-handoff or an implementation repository can own the tracked coordination location
-equally; a separate repository is optional and is the only case that creates a
-new remote. Refinement projects sit beside, never inside, the source product
-project.
-Access denial is an access problem, and local-only staging is explicitly chosen
-and remains unpublished. A plain common parent directory is convenient, never
-required. Portable repository identities (`delivery-workspace.json`) belong in version control; each
-developer's checkout paths and credentials do not.
-
-It reports each implementation repository's baseline separately: reuse an
-accepted baseline revision, resume an interrupted intake, offer `beerfac_intake` for
-existing code without a baseline, or keep a planned repo blocked until its checkout exists and then offer `beerfac_intake`.
-Check for active team intake work before starting another. A local seal or open
-PR does not prove team acceptance. Coordination-only repositories need no app
-intake. These distinctions do not add team PR gates to standalone linear use.
-
-It then fingerprints
-the received package and records source identities, code evidence, technical
-constraints, repo ownership, dependencies and product questions. It can inspect
-a handoff and prepare questions before every repo has finished intake. Prototype
-references describe interactions and simulated behavior; static references can
-be sufficient and runnable prototypes do not establish production architecture.
-
-Each refinement is stored as a run under `<projects>/PROJ-<id>-<theme>/runs/<YYYY-MM-DD-NN>/`
-(in the handoff's source repository a `-refinement` sibling of the product project)
-with the received files byte-identical under `handoff/<version>/` and all new
-results under `refinement/`. The run README's provenance table states for every
-path whether it was received unchanged, extracted, newly written, generated or
-derived, and whether it is immutable, an observation, a proposal, a question, a
-checked result or an approval by a named owner. Review rounds and resumed
-sessions stay in their run; a new handoff version or a deliberately fresh
-assessment opens a new run and keeps the old one. Ownership that is still open
-stays `ownership unresolved` in the inventory instead of being assigned to the
-inspected repository. See the
-[run layout](../skills/beerfac_2e_handoff-refinement/references/run-layout.md).
-
-Before a repository's refinement review and architecture handoff,
-`beerfac_handoff-refinement` initializes its local PROJ state through `factory state init`.
-New state remains `CP1:pending`; existing state is retained, and only the Step 5
-checkpoint can approve CP1. Execution state stays in the owning implementation
-repo, never in portable input bundles or shared coordination. A missing checkout
-is an onboarding prerequisite, not a reason to create its state elsewhere.
-
-Each repeat round assesses current requirements against current authoritative
-inputs before reconciling earlier findings. Prior items retain their IDs and
-are accounted for as open, resolved with evidence, superseded or needing
-reassessment. Changed rules, approved answers or engineering constraints trigger
-checks of affected requirements even when their PRD text is unchanged. No new
-findings does not mean earlier questions are answered; see the
-[repeat-round procedure](../skills/beerfac_2e_handoff-refinement/SKILL.md#repeat-rounds-and-package-consistency).
-
-The [external input contract](../skills/beerfac_2e_handoff-refinement/references/input-contract.md)
-is the common reference for validators and context generation. The explicit
-`external-handoff.json` marker selects external mode; a malformed marker fails
-rather than falling back to local PRDs. Product files stay immutable. Local
-story aliases map to namespaced source criteria; technical checks remain
-separate. Technical work normally remains a task within its product story. An
-independently verifiable prerequisite, such as a shared migration, can instead
-be an optional engineering story (`PROJ-<X>-ENG-US-<N>`), with its own rationale,
-authority, `ENG-AC-*` criteria and dependencies. It uses the same architecture,
-wave planning, worker and test gates without creating a replacement product PRD.
-Explicit product responses carry owner, date and baseline provenance.
-New upstream baselines or answers require impact reconciliation and renewed
-readiness checks for affected work. Team acceptance follows existing review
-policies; a locally drafted revision or open PR is not an accepted baseline.
-
-Questions return as a portable package to product-side `beerfac_review-reconcile`;
-preparing it does not send or publish it. Product owns the source revisions and
-`beerfac_handoff-package` produces a new dated run when appropriate. Engineering never
-rewrites the received PRDs to make the local-format validator pass. Unresolved
-product decisions block only their applicable scope, and a reviewer cannot
-supply product authority.
-
-Each repo consumes a pinned self-contained bundle or reproducible input source,
-with its own local PROJ, execution state and tests. Plans allocate owned work and
-external dependencies without duplicating all requirements into every repo.
-QA writes evidence outside product inputs. The coordination location tracks
-aggregate requirement coverage, compatible revisions, integration evidence and
-release order; one green repo or open PR cannot establish whole-feature delivery.
-No cross-repo scheduler, automatic merge or deployment is introduced.
-
 ## Legacy PROJ Folders
 
 PROJ folders created before the layout rename use the old subfolder names
@@ -199,7 +102,6 @@ After decomposition:
 | 2 | beerfac_write-prd | Write PRDs, user stories, acceptance criteria, and edge cases; pass the required opposite-provider review before full-pipeline or Linear handoff |
 | 2b | beerfac_handoff-package | Assemble a standalone, zippable handoff package for external UI/UX experts and developers (discovery endpoint or requested full-pipeline export) |
 | 2c | beerfac_review-reconcile | Resolve PRD review gaps point by point; defer engineering items to a developer meeting (discovery endpoint or requested full-pipeline export) |
-| 2e | beerfac_handoff-refinement | Receiving side of an external handoff: locate or set up the team coordination location, route baseline intake per implementation repo, refine the immutable package against code, return product questions, prepare pinned per-repo inputs for Step 3 |
 | 3 | beerfac_architecture | Produce the PROJ technical architecture for developers: load the system docs (`FACTORY_DOCS_DIR`) first, read the specs of every previous step of the PROJ as context and nothing from later steps, check the PRDs against the code, judge whether the current architecture fits (where it does not, or only with much added complexity, plan a decoupled new module or service), design the modules deep (design guidelines after Ousterhout's *A Philosophy of Software Design*), run the eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost; one read-only subagent per lens that applies, answers recorded in `## Quality Attributes`; a `## Release Plan` from merge to production when operational excellence or data migration applies, whose `code` steps become wave tasks and whose other steps the PR body lists as a checklist), name the repositories touched and how each PRD is built on the current system |
 | 4 | beerfac_plan-implementation | Split independently verifiable stories into dependency-ordered waves; use expand–contract for wide migrations |
 | 5 | beerfac_implementing | Checkpoint 1 and P0 through its subskills, then the waves under the wave gate, the Quality Gate and the QA handoff, with procedure reduced to intent and invariants; hosts the framework scripts and the references ([SKILL.md](../skills/beerfac_5_implementing/SKILL.md)) |

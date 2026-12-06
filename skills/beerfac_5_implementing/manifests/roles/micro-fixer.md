@@ -23,5 +23,3 @@ stop.
 
 - No small diff before the flow is understood: trace it end to end, then change the minimum.
 - Not only the caller the finding names: grep every caller, fix once where they all route through.
-
-When external product inputs are supplied, preserve source identities and verbatim criteria. Treat approved responses and separate engineering constraints as scoped inputs; never edit received product files. Report missing product authority or contradictory criteria to the lead instead of choosing product behavior or marking the gap as ordinary debt.

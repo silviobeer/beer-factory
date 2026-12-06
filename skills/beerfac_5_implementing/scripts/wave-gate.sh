@@ -46,9 +46,6 @@ AC_VISITED=(); PREVIOUSLY_FAILED_JSON='[]'
 STATIC_RUN=(); STATIC_REUSED=(); STATIC_FAILED_KINDS=(); STATIC_SKIPPED_REASON=""
 
 fail() { echo "❌ Wave ${WAVE} Gate FAILED: $1" >&2; exit 1; }
-if [[ -e "$BASE/external-handoff.json" || -L "$BASE/external-handoff.json" ]]; then
-  node "$SCRIPT_DIR/resolve-inputs.mjs" "$BASE" >/dev/null || fail "external handoff is not ready or its integrity check failed"
-fi
 infra_fail() {
   local message="$1" code="${2:-70}" tmp
   INFRA_FAILED=true

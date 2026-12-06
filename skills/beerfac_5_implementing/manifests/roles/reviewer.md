@@ -24,5 +24,3 @@ review checklist by path, review criteria, and the diff scope. The design
 system is read by path when a ui-audit persona’s criteria demand it. Report findings as ledger records; never edit
 the working tree. For standards or simplicity checks, consult
 `docs/GUIDELINES.md` and the QA skill’s §6.4 catalog by path.
-
-When external product inputs are supplied, preserve source identities and verbatim criteria. Treat approved responses and separate engineering constraints as scoped inputs; never edit received product files. Report missing product authority or contradictory criteria to the lead instead of choosing product behavior or marking the gap as ordinary debt.

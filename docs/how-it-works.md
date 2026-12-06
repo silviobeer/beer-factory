@@ -16,7 +16,7 @@ Every dispatcher action belongs to exactly one kind. A script can implement acti
 | Kind | Contract | `factory` verbs → script |
 |---|---|---|
 | **Record** | The only way to write one file. Validates every write. | `factory state` → state.sh · `factory findings` (with `factory findings harvest`) → findings.mjs · `factory quality` → quality.mjs |
-| **Gate** | Refuses to continue: exit 0 or non-zero, report on stdout. | `factory gate wave` → wave-gate.sh · `factory check risk` → risk-check.sh (always exit 0, the `fast`/`full` verdict is line 1) · `factory quality seal` → quality.mjs · `factory check inputs` → resolve-inputs.mjs · `factory check prds` → validate-prds.mjs · `factory check architecture` → validate-architecture.mjs · `factory check plan` → validate-wave-plan.mjs · `factory check concept` → validate-concept.mjs (template headings of the concept; `--profile proj` adds the Open Questions block across the PROJ's documents) · `factory check preflight` → preflight.sh · `factory check migrations` → migration-drift-check.sh · `factory check caps` and `factory check intake` → curation.sh · `factory check conflicts` and `factory check ci` → delivery.sh |
+| **Gate** | Refuses to continue: exit 0 or non-zero, report on stdout. | `factory gate wave` → wave-gate.sh · `factory check risk` → risk-check.sh (always exit 0, the `fast`/`full` verdict is line 1) · `factory quality seal` → quality.mjs · `factory check prds` → validate-prds.mjs · `factory check architecture` → validate-architecture.mjs · `factory check plan` → validate-wave-plan.mjs · `factory check concept` → validate-concept.mjs (template headings of the concept; `--profile proj` adds the Open Questions block across the PROJ's documents) · `factory check preflight` → preflight.sh · `factory check migrations` → migration-drift-check.sh · `factory check caps` and `factory check intake` → curation.sh · `factory check conflicts` and `factory check ci` → delivery.sh |
 | **Renderer** | Turns data into a document. Never writes `state.json`, `findings.json` or `quality-*.json`. | `factory render context` → compile-context.mjs · `factory render slice` → story-slice.mjs · `factory render registry` → gen-component-registry.mjs · `factory render pr` and `factory render report` → render.mjs · `factory timeline <X> <theme>` and `factory timeline --all` → timeline.mjs (read-only efficiency report) · `factory projects list` → projects.sh (every PROJ folder with its project status, run and open dependencies) |
 | **Environment** | Changes the repo or the machine: worktree lifecycle, helper sync; reads the developer's settings. | `factory pr create`, `factory pr view` and `factory pr comments` → delivery.sh (GitHub pull request or GitLab merge request) · `factory worktree` → worktree.sh · `factory sync` → sync-framework.mjs · `factory config [KEY]` → factory-env.sh (prints the factory `.env` settings in effect) · `factory config set` and `factory config unset` → factory-env.sh (edit one setting in the `.env` behind the link) · `factory projects` → factory-env.sh (prints the projects folder every artifact goes to) · `factory mode` → factory-env.sh (prints whether the repo runs single-repo or multi-repo, and why) · `factory workspace init` → factory-env.sh (writes `WORKSPACE.md` into the top folder of a multi-repo workspace) · `factory projects pull` → projects.sh (fast-forwards the repository that holds the projects folder; `beerfac_concept` runs it first) · `factory projects next` → projects.sh (the next free PROJ number, read from the PROJ folders) |
 | **Review** | Starts a reviewer from the opposite provider and normalizes what it returns. | `factory review` → cross-review.sh · `factory review claude` → review-with-claude.sh · `factory review codex` → review-with-codex.sh |
@@ -29,51 +29,9 @@ Document structure is checked where it is produced: Step 2 runs `factory check p
 
 The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers while keeping historical exit codes and legacy architecture fallbacks. Older artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill; already approved P5 runs gain no retrospective document gate.
 
-## External product inputs
-
-An explicit `external-handoff.json` in the PROJ directory selects the optional
-[receiving contract](../skills/beerfac_2e_handoff-refinement/references/input-contract.md).
-The resolver and findings helpers refuse a marker beside `2b_handoff/`: refinement
-never shares the source product project.
-`factory check inputs <project-directory>` checks hashes, source identities, scope,
-response provenance and readiness. `--allow-blocked` bypasses readiness blockers
-only for read-only refinement of structurally valid inventories. A requirement
-with `repositories: []` is an explicit `ownership unresolved` blocker rather than
-a forced mapping. Missing mappings for owned requirements, invalid structure and
-integrity failures still fail; the flag never authorizes implementation. Existing linear PRD checks remain
-unchanged when no marker exists.
-
-PRD/architecture/plan gates, context compilation and story slicing use the same
-input resolver. Worker and reviewer contexts receive approved responses and
-separate engineering criteria with source provenance, plus relevant unresolved
-questions and unapproved answers clearly marked as non-authoritative. Complex
-source criteria can use the lossless `external-ac` literal described in the
-[receiving contract](../skills/beerfac_2e_handoff-refinement/references/input-contract.md#consumers-and-checks):
-Markdown boundaries, CRLF and significant whitespace remain intact, and exact
-source comparison still applies. Received product files are never normalized to
-fit the plan parser.
-
-After changing external inputs or product answers, rerun
-`factory render context compile <X> <theme>` before spawning workers. The companion
-`factory render context check <X> <theme>` validates freshly rendered content in
-memory; it does not compare existing worker files with that content or certify
-their freshness. Framework sync installs the shared reader with its consumers.
-QA evidence stays outside immutable source files. `factory render pr`
-includes repo scope, dependencies and shared integration evidence; an absent or
-stale shared report remains pending even if the current repo's tests pass.
-
-Optional `engineeringStories` declarations give standalone technical work IDs
-such as `PROJ-7-ENG-US-1`, with rationale, engineering authority and testable
-`ENG-AC-*` criteria. The same gates reject undeclared stories and missing criteria;
-architecture records their coverage, and worker contexts carry their technical
-constraints and applicable approved product answers. A repository can own only
-technical stories without synthetic product PRDs. Dependencies use the existing
-wave order and pinned repository prerequisites. Ordinary implementation details
-remain tasks within their product story.
-
 ## The phases at a glance
 
-The state machine in `state.json` has the phases `CP1 → P0 → P5 → P6 → P7 → P8 → done`. Every PROJ folder carries a `state.json`: `beerfac_product-vision` creates it for a `planned` PROJ, step 1 (concept) with the PROJ folder otherwise; `beerfac_handoff-refinement` initializes each implementation repo's local state on the external route. Next to the run it holds the project status (`lifecycle`: `planned | concept | building | shipped | dropped`) and `depends_on`; `factory projects list` prints both for every PROJ, and `factory projects next` the next free PROJ number. There is no roadmap file. New state stays `CP1:pending` until Checkpoint 1 approves architecture and plans. The phase numbers P5–P8 follow the step numbers 5–8, and P0 is the setup that precedes step 5's implementation work.
+The state machine in `state.json` has the phases `CP1 → P0 → P5 → P6 → P7 → P8 → done`. Every PROJ folder carries a `state.json`: `beerfac_product-vision` creates it for a `planned` PROJ, step 1 (concept) with the PROJ folder otherwise. Next to the run it holds the project status (`lifecycle`: `planned | concept | building | shipped | dropped`) and `depends_on`; `factory projects list` prints both for every PROJ, and `factory projects next` the next free PROJ number. There is no roadmap file. New state stays `CP1:pending` until Checkpoint 1 approves architecture and plans. The phase numbers P5–P8 follow the step numbers 5–8, and P0 is the setup that precedes step 5's implementation work.
 
 | Phase | Call | Reads | Writes |
 |---|---|---|---|

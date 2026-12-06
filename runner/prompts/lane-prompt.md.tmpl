@@ -17,17 +17,6 @@ Work in the current repository. The PROJ artifacts live in the projects folder, 
 `{{BASE}}/` (commit them there, apart from the code). Machine state: `{{BASE}}/state.json`
 (read with `bash scripts/factory state get {{PROJ_NUMBER}} {{THEME}} <jq-path>`).
 
-## External product inputs (only when marked)
-
-If `{{BASE}}/external-handoff.json` exists, follow the installed
-beerfac_handoff-refinement `references/input-contract.md` and verify the pinned resolved
-inputs before actionable work. Missing or invalid inputs stop the run; never
-fall back to local PRDs. Received files remain read-only through fixes, QA and
-documentation. Product questions go into the separate product-feedback exchange;
-model review, auto-deferred debt and phase seals do not approve product changes.
-An unresolved product decision parks its affected scope for an explicit answer.
-Each run owns one repository; a repo seal or PR proves no cross-repo integration.
-
 ## Role rules
 
 {{ROLE_RULES}}

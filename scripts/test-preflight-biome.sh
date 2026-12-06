@@ -31,7 +31,7 @@ run_preflight() {
     bash "$PREFLIGHT" 1 biome >/dev/null)
 }
 
-ignored='[".claude/settings.json","scripts/compile-context.mjs","scripts/story-slice.mjs","scripts/validate-wave-plan.mjs","scripts/validate-prds.mjs","scripts/validate-architecture.mjs","scripts/document-parser.mjs","scripts/resolve-inputs.mjs","scripts/integration-status.mjs","scripts/architecture-parser.mjs","scripts/validate-concept.mjs","scripts/proj-questions.mjs","scripts/gen-component-registry.mjs","scripts/findings.mjs","scripts/findings-store.mjs","scripts/render.mjs", "scripts/sync-framework.mjs", "scripts/quality.mjs", ".factory-helpers.json"]'
+ignored='[".claude/settings.json","scripts/compile-context.mjs","scripts/story-slice.mjs","scripts/validate-wave-plan.mjs","scripts/validate-prds.mjs","scripts/validate-architecture.mjs","scripts/document-parser.mjs","scripts/architecture-parser.mjs","scripts/validate-concept.mjs","scripts/proj-questions.mjs","scripts/gen-component-registry.mjs","scripts/findings.mjs","scripts/findings-store.mjs","scripts/render.mjs", "scripts/sync-framework.mjs", "scripts/quality.mjs", ".factory-helpers.json"]'
 
 biome1="$TMP/biome1"
 mkdir -p "$biome1"
@@ -135,8 +135,6 @@ installed="$TMP/installed/beerfac_5_implementing"
 mkdir -p "$installed/scripts" "$sonar/scripts"
 cp "$ROOT/skills/beerfac_5_implementing/scripts/env-local.sh" "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$sonar/scripts/"
 cp "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/resolve-inputs.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/integration-status.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/compile-context.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/projects-root.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/document-parser.mjs" \

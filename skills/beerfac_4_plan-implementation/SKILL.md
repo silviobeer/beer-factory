@@ -11,9 +11,9 @@ Turn the PROJ architecture and PRDs into **one plan file per wave** (`3-4_plan/P
 
 ## Core Rules
 
-- **English artifacts:** Write all newly authored artifacts (plans, configs, contracts, findings, prompts) in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required product UI/localization language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before verbatim copying (external received ACs stay in their source language as immutable quoted evidence). On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval (change sealed ACs only via explicit user-authorized revision + owning review, never silent translation).
+- **English artifacts:** Write all newly authored artifacts (plans, configs, contracts, findings, prompts) in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required product UI/localization language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval (change sealed ACs only via explicit user-authorized revision + owning review, never silent translation).
 - **Behaviour, not code:** Give exact file paths and observable behaviour with concrete inputs/outputs (e.g., "reject empty X with 400 and message Y"). No pre-written test, implementation, or literal SQL/DDL code — cite `migration-design.md` by decision. Keep each task body ≤ 55 non-blank lines; never include narrated-diff text (`Post-cross-review`, `an earlier draft`). ACs must be deterministically verifiable for the wave gate's verification loop.
-- **Source-of-truth boundaries:** Cite architecture decisions by ID (`per architecture Decision 4`) without restating rationale. Never silently alter PRDs, architecture, or received external files — return defects to their owning skill (`beerfac_write-prd`, `beerfac_architecture`, `beerfac_handoff-refinement`, or `beerfac_review-reconcile`) and its cross-review.
+- **Source-of-truth boundaries:** Cite architecture decisions by ID (`per architecture Decision 4`) without restating rationale. Never silently alter PRDs or architecture — return defects to their owning skill (`beerfac_write-prd`, `beerfac_architecture`, or `beerfac_review-reconcile`) and its cross-review.
 - **Current PROJ only (sibling PROJs):** Plan only the current PROJ's stories. Sibling PROJs are prerequisites, external contracts, or future dependents — never plan waves for them. Respect cross-PROJ prerequisites: if a prerequisite sibling is incomplete, mark dependent stories blocked and do not plan those waves. Shared design language may be referenced, but UI tasks map to current-PROJ PRDs and mockups.
 - **Session boundary:** Finish validation, cross-review, and blocker reporting in this session, then stop (never auto-invoke Step 5; `/compact` is not a new session; write no separate session-context file). End with a copyable start prompt naming the next skill, PROJ, input paths, and any blockers.
 
@@ -24,7 +24,7 @@ Under `<projects>/PROJ-<X>-<theme>/` (plus `agent.md` in the code repo):
 | Source | Owns |
 |---|---|
 | `3-4_plan/PROJ-<X>-architecture.md` | repositories touched, current-system fit per PRD, cross-cutting decisions, dependencies, release plan |
-| `2_PRDs/PROJ-<X>-PRD-*.md` (or `external-handoff.json`) | user stories and ACs |
+| `2_PRDs/PROJ-<X>-PRD-*.md` | user stories and ACs |
 | `1d_prototypes/implementation-handoff.md` (UI PROJs with prototypes) | project mode, reuse, new component candidates, tokens, interaction contract, mockup tolerance (compact-track fallback: PRD `UI Implementation Notes`) |
 | `3-4_plan/PROJ-<X>-migration-design.md` (if present) | migration SQL/trigger detail — cite by decision, never copy |
 | `src/features/<feature>/agent.md` (code repo, if present) | feature gotchas to carry into tasks |
@@ -48,15 +48,6 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry
 ```
 
 Fix undocumented components in code, never by editing `docs/components.md`.
-
-### External handoff mode (when `external-handoff.json` exists)
-
-- Read [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md) first; use its resolved inventory instead of `2_PRDs/` in gates and cross-review (never pass an absent `2_PRDs/` glob; follow `beerfac_cross-review`'s external-ground-truth rules).
-- Never rewrite received files: route product gaps and missing/mis-split engineering stories to `beerfac_handoff-refinement` (not `beerfac_write-prd`), and product-owned revisions to `beerfac_review-reconcile`.
-- Preserve source IDs and verbatim AC text (using ```` ```external-ac ```` blocks when needed per the input contract); use inventory local story/AC aliases and keep `ENG-AC-*` separately identified.
-- Plan only this repo's assigned scope. Record pinned external dependencies, ownership, integration tests, and release ordering; verify aggregate source coverage in the coordination location rather than duplicating every product requirement into every repo. Carry approved responses and engineering constraints into worker context.
-- Optional declared engineering stories use `PROJ-<X>-ENG-US-<N>` with `ENG-AC-*` criteria and normal task/test/gate mappings in the same wave graph. Keep a technical task inside its product story when it has no independently verifiable outcome.
-- New or changed inputs invalidate affected plans, reviews, and compiled contexts — reconcile and rerun gates before handoff. Existing linear plans need no new manifest or re-approval.
 
 ## Workflow
 
@@ -232,7 +223,6 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review plan <X> <theme> \
 <!-- /only -->
 ```
 
-- External handoff mode: replace `2_PRDs/` with `external-handoff.json` and referenced scoped baseline/response/engineering inputs per `beerfac_cross-review`.
 - Drop non-existent paths (missing files fail). If the context cap rejects input, drop ground truth before any wave plan and tell the user.
 - Reconcile/re-review through round 3 while findings remain (stop early when clean). Escalate remaining Critical/High before execution; ask only about unresolved product decisions. Manual extra rounds are unlimited.
 - `--persist` is required for CP1's fast path (`.cross_review[]` in `state.json` + ledger).

@@ -153,13 +153,13 @@ Generated: YYYY-MM-DD
 
 If there are no material changes since the previous run, say that clearly and still point to the current package as the complete source of truth. For a first handoff, write a short "Initial package" delta that tells readers this is the first shareable baseline.
 
-### Receiving ownership and prototype provenance
+### Package identity and prototype provenance
 
-Include the stable source/package identity and version, product decision owner, source revision when available, and exact SHA-256 values for packaged source artifacts in the manifest. Preserve source requirement IDs. Hash final payload files after package-relative links are finalized; do not attempt to hash the manifest inside itself. The receiver fingerprints every received file independently. Record whether the package is approved, proposed or blocked and cite its actual readiness evidence; product discovery completion is distinct from engineering implementation readiness.
+Include the stable source/package identity and version, product decision owner, source revision when available, and exact SHA-256 values for packaged source artifacts in the manifest. Preserve source requirement IDs. Hash final payload files after package-relative links are finalized; do not attempt to hash the manifest inside itself. Record whether the package is approved, proposed or blocked and cite its actual readiness evidence; product discovery completion is distinct from engineering implementation readiness.
 
 Prefer a pinned prototype source revision or an already available runnable bundle with start instructions and a list of simulated behavior. The static export rules above remain the default for component mockups: do not build or copy an application just to satisfy packaging. A supplied runnable bundle is an additional reference included according to the user’s Step 1 decision, with its exact revision/hash and prerequisites, never production architecture. Static-only references may be sufficient; label their interaction limits honestly.
 
-In the developer handoff, point receivers to `beerfac_handoff-refinement`. Explain that received files stay immutable; developers return stable question IDs, source AC references, code evidence, alternatives/impact and blocked scope. Product answers identify owner, date, baseline and explicit approval. Product-side `beerfac_review-reconcile` updates source artifacts; only a new `beerfac_handoff-package` run distributes those changes. This package does not require product authors to inspect implementation repositories or create a central handoff repository.
+Product-side `beerfac_review-reconcile` updates source artifacts; only a new `beerfac_handoff-package` run distributes those changes.
 
 ### 4. Write `handoff-manifest.md`
 

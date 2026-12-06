@@ -7,19 +7,6 @@ description: "Route a concept, PRD set, architecture, implementation plan, QA ev
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## External handoff ground truth (conditional)
-
-When reviewing a PROJ with `external-handoff.json`, read [the receiving input contract](../beerfac_2e_handoff-refinement/references/input-contract.md). Supply the marker, complete scoped immutable baseline, explicit responses, engineering requirements and repository/dependency mapping through `--ground-truth`; local `2_PRDs/` globs below apply only to linear projects. Missing referenced external inputs fail validation and must not be omitted. Verify hashes and identify baseline version/revision in the review result.
-
-Classify product questions separately from engineering defects and missing evidence. A clean model review cannot approve a product change or clear its question. Inspect proposed refinement with `requirements` mode against the product baseline, without requiring that the received package adopt the local PRD layout. Keep all reviewed source artifacts read-only and preserve verbatim source language. Product questions go in the portable feedback exchange; existing stage ledgers continue to hold review defects through their helpers. The review result belongs to the refinement run whose inputs it reviewed (`runs/<run-id>/refinement/reviews/`); it does not carry over to a new run or a changed inventory.
-
-Same-model review is an echo chamber. This skill asks the other provider to
-try to break an artifact, with identical severity rules and normalized JSON
-Lines output for every mode. It never starts by itself: the producing skill
-invokes it automatically when its outputs are saved, before user approval or
-handoff. Concept, architecture, plan, requirements, QA, and P7 documentation
-reviews are mandatory gates; do not ask the user whether to start them.
-
 ## Artifact Language
 
 In requirements, architecture, plan, QA and documentation mode, write finding
@@ -69,23 +56,12 @@ Storage inside a PROJ:
 | Review | Ledger |
 |---|---|
 | Concept | `1_concept/findings.json` |
-| Requirements | `2_PRDs/findings.json` (linear); `refinement/findings.json` (external handoff) |
+| Requirements | `2_PRDs/findings.json` |
 | Architecture and plans | `3-4_plan/findings.json` |
 | Implementation, CodeRabbit, Sonar and debt | `5_progress/findings.json` |
 | QA | `6_qa/findings.json` |
 | Documentation | `7_documentation/findings.json` |
 | Delivery | `8_delivery/findings.json` |
-
-For projects with `external-handoff.json`, requirements-mode findings belong in
-project-level `refinement/findings.json`, shared across runs. Before reviewing an
-existing external project, run `factory findings migrate-refinement <X> <theme>`.
-It moves an existing `2_PRDs/findings.json` (or legacy `3_PRDs/findings.json`)
-byte-for-byte under the project lock; rerunning is safe. Other files remain in
-place. If old and new ledgers both exist (all reads then fail closed), the same
-command merges them into `refinement/findings.json`, keeping every record verbatim;
-a finding ID whose records differ stops the merge for its owner to resolve. Until
-migration, helpers retain the old ledger as its owner. Never rename/delete it
-manually or create a per-run ledger.
 
 `factory findings list` aggregates these files and an existing legacy root ledger
 without writing a central copy. IDs remain unique per PROJ; status and attempt

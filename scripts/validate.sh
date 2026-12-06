@@ -17,7 +17,6 @@ CORE_SKILLS=(
   beerfac_1e_concept-sync
   beerfac_2b_handoff-package
   beerfac_2c_review-reconcile
-  beerfac_2e_handoff-refinement
   beerfac_3_architecture
   beerfac_4_plan-implementation
   beerfac_5_implementing
@@ -189,15 +188,6 @@ check_identical "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-par
 check_identical "$ROOT/skills/beerfac_3_architecture/scripts/architecture-parser.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/architecture-parser.mjs"
 
-# One input resolver serves installed gates and synchronized project helpers.
-resolver="$ROOT/skills/beerfac_2e_handoff-refinement/scripts/resolve-inputs.mjs"
-while IFS= read -r copy; do
-  [ "$copy" = "$resolver" ] || check_identical "$resolver" "$copy"
-done < <(find "$ROOT/skills" -name resolve-inputs.mjs -type f | sort)
-
-check_identical "$ROOT/skills/beerfac_2e_handoff-refinement/scripts/integration-status.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/integration-status.mjs"
-
 
 # Schemas must parse; every shell script must be syntactically valid;
 # every node script must compile.
@@ -268,7 +258,6 @@ harness worktree-cleanup1      bash "$ROOT/scripts/test-worktree.sh" --shard cle
 harness worktree-cleanup2      bash "$ROOT/scripts/test-worktree.sh" --shard cleanup2
 harness wave-gate-core2b       bash "$ROOT/scripts/test-wave-gate.sh" --shard core2b
 harness wave-gate-rounds       bash "$ROOT/scripts/test-wave-gate.sh" --shard rounds
-harness external-inputs        node "$ROOT/scripts/test-external-inputs.mjs"
 harness p7-runner-gate         bash "$ROOT/scripts/test-p7-runner-gate.sh"
 harness uninstall              bash "$ROOT/scripts/test-uninstall.sh"
 harness curation               bash "$ROOT/scripts/test-curation.sh"
@@ -305,12 +294,10 @@ harness delivery               bash "$ROOT/scripts/test-delivery.sh"
 harness factory-refs-test      bash "$ROOT/scripts/test-factory-refs.sh"
 harness shared-lock            bash "$ROOT/scripts/test-shared-lock.sh"
 harness forge                  bash "$ROOT/scripts/test-forge.sh"
-harness delivery-workspace     node "$ROOT/scripts/test-delivery-workspace.mjs"
 harness runner-context         bash "$ROOT/scripts/test-runner-context-recovery.sh"
 harness story-slice            bash "$ROOT/scripts/test-story-slice.sh"
 harness component-registry     node "$ROOT/skills/beerfac_5_implementing/scripts/gen-component-registry.mjs" --selftest
 harness factory-refs           node "$ROOT/scripts/check-factory-refs.mjs"
-harness refinement-package     node "$ROOT/scripts/test-refinement-package.mjs"
 for i in "${!HARNESS_PIDS[@]}"; do
   wait "${HARNESS_PIDS[$i]}" 2>/dev/null || true # blocks until that harness is done; its verdict is the .rc file
   if [ "$(cat "$HARNESS_LOGS/${HARNESS_NAMES[$i]}.rc" 2>/dev/null)" != 0 ]; then
