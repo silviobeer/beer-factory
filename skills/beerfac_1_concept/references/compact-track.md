@@ -7,7 +7,7 @@ Follow the owners for the parts below; this file adds only what differs.
 | Owner | Follow |
 |---|---|
 | [beerfac_write-prd](../../beerfac_2_write-prd/SKILL.md) | [Feature Granularity](../../beerfac_2_write-prd/SKILL.md#feature-granularity), the PRD template (§ 4), the edge-case list (§ 3) |
-| [architecture](../../beerfac_3_architecture/SKILL.md) | Rules, Inputs (system docs first), System Fit, Library Scan, Module Design, the Output template and Summary rules |
+| [architecture](../../beerfac_3_architecture/SKILL.md) | Rules, Workflow (§ 1–4: Inputs, System Fit, Library Scan, Deep Module Design; except § 4's always-write list), and the output template + Summary rules (`references/output-template.md`) |
 | [cross-review](../../beerfac_cross-review/SKILL.md) | the reconcile / re-review loop through round 3 |
 
 ## Playback draft
