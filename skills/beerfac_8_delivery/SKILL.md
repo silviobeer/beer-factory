@@ -48,6 +48,16 @@ do not assume Claude's Agent tool, `subagent_type`, or
 `~/.agents/skills/...`.
 
 <!-- /only -->
+<!-- only:antigravity -->
+## Antigravity Adaptation
+
+This skill is aligned with the Claude variant. In Antigravity: start fix
+tasks with `invoke_subagent` (`TypeName: "self"`, `Role: "micro-fixer"`,
+`Workspace: "inherit"` — neither `branch` nor `share`, since each fix is
+committed on the PROJ branch) — do not assume Claude's Agent tool or
+`run_in_background` exist. Reusable skill assets live under `@SKILLS_HOME@/...`.
+
+<!-- /only -->
 ## Delegation Contract
 
 Whenever @AGENT@ subagents are available and permitted, every delivery-time
@@ -174,7 +184,7 @@ Record every poll result so the run's CI cycles stay measurable:
   dispatch-fix-push-repoll round); the 4th red on the same check is a
   stop condition (§8).
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
   last 200 verbatim lines of its log in one pass. Dispatch a fix task named
   `micro-fixer` per failing check immediately, concurrently (disjoint
   ownership — §5 spawn tiering, no context pack), with EXACTLY that
@@ -269,7 +279,7 @@ orchestrator) to the PR comments, via
    concurrently for disjoint files (comment verbatim + file paths each),
    verify, commit. Do not push per comment.
 <!-- /only -->
-<!-- only:codex -->
+<!-- only:codex,antigravity -->
 2. `fix now` → dispatch a fix task named `micro-fixer` per comment
    immediately, concurrently for disjoint files (comment verbatim + file
    paths each), verify, commit. Do not push per comment.

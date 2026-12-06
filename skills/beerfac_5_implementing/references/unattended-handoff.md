@@ -43,7 +43,7 @@ else
       && echo "permissions: ok" \
       || echo "permissions: no project allowlist -> run scripts/merge-project-settings.sh, or the claude lane is denied its first command"
   fi
-  RUN="${FACTORY_RUNNER:-$(for c in runner/run-phase.sh ~/.claude/skills/beerfac_5_implementing/runner/run-phase.sh ~/.agents/skills/beerfac_5_implementing/runner/run-phase.sh ~/.codex/skills/beerfac_5_implementing/runner/run-phase.sh; do [ -x "$c" ] && { echo "$c"; break; }; done)}"
+  RUN="${FACTORY_RUNNER:-$(for c in runner/run-phase.sh ~/.claude/skills/beerfac_5_implementing/runner/run-phase.sh ~/.agents/skills/beerfac_5_implementing/runner/run-phase.sh ~/.codex/skills/beerfac_5_implementing/runner/run-phase.sh "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills/beerfac_5_implementing/runner/run-phase.sh"; do [ -x "$c" ] && { echo "$c"; break; }; done)}"
   [ -x "$RUN" ] && echo "runner: ok" \
     || echo "runner: NOT FOUND (unattended only) -> run the factory's install script, or set FACTORY_RUNNER=<path>/run-phase.sh"
 fi
@@ -60,7 +60,7 @@ permissions. Only when the user explicitly opts into full bypass, export
 never set it on the user's behalf.
 
 ```bash launch
-RUN="${FACTORY_RUNNER:-$(for c in runner/run-phase.sh ~/.claude/skills/beerfac_5_implementing/runner/run-phase.sh ~/.agents/skills/beerfac_5_implementing/runner/run-phase.sh ~/.codex/skills/beerfac_5_implementing/runner/run-phase.sh; do [ -x "$c" ] && { echo "$c"; break; }; done)}"
+RUN="${FACTORY_RUNNER:-$(for c in runner/run-phase.sh ~/.claude/skills/beerfac_5_implementing/runner/run-phase.sh ~/.agents/skills/beerfac_5_implementing/runner/run-phase.sh ~/.codex/skills/beerfac_5_implementing/runner/run-phase.sh "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills/beerfac_5_implementing/runner/run-phase.sh"; do [ -x "$c" ] && { echo "$c"; break; }; done)}"
 LOG="$(mktemp "${TMPDIR:-/tmp}/factory-auto-PROJ-<X>.XXXXXX")"
 S=(setsid); command -v setsid >/dev/null || S=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' --)  # macOS has no setsid
 "${S[@]}" nohup "$RUN" auto <X> <theme> >"$LOG" 2>&1 </dev/null &

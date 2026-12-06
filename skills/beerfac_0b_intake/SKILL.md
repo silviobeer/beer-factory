@@ -58,6 +58,22 @@ This skill is aligned with the Claude variant. In Codex:
 - Everything else — provenance markers, the interview queue, the
   checkpoint reconcile, the seal check — is identical.
 <!-- /only -->
+<!-- only:antigravity -->
+
+## Antigravity Adaptation
+
+This skill is aligned with the Claude variant. In Antigravity:
+
+- Reusable skill assets live under `@SKILLS_HOME@/...`.
+- Start the prepare and apply subagents with `invoke_subagent` (`TypeName: "self"`,
+  fresh context) and wait for each result; the scan passes may use the built-in
+  `research` subagent to locate code. Inline where subagents are unavailable.
+- Use `ask_question` for multiple-choice choices and numbered question blocks
+  in the conversation for open-ended items (one topic per block, wait for the
+  answers before the next block).
+- Everything else — provenance markers, the interview queue, the
+  checkpoint reconcile, the seal check — is identical.
+<!-- /only -->
 
 ## Output (the baseline — all nine files)
 
@@ -182,6 +198,11 @@ The orchestrator (this session) walks the queue ONCE with AskUserQuestion
 <!-- only:codex -->
 The orchestrator (this session) walks the queue ONCE as numbered question
 blocks — grouped by topic, never as one wall of questions. This is the
+<!-- /only -->
+<!-- only:antigravity -->
+The orchestrator (this session) walks the queue ONCE with `ask_question`
+(for multiple-choice items) or numbered question blocks in chat — grouped
+by topic, never as one wall of questions. This is the
 <!-- /only -->
 checkpoint loop (`references/bootstrap-reconcile.md`): every queue item
 (`[gap]`, `[assumed]`, detected inconsistency) ends in exactly one of

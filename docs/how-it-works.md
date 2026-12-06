@@ -7,7 +7,7 @@ Start here if you have not used the factory before. This page explains the part 
 - **Skills** are written procedures an agent follows (concept, requirements, architecture, plans, implementing, QA, docs, delivery). They decide things.
 - **Scripts** are small deterministic programs the skills call. They record state, check gates, render documents and manage the worktree. They apply fixed rules and either succeed or refuse; choosing scope, assessing findings and approving work stays with agents or humans.
 
-Every script is reached through one entry point, **`factory <verb> [<sub>] [args…]`**. A synchronized repo has it at `scripts/factory` (`bash scripts/factory state get …`); before the first sync, call the installed copy `~/.claude/skills/beerfac_factory/scripts/factory` (Codex: `~/.agents/skills/…`), which finds all helpers in the installed skills. `factory` only looks up the script and runs it unchanged: same arguments, same exit code, same output. `factory --list` prints the table below, `factory --where <verb> [<sub>]` prints the script it would run.
+Every script is reached through one entry point, **`factory <verb> [<sub>] [args…]`**. A synchronized repo has it at `scripts/factory` (`bash scripts/factory state get …`); before the first sync, call the installed copy `~/.claude/skills/beerfac_factory/scripts/factory` (Codex: `~/.agents/skills/…`, Antigravity: `~/.gemini/config/skills/…`), which finds all helpers in the installed skills. `factory` only looks up the script and runs it unchanged: same arguments, same exit code, same output. `factory --list` prints the table below, `factory --where <verb> [<sub>]` prints the script it would run.
 
 ## The five script kinds
 
@@ -183,7 +183,7 @@ A gate is either a **script** (deterministic, same answer every time), an **LLM 
 - **Ralph** — the bounded verification loop. *Inner Ralph* is one self-review by each worker; *Outer Ralph* is the lead's wave-scoped pass over the acceptance criteria with four fixed recovery stages.
 - **Quality Gate** — the PROJ-level gate after the last wave: declared quality commands, build, coverage, lint, Sonar and an integration review of `BASE_SHA..HEAD`, sealed by `factory quality seal`.
 - **Ledger** — the stage-local `findings.json` files, read together as one PROJ fix queue.
-- **Cross-review** — a review by the opposite provider (a Claude author is reviewed by Codex and the reverse), started with `factory review`.
+- **Cross-review** — a review by an opposite-vendor provider (Claude ↔ Codex; an Antigravity author routes by `--author-model` to Claude or Codex), started with `factory review`.
 - **degraded** — set in `state.json` when Codex is missing or unauthenticated: the run continues single-provider with a model-opposite review, flagged in the morning report and the PR body, never silent.
 - **BASE_SHA** — the commit the PROJ branch started from; QA and docs review the diff `BASE_SHA..HEAD`.
 

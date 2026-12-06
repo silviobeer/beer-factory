@@ -240,7 +240,12 @@ done
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory review requirements <X> <theme> \
   --artifacts "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md \
   --ground-truth "${GROUND_TRUTH[@]}" \
+<!-- only:claude,codex -->
   --author-provider <current-writer> --round 1
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --round 1
+<!-- /only -->
 ```
 
 The review must test concept/UI traceability, missing or contradictory stories,

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check this machine against the current checkout; run it after pulling. Read-only.
 # Reports tools below the minimums in requirements.sh, installed skill copies that differ
-# from this checkout (changed, missing or retired folders). Exits 1 when
+# from this checkout (changed, missing or retired folders; Antigravity only when the factory is
+# installed there, since it is optional). Exits 1 when
 # ./install.sh is needed.
 # Keep this file bash-3.2-safe so stock macOS reaches the bash hint, not a syntax error.
 set -euo pipefail
@@ -18,20 +19,29 @@ if [ -n "$missing" ]; then printf '%s\n' "${missing#"$NL"}" | sed 's/^  - /  ✗
 for t in $missing_cmds; do problems=$((problems + 1)); done
 
 echo "Installed skills (compared with this checkout):"
-for provider in claude codex; do
+for provider in claude codex antigravity; do
   # A fresh install of this checkout is the reference, so the installers' copy rules
   # (runner, excluded spikes) are not restated here.
   # The skills' text names the folder they were installed into, so the reference is rendered
   # with the folder under test, not with its scratch location.
-  if [ "$provider" = claude ]; then
-    dest="${CLAUDE_HOME:-$HOME/.claude}/skills"
-    home_text="$dest"; if [ "$dest" = "$HOME/.claude/skills" ]; then home_text='~/.claude/skills'; fi
-    FACTORY_SKILLS_HOME="$home_text" CLAUDE_HOME="$TMP/claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
-  else
-    dest="${AGENTS_HOME:-$HOME/.agents}/skills"
-    home_text="$dest"; if [ "$dest" = "$HOME/.agents/skills" ]; then home_text='~/.agents/skills'; fi
-    FACTORY_SKILLS_HOME="$home_text" AGENTS_HOME="$TMP/codex" bash "$ROOT/scripts/install-codex.sh" >/dev/null
-  fi
+  case "$provider" in
+    claude) dest="${CLAUDE_HOME:-$HOME/.claude}/skills" default_dest="$HOME/.claude/skills" tilde='~/.claude/skills' home_var=CLAUDE_HOME ;;
+    codex) dest="${AGENTS_HOME:-$HOME/.agents}/skills" default_dest="$HOME/.agents/skills" tilde='~/.agents/skills' home_var=AGENTS_HOME ;;
+    antigravity) dest="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills" default_dest="$HOME/.gemini/config/skills" tilde='~/.gemini/config/skills' home_var=ANTIGRAVITY_HOME
+      # Antigravity is optional: compared only when the factory is installed there (any factory/retired
+      # skill folder or the factory.env link; foreign Antigravity skills alone do not count).
+      ag_present=""
+      if [ -L "$(dirname "$dest")/factory.env" ]; then ag_present=1
+      elif [ -d "$dest" ]; then
+        for _s in "$dest"/beerfac_*; do [ -d "$_s" ] && { ag_present=1; break; }; done
+        if [ -z "$ag_present" ]; then
+          for _s in $RETIRED_SKILLS; do [ -d "$dest/$_s" ] && { ag_present=1; break; }; done
+        fi
+      fi
+      [ -n "$ag_present" ] || continue ;;
+  esac
+  home_text="$dest"; if [ "$dest" = "$default_dest" ]; then home_text="$tilde"; fi
+  env FACTORY_SKILLS_HOME="$home_text" "$home_var=$TMP/$provider" bash "$ROOT/scripts/install-$provider.sh" >/dev/null
   total=0 changed="" absent="" retired=""
   for skill in "$TMP/$provider/skills"/*; do
     name="$(basename "$skill")"

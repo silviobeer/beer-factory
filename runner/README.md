@@ -5,7 +5,7 @@ Codex lanes per phase, keeps exactly one writer per phase, and hands
 state between phases ONLY via `<projects>/PROJ-<X>-<theme>/state.json` and
 files on disk. No conversation history crosses a phase boundary.
 
-`scripts/install-claude.sh` / `install-codex.sh` copy this directory to
+`scripts/install-claude.sh` / `install-codex.sh` / `install-antigravity.sh` copy this directory to
 `<skills>/beerfac_5_implementing/runner/`, where Step 5's unattended handoff finds it
 (override with `FACTORY_RUNNER=<path>/run-phase.sh`).
 

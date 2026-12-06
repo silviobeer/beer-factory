@@ -351,3 +351,14 @@ runs use `factory state` for the blocked phase and reason and render the stop re
   `/compact`, so item 9 becomes: suggest a different model, then invoke
   `/beerfac_6_qa`; skill assets live under `@SKILLS_HOME@`; the installed synchronizer is `@SKILLS_HOME@/beerfac_factory/scripts/factory sync`.
 <!-- /only -->
+<!-- only:antigravity -->
+- **Antigravity:** start each worker with `invoke_subagent` (`TypeName: "self"`,
+  `Workspace: "inherit"` — neither `branch` nor `share`, since workers commit
+  on the PROJ branch) and name its worker file by path in the prompt; the
+  `factory-*` agent files `compile` writes serve only the runner's Claude
+  lanes. No worker file = run `compile`, do not spawn. Model from the wave
+  plan's Complexity column: `sonnet` → `inherit`, `opus` → `pro` or the
+  strongest model the session offers. Subagents run asynchronously, so
+  independent workers run in parallel. The installed synchronizer is
+  `@SKILLS_HOME@/beerfac_factory/scripts/factory sync`.
+<!-- /only -->

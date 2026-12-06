@@ -50,8 +50,8 @@ On success the script appends a `### Wave N Gate — PASSED` block with timestam
 <!-- only:claude -->
 **Optional external enforcement (Claude only, not shipped with this repo or its installers):** if you keep a personal global PreToolUse hook at `~/.claude/hooks/wave-gate-enforcer.js`, it can inspect every `Agent` spawn. When `subagent_type` is a `factory-*implementer` type and the prompt mentions Wave N with N > 1, it refuses the spawn unless `### Wave N-1 Gate — PASSED` exists in `5_progress/PROJ-<X>-progress.md`. The script (`factory gate wave`) is the primary and binding gate; without that hook there is no second fail-safe, so the lead must not start wave N+1 before the gate exited 0.
 <!-- /only -->
-<!-- only:codex -->
-**Belt-and-braces enforcement:** In Codex, enforce this in the main orchestration loop: before starting any Wave N with N > 1, verify `### Wave N-1 Gate — PASSED` exists in `5_progress/PROJ-<X>-progress.md`. The `factory gate wave` script is the primary gate.
+<!-- only:codex,antigravity -->
+**Belt-and-braces enforcement:** In @AGENT@, enforce this in the main orchestration loop: before starting any Wave N with N > 1, verify `### Wave N-1 Gate — PASSED` exists in `5_progress/PROJ-<X>-progress.md`. The `factory gate wave` script is the primary gate.
 <!-- /only -->
 
 ### CodeRabbit findings (when enabled)

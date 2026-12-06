@@ -140,7 +140,7 @@
         "type": "object",
         "required": ["author_provider"],
         "properties": {
-          "author_provider": { "enum": ["claude", "codex"] },
+          "author_provider": { "enum": ["claude", "codex", "antigravity"], "description": "antigravity: an interactive Antigravity session (Gemini or Claude model, see author_model); the runner lanes stay claude/codex" },
           "author_model": { "type": "string" }
         }
       }

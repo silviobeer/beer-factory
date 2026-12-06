@@ -42,10 +42,20 @@ Spawn the worker on the matching model the session offers: light the smallest/fa
 model, standard the default model, strong the strongest model with high reasoning
 effort.
 <!-- /only -->
+<!-- only:antigravity -->
+Start the worker subagent on the matching model: light `flash`, standard `inherit`,
+strong `pro` (or the strongest model the session offers).
+<!-- /only -->
 
 Reviewer for delete/merge packages: a different model from the worker; at least standard,
 strong when the deleted tests touched business rules. Prefer the opposite provider
+<!-- only:claude,codex -->
 (Claude ↔ Codex) for diversity of judgement, and state in the package which one.
+<!-- /only -->
+<!-- only:antigravity -->
+(a Claude ↔ a Gemini model, where the session offers both) for diversity of
+judgement, and state in the package which one.
+<!-- /only -->
 
 ## Worker brief template
 

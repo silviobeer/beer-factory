@@ -300,10 +300,13 @@ Stage 2 adds the bootstrap and the full context system:
   prints them) and
   TRUTH (a `beerfac_cross-review` of the docs delta against the PROJ diff; Critical/High
   block the phase). The runner re-verifies both gates after the seal.
-- **`beerfac_cross-review`:** symmetric opposite-provider review mechanism — a Claude
-  author is reviewed by Codex and the reverse; without Codex the strongest
-  non-author model takes over, flagged degraded (the seven-persona QA fallback
-  runs on the strongest Claude model even when it is the author's). Active call sites: required
+- **`beerfac_cross-review`:** opposite-vendor review mechanism — a Claude
+  author is reviewed by Codex and the reverse, and an Antigravity author routes
+  by `--author-model` (Gemini models to the strongest Claude model, or to Codex
+  when Claude is unavailable, neither degraded; Claude models like a Claude
+  author). Without Codex for a Claude author, the strongest non-author Claude
+  model takes over, flagged degraded (the seven-persona QA fallback runs on the
+  strongest Claude model even when it is the author's). Active call sites: required
   PRD review in Step 2, automatic concept/architecture/plan reviews, the required
   P6 QA seven-persona review, and the P7 docs truth gate. Routing, rounds and
   size limits are in

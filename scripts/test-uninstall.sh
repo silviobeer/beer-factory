@@ -24,19 +24,20 @@ farm() { # farm: real TOOLS plus fake claude/codex
     esac
   done
 }
-setup() { # setup [bare]: both skill sets installed next to foreign skills
+setup() { # setup [bare]: all three skill sets installed next to foreign skills
   rm -rf "$H"; mkdir -p "$H"
   [ "${1:-}" = bare ] && return 0
   HOME="$H" CLAUDE_HOME="$H/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
   HOME="$H" AGENTS_HOME="$H/.agents" bash "$ROOT/scripts/install-codex.sh" >/dev/null
-  mkdir -p "$H/.claude/skills/synced" "$H/.agents/skills/mine" "$H/.claude/skills/4a_checkpoint"
+  HOME="$H" ANTIGRAVITY_HOME="$H/.gemini/config" bash "$ROOT/scripts/install-antigravity.sh" >/dev/null
+  mkdir -p "$H/.claude/skills/synced" "$H/.agents/skills/mine" "$H/.gemini/config/skills/own" "$H/.claude/skills/4a_checkpoint"
 }
 run() { # run [answer]...: one line per prompt (none: closed stdin); exit code in $rc, output in $TMP/out, $TMP/err
   rc=0
   { if [ $# -gt 0 ]; then printf '%s\n' "$@"; fi; } | env -i PATH="$BIN" HOME="$H" \
     FAKE_LOG="$LOG" "$(command -v bash)" "$ROOT/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || rc=$?
 }
-sdir() { if [ "$1" = codex ]; then echo "$H/.agents/skills"; else echo "$H/.claude/skills"; fi; } # sdir <provider>
+sdir() { case "$1" in codex) echo "$H/.agents/skills" ;; antigravity) echo "$H/.gemini/config/skills" ;; *) echo "$H/.claude/skills" ;; esac; } # sdir <provider>
 skill_count() { # skill_count <skills dir>: how many of the repo's skill folders are present
   local n=0 skill
   for skill in "$ROOT/skills"/*; do [ ! -d "$1/$(basename "$skill")" ] || n=$((n + 1)); done
@@ -50,20 +51,22 @@ for answers in "" "n"; do
   # shellcheck disable=SC2086 # split the answers into one line each
   run $answers
   [ "$rc" = 0 ] || fail "declining should exit 0, got $rc: $(cat "$TMP/err")"
-  for p in claude codex; do [ "$(skill_count "$(sdir "$p")")" = "$total" ] || fail "declined '$answers': $p skills removed"; done
+  for p in claude codex antigravity; do [ "$(skill_count "$(sdir "$p")")" = "$total" ] || fail "declined '$answers': $p skills removed"; done
   grep -q "^    $H/.claude/skills/4a_checkpoint$" "$TMP/err" || fail "retired folder not listed: $(cat "$TMP/err")"
-  ! grep -q '/synced$\|/mine$' "$TMP/err" || fail "foreign skills listed for removal"
+  grep -q "^    $H/.gemini/config/factory.env$" "$TMP/err" || fail "antigravity factory.env link not listed: $(cat "$TMP/err")"
+  ! grep -q '/synced$\|/mine$\|/own$' "$TMP/err" || fail "foreign skills listed for removal"
   [ ! -s "$LOG" ] || fail "declined '$answers': a provider CLI ran: $(cat "$LOG")"
   grep -q 'skill folders kept' "$TMP/out" || fail "kept folders not reported"
 done
 
-# Accepted: every skill folder gone on both providers, foreign skills and the directories stay.
+# Accepted: every skill folder gone on all three providers, foreign skills and the directories stay.
 farm; setup; run y
 [ "$rc" = 0 ] || fail "uninstall should exit 0, got $rc"
-for p in claude codex; do [ "$(skill_count "$(sdir "$p")")" = 0 ] || fail "$p factory skills left"; done
+for p in claude codex antigravity; do [ "$(skill_count "$(sdir "$p")")" = 0 ] || fail "$p factory skills left"; done
 [ ! -e "$H/.claude/skills/4a_checkpoint" ] || fail "retired folder left"
-[ -d "$H/.claude/skills/synced" ] && [ -d "$H/.agents/skills/mine" ] || fail "foreign skills removed"
-grep -q "removed $((total * 2 + 1)) skill folders" "$TMP/out" || fail "removal count wrong: $(cat "$TMP/out")"
+[ -d "$H/.claude/skills/synced" ] && [ -d "$H/.agents/skills/mine" ] && [ -d "$H/.gemini/config/skills/own" ] || fail "foreign skills removed"
+[ ! -L "$H/.gemini/config/factory.env" ] || fail "antigravity factory.env link left"
+grep -q "removed $((total * 3 + 1)) skill folders" "$TMP/out" || fail "removal count wrong: $(cat "$TMP/out")"
 [ ! -s "$LOG" ] || fail "a provider CLI ran: $(cat "$LOG")"
 
 # Nothing installed: no prompt, exit 0.
@@ -78,7 +81,7 @@ run y
 [ "$rc" = 0 ] || fail "legacy cleanup should exit 0, got $rc: $(cat "$TMP/err")"
 [ ! -e "$H/.codex/skills/beerfac_0_guide" ] && [ ! -e "$H/.codex/skills/beerfac_5_implementing" ] || fail "legacy Codex copies left"
 [ -d "$H/.codex/skills/mine2" ] || fail "foreign skill in the legacy folder removed"
-grep -q "removed $((total * 2 + 1 + 2)) skill folders" "$TMP/out" || fail "legacy removal count wrong: $(cat "$TMP/out")"
+grep -q "removed $((total * 3 + 1 + 2)) skill folders" "$TMP/out" || fail "legacy removal count wrong: $(cat "$TMP/out")"
 
 # ~/.agents/skills a symlink to ~/.codex/skills (one directory): listed once, not twice.
 farm; setup bare

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Full setup: verify both provider CLIs and the helper toolchain, install both skill
-# sets, then offer the optional Sonar CLIs. Every missing or outdated prerequisite
+# Full setup: verify both provider CLIs (Claude, Codex) and the helper toolchain, install both
+# skill sets (and the Antigravity set when Antigravity is on the machine: agy on PATH,
+# ${ANTIGRAVITY_HOME:-~/.gemini/config} or ~/.gemini/antigravity-cli; it is never installed from
+# here), then offer the optional Sonar CLIs. Every missing or outdated prerequisite
 # (minimums in requirements.sh) is listed at once, with an offer to install it (the
 # exact commands are shown first; anything but "y" declines, including a
 # non-interactive stdin). Nothing is copied until all are present.
 # The per-provider installers stay usable alone (beerfac_update runs them;
 # single-provider machines use them directly).
 # Where the skills go: --global (default; asked when you run it in a terminal) or
-# --project <dir> (that project only: <dir>/.claude/skills and <dir>/.agents/skills).
+# --project <dir> (that project only: <dir>/.claude/skills and <dir>/.agents/skills; Antigravity
+# reads that same .agents/skills folder, so a project install leaves Antigravity on its global copy).
 # A global install first creates the checkout's .env from .env.example when it has none.
 # Keep this file bash-3.2-safe so stock macOS reaches the bash hint, not a syntax error.
 set -euo pipefail
@@ -153,13 +156,13 @@ fi
 
 if [ -n "$missing" ]; then
   echo "install: missing prerequisites, nothing installed:$missing" >&2
-  echo "install: single-provider machine? Run ./scripts/install-claude.sh or ./scripts/install-codex.sh alone." >&2
+  echo "install: single-provider machine? Run ./scripts/install-claude.sh, ./scripts/install-codex.sh or ./scripts/install-antigravity.sh alone." >&2
   exit 1
 fi
 
 # Without a flag, a terminal run asks where the skills go; anything else installs globally.
 if [ -z "$scope_given" ] && [ -t 0 ]; then
-  printf 'Install the skills globally (~/.claude, ~/.agents) or into one project folder? [G/p] ' >&2
+  printf 'Install the skills globally (~/.claude, ~/.agents, ~/.gemini/config with Antigravity) or into one project folder? [G/p] ' >&2
   answer=""; read -r answer || true
   case "$answer" in
     p|P|project)
@@ -179,9 +182,19 @@ fi
 if [ -n "$project_dir" ]; then
   bash "$ROOT/scripts/install-claude.sh" --project "$project_dir"
   bash "$ROOT/scripts/install-codex.sh" --project "$project_dir"
+  echo "install: Antigravity reads the same $project_dir/.agents/skills as Codex, so it uses its global install here (./scripts/install-antigravity.sh); ./scripts/install-antigravity.sh --project <dir> serves a project without Codex skills" >&2
 else
   bash "$ROOT/scripts/install-claude.sh"
   bash "$ROOT/scripts/install-codex.sh"
+  # Antigravity is optional and never installed from here: its skills only when it is on this machine.
+  # Avoid plain ~/.gemini (also used by standalone Gemini CLI): look for agy, Antigravity's config
+  # folder (or ANTIGRAVITY_HOME), or ~/.gemini/antigravity-cli.
+  ag_home="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}"
+  if has agy || [ -d "$ag_home" ] || [ -d "$HOME/.gemini/antigravity-cli" ]; then
+    bash "$ROOT/scripts/install-antigravity.sh"
+  else
+    echo "install: Antigravity not found (no agy, no ~/.gemini/config); to add its skills later: ./scripts/install-antigravity.sh" >&2
+  fi
 fi
 
 # Sonar CLIs: only projects with sonar-project.properties need them (P0 preflight enforces

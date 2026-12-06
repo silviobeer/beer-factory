@@ -147,7 +147,7 @@ from state.json. That is the persistent gate path: findings are added only via
 `factory findings`, and the round is appended only via `factory state`.
 
 When the caller knows the author but must persist the review, pass both
-`--author-provider <claude|codex>` and `--persist`. `--require-provider codex`
+`--author-provider <claude|codex|antigravity>` and `--persist`. `--require-provider codex`
 or `claude` makes an unavailable/opposite fallback fail rather than silently
 replacing the required reviewer. For Claude-authored QA, use `qa --personas`:
 it launches seven separate Codex reviews (the first alone as a quota probe, the other six in parallel batches of `resources.max_parallel_commands`, default 2). If Codex is unavailable,
@@ -216,6 +216,11 @@ its own history.
 ## Routing and output integrity
 
 - Claude-authored artifacts go to Codex; Codex-authored artifacts go to Claude.
+  An `antigravity` author routes by `--author-model`: a Claude model
+  (`claude`, `opus`, `sonnet`, `haiku`, `fable` in the id) like a Claude author;
+  any other model (Gemini, or none given) to the strongest Claude model, or to
+  Codex when Claude is unavailable, both another vendor and so not degraded
+  (also for a QA panel restarted on the other provider). Pass the model.
   `--joint` runs both independently. If Codex is unavailable, the strongest
   Claude model that is not the author model is chosen automatically (QA personas
   take the strongest model even when it is the author model; rank

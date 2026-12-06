@@ -48,7 +48,7 @@ fail() {
 RENDERED="$(mktemp -d)"; trap 'rm -rf "$RENDERED"' EXIT
 export FACTORY_RENDERED="$RENDERED"
 CPUS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
-render_pids=(); render_platforms=(claude codex)
+render_pids=(); render_platforms=(claude codex antigravity)
 for platform in "${render_platforms[@]}"; do
   node "$ROOT/scripts/render-skills.mjs" "$platform" "$RENDERED/$platform/skills" &
   render_pids+=($!)
@@ -56,7 +56,7 @@ done
 for i in "${!render_pids[@]}"; do
   wait "${render_pids[$i]}" || fail "render failed for ${render_platforms[$i]}"
 done
-leftover="$(grep -rlE '@(SKILLS_HOME|PROVIDER|AGENT)@|^<!-- (only:[a-z]+|/only) -->$' "$RENDERED" || true)"
+leftover="$(grep -rlE '@(SKILLS_HOME|PROVIDER|AGENT)@|^<!-- (only:[a-z,]+|/only) -->$' "$RENDERED" || true)"
 [ -z "$leftover" ] || fail "render left tokens or only-markers in: $leftover"
 # Frontmatter limits (name/description) and other-provider leaks, on the rendered copies.
 node "$ROOT/scripts/check-rendered-skills.mjs" "$RENDERED" || fail "rendered skills violate the skill rules"
@@ -87,6 +87,7 @@ check_skill_set() {
 
 check_skill_set codex
 check_skill_set claude
+check_skill_set antigravity
 
 # CP1 + P0 are subskills of implementing: instruction files, not discoverable skills
 for sub in checkpoint setup; do
@@ -139,14 +140,14 @@ for dup in beerfac_5_implementing/scripts/plan.mjs beerfac_0b_intake/scripts/cur
 done
 
 # Step 5 stays lean: procedure lives in beerfac_5_implementing/references/, not in its SKILL.md
-for platform in claude codex; do
+for platform in claude codex antigravity; do
   [ "$(wc -l <"$RENDERED/$platform/skills/beerfac_5_implementing/SKILL.md")" -le 350 ] || \
     fail "beerfac_5_implementing/SKILL.md exceeds 350 lines: move procedure to its references/ or drop it (every line is an invariant or a lead-only decision)"
 done
 
 # Every beerfac_5_implementing reference must be cited somewhere (catches orphans); templates
 # that scripts copy or read by path are cited by those scripts, so no allow-list.
-for platform in claude codex; do
+for platform in claude codex antigravity; do
   for ref in "$RENDERED/$platform/skills/beerfac_5_implementing/references/"*; do
     name="$(basename "$ref")"
     grep -rqF --exclude="$name" -- "$name" "$RENDERED/$platform/skills/beerfac_5_implementing" "$ROOT/runner" || \
@@ -290,6 +291,7 @@ harness worktree-delivery      bash "$ROOT/scripts/test-worktree.sh" --shard del
 harness preflight-coderabbit   bash "$ROOT/scripts/test-preflight-coderabbit.sh"
 harness sync-framework-claude  node "$ROOT/scripts/test-sync-framework.mjs" claude
 harness sync-framework-codex   node "$ROOT/scripts/test-sync-framework.mjs" codex
+harness sync-framework-ag      node "$ROOT/scripts/test-sync-framework.mjs" antigravity
 harness resource-run           bash "$ROOT/scripts/test-resource-run.sh"
 harness preflight-workers      bash "$ROOT/scripts/test-preflight-workers.sh"
 harness unattended-handoff     bash "$ROOT/scripts/test-unattended-handoff.sh"

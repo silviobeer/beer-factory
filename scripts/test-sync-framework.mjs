@@ -9,9 +9,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-import { renderedRoot } from "./lib-rendered.mjs";
+import { PROVIDERS, renderedRoot } from "./lib-rendered.mjs";
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "helper-sync-"));
-const selected = process.argv[2] ? [process.argv[2]] : ["codex", "claude"];
+const selected = process.argv[2] ? [process.argv[2]] : PROVIDERS;
 try {
   for (const provider of selected) {
     const skills = path.join(temp, provider, "skills");

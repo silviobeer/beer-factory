@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cross-review routing against PATH-shimmed claude/codex: opposite-provider
-# routing in both directions, six separate QA persona workers, the fast-panel
+# routing in both directions, Antigravity authors (Gemini or Claude model), six separate QA persona workers, the fast-panel
 # escalation call, auth preflight, degraded fallbacks, pre-P0 runs without state.json, the requirements size
 # cap, manual rounds, same-model refusal and the degraded flag in the morning
 # report. No provider calls.
@@ -36,6 +36,10 @@ STUB="$CASE/stub"; mkdir -p "$STUB"
 cat >"$STUB/claude" <<'EOS'
 #!/bin/sh
 [ "${1:-}" != auth ] || { [ "${CLAUDE_AUTH_FAIL:-0}" -eq 0 ]; exit; }
+if [ "${CLAUDE_QUOTA_FAIL:-0}" -eq 1 ]; then
+  echo '{"is_error":true,"error":"rate_limit_exceeded"}'
+  exit 1
+fi
 [ -z "${QA_STUB_LOG:-}" ] || printf 'claude\n' >> "$QA_STUB_LOG"
 input="$(cat)"
 [ -z "${QA_PERSONA_LOG:-}" ] || printf '%s\n' "$input" | sed -n 's/^You are \(.*\) — .*/\1/p' >> "$QA_PERSONA_LOG"
@@ -73,7 +77,7 @@ review() { PATH="$STUB:$PATH" bash scripts/factory review "$@"; }
 xr() { jq -r "$1" specs/PROJ-96-stage2/state.json; }          # last cross_review record
 workers() { wc -l <"$1" | tr -d ' '; }
 
-factory state set 96 stage2 .authorship '{"docs-delta":{"author_provider":"claude","author_model":"opus"},"codex-delta":{"author_provider":"codex","author_model":"gpt-5.6"}}' >/dev/null
+factory state set 96 stage2 .authorship '{"docs-delta":{"author_provider":"claude","author_model":"opus"},"codex-delta":{"author_provider":"codex","author_model":"gpt-5.6"},"ag-gemini":{"author_provider":"antigravity","author_model":"gemini-3-pro"},"ag-claude":{"author_provider":"antigravity","author_model":"claude-opus-5-5"}}' >/dev/null
 
 # Claude-authored -> Codex reviews; the round and the provider-stamped finding land in state and ledger.
 review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key docs-delta --round 1 >/dev/null 2>&1 || die 'claude-authored docs review failed'
@@ -180,6 +184,36 @@ grep -q 'this call: 1 Critical/High' "$CASE/stage-nopersist.out" || die 'a non-p
 ! out="$(CLAUDE_AUTH_FAIL=1 review docs 97 pre-p0 --artifacts docs/ARCHITECTURE.md --author-provider codex 2>&1)" \
   && grep -q 'Claude is required.*unavailable or unauthenticated' <<<"$out" || die 'codex author without Claude auth must fail closed with a clear message'
 
+# Antigravity author: a Gemini model goes to Claude (strongest), or to Codex when Claude is out, never degraded;
+# a Claude model routes like a Claude author (Codex first). An unknown provider stays invalid use.
+route() { xr '.cross_review[-1] | .reviewer_provider + ":" + .reviewer_model + ":" + (.degraded_fallback | tostring)'; }
+rc=0; CLAUDE_STUB_SEVERITY=medium review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key ag-gemini >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = claude:fable:false ] || die "antigravity/gemini author must go to the strongest claude, not degraded (rc=$rc, $(route))"
+rc=0; CLAUDE_AUTH_FAIL=1 review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model "Gemini 4 Neon" --persist >"$CASE/ag-codex.out" 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = codex:codex-default:false ] && grep -q 'goes to Codex (another vendor, not degraded)' "$CASE/ag-codex.out" \
+  || die "antigravity/gemini author without Claude must go to codex, not degraded (rc=$rc, $(route))"
+# Runtime quota exhaustion (exit 75) on a single-reviewer Gemini-authored review retries on Codex, not degraded.
+rc=0; CLAUDE_QUOTA_FAIL=1 review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model "Gemini 4 Neon" --persist >"$CASE/ag-quota.out" 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = codex:codex-default:false ] && grep -q 'runtime provider unavailable; retrying with codex (another vendor, not degraded)' "$CASE/ag-quota.out" \
+  || die "antigravity/gemini author on runtime Claude exit 75 must retry on codex, not degraded (rc=$rc, $(route))"
+rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model gemini-3-pro --persist --require-provider codex >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = codex:codex-default:false ] || die "antigravity/gemini author with --require-provider codex must select codex (rc=$rc)"
+rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key ag-claude >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = codex:codex-default:false ] || die "antigravity/claude-model author must go to codex (rc=$rc, $(route))"
+LOG="$CASE/qa-ag-claude.log"
+QA_STUB_LOG="$LOG" CLAUDE_STUB_SEVERITY=medium review qa 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model gemini-3-pro --persist --personas --round 1 >/dev/null 2>&1 \
+  || die 'antigravity/gemini-authored QA review failed'
+[ "$(xr '.cross_review[-1] | .mode + ":" + .reviewer_provider + ":" + (.degraded_fallback | tostring)')" = qa:claude:false ] && [ "$(workers "$LOG")" -eq 7 ] \
+  || die "antigravity/gemini-authored QA must start seven claude personas, got $(workers "$LOG")"
+LOG="$CASE/qa-ag-codex.log"; rc=0
+QA_STUB_LOG="$LOG" CLAUDE_AUTH_FAIL=1 review qa 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model gemini-3-pro --persist --personas --round 1 >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(xr '.cross_review[-1] | .mode + ":" + .reviewer_provider + ":" + (.degraded_fallback | tostring)')" = qa:codex:false ] && [ "$(workers "$LOG")" -eq 7 ] \
+  || die "antigravity/gemini-authored QA without Claude must start seven codex personas, not degraded (rc=$rc)"
+for bad in gemini agy; do
+  rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider "$bad" >"$CASE/badprovider.out" 2>&1 || rc=$?
+  [ "$rc" -eq 64 ] && grep -q 'must be claude, codex or antigravity' "$CASE/badprovider.out" || die "--author-provider $bad must exit 64 (rc=$rc)"
+done
+
 # Claude-authored QA with Codex down: seven Claude personas, rc 3, degraded fallback recorded and announced.
 codex_down
 LOG="$CASE/qa-fallback.log"; rc=0
@@ -196,6 +230,19 @@ CLAUDE_REVIEW_MODEL=sonnet review docs 96 stage2 --artifacts docs/ARCHITECTURE.m
   || die "degraded model-opposite fallback not recorded as a new docs round 2 record (rc=$rc)"
 rc=0; CLAUDE_REVIEW_MODEL=opus review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key docs-delta >"$CASE/same.out" 2>&1 || rc=$?
 [ "$rc" -eq 1 ] && grep -q 'fallback reviewer equals author model' "$CASE/same.out" || die "reviewer model == author model must be refused (rc=$rc)"
+# An Antigravity author on a Claude model takes the same model-opposite fallback (never its own model, flagged degraded),
+# including capitalized display names like "Claude Fable".
+rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key ag-claude >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = claude:fable:true ] || die "antigravity/claude-model author without codex must fall back to another claude model, degraded (rc=$rc, $(route))"
+rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model "Claude Fable" --persist >/dev/null 2>&1 || rc=$?
+{ [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; } && [ "$(route)" = claude:opus:true ] || die "antigravity capitalized Claude display name must exclude its own model case-insensitively (rc=$rc, $(route))"
+rc=0; CLAUDE_REVIEW_MODEL=fable review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model "Claude Fable" --persist >"$CASE/ag-same-cap.out" 2>&1 || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'fallback reviewer equals author model' "$CASE/ag-same-cap.out" || die "antigravity alias override matching capitalized author model must be refused (rc=$rc)"
+rc=0; CLAUDE_REVIEW_MODEL=claude-opus-5-5 review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key ag-claude >"$CASE/ag-same.out" 2>&1 || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'fallback reviewer equals author model' "$CASE/ag-same.out" || die "antigravity reviewer model == author model must be refused (rc=$rc)"
+# Gemini author with neither reviewer available fails closed.
+rc=0; CLAUDE_AUTH_FAIL=1 review docs 97 pre-p0 --artifacts docs/ARCHITECTURE.md --author-provider antigravity --author-model gemini-3-pro >"$CASE/ag-none.out" 2>&1 || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'Claude is required.*unavailable or unauthenticated' "$CASE/ag-none.out" || die "antigravity/gemini author without any reviewer must fail closed (rc=$rc)"
 
 # Restore a healthy codex for the remaining controls.
 cat >"$STUB/codex" <<'EOS'

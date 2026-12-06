@@ -19,8 +19,8 @@ the moment it sees one. It never parks silently and never waits for the user to 
 <!-- only:claude -->
    (`PushNotification`),
 <!-- /only -->
-<!-- only:codex -->
-   (none in Codex: chat only),
+<!-- only:codex,antigravity -->
+   (none in @AGENT@: chat only),
 <!-- /only -->
    and in the same turn put the chat message below as the turn's last output.
 3. **Message format**, short and complete:
@@ -37,6 +37,11 @@ the moment it sees one. It never parks silently and never waits for the user to 
 <!-- /only -->
 <!-- only:codex -->
    Codex has no scheduler: send no reminders and say so in the message.
+<!-- /only -->
+<!-- only:antigravity -->
+   Antigravity has no push notifications; schedule one-shot chat reminders (`schedule` with
+   `DurationSeconds` 900, 2700 and 6300; cancel via `manage_task`) that re-post the one-line cause
+   in chat, nothing else.
 <!-- /only -->
    Cancel pending reminders the moment the user answers or the phase leaves `blocked`; after the
    third, stop and leave the parked state as the record. A reminder never acts on the blocker.

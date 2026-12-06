@@ -42,7 +42,10 @@ answer but `y` (or a non-interactive stdin) declines; then, or when an install
 command fails, nothing is copied. Start newly installed `claude` and `codex`
 once to sign in.
 
-With everything present it runs both installers below. Then, if `sonar` or
+With everything present it runs both installers below, and the
+[Antigravity](#antigravity-optional) installer too when Antigravity is on the machine (`agy` on
+`PATH`, a `~/.gemini/config` / `ANTIGRAVITY_HOME` folder or `~/.gemini/antigravity-cli`; `install.sh` never installs Antigravity itself, it prints a hint
+otherwise). Then, if `sonar` or
 `sonar-scanner` is missing, it offers the
 optional [Sonar CLIs](#sonar-clis-optional-per-project) the same way. The
 per-provider installers stay
@@ -65,8 +68,9 @@ overwrites an existing `.env`. The per-provider installers do not create it.
 | `FACTORY_FORGE`: the repository host delivery and the preflight talk to, `github` (`gh`) or `gitlab` (`glab`). Unset: taken from the host of `origin` (`github` in the installer and the setup check) | unset in `.env.example` |
 | `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beerfac_intake`, `beerfac_concept` and `beerfac_architecture` read it; `beerfac_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
 
-A global install links the checkout's `.env` as `~/.claude/factory.env` and
-`~/.agents/factory.env` (or under `CLAUDE_HOME`/`AGENTS_HOME`), so edits apply
+A global install links the checkout's `.env` as `~/.claude/factory.env`,
+`~/.agents/factory.env` and, with Antigravity, `~/.gemini/config/factory.env` (or under
+`CLAUDE_HOME`/`AGENTS_HOME`/`ANTIGRAVITY_HOME`), so edits apply
 without a reinstall and the scripts find it from any project. Only these keys
 are read, a variable already set in your shell wins, and `~/` is expanded. A
 relative folder is resolved against the workspace folder (`FACTORY_WORKSPACE_DIR`,
@@ -82,14 +86,14 @@ tests do). `uninstall.sh` removes the links; the `.env` stays.
 
 The skills go either to your user folders (**global**, the default) or into a single project:
 
-| | Claude | Codex |
-|---|---|---|
-| `--global` (default) | `~/.claude/skills/` (or `CLAUDE_HOME`) | `~/.agents/skills/` (or `AGENTS_HOME`) |
-| `--project <dir>` | `<dir>/.claude/skills/` | `<dir>/.agents/skills/` |
+| | Claude | Codex | Antigravity (optional) |
+|---|---|---|---|
+| `--global` (default) | `~/.claude/skills/` (or `CLAUDE_HOME`) | `~/.agents/skills/` (or `AGENTS_HOME`) | `~/.gemini/config/skills/` (or `ANTIGRAVITY_HOME`) |
+| `--project <dir>` | `<dir>/.claude/skills/` | `<dir>/.agents/skills/` | `<dir>/.agents/skills/` (shared with Codex) |
 
 ```bash
-./install.sh --global             # both providers, your user folders
-./install.sh --project ~/work/app # both providers, only that project
+./install.sh --global             # Claude and Codex (Antigravity when present), your user folders
+./install.sh --project ~/work/app # Claude and Codex, only that project
 ./scripts/install-claude.sh --project .   # one provider alone, same flags
 ```
 
@@ -98,11 +102,16 @@ prerequisite check); piped or non-interactive runs install globally. The per-pro
 installers never ask, because `beerfac_update` runs them unattended.
 
 The skills' own commands are written with the folder they were installed into: a project
-install runs the project's copy, and a custom `CLAUDE_HOME`/`AGENTS_HOME` is named in the
-text instead of `~/.claude`/`~/.agents`. A project install never writes into your home
+install runs the project's copy, and a custom `CLAUDE_HOME`/`AGENTS_HOME`/`ANTIGRAVITY_HOME` is named in the
+text instead of `~/.claude`/`~/.agents`/`~/.gemini/config`. A project install never writes into your home
 folder. The folder must already exist; commit or git-ignore the `.claude/skills` and
 `.agents/skills` folders as you prefer. `.agents/skills` is the repository folder the
-Codex documentation lists.
+Codex documentation lists, and Antigravity reads the same folder as its workspace skills.
+A project install writes a `.factory-provider` file into the skills folder naming the provider,
+so a project's `.agents/skills` holds the Codex or the Antigravity copy, never both: the
+installer refuses the other one (a `beerfac_*` copy without the file counts as Codex) until
+`./uninstall.sh --project <dir>` has removed it. `install.sh --project` installs Claude and
+Codex; Antigravity keeps using its global install there.
 
 ### Codex: `~/.agents/skills`, not `~/.codex/skills`
 
@@ -129,6 +138,27 @@ This copies the bundled skills into:
 ~/.agents/skills/
 ```
 
+## Antigravity (optional)
+
+From the repository root:
+
+```bash
+./scripts/install-antigravity.sh
+```
+
+This copies the bundled skills into the global folder the Antigravity documentation lists
+(App, CLI and IDE):
+
+```text
+~/.gemini/config/skills/
+```
+
+`ANTIGRAVITY_HOME` moves it to `$ANTIGRAVITY_HOME/skills`; it is this installer's own
+override, not an Antigravity setting. `--project <dir>` installs into `<dir>/.agents/skills`,
+only in a project without the Codex copy (see above). Antigravity reads at most 800 lines or
+46,080 bytes of a file in one view and cuts a preloaded `SKILL.md` body at 24,000 bytes;
+`validate.sh` fails on the first and warns on the second.
+
 ## Claude
 
 From the repository root:
@@ -151,6 +181,7 @@ For a disposable installation check, use temporary destinations:
 test_install_root="$(mktemp -d)"
 env AGENTS_HOME="$test_install_root/codex" ./scripts/install-codex.sh
 env CLAUDE_HOME="$test_install_root/claude" ./scripts/install-claude.sh
+env ANTIGRAVITY_HOME="$test_install_root/antigravity" ./scripts/install-antigravity.sh
 ```
 
 The same works with `--project <dir>` on a scratch folder. These commands do not change the live installed skills. A normal installation
@@ -233,7 +264,7 @@ It changes nothing and reports:
 - **Tools**: each prerequisite with its version, against the minimums in
   [`scripts/requirements.sh`](../scripts/requirements.sh) (`REQ_NODE`,
   `REQ_BASH`, ...; empty means any version).
-- **Installed skills**, per provider, compared with a fresh install of this
+- **Installed skills**, per provider (Antigravity only when the factory is installed there), compared with a fresh install of this
   checkout: skills changed or added since the last install, retired folders
   still installed, or no install at all. Other skills in those directories are
   ignored. Retired folders include the names from before every skill got the
@@ -286,11 +317,12 @@ From the repository root:
 
 It lists the skill folders it found and asks before removing them: every
 skill this repository ships (plus the retired ones, `RETIRED_SKILLS` in `scripts/requirements.sh`, which include the names from before the `beerfac_` prefix, unprefixed or with `beer_`) in
-`~/.claude/skills/` and `~/.agents/skills/` (or `CLAUDE_HOME`/`AGENTS_HOME`), and
+`~/.claude/skills/`, `~/.agents/skills/` and `~/.gemini/config/skills/` (or
+`CLAUDE_HOME`/`AGENTS_HOME`/`ANTIGRAVITY_HOME`), and
 the old `~/.codex/skills/` when it holds copies from an earlier installer. It
 matches by name, so your other skills and the directories themselves stay.
 `./uninstall.sh --project <dir>` does the same for `<dir>/.claude/skills`
-and `<dir>/.agents/skills`.
+and `<dir>/.agents/skills`, with their `.factory-provider` files.
 
 Any answer but `y` (or a non-interactive stdin) keeps them. Claude Code,
 Codex, the toolchain, the Sonar CLIs, and helper copies already synced into projects
@@ -311,6 +343,7 @@ workers start:
 ```bash
 bash ~/.agents/skills/beerfac_factory/scripts/factory sync
 # Claude: bash ~/.claude/skills/beerfac_factory/scripts/factory sync
+# Antigravity: bash ~/.gemini/config/skills/beerfac_factory/scripts/factory sync
 ```
 
 Run from the PROJ worktree root, or pass `--target /path/to/worktree`.
@@ -332,8 +365,8 @@ not a remote branch, and never silently discards project-specific adaptations.
 - Existing skill folders with the same names are overwritten.
 - The `beerfac_update` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
 - The installed folders are copies, not Git repositories. To update another
-  machine, pull this factory repository there and run both installers
-  again; do not try to push from `~/.claude/skills/` or `~/.agents/skills/`.
+  machine, pull this factory repository there and run the installers
+  again; do not try to push from `~/.claude/skills/`, `~/.agents/skills/` or `~/.gemini/config/skills/`.
 - Re-running the installers also refreshes the shared P0/P8 worktree helper,
   the plan-consistency validator, and the provider-specific Wave Gate.
 - The 0-to-8 core pipeline and its `beerfac_cross-review` mechanism are installed, along with the optional receiving step `beerfac_2e_handoff-refinement`, and the documented optional skills: `beerfac_factory` (the helper entry point every skill calls), `beerfac_bugfixing`, `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_supabase-local-dev`, `beerfac_update`, and `beerfac_vibecoder`.

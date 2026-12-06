@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # check-rendered-skills.mjs: a clean tree passes; each rule fails on its own violation with a message
 # naming it: frontmatter limits, other-provider leaks (with the exact-count allowlist), and second-level
-# references. A too-large name+description total only warns.
+# references, Antigravity's per-file read limit. A too-large name+description total and an
+# Antigravity SKILL.md body over its preload cut only warn.
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 
@@ -14,7 +15,7 @@ export FACTORY_LEAK_ALLOWLIST="$TMP/allow.txt"; : >"$FACTORY_LEAK_ALLOWLIST"
 
 mk() { # mk <root>: a clean rendered tree with one skill and one reference
   local r="$1" p
-  for p in claude codex; do
+  for p in claude codex antigravity; do
     mkdir -p "$r/$p/skills/demo/references"
     printf -- '---\nname: demo\ndescription: "Does a demo thing."\n---\nSee `references/a.md`.\n' >"$r/$p/skills/demo/SKILL.md"
     echo 'reference a' >"$r/$p/skills/demo/references/a.md"
@@ -55,6 +56,26 @@ fresh; echo 'run ~/.claude/skills/x' >>"$TMP/t/codex/skills/demo/references/a.md
 expect leak-codex "Claude-specific reference(s) in demo/references/a.md" "$TMP/t"
 fresh; echo 'run ~/.agents/skills/x' >>"$TMP/t/claude/skills/demo/references/a.md"
 expect leak-claude "Codex-specific reference(s) in demo/references/a.md" "$TMP/t"
+# each tree is scanned for the other two providers
+fresh; echo 'call invoke_subagent' >>"$TMP/t/claude/skills/demo/references/a.md"
+expect leak-ag-in-claude "claude: 1 Antigravity-specific reference(s)" "$TMP/t"
+fresh; echo 'see ~/.gemini/config' >>"$TMP/t/codex/skills/demo/references/a.md"
+expect leak-ag-in-codex "codex: 1 Antigravity-specific reference(s)" "$TMP/t"
+fresh; echo 'run claude -p' >>"$TMP/t/antigravity/skills/demo/references/a.md"
+expect leak-claude-in-ag "antigravity: 1 Claude-specific reference(s)" "$TMP/t"
+fresh; echo 'use spawn_agent' >>"$TMP/t/antigravity/skills/demo/references/a.md"
+expect leak-codex-in-ag "antigravity: 1 Codex-specific reference(s)" "$TMP/t"
+# .agents/skills: Codex's own folder, and the one Antigravity reads too: foreign only to Claude
+fresh; for p in codex antigravity; do echo 'install into .agents/skills' >>"$TMP/t/$p/skills/demo/references/a.md"; done
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail ".agents/skills must pass in the codex and antigravity trees"
+# the count is per line: a line naming two foreign providers counts once
+fresh; echo 'spawn_agent or agy -p' >>"$TMP/t/claude/skills/demo/references/a.md"
+echo 'claude demo/references/a.md 1' >"$FACTORY_LEAK_ALLOWLIST"
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "one line with two foreign names must count once"
+fresh; echo 'run ~/.claude/x' >>"$TMP/t/antigravity/skills/demo/references/a.md"
+echo 'antigravity demo/references/a.md 1' >"$FACTORY_LEAK_ALLOWLIST"
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "an allowlisted antigravity leak must pass"
+: >"$FACTORY_LEAK_ALLOWLIST"
 fresh; echo 'run ~/.claude/skills/x' >>"$TMP/t/codex/skills/demo/references/a.md"
 echo 'codex demo/references/a.md 1' >"$FACTORY_LEAK_ALLOWLIST"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "an allowlisted leak must pass"
@@ -79,6 +100,21 @@ echo 'and `references/b.md`' >>"$TMP/t/claude/skills/demo/SKILL.md"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "a file named in SKILL.md is level one even if another reference cites it too"
 fresh; echo 'see `references/a.md` and `nowhere/else.md`' >>"$TMP/t/claude/skills/demo/references/a.md"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "a citation of a file that is not shipped must be ignored"
+
+# --- Antigravity limits: a file over 800 lines or 46,080 bytes fails; a SKILL.md body over 24,000 bytes warns ---
+fresh; seq 801 >"$TMP/t/antigravity/skills/demo/references/a.md"
+expect ag-lines "antigravity: demo/references/a.md has 801 lines" "$TMP/t"
+fresh; seq 800 >"$TMP/t/antigravity/skills/demo/references/a.md"
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "800 lines must pass"
+fresh; seq 801 >"$TMP/t/codex/skills/demo/references/a.md"
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "the Antigravity line limit must apply to the antigravity tree only"
+fresh; printf 'y%.0s' $(seq 46081) >"$TMP/t/antigravity/skills/demo/references/a.md"
+expect ag-bytes "46081 bytes; Antigravity reads at most 800 lines or 46080 bytes" "$TMP/t"
+fresh; { cat "$TMP/t/antigravity/skills/demo/SKILL.md"; printf 'z%.0s' $(seq 24001); echo; } >"$TMP/t/ag.md"; mv "$TMP/t/ag.md" "$TMP/t/antigravity/skills/demo/SKILL.md"
+out="$(node "$CHECK" "$TMP/t" 2>&1)" || fail "a long SKILL.md body must only warn: $out"
+case "$out" in *"warning: antigravity: demo/SKILL.md body is"*"truncates a preloaded SKILL.md body at 24000 bytes"*) ;; *) fail "no body warning: $out" ;; esac
+fresh; out="$(node "$CHECK" "$TMP/t" 2>&1)"
+case "$out" in *"truncates"*) fail "body warning on a short SKILL.md: $out" ;; esac
 
 # --- the size of name+description only warns ---
 fresh; for i in 1 2 3 4 5 6 7 8 9; do

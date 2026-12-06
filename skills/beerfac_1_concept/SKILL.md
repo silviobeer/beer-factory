@@ -366,7 +366,12 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory review concept <X> <theme> \
     <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md \
   --ground-truth <projects>/PROJ-<X>-<theme>/0_context/existing-state.md \
     docs/PRODUCT.md \
+<!-- only:claude,codex -->
   --author-provider <current-writer> --round 1
+<!-- /only -->
+<!-- only:antigravity -->
+  --author-provider antigravity --author-model "<session-model>" --round 1
+<!-- /only -->
 ```
 
 Drop any path that does not exist — the script fails on a missing file, and on the discovery track most of these may be absent. The grounding check ("claims about the existing product agree with the supplied context") is only as good as what you supply: with no ground truth at all, say so to the user rather than presenting the result as a grounded review. Follow `beerfac_cross-review`'s automatic reconcile/re-review loop through round 3 while findings of any severity remain; stop early when clean. Escalate remaining Critical/High findings before transition. Ask only for unresolved product decisions. Additional manually requested rounds have no limit.

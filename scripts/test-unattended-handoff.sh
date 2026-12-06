@@ -100,15 +100,20 @@ rm -rf runner
 out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -q '^runner: NOT FOUND' || die "no runner anywhere must report NOT FOUND: $out"
 CLAUDE_HOME="$CASE/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null
 AGENTS_HOME="$CASE/codexhome" bash "$ROOT/scripts/install-codex.sh" >/dev/null
-for h in "$CASE/.claude" "$CASE/codexhome"; do
+ANTIGRAVITY_HOME="$CASE/agyhome" bash "$ROOT/scripts/install-antigravity.sh" >/dev/null
+for h in "$CASE/.claude" "$CASE/codexhome" "$CASE/agyhome"; do
   [ -x "$h/skills/beerfac_5_implementing/runner/run-phase.sh" ] \
     && [ -d "$h/skills/beerfac_5_implementing/runner/prompts" ] || die "installer must ship the runner into $h"
   ls "$h"/skills/beerfac_5_implementing/runner/spike-*.sh >/dev/null 2>&1 && die 'spikes are dev-only and must not be installed'
 done
 out="$(bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -qx 'runner: ok' || die "installed runner must be found: $out"
+# An Antigravity-only machine: the probe finds the copy in ANTIGRAVITY_HOME.
+mv "$CASE/.claude" "$CASE/.claude.off"
+out="$(ANTIGRAVITY_HOME="$CASE/agyhome" bash probe.sh 2>&1)"; printf '%s\n' "$out" | grep -qx 'runner: ok' || die "Antigravity-installed runner must be found: $out"
+mv "$CASE/.claude.off" "$CASE/.claude"
 # The runner finds its helpers in both layouts (factory checkout and installed copy), outside any project scripts/.
 eval "$(sed -n '/^skill_file() {/,/^}/p' "$ROOT/runner/run-phase.sh")"
-for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beerfac_5_implementing/runner" "$CASE/codexhome/skills/beerfac_5_implementing/runner"; do
+for RUNNER_DIR in "$ROOT/runner" "$CASE/.claude/skills/beerfac_5_implementing/runner" "$CASE/codexhome/skills/beerfac_5_implementing/runner" "$CASE/agyhome/skills/beerfac_5_implementing/runner"; do
   for f in "beerfac_factory scripts/factory" "beerfac_5_implementing scripts/state.sh" "beerfac_5_implementing scripts/worktree.sh" "beerfac_6_qa scripts/findings.mjs" "beerfac_6_qa scripts/findings-store.mjs" "beerfac_6_qa scripts/projects-root.mjs" "beerfac_factory scripts/factory-env.sh" "beerfac_7_documentation scripts/curation.sh" "beerfac_8_delivery scripts/delivery.sh"; do
     [ -f "$(skill_file $f)" ] || die "runner at $RUNNER_DIR cannot resolve helper: $f"
   done

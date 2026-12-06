@@ -44,7 +44,12 @@ skills folder, as `beerfac_update` does:
 
 ```bash
 PROVIDER=@PROVIDER@
+<!-- only:claude,codex -->
 DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${AGENTS_HOME:-$HOME/.agents}/skills"
+<!-- /only -->
+<!-- only:antigravity -->
+DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
+<!-- /only -->
 TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
 FACTORY="$(dirname "${TARGET:-/nonexistent/.env}")"
 BASE="$(bash "$FACTORY" config FACTORY_WORKSPACE_DIR)"; BASE="${BASE:-$(dirname "$FACTORY")}"   # the workspace
@@ -58,6 +63,11 @@ bash "$FACTORY" mode
   will live (in multi-repo, its parent folder becomes the workspace) and runs
   `./install.sh` there once; it creates the `.env` and the link. Then
   run this skill again.
+<!-- only:antigravity -->
+  `./install.sh` adds the Antigravity skills (global
+  `~/.gemini/config/skills`) when Antigravity is on the machine;
+  `./scripts/install-antigravity.sh` installs them alone.
+<!-- /only -->
 - **`check-setup.sh` reports a problem** (a tool below its minimum, installed
   skills that differ from the checkout): report it with the command it names
   (`./install.sh`). Settings work without it, so continue unless a

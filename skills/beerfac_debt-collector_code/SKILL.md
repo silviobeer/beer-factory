@@ -113,8 +113,8 @@ Then write the run frame into `debt-collector-report.md`:
 <!-- only:claude -->
 Delegation is the default for this skill. If the active environment supports subagents, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
 <!-- /only -->
-<!-- only:codex -->
-Delegation is the default for this skill. If Codex subagents are available and the active instructions allow them, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
+<!-- only:codex,antigravity -->
+Delegation is the default for this skill. If @AGENT@ subagents are available and the active instructions allow them, spawn independent subagents. Tell every subagent that it is not alone in the codebase, must not edit files, and must return evidence with file paths and concise reasoning.
 <!-- /only -->
 
 If subagents are unavailable, perform the same streams locally and clearly state that delegation was unavailable.
