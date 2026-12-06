@@ -5,7 +5,7 @@
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export FACTORY_POLL_SECONDS=0.1
+export FACTORY_POLL_SECONDS=0.02
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF="$ROOT/skills/beerfac_5_implementing/references/in-session-driver.md"
 CASE="$(mktemp -d)"

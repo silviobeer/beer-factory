@@ -53,16 +53,21 @@ node "$ROOT/scripts/render-skills.mjs" "$PROVIDER" "$RENDERED" ${RENDER_ARGS[@]+
 mkdir -p "$DEST"
 
 # Skills an earlier version shipped under a name this one no longer uses; a leftover copy would still be discoverable.
+retired_paths=()
 for retired in $RETIRED_SKILLS; do
-  rm -rf "${DEST:?}/$retired"
+  [ -e "${DEST:?}/$retired" ] && retired_paths+=("$DEST/$retired")
 done
+[ ${#retired_paths[@]} -eq 0 ] || rm -rf "${retired_paths[@]}"
 
+old_skills=() new_skills=()
 for skill in "$RENDERED"/*; do
   [ -d "$skill" ] || continue
-  name="$(basename "$skill")"
-  rm -rf "${DEST:?}/$name"
-  cp -R "$skill" "$DEST/$name"
+  name="${skill##*/}"
+  [ -e "${DEST:?}/$name" ] && old_skills+=("$DEST/$name")
+  new_skills+=("$skill")
 done
+[ ${#old_skills[@]} -eq 0 ] || rm -rf "${old_skills[@]}"
+[ ${#new_skills[@]} -eq 0 ] || cp -R "${new_skills[@]}" "$DEST/"
 
 # The phase runner ships next to its skill, so unattended runs work in any project.
 rm -rf "${DEST:?}/beerfac_5_implementing/runner"

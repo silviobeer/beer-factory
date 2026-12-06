@@ -126,21 +126,44 @@ vm_stat_available_mb() {
   awk '/page size of/ {for(i=1;i<=NF;i++) if($i=="of") ps=$(i+1)} /^Pages (free|inactive|speculative):/ {gsub(/\./,"",$NF); n+=$NF} END {if (ps>0 && n>0) print int(n*ps/1048576); else exit 1}' <<<"$out"
 }
 
+# Stat uid + octal mode format (GNU vs BSD), probed once at source time.
+if stat -c '%u %a' / >/dev/null 2>&1; then _COMPAT_STAT_FMT=(-c '%u %a'); else _COMPAT_STAT_FMT=(-f '%u %Lp'); fi
+
+_resource_path_safe() { # <d|f> <path>: real (non-symlink) dir/file owned by current uid with no group/other perms
+  local kind="$1" p="$2" u m
+  [[ ! -L "$p" ]] || return 1
+  if [[ "$kind" == d ]]; then [[ -d "$p" ]] || return 1; else [[ -f "$p" ]] || return 1; fi
+  read -r u m < <(stat "${_COMPAT_STAT_FMT[@]}" "$p" 2>/dev/null) || return 1
+  [[ "$u" == "$UID" && "$m" =~ ^[0-7]+$ && $((8#$m & 077)) -eq 0 ]]
+}
+
 # Memory headroom in MiB: MemAvailable, capped by a cgroup v2 limit (Linux), or vm_stat (macOS). The *_FILE/_DIR overrides let tests mock telemetry.
 available_mem_mb() {
-  local kb max cur dir root group avail
-  if [[ -n "${FACTORY_VMSTAT_FILE:-}" || ! -r "${FACTORY_MEMINFO_FILE:-/proc/meminfo}" ]]; then vm_stat_available_mb; return; fi
-  kb=$(awk '/^MemAvailable:/{print $2}' "${FACTORY_MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null) || return 1
+  local meminfo="${FACTORY_MEMINFO_FILE:-/proc/meminfo}" key kb rest max cur dir root group avail line
+  if [[ -n "${FACTORY_VMSTAT_FILE:-}" || ! -r "$meminfo" ]]; then vm_stat_available_mb; return; fi
+  kb=""
+  while read -r key rest; do
+    if [[ "$key" == "MemAvailable:" ]]; then kb="${rest%% *}"; break; fi
+  done <"$meminfo"
   [[ "$kb" =~ ^[0-9]+$ ]] || return 1
   avail=$((kb / 1024))
-  root=$(abspath "${FACTORY_CGROUP_DIR:-${FACTORY_CGROUP_MOUNT:-/sys/fs/cgroup}}") || return 1; dir="$root"
-  if [[ -z "${FACTORY_CGROUP_DIR:-}" ]]; then
-    group=$(awk -F: '$1=="0" && $2=="" {print $3; exit}' "${FACTORY_SELF_CGROUP_FILE:-/proc/self/cgroup}" 2>/dev/null) || group=""
-    case "$group" in /*) [[ "$group" == *'/../'* || "$group" == */.. ]] || dir=$(abspath "${root%/}${group%/}") ;; esac
+  root="${FACTORY_CGROUP_DIR:-${FACTORY_CGROUP_MOUNT:-/sys/fs/cgroup}}"
+  while [[ "$root" != / && "$root" == */ ]]; do root="${root%/}"; done
+  if [[ "$root" == *'/..'* || "$root" != /* ]]; then root=$(abspath "$root") || return 1; fi
+  dir="$root"
+  if [[ -z "${FACTORY_CGROUP_DIR:-}" && -r "${FACTORY_SELF_CGROUP_FILE:-/proc/self/cgroup}" ]]; then
+    group=""
+    while IFS=: read -r _id _ctrl _path; do
+      if [[ "$_id" == "0" && -z "$_ctrl" ]]; then group="$_path"; break; fi
+    done <"${FACTORY_SELF_CGROUP_FILE:-/proc/self/cgroup}"
+    case "$group" in /*) [[ "$group" == *'/../'* || "$group" == */.. ]] || { dir="${root%/}${group%/}"; dir="${dir:-/}"; } ;; esac
   fi
   while :; do
-    max=$(cat "$dir/memory.max" 2>/dev/null || true); cur=$(cat "$dir/memory.current" 2>/dev/null || true)
-    if [[ "$max" =~ ^[0-9]+$ && "$cur" =~ ^[0-9]+$ && $(( (max - cur) / 1048576 )) -lt "$avail" ]]; then avail=$(( (max - cur) / 1048576 )); fi
+    if [[ -r "$dir/memory.max" && -r "$dir/memory.current" ]]; then
+      read -r max <"$dir/memory.max" 2>/dev/null || max=""
+      read -r cur <"$dir/memory.current" 2>/dev/null || cur=""
+      if [[ "$max" =~ ^[0-9]+$ && "$cur" =~ ^[0-9]+$ && $(( (max - cur) / 1048576 )) -lt "$avail" ]]; then avail=$(( (max - cur) / 1048576 )); fi
+    fi
     [[ "$dir" != "$root" && "$dir" != / ]] || break
     dir=${dir%/*}; dir=${dir:-/}
     [[ "$dir" == "$root" || "$dir" == "${root%/}/"* ]] || break
@@ -150,7 +173,16 @@ available_mem_mb() {
 
 # Pressure-stall "full avg10" of the memory resource (whole percent); empty without PSI.
 memory_psi_full() {
-  awk '/^full/{for(i=1;i<=NF;i++) if($i ~ /^avg10=/){v=substr($i,7); print int(v)}}' "${FACTORY_PSI_FILE:-/proc/pressure/memory}" 2>/dev/null || true
+  local psi_file="${FACTORY_PSI_FILE:-/proc/pressure/memory}" line tok v
+  [[ -r "$psi_file" ]] || return 0
+  while read -r line; do
+    case "$line" in
+      full\ *)
+        for tok in $line; do
+          case "$tok" in avg10=*) v="${tok#avg10=}"; echo "${v%%.*}"; return 0 ;; esac
+        done ;;
+    esac
+  done <"$psi_file"
 }
 
 _resource_owner_identity() {
@@ -165,9 +197,9 @@ resource_lease_held() {
   local owner="${FACTORY_RESOURCE_LOCK_OWNER:-}" lease="${FACTORY_RESOURCE_LEASE_FILE:-}" identity
   local dir="${FACTORY_RESOURCE_LOCK_DIR:-${TMPDIR:-/tmp}/factory-resources-${UID}}"
   [[ "${FACTORY_RESOURCE_ACTIVE:-}" == 1 && "$owner" =~ ^[1-9][0-9]*$ && "$lease" == "$dir"/lease.* && "${lease#"$dir"/}" != */* && -f "$lease" ]] || return 1
-  node -e 'const fs=require("fs");try {for(const [p,d] of [[process.argv[1],true],[process.argv[2],false]]){const s=fs.lstatSync(p);if(s.isSymbolicLink()||s.uid!==process.getuid()||(s.mode&0o077)||(d?!s.isDirectory():!s.isFile()))process.exit(1)}}catch{process.exit(1)}' "$dir" "$lease" || return 1
+  _resource_path_safe d "$dir" && _resource_path_safe f "$lease" || return 1
   identity=$(_resource_owner_identity "$owner") || return 1
-  [[ -n "$identity" && "$(cat "$lease")" == "$(printf '%s\n' "$owner" "$identity" "${FACTORY_RESOURCE_LOCK_FILE:-}")" ]]
+  [[ -n "$identity" && "$(<"$lease")" == "$(printf '%s\n' "$owner" "$identity" "${FACTORY_RESOURCE_LOCK_FILE:-}")" ]]
 }
 
 # Called only by resource_run's signal traps; child is its owned process-group leader.
@@ -190,20 +222,26 @@ _resource_cancel() {
 resource_run() (
   local cfg="$1" label="$2" policy min psi_limit wait workers cap deadline avail psi problem slot rc child="" receipt="" identity
   shift 2
-  policy='{}'
-  if [[ -f "$cfg" ]]; then policy=$(cat "$cfg") || return 64; fi
-  if ! jq -e '
-    def whole: type=="number" and floor==. and .>=0;
-    (if has("resources") then .resources else {} end) as $r | ($r|type=="object") and
-    ($r | keys - ["min_available_mb","max_memory_psi_full_avg10","wait_seconds","test_workers","max_parallel_commands"] | length==0) and
-    all(["min_available_mb","max_memory_psi_full_avg10","wait_seconds"][]; . as $k | (($r|has($k)|not) or ($r[$k]|whole))) and
-    all(["test_workers","max_parallel_commands"][]; . as $k | (($r|has($k)|not) or ($r[$k]|whole and .>0)))
-  ' <<<"$policy" >/dev/null 2>&1; then echo "invalid resources policy: $cfg" >&2; return 64; fi
-  read -r min psi_limit wait workers cap < <(jq -r '[.resources.min_available_mb // 1024,.resources.max_memory_psi_full_avg10 // 20,.resources.wait_seconds // 300,.resources.test_workers // 0,.resources.max_parallel_commands // 2]|@tsv' <<<"$policy")
+  if [[ -f "$cfg" ]]; then
+    local parsed
+    if ! parsed=$(jq -r '
+      def whole: type=="number" and floor==. and .>=0;
+      (if has("resources") then .resources else {} end) as $r |
+      if ($r|type=="object") and
+        ($r | keys - ["min_available_mb","max_memory_psi_full_avg10","wait_seconds","test_workers","max_parallel_commands"] | length==0) and
+        all(["min_available_mb","max_memory_psi_full_avg10","wait_seconds"][]; . as $k | (($r|has($k)|not) or ($r[$k]|whole))) and
+        all(["test_workers","max_parallel_commands"][]; . as $k | (($r|has($k)|not) or ($r[$k]|whole and .>0)))
+      then [$r.min_available_mb // 1024,$r.max_memory_psi_full_avg10 // 20,$r.wait_seconds // 300,$r.test_workers // 0,$r.max_parallel_commands // 2]|@tsv
+      else halt_error(1) end
+    ' "$cfg" 2>/dev/null); then echo "invalid resources policy: $cfg" >&2; return 64; fi
+    read -r min psi_limit wait workers cap <<<"$parsed"
+  else
+    min=1024 psi_limit=20 wait=300 workers=0 cap=2
+  fi
   deadline=$((SECONDS + wait))
   local lockdir="${FACTORY_RESOURCE_LOCK_DIR:-${TMPDIR:-/tmp}/factory-resources-${UID}}"
   (umask 077; mkdir -p "$lockdir") || return 77
-  node -e 'const fs=require("fs"),s=fs.lstatSync(process.argv[1]);if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==process.getuid()||(s.mode&0o077))process.exit(1)' "$lockdir" || { echo "unsafe resource lock directory: $lockdir" >&2; return 77; }
+  _resource_path_safe d "$lockdir" || { echo "unsafe resource lock directory: $lockdir" >&2; return 77; }
   # Kernel locks release on exit; the portable mkdir fallback deliberately never reaps a racing owner.
   local COMPAT_LOCK_NO_REAP=1
   _COMPAT_LOCK_DIRS=(); _COMPAT_TRAPPED=1 # this scope installs the complete EXIT cleanup itself

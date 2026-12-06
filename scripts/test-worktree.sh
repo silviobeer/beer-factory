@@ -4,7 +4,7 @@ set -euo pipefail
 export FACTORY_FORGE="${FACTORY_FORGE-gitlab}" # these harnesses fake glab; test-forge.sh covers GitHub
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
-export FACTORY_POLL_SECONDS=0.1 # stubs return instantly; production default stays
+export FACTORY_POLL_SECONDS=0.02 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
@@ -74,6 +74,7 @@ advance_to_p8_done() { # worktree proj theme
   git -C "$wt" push -q -u origin "proj/PROJ-${proj}"
 }
 
+shard_prepare() {
 # Create + resume: exact sibling path, isolated env/dependencies, and state.
 repo="$TMP_ROOT/create/control"
 mkdir -p "$(dirname "$repo")"
@@ -259,7 +260,9 @@ if command -v flock >/dev/null 2>&1; then flock -u 7; else rm -rf "$shared_lock.
 [ "$lock_rc" -eq 73 ] || fail "control/worktree callers did not contend on the common-dir lock"
 if (cd "$wt" && FACTORY_SHARED_RESOURCE_LOCK=relative.lock "$HELPER" with-shared-lock -- true >/dev/null 2>&1); then fail "relative shared-lock override was accepted"; fi
 ok "custom worktree root and shared-resource lock contract work"
+}
 
+shard_cleanup1() {
 # An open PR must retain the ready worktree for review follow-up and bug fixes.
 repo="$TMP_ROOT/open-pr/control"
 remote="$TMP_ROOT/open-pr/remote.git"
@@ -420,6 +423,13 @@ head="$(git -C "$wt" rev-parse HEAD)"
 if (cd "$repo" && "$HELPER" cleanup 17 nu --ci-verified-head "$head" >/dev/null 2>&1); then fail "mismatched upstream was accepted"; fi
 jq -e '.worktree.cleanup_reason | startswith("upstream ") and contains("does not match local HEAD")' "$wt/specs/PROJ-17-nu/state.json" >/dev/null || fail "upstream mismatch reason missing"
 ok "cleanup requires upstream to equal the verified local HEAD"
+}
+
+shard_cleanup2() {
+merged_pr_bin="$TMP_ROOT/merged-pr/bin"
+mkdir -p "$merged_pr_bin"
+printf '#!/usr/bin/env bash\n[ "$1 $2" = "mr view" ] || exit 9\nprintf "{\\"state\\":\\"merged\\"}\\n"\n' >"$merged_pr_bin/glab"
+chmod +x "$merged_pr_bin/glab"
 
 repo="$TMP_ROOT/stale-tracking/control"
 remote="$TMP_ROOT/stale-tracking/remote.git"
@@ -519,7 +529,9 @@ if (cd "$repo" && PATH="$fail_bin:$merged_pr_bin:$PATH" REAL_GIT="$real_git" "$H
 [ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-9-eta/state.json")" = retained ] || fail "remove failure did not retain state"
 jq -e '.worktree.cleanup_reason | startswith("git refused to remove")' "$wt/specs/PROJ-9-eta/state.json" >/dev/null || fail "remove failure reason missing"
 ok "git worktree remove failure falls back to retained state"
+}
 
+shard_runner() {
 # P0 runner integration: the writer creates/seals the worktree, then the
 # runner re-execs exactly once in that path. A forged guard in the control
 # checkout is rejected instead of recursing.
@@ -627,7 +639,9 @@ ok "preflight hard-checks worktree tools and detects structured frontend routes"
 grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
 if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
 ok "reports render a target-cwd P8 resume through the actual runner path"
+}
 
+shard_delivery_pressure() {
 CI_POLL="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
 ci_bin="$TMP_ROOT/ci-bin"
 mkdir -p "$ci_bin"
@@ -726,9 +740,8 @@ set -e
 grep -F "P8 seal already exists but worktree cleanup is unfinished" "$resume_out" >/dev/null || fail "P8 finalization resume was not explicit"
 ok "auto waits with an open PR and removes the worktree on a later post-merge rerun"
 
-echo "PASS: $PASS worktree behavior groups"
-
 # SC-10: install pressure never launches npm and preserves the infrastructure exit.
+fake_bin="$TMP_ROOT/fake-bin"; mkdir -p "$fake_bin"
 pressure_repo="$TMP_ROOT/pressure/control"
 mkdir -p "$(dirname "$pressure_repo")"
 init_repo "$pressure_repo" 91 pressure absent
@@ -765,3 +778,18 @@ rc=0
 [ "$rc" -eq 77 ] || fail "legacy install pressure must return 77, got $rc: $(cat "$TMP_ROOT/legacy-pressure.log")"
 [ ! -e "$RESOURCE_INSTALL_MARKER" ] || fail "legacy install pressure launched npm"
 ok "legacy dependency installer uses the validated plan policy"
+}
+
+SHARD=""
+if [ "${1:-}" = --shard ]; then SHARD="${2:?missing shard name}"; fi
+case "$SHARD" in
+  "") shard_prepare; shard_cleanup1; shard_cleanup2; shard_runner; shard_delivery_pressure ;;
+  prepare) shard_prepare ;;
+  cleanup1) shard_cleanup1 ;;
+  cleanup2) shard_cleanup2 ;;
+  cleanup) shard_cleanup1; shard_cleanup2 ;;
+  runner) shard_runner ;;
+  delivery-pressure) shard_delivery_pressure ;;
+  *) fail "unknown shard '$SHARD'" ;;
+esac
+echo "PASS: $PASS worktree behavior groups${SHARD:+ ($SHARD)}"

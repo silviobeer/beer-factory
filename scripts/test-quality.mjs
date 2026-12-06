@@ -6,22 +6,27 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.cwd(), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'quality-'));
+const shardArg = process.argv[2] === '--shard' ? process.argv[3] : '';
+const runPart = name => !shardArg || shardArg === name;
+if (shardArg && !['core', 'mutation', 'sonar'].includes(shardArg)) { console.error(`unknown shard: ${shardArg}`); process.exit(64); }
 try {
-  for (const platform of ['codex', 'claude']) {
+  // Scripts are single-source and byte-identical across providers; run once (or one shard).
+  for (const platform of ['shared']) {
     const cwd = path.join(temp, platform); fs.mkdirSync(cwd);
     const base = 'specs/PROJ-1-test', progress = `${base}/5_progress`;
     const write = (name, value) => fs.writeFileSync(path.join(cwd, name), value);
     const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
     const factory = path.join(root, 'skills/beerfac_factory/scripts/factory');
+    const qualityScript = path.join(root, 'skills/beerfac_5_implementing/scripts/quality.mjs');
     let qualityEnv = process.env;
-    const call = (...args) => spawnSync('bash', [factory, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
+    const call = (...args) => spawnSync(process.execPath, [qualityScript, '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
     const ok = (...args) => { const r = call(...args); assert.equal(r.status, 0, r.stderr); return r.stdout; };
     const bad = (...args) => { const r = call(...args); assert.notEqual(r.status, 0, r.stdout); return r.stderr; };
     fs.mkdirSync(path.join(cwd, `${base}/3-4_plan`), { recursive: true });
     fs.mkdirSync(path.join(cwd, progress), { recursive: true });
     const progressPath = path.join(cwd, progress, 'PROJ-1-progress.md'), progressText = () => fs.readFileSync(progressPath, 'utf8');
     write(`${progress}/PROJ-1-progress.md`, '# PROJ-1 Progress\n\n## US-1: story\n');
-    const seal = () => spawnSync('bash', [factory, 'quality', 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: qualityEnv });
+    const seal = () => spawnSync(process.execPath, [qualityScript, 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: qualityEnv });
     // Real `sonar list issues` output (shortened): [0] MINOR/OPEN [1] MAJOR/OPEN [2] CRITICAL/OPEN [3] BLOCKER/OPEN (no line) [4] CRITICAL/CLOSED [5] MAJOR/RESOLVED.
     // issuesFile(moved) points the listed issues at the changed file source.txt; the rest stay in files this PROJ did not touch.
     const fixture = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/sonar/list-issues.json'), 'utf8'));
@@ -43,6 +48,10 @@ try {
     git('init', '-q'); git('config', 'user.name', 'test'); git('config', 'user.email', 'test@example.invalid');
     const commit = () => { git('add', '.'); git('commit', '-qm', 'fixture'); }; commit();
     git('tag', 'proj-PROJ-1-base', execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { cwd, encoding: 'utf8' }).trim());
+    const block = () => progressText().match(/<!-- quality-status:[\s\S]*?<!-- \/quality-status -->/)?.[0];
+    const edited = (from, to) => { const text = progressText(); assert.ok(text.includes(from), from); write(`${progress}/PROJ-1-progress.md`, text.replace(from, to)); return text; };
+    const restore = text => write(`${progress}/PROJ-1-progress.md`, text);
+    if (runPart('core')) {
     bad('check'); ok('run', 'build'); assert.match(ok('run', 'build'), /reused/);
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/counter.log`), 'utf8'), 'build\n');
     // A wave's operational heartbeat path must not invalidate its recorded build.
@@ -61,7 +70,6 @@ try {
     scan(); ok('run', 'lint'); ok('run', 'test:integration');
     write(`${progress}/review.md`, 'Reviewed integration; no P0/P1 findings.'); ok('review', `${progress}/review.md`);
     ok('check');
-    const block = () => progressText().match(/<!-- quality-status:[\s\S]*?<!-- \/quality-status -->/)?.[0];
     for (const row of ['Code Review | passed', 'Mutation | skipped (not configured)', 'Build | passed', 'Tests | passed', 'Lint | passed', 'SonarCloud | ran']) assert.match(block(), new RegExp(`\\| ${row.replace(/[()|]/g, '\\$&')} \\|`));
     assert.match(progressText(), /^## Quality Gate — PROJ-1$/m); assert.ok(progressText().startsWith('# PROJ-1 Progress\n\n## US-1: story\n'));
     const buildProof = JSON.parse(fs.readFileSync(path.join(cwd, `${progress}/quality-build.json`), 'utf8'));
@@ -92,11 +100,14 @@ try {
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/auth-calls.log`), 'utf8'), 'called\n');
     config.build_cmd = 'exit 8'; saveConfig(); commit(); bad('run', 'build');
     const failedBuild = JSON.parse(fs.readFileSync(path.join(cwd, `${progress}/quality-build.json`), 'utf8')); assert.equal(failedBuild.rc, 8);
+    }
 
+    if (runPart('mutation')) {
     // Mutation hardening: positive control, env handoff, survivors, proof status agreement, staleness.
     delete config.build_artifacts; delete config.coverage_artifacts; delete config.coverage_cmd; delete config.auth_budget;
     Object.assign(config, { build_cmd: 'true', sonar_cmd: 'mkdir -p .scannerwork; echo ceTaskId=$(date +%s%N) > .scannerwork/report-task.txt', phase_commands: [] });
-    saveConfig(); commit();
+    write('source.txt', 'two'); saveConfig(); commit();
+    write(`${progress}/review.md`, 'Reviewed integration; no P0/P1 findings.');
     assert.match(bad('run', 'mutation'), /missing command for mutation/);
     config.mutation_cmd = 'echo analysed everything'; saveConfig(); commit();
     bad('run', 'mutation'); bad('check'); // exit 0 without a mutant count is a silent no-op
@@ -107,8 +118,6 @@ try {
     const mutationLog = fs.readFileSync(path.join(cwd, mutationRecord().log), 'utf8');
     assert.match(mutationLog, /base=[0-9a-f]{40}/); assert.match(mutationLog, /source\.txt/);
     ok('run', 'build'); ok('run', 'lint'); scan(); ok('review', `${progress}/review.md`); ok('check');
-    const edited = (from, to) => { const text = progressText(); assert.ok(text.includes(from), from); write(`${progress}/PROJ-1-progress.md`, text.replace(from, to)); return text; };
-    const restore = text => write(`${progress}/PROJ-1-progress.md`, text);
     ok('check'); assert.match(block(), /\| Mutation \| ran \|/); assert.equal(seal().status, 0, seal().stderr);
     const rendered = progressText();
     edited('| Mutation | ran |', '| Mutation | skipped (not configured) |'); assert.match(seal().stderr, /or edited/); restore(rendered);
@@ -161,8 +170,14 @@ try {
     assert.match(block(), /\| Mutation \| skipped \(not configured\) \|/); assert.equal(seal().status, 0, seal().stderr);
     const unconfigured = progressText();
     edited('| Mutation | skipped (not configured) |', '| Mutation | ran |'); assert.notEqual(seal().status, 0); restore(unconfigured);
+    }
 
+    if (runPart('sonar')) {
     // Sonar issues: the saved `sonar list issues` output is bound to the current scan; carrying issues forward needs the history and the notes.
+    delete config.build_artifacts; delete config.coverage_artifacts; delete config.coverage_cmd; delete config.auth_budget; delete config.mutation_cmd;
+    Object.assign(config, { build_cmd: 'true', sonar_cmd: 'mkdir -p .scannerwork; echo ceTaskId=$(date +%s%N) > .scannerwork/report-task.txt', phase_commands: [] });
+    saveConfig(); commit();
+    write(`${progress}/review.md`, 'Reviewed integration; no P0/P1 findings.');
     const issuesPath = path.join(cwd, `${progress}/quality-sonar-issues.json`), roundsPath = path.join(cwd, `${progress}/quality-sonar-rounds.json`);
     const scans = () => JSON.parse(fs.readFileSync(roundsPath, 'utf8')).length;
     write('issues-outside.json', JSON.stringify(fixture)); commit(); ok('run', 'build'); ok('run', 'lint'); ok('review', `${progress}/review.md`);
@@ -305,6 +320,7 @@ try {
     config.lint_cmd = `printf '%s' "$VITEST_MAX_WORKERS" > ${progress}/resource-workers`;
     saveConfig(); commit(); ok('run', 'lint');
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/resource-workers`), 'utf8'), '2');
+    }
   }
-  console.log('quality evidence behavior tests (codex + claude): PASS');
+  console.log(`quality evidence behavior tests${shardArg ? ` (${shardArg})` : ''}: PASS`);
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
