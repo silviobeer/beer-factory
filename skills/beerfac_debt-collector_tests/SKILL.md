@@ -1,180 +1,150 @@
 ---
 name: beerfac_debt-collector_tests
-description: "Collect test debt: analyse a repository's tests and test environment in isolation, then make the suite faster, leaner and better at protecting the app. Orchestrates read-only analysis subagents, bundles the findings into work packages (structural speed-ups, removing worthless tests, merging and refactoring tests, writing missing tests for uncovered code or untested acceptance criteria), assigns a model tier to each package, asks for approval, and executes the approved packages with subagents on an isolated branch. Use whenever the user mentions test debt, a slow test suite, test cleanup or review, redundant or pointless tests, flaky test structure, test consolidation, coverage gaps, 'Tests optimieren', 'Testschulden', or wants all tests checked for whether they make sense, even without naming this skill. Not for fixing one reported bug (use beerfac_bugfixing), for QA of a feature against its acceptance criteria (use beerfac_qa), for code refactors (use beerfac_debt-collector_code), or for debt outside tests."
+description: "Collect test debt: run a read-only baseline and 2-wave parallel lens/evaluation scan over a repository's tests, execute bounded test-only work packages on an isolated branch, or promote large architectural test-infrastructure initiatives straight into the pipeline. In Discover mode (default), measures baseline timing and coverage and runs model-tiered scouts for 3-5 evidence-backed opportunities. In Execute mode (opt-in or pre-approved for non-protected items), applies model-tiered packages on an isolated branch with flake stress runs and second-opinion review. In Promote mode, scaffolds a PROJ with seed and validated refactor PRD straight into beerfac_architecture. Use for test debt, slow/flaky suites, test cleanup, coverage gaps, 'Tests optimieren', 'Testschulden', 'Test-Suite aufräumen', or executing/promoting findings. Not for single bug fixes (beerfac_bugfixing), feature QA (beerfac_qa), or production-code refactors (beerfac_debt-collector_code)."
 ---
 
 # Debt collector: tests
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). This skill creates no PROJ: its run folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the *run folder* below). Commit it there (`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Discovery creates no PROJ: its run folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the *run folder* below). Only **Promote** creates `<projects>/PROJ-<X>-<theme>/` after the user selects an architectural test opportunity. **Execute** writes its `packages.md` and `execution-report.md` into the existing run folder (never into the code worktree). Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-Pay down the debt in a repo's tests and test environment. The goal is a suite that
-runs fast and protects the app well, which means the three levers move together:
-less wall-clock time, fewer tests that protect nothing, more protection where the
-app is exposed. A faster suite that lost real protection is a loss, and so is a
-bigger suite that nobody can afford to run.
+## Role & Goal
 
-You are the **orchestrator**. You measure, decide and verify. Subagents read, write
-and edit in bounded packages. Keeping the work in packages is what lets you pick the
-right model for each one and keeps your own context free for judgment.
+You are a strategic test-suite orchestrator working **outside the 0–8 feature pipeline**. Pay down debt in a repository's tests and test environment so the three levers move together — **less wall-clock time, fewer worthless tests that protect nothing, and stronger protection where the app is exposed**. A faster suite that loses real protection is a loss, and so is a bigger suite nobody can afford to run.
 
-This skill looks at tests in isolation: it does not change product code, it does not
-touch other branches or worktrees that are in flight, and it does not depend on the
-repo having any particular docs. It learns the stack from the repo itself.
+Learn the stack directly from the repository (no special docs required) and produce 3–5 evidence-backed opportunities routed cleanly by scope and risk:
+
+- **Bounded test-only improvements** → **Execute** on an isolated git worktree branch (approval-gated, or pre-approved for non-protected items when the user explicitly authorized unattended test edits up front).
+- **Large or architectural test-infrastructure initiatives** (test-runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, `docs/ARCHITECTURE.md` changes) → **Promote** straight into `beerfac_architecture` (skipping `beerfac_concept`).
+- **Product bugs exposed by failing tests** → **`beerfac_bugfixing`** (never fix product code here).
+- **Production-code testability or architecture debt** → **Code-debt hand-off** for **`beerfac_debt-collector_code`**.
+- **Product-behavior or acceptance-criteria changes** → **`beerfac_concept`**.
+
+## Hard Rules
+
+- **Discover** and **Promote** never edit production code or tests; **Execute** edits tests and test infrastructure only, inside an isolated git worktree on a new branch, only after approval (or explicit pre-approval for non-protected items), and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
+- Never change production code in any mode. Failing tests caused by product bugs become `fixme`/`skip` with the observed failure and route to `beerfac_bugfixing`; production-code testability refactors go into **Code-debt hand-off** for `beerfac_debt-collector_code`.
+- Never create a PROJ during **Discover** or **Execute**. Create a PROJ only during **Promote** after explicit user selection.
+- **Protected items always wait for the user**, even in pre-approved mode: removing or altering a test tied to a decision record, a regression guard, the sole proof of an acceptance criterion, or any judgment-based removal without conclusive evidence.
+- Never weaken assertions or silently drop unique coverage just to get green or faster.
+- Every claim needs measured numbers or concrete file/line evidence; unverified findings never enter a package, and prefer 3–5 strong opportunities over a raw dump.
+- Write all generated artifacts in English; respect `AGENTS.md` and deployment constraints.
+- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_architecture` or `/compact`; hand off with a copyable start prompt.
 
 ## Modes
 
-Decide the mode from the user's request before starting; if it is unclear, assume the
-first.
+Decide the mode from the user's request; if unspecified, run **Discover**.
 
-- **Plan then approve** (default). Run phases 0 to 3, present the work packages, wait
-  for approval (all, or a chosen subset), then run phases 4 and 5.
-- **Pre-approved.** The user said to go ahead from the start ("arbeite selbständig",
-  "du darfst alles testbezogene ändern"). Run all phases without stopping, except at
-  the protected items described in phase 3, which always wait for the user because
-  someone decided them on purpose. In this mode the user may be away, so decide small
-  things yourself and list every decision in the final report.
+- **Discover** (default): Read-only orientation, baseline timing/coverage measurement, and 2-wave parallel lens/evaluation scan producing 7 run-folder artifacts with Execute-ready and PRD-ready opportunity definitions.
+- **Execute**: Triggered when the user opts in to execute one or more eligible bounded test-only opportunities from an existing run folder (e.g., `"execute Opportunity 1"`). Runs on an isolated git worktree branch with model-tiered subagents, independent lead verification, second-opinion review on deletes/merges and `standard`/`strong` test-infrastructure changes, and 3–5x flake stress runs; never creates a PROJ.
+  - **Pre-approved option:** When the user explicitly authorizes unattended test-only edits from the start (e.g., `"arbeite selbständig"`, `"du darfst alles testbezogene ändern"`), run **Discover** and proceed straight into **Execute** for eligible non-protected items while still holding all protected items for the user and listing every self-made decision in `execution-report.md`.
+- **Promote**: Triggered when the user selects a large or architectural test-infrastructure opportunity from an existing run folder (e.g., `"promote Opportunity 3"`). Scaffolds `<projects>/PROJ-<X>-<theme>/` with `0_context/seed.md` and a validated, cross-reviewed `2_PRDs/PROJ-<X>-PRD-1-<slug>.md`, then hands off directly to `beerfac_architecture`.
 
-## Phase 0: Orient
+### Default Inputs (Discover)
 
-Learn what exists before judging it. Read `package.json` scripts, test configs (vitest,
-jest, playwright, pytest, cargo, whatever applies), CI workflows, `AGENTS.md`/`README`
-if present, and the test folder layout. Record in `orientation.md` in the run folder:
+| Input | Default |
+| --- | --- |
+| Scope | Whole repository's test suites and test infrastructure |
+| Depth | Full baseline measurement + 2-wave parallel scan |
+| Risk appetite | Moderate (zero assertion weakening, zero added flakiness) |
+| Horizon | Bounded quick wins + architectural test initiatives |
+| Protected constraints | Zero production-code edits; hold decision-backed tests, regression guards, and sole AC proofs; stay disjoint from active worktrees |
 
-- the test commands per layer (unit, integration, e2e, scale/load), what each needs
-  (database, built app, ports, shared locks), and how they run in CI
-- worker and parallelism settings, file isolation, retries, timeouts, shared fixtures
-  and setup files
-- anything protective: tests tied to a written decision, skipped or `fixme` tests with
-  a reason, tests named as regression guards for a bug. These are *protected items*.
-- other branches and worktrees that are active (`git worktree list`), so you can stay
-  out of their way
+Ask clarifying questions only when missing information would make the report misleading (off-limits suites, rarer-gate preferences, or focus on speed vs. coverage gaps).
 
-Work in your own git worktree on a new branch (e.g. `chore/test-debt-<date>`) cut from
-the default branch. Never edit the main checkout or someone else's worktree: a PROJ in
-progress may be renaming the same helpers, and isolation is what makes this safe to
-run unattended. Working notes and reports (`orientation.md`, `baseline.md`,
-`packages.md`, `report.md`, raw reporter output) go into the run folder, never into the
-code worktree.
+## Discover Workflow
 
-## Phase 1: Baseline
+### Phase 1: Orient & Measure Baseline
 
-Measure before touching anything, because every later claim ("this saved 40 s") needs a
-number, and because guessing where the time goes is usually wrong.
+Create the run folder `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` and learn what exists before judging it:
 
-1. Run each suite once for timing, with the repo's normal worker settings. Capture total
-   time, **per-file durations** (reporter JSON/JUnit if the runner has one), and pass /
-   fail / skipped counts.
-2. Run coverage once if the repo has a coverage command; keep the machine-readable report.
-3. Note failures. A test that fails on a clean checkout is either a known flake, a
-   product bug or broken setup. Rerun it alone once; classify it, do not fix it blindly.
+1. **Orient (`orientation.md`):** Read manifests (`package.json`, `pyproject.toml`, `Cargo.toml`, etc.), test runner configs, CI workflows, `AGENTS.md`/`README.md`, test folder layout, active branches/worktrees (`git worktree list`), and existing `<projects>/PROJ-*/` folders and PRDs. Record test commands per layer, required services/ports/locks, worker/parallelism/isolation/retry/timeout settings, shared fixtures, active worktrees, and initial *protected items* (tests tied to decision records, `fixme`/`skip` tests with a reason, named regression guards).
+2. **Measure Baseline (`baseline.md`):** Run each suite read-only once with normal worker settings to capture total wall-clock time, **per-file durations** (reporter JSON/JUnit when available), and pass/fail/skipped counts. Run coverage once if configured and keep the machine-readable report. Rerun any clean-checkout failure alone once to classify it (known flake, product bug, or broken setup — do not fix blindly). If a suite takes tens of minutes, run it in the background and wait rather than skipping the baseline. Record commands, timings, top 20 slowest files, coverage summary, and classified failures.
+3. **Run Frame:** Write the **Run Frame** (scope, assumptions, protected constraints, evidence sources, explicit non-goals) at the top of `debt-collector-report.md`.
 
-If a command is slow enough to threaten your budget (tens of minutes), say so and run
-it in the background and wait for it rather than skipping the baseline.
+### Phase 2: Wave 1 — Parallel Lens Scouts (`standard` tier)
 
-Write `baseline.md`: commands, timings, top 20 slowest files, coverage summary, failures.
+<!-- only:claude -->
+Delegation is the default. Spawn the four Wave 1 lens scouts in parallel as independent read-only subagents (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
+<!-- /only -->
+<!-- only:codex -->
+Delegation is the default when active Codex instructions allow subagents. Spawn the four Wave 1 lens scouts in parallel via `spawn_agent` (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
+<!-- /only -->
+<!-- only:antigravity -->
+Delegation is the default when active Antigravity instructions allow subagents. Launch the four Wave 1 lens scouts in parallel via `invoke_subagent` (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
+<!-- /only -->
 
-## Phase 2: Analyse (read-only, parallel)
+If subagents are unavailable, execute the same scout streams locally and record that limitation in the report.
 
-Spawn read-only subagents, one per lens and per large area of the suite, in a single
-turn so they run together. Each gets the baseline, the protected-item list and the lens
-description from `references/lenses.md`, and returns structured findings, not prose.
-The four lenses:
+Pass `orientation.md`, `baseline.md`, and the initial protected-item list to the four **Wave 1 Lens Scouts** in [references/scouts.md](references/scouts.md) (`standard` tier):
 
-1. **Structure and time**: where wall-clock goes and how to cut it without removing
-   assertions (parallelism, isolation, setup cost, shared fixtures, DB/template reuse,
-   test sharding, wasteful waits, suites that belong in a rarer gate).
-2. **Worthless tests**: tests that protect nothing (tautologies, mock-only assertions,
-   duplicates, tests of removed code, replays of frozen history).
-3. **Merge and refactor**: near-duplicate tests that fold into a table-driven test,
-   repeated setup that belongs in a helper, overly large files that should split.
-4. **Gaps**: code with no real protection. Use the coverage report to find uncovered
-   branches and files, and map acceptance criteria to tests where the repo has
-   requirements (the PRDs in `<projects>/PROJ-*/2_PRDs/` for this repo, specs, issue AC
-   lists). If no acceptance criteria exist, say so and rely on coverage and risk alone.
+1. **Structure & Time Scout** — parallelism, per-file isolation, repeated setup/DB/server/seeding, fixed sleeps/timeouts/retries, rarer gates, duplicate layers, sequential commands, CI sharding.
+2. **Worthless Tests Scout** — tautologies, mock-only tests, named duplicates, dead targets, frozen history replays, brittle snapshots, unreasoned skips, with coverage-diff evidence.
+3. **Merge & Refactor Scout** — table-driven folds (with before/after case counts), shared fixtures/helpers, splitting huge serialising files, naming, brittle E2E selectors.
+4. **Coverage & AC Gaps Scout** — risk-ranked uncovered branches, `AC -> tests` mapping from `<projects>/PROJ-*/2_PRDs/` or specs when present, and escapes (`fixme`/`skip`, bug fixes lacking regression tests, flakes).
 
-Subagents must give evidence for every finding (file, line, the specific reason, what
-else protects the same behaviour). A finding without evidence goes into the report as
-"unverified", never into a package.
+### Phase 3: Synthesize Opportunities & Protected Items
 
-## Phase 3: Work packages and approval
+Merge Wave 1 findings into **3–5 concrete opportunities** plus a consolidated **protected-item list** using the judgement calls in [references/scouts.md](references/scouts.md). Keep findings without evidence as `unverified` (never in a package). Classify every candidate explicitly as:
 
-Merge the findings into work packages and write them to `packages.md` using the format
-in `references/work-packages.md`. A package is one coherent change a single subagent
-can finish and verify on its own: one area, one lever, one verification command.
+- **`test-only bounded`** — edits tests, test config, fixtures, or helpers only, fits a single repo disjoint from active worktrees, and requires no runner/framework replacement, new external test service, or `docs/ARCHITECTURE.md` override → eligible for **Execute**.
+- **`architectural test initiative`** — runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, or `docs/ARCHITECTURE.md` baseline change → eligible for **Promote** straight into `beerfac_architecture`.
+- **`product bug / code debt / behavior change`** — route product bugs to `beerfac_bugfixing`, production-code testability debt to **Code-debt hand-off** (`beerfac_debt-collector_code`), and product/AC changes to `beerfac_concept`.
 
-For every package, estimate **time saved** and **protection effect** (none, risk, or
-gain) and assign the **model tier** by the rules in `references/work-packages.md`. Say
-why in one line. This is the part of the job that saves tokens and avoids mistakes:
-mechanical deletes do not need the strongest model, and writing tests for subtle
-business rules or diagnosing flakes does.
+### Phase 4: Wave 2 — Parallel Evaluation Scouts (`strong` tier)
 
-Order packages so cheap, safe, high-saving ones come first and gap-filling comes last
-(you want a leaner, faster suite before adding to it).
+Pass the Phase 3 candidate list, `baseline.md`, and consolidated protected-item list to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](references/scouts.md) in parallel (`strong` tier):
 
-**Protected items always wait for the user,** even in pre-approved mode: removing a
-test that is tied to a recorded decision, a regression guard, a sole proof of an
-acceptance criterion, or anything where "this test protects nothing" rests on a judgment
-rather than on evidence. List them with the question to answer. In pre-approved mode
-continue with everything else and report them as open.
+5. **Protection & Regression Reviewer** — audits deletes/merges/parallelism changes for lost unique coverage, protected-item violations, new shared-state/port/DB flake risks, required 3–5x stress-run commands, fitness functions, and one-line `beerfac_debt-collector_code` hand-off notes.
+6. **Suite Impact Strategist** — challenges wall-clock savings vs. protection gain vs. effort/reversibility, orders cheap/safe/high-saving work first and gap-filling last, verifies classification, and assigns exact `Recommended pipeline entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_plan-implementation | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | beerfac_documentation | none`).
 
-Present the packages as a short table (id, lever, area, time saved, risk, model) with
-the full detail in `packages.md`, then ask which to run.
+Score every surviving opportunity 1–5 across the 7 criteria in [references/artifacts.md](references/artifacts.md) and finalize rankings.
 
-## Phase 4: Execute with subagents
+### Phase 5: Write Artifacts, Commit & Report
 
-Run approved packages one at a time or in parallel when they touch disjoint files.
-Each worker brief contains: the package text, the worktree path, the verification
-command, the rules below, and what to return. Use the model tier assigned in phase 3
-(the tier table in `references/work-packages.md` maps each tier to a model).
+Write the remaining 5 artifacts into the run folder (alongside `orientation.md` and `baseline.md` from Phase 1) per [references/artifacts.md](references/artifacts.md):
 
-Rules for workers, because a worker that violates them silently costs the whole run:
-- Change tests and test infrastructure only. If a test fails because the product is
-  wrong, mark it `fixme`/`skip` with the reason and the observed failure, report it,
-  and leave the product alone.
-- Never delete or weaken an assertion to make something pass.
-- After each package: run the package's verification command, then the affected suite.
-  Red means fix or revert the package; never commit it red.
-- One commit per package, message says what was removed or changed and why, so a
-  reviewer can revert one package without losing the rest.
-- Coverage must not drop for code a removed test uniquely covered, unless the package
-  explicitly accepted that loss (a deleted dead-code test, say).
+- `orientation.md` — stack, test commands, worker/isolation config, active worktrees, initial protected items
+- `baseline.md` — measured timings, top 20 slowest files, pass/fail/skip counts, coverage summary, classified failures
+- `debt-collector-report.md` — Run Frame, scored opportunities, protected items, and **Code-debt hand-off** section
+- `pipeline-input.md` — concise, paste-ready pipeline seed for the top recommended opportunity
+- `adr-candidates.md` — proposed test-architecture ADR entries
+- `fitness-functions.md` — concrete checks preventing test-debt recurrence
+- `evidence-index.md` — commands, file paths, metrics, and concise scout summaries (no raw transcripts)
 
-After a worker returns, check its claim yourself: look at the diff stat, rerun the
-verification command, and confirm the saved time. Workers describe what they meant to
-do, and you need what happened.
+Commit the run folder in `<projects>` (`git -C <projects> add ... && git -C <projects> commit ...`).
 
-Packages that delete or merge tests get a **second opinion** from a reviewer subagent
-on a different model than the worker (the opposite provider where it is available, as
-in `beerfac_cross-review`), with the instruction to find one thing the removed
-tests protected that nothing else does. If it finds one, restore the test.
+Keep the final chat summary concise (do not paste the full report):
 
-## Phase 5: Verify and report
+- Run folder path and baseline headline (wall-clock time, test counts, coverage)
+- Top 3 recommendations with classification and triggers for **Execute** (`"execute Opportunity <N> from <run-folder>"`) or **Promote** (`"promote Opportunity <N> from <run-folder>"`)
+- Protected items waiting for user decision and any major limitations
+- One line recommending `beerfac_debt-collector_code` if scouts observed production-code testability debt
 
-1. Rerun the full suites and coverage exactly as in phase 1.
-2. Stress the result: run the changed or newly parallelised suites a few times in a row
-   (3 to 5 runs), because speed-ups that raise parallelism are where new flakes appear.
-   Any intermittent failure is reverted or fixed before you finish.
-3. Compare to the baseline: time per suite, test count, coverage, flake count.
-4. Write `report.md` (see `references/work-packages.md` for the template): before/after
-   table, what each package did, the protected items still open, product bugs found
-   (as `fixme`), and every decision you made yourself.
-5. Open a PR (or merge request, per the repository host) if the user allowed it, otherwise leave the branch and say so. Do not merge
-   unless asked. Remove temporary databases, ports or processes you started.
+In **Pre-approved** mode, proceed immediately into **Execute** for eligible non-protected opportunities after committing the Discover run folder.
 
-Tell the user the headline: time before and after, tests removed/merged/added, coverage
-change, and what is waiting for their decision.
+## Promote Workflow
 
-## Judgement calls
+When the user selects an architectural test opportunity to promote, follow [references/promote.md](references/promote.md):
 
-- **Deleting is a claim that something is useless.** The cost of a wrong delete is
-  invisible until a bug ships, so require evidence, and when unsure keep the test and
-  find the saving somewhere structural. Time is usually won in setup, isolation and
-  parallelism long before it is won by deleting tests.
-- **Speed that adds flakiness is not speed.** A suite people rerun until green has no
-  signal. Prefer fewer, stable tests over a faster, noisy suite.
-- **New tests are cheap to write and expensive to keep.** Add one only where a real
-  behaviour is unprotected, keep it fast and deterministic, and prefer extending a
-  table-driven test over a new file.
-- **Rarer gates are a legitimate tool.** Slow volume or load tests that prove a bound a
-  single change seldom moves can move to a once-per-release command, as long as they
-  still run somewhere and the owner of that decision agrees.
+1. **Verify selection & boundary** — locate the run folder and opportunity, confirm it is an architectural test-infrastructure initiative with no unapproved product-behavior or production-code changes (otherwise redirect to `beerfac_concept`, `beerfac_debt-collector_code`, or `beerfac_bugfixing`).
+2. **Allocate PROJ** — sync and initialize via `factory projects pull`, `factory projects next`, and `factory state init <X> <theme> concept`.
+3. **Author seed & refactor PRD** — write `0_context/seed.md` and `2_PRDs/PROJ-<X>-PRD-1-<slug>.md` conforming to `factory check prds`, covering baseline metrics, zero-behavior-change guarantees, target test architecture, migration phases, flake-stress gates, and fitness functions.
+4. **Validate & cross-review** — run `factory check prds` and automatic `factory review requirements` (up to 3 rounds; any unresolved Critical or High finding blocks handoff).
+5. **Approve, commit & hand off** — obtain explicit user approval, set PRD `Status` to `Approved`, commit in `<projects>`, and output the copyable start prompt for **`beerfac_architecture`** (stopping at the session boundary).
+
+## Execute Workflow
+
+When the user opts in to execute bounded test-only opportunities (or in **Pre-approved** mode for eligible non-protected items), follow [references/execute.md](references/execute.md):
+
+1. **Eligibility gate & isolated worktree** — verify every gate passes (`Product behavior change: none (test-only)` with zero production-code edits; bounded to a single repo and disjoint from active worktrees/branches; no runner/framework replacement, new external/containerized test service, or `docs/ARCHITECTURE.md` override; protected items explicitly flagged and held for user confirmation; test and coverage commands available in the repo), then cut a new branch in an isolated git worktree and verify the baseline inside it (removing the unused worktree and branch if setup is broken).
+2. **Work packages & approval** — split into bounded packages in `packages.md` (cheap/safe/high-saving first, gap-filling last) with `light` / `standard` / `strong` model tiers, reviewer model, and verification commands; present the table and wait for explicit approval (auto-run non-protected packages only in **Pre-approved** mode).
+3. **Subagent execution & lead verification** — one commit per package (tests/infra only, zero assertion weakening, `fixme`/`skip` on product bugs, fix or revert on red, no unapproved loss of uniquely covered code); the lead independently inspects diffs and reruns verification.
+4. **Second-opinion review** — packages that delete or merge tests, as well as `standard`/`strong` test-infrastructure changes, get a different-model reviewer (preferring the opposite provider where available); restore any lost unique protection or fix/revert infrastructure issues before proceeding.
+5. **Flake stress runs, report & handoff** — rerun full suites and coverage, run changed/parallelised suites **3–5 times consecutively** (fix or revert any intermittent failure), write `execution-report.md` into the existing run folder (listing all self-made decisions, open protected items, and product bugs found), commit `packages.md` and `execution-report.md` in `<projects>`, clean up temporary services/ports, and leave the branch ready for review (open a PR/MR only if allowed; never auto-merge).
+
+## Reference Files
+
+- [references/scouts.md](references/scouts.md) — delegation contract, scout model tiers, judgement calls, and Wave 1 & Wave 2 scout briefs
+- [references/artifacts.md](references/artifacts.md) — scoring rubric and templates for the 7 Discover artifacts
+- [references/promote.md](references/promote.md) — step-by-step Promote procedure, test-architecture PRD structure, validation gates, and `beerfac_architecture` handoff prompt
+- [references/execute.md](references/execute.md) — eligibility gate, worktree isolation, model-tiered `packages.md`, second-opinion review, flake stress runs, and `execution-report.md` template
