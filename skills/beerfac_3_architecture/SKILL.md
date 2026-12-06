@@ -19,6 +19,16 @@ Turn all PRDs of a PROJ into one architecture document covering system fit (in-p
 - **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user, or to `beerfac_handoff-refinement` in external mode.
 - **Decomposed PROJs:** Treat sibling PROJs as external dependencies/consumers; document only the contract (ownership, dependency direction, shared entities, rollout assumptions), never internals.
 - **Reconcile, don't narrate:** Rewrite changed decisions cleanly—no "Correction (post-review)" or "an earlier draft said" notes.
+- **Subagents read, the lead decides:** Subagents only read and report; every verdict, decision, and document edit stays with you. Brief each one with its inputs, its question, and the exact return format, and keep only what it returns. Code reading, prototype digests, library scans, and lens runs use the standard tier; the Design-it-twice drafts (§ 4) use the strongest model.
+<!-- only:claude -->
+  Pass the tier as the subagent's `model`: standard `sonnet`, strongest `opus` (or the strongest model the session offers).
+<!-- /only -->
+<!-- only:codex -->
+  Spawn standard-tier subagents on the session's default model and the Design-it-twice drafts on the strongest model with high reasoning effort.
+<!-- /only -->
+<!-- only:antigravity -->
+  Start standard-tier subagents on `inherit` and the Design-it-twice drafts on `pro` (or the strongest model the session offers).
+<!-- /only -->
 - **User questions:**
 <!-- only:claude -->
   Use `AskUserQuestion`
@@ -66,7 +76,7 @@ Read inputs in order so every requirement is evaluated against the current syste
    - `1_concept/PROJ-<X>-concept.md` (including its Concept Sync Log)
    - `1b_visual-companion/`: `layout-decision.md` and chosen layout
    - `1c_design/design-language.md` (or another PROJ's canonical shared design language)
-   - `1d_prototypes/`: `implementation-handoff.md`, `iteration-log.md`, sitemap; resolve screens via handoff source/preview references, HTML fallback (component imports show UI reuse, not business logic)
+   - `1d_prototypes/`: `implementation-handoff.md`, `iteration-log.md`, sitemap; delegate them to one subagent that resolves screens via handoff source/preview references (HTML fallback; component imports show UI reuse, not business logic) and returns per screen: the PRD stories it serves, reused components, new component candidates, and the data it shows or changes
    - `2_PRDs/`: **all** PRDs, `*-review-decisions.md`, and `review-changelog.md`
 3. **Touched repo baselines & blocking siblings:** Each touched repo's `docs/ARCHITECTURE.md` (§ Stack, load-bearing architecture) and `docs/GUIDELINES.md`, plus approved concept/PRD/architecture of blocking sibling PROJs as dependency context only.
 
@@ -86,7 +96,7 @@ A non-zero exit blocks architecture work; return malformed PRDs to `beerfac_writ
 
 Answer in order: does the current architecture fit this PROJ, and how should it be built? Docs show where to look; code is the evidence. Read [design-guidelines.md](references/design-guidelines.md) (deep-module principles for services, modules, and interfaces; classes/functions stay with implementers) before judging fit.
 
-1. **Locate:** For each PRD (per story if they diverge), inspect code read-only to locate touched repos, modules, endpoints, entities, screens, components, jobs, and messages (repos from `ARCHITECTURE.md` sit beside the docs folder). Keep file paths; across multiple repos, delegate one read-only subagent per repo and retain only its findings.
+1. **Locate:** For each PRD (per story if they diverge), inspect code read-only to locate touched repos, modules, endpoints, entities, screens, components, jobs, and messages (repos from `ARCHITECTURE.md` sit beside the docs folder). Keep file paths. Delegate the code reading: one subagent per repo, and within a repo one per PRD (or per story group) once the PROJ has 3 or more PRDs. Each returns, per requirement, the code paths found and its proposed classification (step 2) with evidence; you check and own the classification.
 2. **Classify:** Tag each requirement `reuse` (as-is), `extend` (changes existing code), `new` (missing; name repo and layer), or `conflict` (breaks a documented invariant or cross-repo contract like tenancy, published API, or sync).
 3. **Judge fit:** Give one verdict per PRD (or one for the PROJ if all agree) with code paths:
    - `fits`: built from `reuse`/`extend`/`new` following existing structure (fit, not work volume).
@@ -112,7 +122,7 @@ Re-apply [design-guidelines.md](references/design-guidelines.md) (read in § 2) 
 Make every added or reshaped module **deep** (substantial behavior behind a small interface):
 1. **Hide a design decision:** State what each `New`/`Extends` module encapsulates; merge shallow pass-throughs.
 2. **Describe the interface first:** State operations, invariants, ordering, and error modes in 1–2 sentences; keep the common case simple and pull complexity downward instead of exposing flags, config knobs, or raw errors.
-3. **Design it twice:** Compare two fundamentally different designs on depth, hidden information, and existing code changed; note the rejected option in one clause of the decision body.
+3. **Design it twice:** Compare two fundamentally different designs on depth, hidden information, and existing code changed; note the rejected option in one clause of the decision body. For a decoupled part (`strains`/`does not fit`), launch two independent subagents with the same PRDs, System Fit findings, and design-guidelines.md, each told to draft one design that differs fundamentally from the obvious one in its boundary or interface (they never see each other's draft). Each returns: boundary and repo, interface (operations, invariants, error modes), the decision it hides, existing code changed, and its main weakness. Choose or combine; for in-place parts, compare the two designs yourself.
 4. **Run the red-flag check:** Audit against [design-guidelines.md](references/design-guidelines.md) before the structure gate; fix every hit or record why it stays.
 
 **Output contract:** Follow [output-template.md](references/output-template.md) for template, section rules, Mermaid rules, `PROJ-<X>-migration-design.md` DDL escape valve, and `factory render context` rules. Always write `Repositories Touched`, `Implementation on the Current System`, and `Quality Attributes`, and place everything an implementer must obey (hidden decisions, caller contract, reused parts not to duplicate, baseline overrides, `migration-design.md` pointer) in a `Decision N` or `Flow N` `**Summary:**` (the only line workers see).
