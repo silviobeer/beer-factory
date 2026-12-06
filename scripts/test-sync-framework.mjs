@@ -11,8 +11,9 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 import { renderedRoot } from "./lib-rendered.mjs";
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "helper-sync-"));
+const selected = process.argv[2] ? [process.argv[2]] : ["codex", "claude"];
 try {
-  for (const provider of ["codex", "claude"]) {
+  for (const provider of selected) {
     const skills = path.join(temp, provider, "skills");
     fs.cpSync(path.join(renderedRoot(), provider, "skills"), skills, { recursive: true });
     const target = path.join(temp, `${provider}-project`);

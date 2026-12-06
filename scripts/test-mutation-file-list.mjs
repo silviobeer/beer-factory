@@ -8,7 +8,8 @@ import { execFileSync, spawnSync, spawn } from 'node:child_process';
 
 const root = process.cwd(), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-scope-'));
 try {
-  for (const provider of ['claude', 'codex']) {
+  // quality.mjs is single-source and byte-identical across providers; run once.
+  for (const provider of ['shared']) {
     const cwd = path.join(temp, provider); fs.mkdirSync(cwd);
     const base = 'specs/PROJ-1-test', progress = `${base}/5_progress`;
     fs.mkdirSync(path.join(cwd, `${base}/3-4_plan`), { recursive: true });
@@ -106,5 +107,5 @@ console.log('Mutants: 5'); console.log('Survivors: 0');
     assert.ok(!fs.existsSync(path.join(cwd, capture)), 'wrapper ran after Git scope failure');
     assert.deepEqual(fs.readdirSync(isolatedTmp), [], 'Git failure leaked a temporary list');
   }
-  console.log('mutation file list (claude + codex): PASS');
+  console.log('mutation file list: PASS');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }

@@ -250,7 +250,8 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
 }
 
 try {
-  for (const provider of ["codex", "claude"]) {
+  // Scripts in renderedRoot() are byte-identical across providers (sync for all providers is covered by test-sync-framework.mjs).
+  for (const provider of ["codex"]) {
     const skills = path.join(renderedRoot(), provider, "skills");
     const project = path.join(temp, provider); fs.mkdirSync(project);
     assert.equal(spawnSync("git", ["init", "-q", project]).status, 0);

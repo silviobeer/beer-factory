@@ -10,6 +10,7 @@ let cached;
 export function projectsRoot() {
   if (cached !== undefined) return cached;
   if (process.env.FACTORY_PROJECTS_DIR) return (cached = process.env.FACTORY_PROJECTS_DIR);
+  if (process.env.FACTORY_ENV === "/dev/null") return (cached = "specs");
   const here = dirname(fileURLToPath(import.meta.url));
   for (const file of [join(here, "factory-env.sh"), join(here, "../../beerfac_factory/scripts/factory-env.sh")]) {
     if (!existsSync(file)) continue;

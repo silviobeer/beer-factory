@@ -48,7 +48,31 @@ ac_only_gate() { (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$GATE" --ac-only 1 
 status_gate() { (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$GATE" --status 1 1 test); }
 auth_control_gate() { (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$GATE" --auth-budget-negative-control 1 1 test); }
 
-run_suite() {
+group_config() { # $1 = cap (or null), $2 = command A, $3 = command B
+  default_config | jq --arg a "$2" --arg b "$3" --argjson cap "$1" '
+    .waves["1"].regression_commands = [
+      {label:"suite A",command:$a,test_files:["tests/a.test.ts"],auth_consuming:false,parallel_group:"g"},
+      {label:"suite B",command:$b,test_files:["tests/b.test.ts"],auth_consuming:false,parallel_group:"g"}]
+    | if $cap == null then . else .resources={max_parallel_commands:$cap} end'
+}
+ac_entry() { # <id> <letter appended to CASE_LOG> <kind>
+  local body
+  case "$3" in
+    pass) body='printf "Running 1 test\n1 passed\n"' ;;
+    exit2) body='printf "Running 1 test\n"; exit 2' ;;
+    exit3) body='printf "Running 1 test\n"; exit 3' ;;
+    empty) body='printf "Running 0 tests\n"' ;;
+    sleep) body='sleep 10' ;;
+    rc73) body='exit 73' ;;
+    fixable) body='if [[ -f src/fix.ts ]]; then printf "Running 1 test\n1 passed\n"; else printf "Running 1 test\n"; exit 2; fi' ;;
+  esac
+  jq -nc --arg id "$1" --arg cmd "printf $2 >> \"\$CASE_LOG\"; $body" --arg tests "tests/$2.ts" '{id:$id,task:("T-"+$id),command:$cmd,test_files:[$tests],auth_consuming:false}'
+}
+ac_config() { local acs; acs=$(printf '%s\n' "$@" | jq -sc .); default_config | jq --argjson acs "$acs" '.waves["1"].ac_commands=$acs'; }
+prog_dir() { printf '%s' "$CASE/specs/PROJ-1-test/5_progress"; }
+cnt() { if [[ -e "$1" ]]; then wc -c <"$1" | tr -d ' '; else echo 0; fi; }
+
+run_suite_core1() {
   GATE="$1"; PLATFORM="$2"
 
   case_dir build-review-resource-pressure
@@ -218,6 +242,10 @@ EOF
     if ps -p "$child_pid" -o stat= | grep -q '^[[:space:]]*[^Z[:space:]]'; then fail "$LABEL: command descendant $child_pid survived interruption"; fi
   done
   unset PARALLEL_DIR
+}
+
+run_suite_core2a() {
+  GATE="$1"; PLATFORM="$2"
 
   case_dir ac-only-cache-handoff
   REST_LOG="$TMP/$PLATFORM-ac-only-rest" CR_CALL_LOG="$TMP/$PLATFORM-ac-only-coderabbit" BROWSER_CALL_LOG="$TMP/$PLATFORM-ac-only-browser"
@@ -334,6 +362,10 @@ EOF
   printf 'e\n' >"$CASE/specs/PROJ-1-test/5_progress/coderabbit-wave-0-attempt-1.jsonl"; git -C "$CASE" add -A; git -C "$CASE" commit -qm evidence-only
   run_gate >/dev/null
   [[ $(wc -c <"$CASE_LOG") -eq 6 ]] || fail "$LABEL: an evidence-only commit invalidated the AC evidence"
+}
+
+run_suite_core2b() {
+  GATE="$1"; PLATFORM="$2"
 
   case_dir dirty
   write_config "$(default_config)"; commit_case; mkdir -p "$CASE/src"; printf dirty >"$CASE/src/uncommitted.ts"
@@ -446,6 +478,10 @@ EOF
   write_config "$config"; commit_case; run_gate >/dev/null
   mapfile -t auth_times <"$AUTH_TIMES"; [[ $((auth_times[1]-auth_times[0])) -ge 1000 ]] || fail "$LABEL: auth-consuming commands were not paced"
   unset AUTH_TIMES
+}
+
+run_suite_coderabbit() {
+  GATE="$1"; PLATFORM="$2"
 
   case_dir coderabbit-archive
   config=$(default_config | jq '.waves["1"].advisory_severities=["high","low"]')
@@ -611,6 +647,10 @@ EOF
   expect_rc 0 run_gate
   ! git -C "$CASE" rev-parse -q --verify "refs/tags/wave-2-start-PROJ-1" >/dev/null || fail "$LABEL: gate tagged wave 2's base before the evidence commit"
   grep -q 'git tag wave-2-start-PROJ-1' "$GATE_OUT" || fail "$LABEL: gate did not tell the controller to tag after the evidence commit"
+}
+
+run_suite_reuse_browser() {
+  GATE="$1"; PLATFORM="$2"
 
   # --- Cross-wave reuse by declared inputs (reuse_passed + inputs) -------------------------------------------------
   run_wave() { (cd "$CASE" && PATH="$CASE/bin:$PATH" bash "$GATE" "$1" 1 test); }
@@ -660,13 +700,6 @@ EOF
   unset REST_LOG
 
   # --- Concurrent regression suites (parallel_group) ----------------------------------------------------------------
-  group_config() { # $1 = cap (or null), $2 = command A, $3 = command B
-    default_config | jq --arg a "$2" --arg b "$3" --argjson cap "$1" '
-      .waves["1"].regression_commands = [
-        {label:"suite A",command:$a,test_files:["tests/a.test.ts"],auth_consuming:false,parallel_group:"g"},
-        {label:"suite B",command:$b,test_files:["tests/b.test.ts"],auth_consuming:false,parallel_group:"g"}]
-      | if $cap == null then . else .resources={max_parallel_commands:$cap} end'
-  }
   rendezvous() { printf 'touch "$GRP/%s"; for i in $(seq 1 60); do [ -e "$GRP/%s" ] && exit 0; sleep 0.1; done; exit 1' "$1" "$2"; }
   case_dir parallel-group
   export GRP="$TMP/$PLATFORM-grp"; rm -rf "$GRP"; mkdir -p "$GRP"
@@ -747,6 +780,10 @@ EOF
   [[ -f "$READY_FILE" && -s "$DEV_PID_FILE" ]] || fail "$LABEL: gate did not start configured dev server"
   pid=$(cat "$DEV_PID_FILE"); ! kill -0 "$pid" 2>/dev/null || fail "$LABEL: gate did not stop its dev server"
   unset DEV_PID_FILE READY_FILE CURL_ALWAYS_READY
+}
+
+run_suite_static_timings() {
+  GATE="$1"; PLATFORM="$2"
 
   case_dir static-checks-unconfigured
   write_config "$(default_config)"; commit_case; run_gate >/dev/null
@@ -892,24 +929,12 @@ EOF
   grep -q 'running concurrently: suite A; suite B' "$GATE_OUT" || fail "$LABEL: the group did not run concurrently"
   jq -e '([.regressions[] | select(.label=="suite A")][0].duration_seconds >= 1) and ([.regressions[] | select(.label=="suite B")][0].duration_seconds >= 0) and all(.regressions[]; .reused==false)' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: concurrent suites did not record their own duration"
   [[ -z "$(find "$CASE/specs/PROJ-1-test/5_progress" -name '*.duration')" ]] || fail "$LABEL: duration side files were left behind"
+}
+
+run_suite_fp() {
+  GATE="$1"; PLATFORM="$2"
 
   # --- Bundled --ac-only rounds: every AC runs, every red AC is reported together ------------------------------------
-  ac_entry() { # <id> <letter appended to CASE_LOG> <kind>
-    local body
-    case "$3" in
-      pass) body='printf "Running 1 test\n1 passed\n"' ;;
-      exit2) body='printf "Running 1 test\n"; exit 2' ;;
-      exit3) body='printf "Running 1 test\n"; exit 3' ;;
-      empty) body='printf "Running 0 tests\n"' ;;
-      sleep) body='sleep 10' ;;
-      rc73) body='exit 73' ;;
-      fixable) body='if [[ -f src/fix.ts ]]; then printf "Running 1 test\n1 passed\n"; else printf "Running 1 test\n"; exit 2; fi' ;;
-    esac
-    jq -nc --arg id "$1" --arg cmd "printf $2 >> \"\$CASE_LOG\"; $body" --arg tests "tests/$2.ts" '{id:$id,task:("T-"+$id),command:$cmd,test_files:[$tests],auth_consuming:false}'
-  }
-  ac_config() { local acs; acs=$(printf '%s\n' "$@" | jq -sc .); default_config | jq --argjson acs "$acs" '.waves["1"].ac_commands=$acs'; }
-  prog_dir() { printf '%s' "$CASE/specs/PROJ-1-test/5_progress"; }
-
   case_dir round-bundles-all-red
   write_config "$(ac_config "$(ac_entry AC-1 a exit2)" "$(ac_entry AC-2 b pass)" "$(ac_entry AC-3 c exit3)")"; commit_case
   expect_rc 1 ac_only_gate
@@ -956,7 +981,6 @@ EOF
   ! grep -q '^✗ Round failed:' "$GATE_OUT" || fail "$LABEL: a green round printed a failure summary"
 
   # --- Content fingerprint end to end: unchanged input is skipped, any changed input runs fresh -----------------------
-  cnt() { if [[ -e "$1" ]]; then wc -c <"$1" | tr -d ' '; else echo 0; fi; }
   fp_case() { # <name>: a green --ac-only run on a config with both static checks, a regression and a build, each with its own marker file
     case_dir "$1"
     FP_A="$TMP/$PLATFORM-$1-static-a"; FP_B="$TMP/$PLATFORM-$1-static-b"; FP_REG="$TMP/$PLATFORM-$1-reg"; FP_BUILD="$TMP/$PLATFORM-$1-build"
@@ -1042,6 +1066,10 @@ EOF
   grep -q 'commit them before certification' "$GATE_OUT" || fail "$LABEL: dirty-tree failure was unclear"
   [[ "$(fp_counts)" == 'ac=1 a=1 b=1 reg=0 build=0' ]] || fail "$LABEL: the dirty tree still ran or reused work: $(fp_counts)"
   ! grep -q 'Gate — PASSED' "$FP_P/PROJ-1-progress.md" || fail "$LABEL: a dirty tree was certified"
+}
+
+run_suite_rounds() {
+  GATE="$1"; PLATFORM="$2"
 
   # --- Per-round metrics: .rounds of ralph-wave-N.json -------------------------------------------------------------
   round_of() { jq -c ".rounds[$1]" "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json"; }
@@ -1128,6 +1156,10 @@ EOF
   expect_fail ac_only_gate
   expect_rc 0 status_gate
   jq -e '(.rounds|length)==1' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: a gate that stopped before step 1 (dirty tree, --status) recorded a round"
+}
+
+run_suite_order_defer() {
+  GATE="$1"; PLATFORM="$2"
 
   # --- Fail-first order: red ACs first, then ACs without a record, then green ones; never a different verdict ----------
   fix_commit() { mkdir -p "$CASE/src"; printf 'fix\n' >"$CASE/src/fix.ts"; git -C "$CASE" add -A; git -C "$CASE" commit -qm 'fix: code change'; }
@@ -1283,16 +1315,28 @@ EOF
   [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: an AC ran despite the config error"
 }
 
+run_suite() {
+  run_suite_core1 "$1" "$2"
+  [[ "${SC_RESOURCE_ONLY:-0}" != 1 ]] || return 0
+  run_suite_core2a "$1" "$2"
+  run_suite_core2b "$1" "$2"
+  run_suite_coderabbit "$1" "$2"
+  run_suite_reuse_browser "$1" "$2"
+  run_suite_static_timings "$1" "$2"
+  run_suite_fp "$1" "$2"
+  run_suite_rounds "$1" "$2"
+  run_suite_order_defer "$1" "$2"
+}
+
 # CodeRabbit review range on retries: first attempt = full wave; a retry after a COMPLETED, ingested review = fix diff only;
 # anything doubtful = full wave with a loud reason; the verdict always comes from the cumulative ledger.
-review_range_suite() {
+review_range_init() {
   GATE="$1"; PLATFORM="$2"
   printf '%s\n' '{"type":"review_context","workingDirectory":"/x"}' '{"type":"status","message":"reviewing"}' >"$TMP/range-ok.jsonl"
   printf '%s\n' '{"type":"review_context","workingDirectory":"/x"}' '{"type":"finding","severity":"major","fileName":"src/a.ts","codegenInstructions":"blocking defect from the first review"}' >"$TMP/range-blocking.jsonl"
   printf '%s\n' '{"type":"error","message":"not authenticated"}' >"$TMP/range-unauth.jsonl"
   : >"$TMP/range-empty.jsonl"
   unset CR_FIXTURE CR_RC CR_SLEEP CR_INJECT CR_CALL_LOG
-
   range_case() { # <name> [jq filter for the config]
     case_dir "$1"; P="$CASE/specs/PROJ-1-test/5_progress"
     write_config "$(default_config | jq "${2:-.}")"
@@ -1312,6 +1356,15 @@ review_range_suite() {
   assert_full() { # <expected calls> : the last review used WAVE_BASE
     [[ "$(calls)" -eq "$1" && "$(last_base)" == "$WB" ]] || fail "$LABEL: expected a full-wave review from the wave base (calls=$(calls), base=$(last_base))"
   }
+}
+
+review_range_suite() {
+  review_range_suite_part1 "$1" "$2"
+  review_range_suite_part2 "$1" "$2"
+}
+
+review_range_suite_part1() {
+  review_range_init "$1" "$2"
 
   # (a) first attempt = full wave, recorded, stated in the output and in the PASSED block
   range_case range-first-full
@@ -1359,6 +1412,11 @@ review_range_suite() {
   expect_rc 0 run_gate; [[ ! -e "$P/coderabbit-wave-1-reviewed.json" ]] || fail "$LABEL: output-less review was recorded"
   grep -q 'produced no output' "$GATE_OUT" || fail "$LABEL: output-less review not flagged"
   CR_FIXTURE="$TMP/range-ok.jsonl"; fix_commit retry; expect_rc 0 run_gate; assert_full 2
+  unset CR_ARGS_LOG CR_FIXTURE
+}
+
+review_range_suite_part2() {
+  review_range_init "$1" "$2"
 
   # (d) rewritten history: the last reviewed commit is no ancestor of HEAD -> full review, loud reason
   range_case range-rewritten-history
@@ -1433,7 +1491,26 @@ review_range_suite() {
   unset CR_ARGS_LOG CR_FIXTURE
 }
 
-[[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh" shared
-review_range_suite "$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh" shared
+WG_GATE="$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh"
+SHARD=""
+if [[ "${1:-}" == --shard ]]; then SHARD="${2:?missing shard name}"; fi
+case "$SHARD" in
+  "")
+    [[ "${SC_RANGE_ONLY:-0}" == 1 ]] || run_suite "$WG_GATE" shared
+    review_range_suite "$WG_GATE" shared
+    ;;
+  core1) run_suite_core1 "$WG_GATE" shared ;;
+  core2a) run_suite_core2a "$WG_GATE" shared ;;
+  core2b) run_suite_core2b "$WG_GATE" shared ;;
+  coderabbit) run_suite_coderabbit "$WG_GATE" shared ;;
+  reuse-browser) run_suite_reuse_browser "$WG_GATE" shared ;;
+  static-timings) run_suite_static_timings "$WG_GATE" shared ;;
+  fp) run_suite_fp "$WG_GATE" shared ;;
+  rounds) run_suite_rounds "$WG_GATE" shared ;;
+  order-defer) run_suite_order_defer "$WG_GATE" shared ;;
+  range1) review_range_suite_part1 "$WG_GATE" shared ;;
+  range2) review_range_suite_part2 "$WG_GATE" shared ;;
+  *) fail "unknown shard '$SHARD'" ;;
+esac
 
-echo 'wave-gate behavior tests: PASS'
+echo "wave-gate behavior tests${SHARD:+ ($SHARD)}: PASS"

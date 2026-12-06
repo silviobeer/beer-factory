@@ -15,7 +15,8 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'external-inputs-'));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const story = 'PROJ-1-PRD-1-US-1', ac = `${story}-AC-1`;
 try {
-  for (const provider of ['codex', 'claude']) {
+  // Scripts in renderedRoot() are byte-identical across providers; run once.
+  for (const provider of ['codex']) {
     const repo = path.join(temp, provider, 'non sibling checkout');
     const base = path.join(repo, 'specs/PROJ-1-demo'), planDir = path.join(base, '3-4_plan');
     fs.mkdirSync(planDir, { recursive: true });
@@ -370,5 +371,5 @@ try {
     assert.equal(fs.readFileSync(path.join(base, 'source.txt'), 'utf8'), source);
     assert.equal(fs.readFileSync(path.join(base, 'answers.txt'), 'utf8'), evidence);
   }
-  console.log('external inputs: both providers, real validators/context/slice, immutability, scope, approval and integrity passed');
+  console.log('external inputs: real validators/context/slice, immutability, scope, approval and integrity passed');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }

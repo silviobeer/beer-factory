@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "stage-findings-"));
 try {
-  for (const provider of ["codex", "claude"]) {
+  // findings.mjs is single-source and byte-identical across providers; run once.
+  for (const provider of ["shared"]) {
     const work = path.join(temp, provider); fs.mkdirSync(work);
     const base = path.join(work, "specs/PROJ-1-test"); fs.mkdirSync(base, { recursive: true });
     const script = path.join(root, "skills/beerfac_6_qa/scripts/findings.mjs");

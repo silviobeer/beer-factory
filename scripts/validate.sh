@@ -47,8 +47,14 @@ fail() {
 # skills/ is one source tree; each provider gets a rendered copy (scripts/render-skills.mjs).
 RENDERED="$(mktemp -d)"; trap 'rm -rf "$RENDERED"' EXIT
 export FACTORY_RENDERED="$RENDERED"
-for platform in claude codex; do
-  node "$ROOT/scripts/render-skills.mjs" "$platform" "$RENDERED/$platform/skills" || fail "render failed for $platform"
+CPUS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+render_pids=(); render_platforms=(claude codex)
+for platform in "${render_platforms[@]}"; do
+  node "$ROOT/scripts/render-skills.mjs" "$platform" "$RENDERED/$platform/skills" &
+  render_pids+=($!)
+done
+for i in "${!render_pids[@]}"; do
+  wait "${render_pids[$i]}" || fail "render failed for ${render_platforms[$i]}"
 done
 leftover="$(grep -rlE '@(SKILLS_HOME|PROVIDER|AGENT)@|^<!-- (only:[a-z]+|/only) -->$' "$RENDERED" || true)"
 [ -z "$leftover" ] || fail "render left tokens or only-markers in: $leftover"
@@ -203,9 +209,8 @@ while IFS= read -r sh; do
   bash -n "$sh" || fail "bash syntax error: $sh"
 done < <(find "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/skills" "$ROOT/runner" "$ROOT/scripts" -name '*.sh' -type f)
 if command -v node >/dev/null; then
-  while IFS= read -r mjs; do
-    node --check "$mjs" 2>/dev/null || fail "node syntax error: $mjs"
-  done < <(find "$ROOT/skills" "$ROOT/runner" "$ROOT/scripts" -name '*.mjs' -type f)
+  find "$ROOT/skills" "$ROOT/runner" "$ROOT/scripts" -name '*.mjs' -type f -print0 \
+    | xargs -0 -P "$CPUS" -n 1 node --check 2>/dev/null || fail "node syntax error in .mjs files"
 fi
 
 # Syntax-only checks cannot prove gate behavior. These deterministic harnesses
@@ -214,72 +219,96 @@ fi
 # MAX_JOBS); the slowest one is the wall clock. Output is replayed in order.
 HARNESS_LOGS=$(mktemp -d); trap 'rm -rf "$HARNESS_LOGS" "$RENDERED"' EXIT
 HARNESS_NAMES=(); HARNESS_PIDS=()
-# At most VALIDATE_JOBS harnesses run at once (default: CPU count). All 39 at once oversubscribes the
-# cores: every harness spawns many short processes, so the long ones ran about a fifth slower than alone.
-CPUS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+# At most VALIDATE_JOBS harnesses run at once (default: CPU count). All harnesses at once oversubscribes
+# the cores: every harness spawns many short processes, so capping at CPU count maximizes throughput.
 MAX_JOBS="${VALIDATE_JOBS:-$CPUS}"
+ACTIVE_JOBS=0
 harness() {
   local name="$1"; shift
-  while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$MAX_JOBS" ]; do sleep 0.2; done
+  while [ "$ACTIVE_JOBS" -ge "$MAX_JOBS" ]; do
+    if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 3) )); then
+      wait -n 2>/dev/null || true
+      ACTIVE_JOBS=$((ACTIVE_JOBS - 1))
+    else
+      sleep 0.2
+      ACTIVE_JOBS="$(jobs -rp | wc -l | tr -d ' ')"
+    fi
+  done
   # The harness records its own exit code in <name>.rc. `wait <pid>` alone loses it: bash forgets a finished
-  # job's status once a later child of this shell reuses its pid, and the polling above forks thousands
-  # (pids wrap below 100000 on macOS), so a harness that passed was reported as failed.
+  # job's status once a later child of this shell reuses its pid.
   (
     env FACTORY_RESOURCE_LOCK_DIR="$HARNESS_LOGS/$name.resources" "$@" >"$HARNESS_LOGS/$name.log" 2>&1 & child=$!
     trap 'kill "$child" 2>/dev/null' TERM
     rc=0; wait "$child" || rc=$?
     echo "$rc" >"$HARNESS_LOGS/$name.rc"
   ) &
-  HARNESS_NAMES+=("$name"); HARNESS_PIDS+=($!)
+  HARNESS_NAMES+=("$name"); HARNESS_PIDS+=($!); ACTIVE_JOBS=$((ACTIVE_JOBS + 1))
 }
 # Slowest first (measured): a capped run must start the long ones at once, or they become the tail.
-harness portability         bash "$ROOT/scripts/test-portability.sh"
-harness wave-gate           bash "$ROOT/scripts/test-wave-gate.sh"
-harness quality             node "$ROOT/scripts/test-quality.mjs"
-harness worktree            bash "$ROOT/scripts/test-worktree.sh"
-harness preflight-coderabbit bash "$ROOT/scripts/test-preflight-coderabbit.sh"
-harness preflight-workers bash "$ROOT/scripts/test-preflight-workers.sh"
-harness external-inputs node "$ROOT/scripts/test-external-inputs.mjs"
-harness document-validators node "$ROOT/scripts/test-document-validators.mjs"
-harness cross-review        bash "$ROOT/scripts/test-cross-review.sh"
-harness cross-review-routing bash "$ROOT/scripts/test-cross-review-routing.sh"
-harness mutation-file-list  node "$ROOT/scripts/test-mutation-file-list.mjs"
-harness refinement-package node "$ROOT/scripts/test-refinement-package.mjs"
-harness delivery-workspace node "$ROOT/scripts/test-delivery-workspace.mjs"
-harness wave-plan-validator bash "$ROOT/scripts/test-wave-plan-validator.sh"
-harness factory-dispatcher   bash "$ROOT/scripts/test-factory-dispatcher.sh"
-harness factory-refs          node "$ROOT/scripts/check-factory-refs.mjs"
-harness factory-refs-test    bash "$ROOT/scripts/test-factory-refs.sh"
-harness delivery            bash "$ROOT/scripts/test-delivery.sh"
-harness forge               bash "$ROOT/scripts/test-forge.sh"
-harness curation            bash "$ROOT/scripts/test-curation.sh"
-harness install             bash "$ROOT/scripts/test-install.sh"
-harness uninstall           bash "$ROOT/scripts/test-uninstall.sh"
-harness check-setup         bash "$ROOT/scripts/test-check-setup.sh"
-harness factory-env         bash "$ROOT/scripts/test-factory-env.sh"
-harness projects            bash "$ROOT/scripts/test-projects.sh"
-harness render              bash "$ROOT/scripts/test-render.sh"
-harness render-skills       bash "$ROOT/scripts/test-render-skills.sh"
-harness check-rendered      bash "$ROOT/scripts/test-check-rendered-skills.sh"
-harness install-scope       bash "$ROOT/scripts/test-install-scope.sh"
-harness story-slice         bash "$ROOT/scripts/test-story-slice.sh"
-harness context-bundles     bash "$ROOT/scripts/test-compile-context-bundles.sh"
-harness runner-context      bash "$ROOT/scripts/test-runner-context-recovery.sh"
-harness runner-interruption bash "$ROOT/scripts/test-runner-interruption.sh"
-harness unattended-handoff  bash "$ROOT/scripts/test-unattended-handoff.sh"
-harness p7-runner-gate      bash "$ROOT/scripts/test-p7-runner-gate.sh"
-harness in-session-driver   bash "$ROOT/scripts/test-in-session-driver.sh"
-harness sync-framework      node "$ROOT/scripts/test-sync-framework.mjs"
-harness stage-findings node "$ROOT/scripts/test-stage-findings.mjs"
-harness findings            bash "$ROOT/scripts/test-findings.sh"
-harness preflight-biome     bash "$ROOT/scripts/test-preflight-biome.sh"
-harness migration-drift     bash "$ROOT/scripts/test-migration-drift-check.sh"
-harness shared-lock         bash "$ROOT/scripts/test-shared-lock.sh"
-harness resource-run        bash "$ROOT/scripts/test-resource-run.sh"
-harness risk-check           bash "$ROOT/scripts/test-risk-check.sh"
-harness review-with-claude  bash "$ROOT/scripts/test-review-with-claude.sh"
-harness review-with-codex   bash "$ROOT/scripts/test-review-with-codex.sh"
-harness component-registry  node "$ROOT/skills/beerfac_5_implementing/scripts/gen-component-registry.mjs" --selftest
+harness wave-gate-range2       bash "$ROOT/scripts/test-wave-gate.sh" --shard range2
+harness document-validators    node "$ROOT/scripts/test-document-validators.mjs"
+harness wave-gate-reuse-browser bash "$ROOT/scripts/test-wave-gate.sh" --shard reuse-browser
+harness wave-gate-static-timings bash "$ROOT/scripts/test-wave-gate.sh" --shard static-timings
+harness wave-gate-order-defer  bash "$ROOT/scripts/test-wave-gate.sh" --shard order-defer
+harness wave-gate-core2a       bash "$ROOT/scripts/test-wave-gate.sh" --shard core2a
+harness cross-review-routing   bash "$ROOT/scripts/test-cross-review-routing.sh"
+harness wave-gate-fp           bash "$ROOT/scripts/test-wave-gate.sh" --shard fp
+harness wave-gate-coderabbit   bash "$ROOT/scripts/test-wave-gate.sh" --shard coderabbit
+harness wave-gate-core1        bash "$ROOT/scripts/test-wave-gate.sh" --shard core1
+harness portability            bash "$ROOT/scripts/test-portability.sh"
+harness cross-review           bash "$ROOT/scripts/test-cross-review.sh"
+harness wave-gate-range1       bash "$ROOT/scripts/test-wave-gate.sh" --shard range1
+harness check-setup            bash "$ROOT/scripts/test-check-setup.sh"
+harness install                bash "$ROOT/scripts/test-install.sh"
+harness quality-sonar          node "$ROOT/scripts/test-quality.mjs" --shard sonar
+harness quality-mutation       node "$ROOT/scripts/test-quality.mjs" --shard mutation
+harness quality-core           node "$ROOT/scripts/test-quality.mjs" --shard core
+harness worktree-cleanup1      bash "$ROOT/scripts/test-worktree.sh" --shard cleanup1
+harness worktree-cleanup2      bash "$ROOT/scripts/test-worktree.sh" --shard cleanup2
+harness wave-gate-core2b       bash "$ROOT/scripts/test-wave-gate.sh" --shard core2b
+harness wave-gate-rounds       bash "$ROOT/scripts/test-wave-gate.sh" --shard rounds
+harness external-inputs        node "$ROOT/scripts/test-external-inputs.mjs"
+harness p7-runner-gate         bash "$ROOT/scripts/test-p7-runner-gate.sh"
+harness uninstall              bash "$ROOT/scripts/test-uninstall.sh"
+harness curation               bash "$ROOT/scripts/test-curation.sh"
+harness preflight-biome        bash "$ROOT/scripts/test-preflight-biome.sh"
+harness runner-interruption    bash "$ROOT/scripts/test-runner-interruption.sh"
+harness install-scope          bash "$ROOT/scripts/test-install-scope.sh"
+harness wave-plan-validator    bash "$ROOT/scripts/test-wave-plan-validator.sh"
+harness mutation-file-list     node "$ROOT/scripts/test-mutation-file-list.mjs"
+harness factory-dispatcher     bash "$ROOT/scripts/test-factory-dispatcher.sh"
+harness worktree-runner        bash "$ROOT/scripts/test-worktree.sh" --shard runner
+harness risk-check             bash "$ROOT/scripts/test-risk-check.sh"
+harness context-bundles        bash "$ROOT/scripts/test-compile-context-bundles.sh"
+harness render                 bash "$ROOT/scripts/test-render.sh"
+harness migration-drift        bash "$ROOT/scripts/test-migration-drift-check.sh"
+harness in-session-driver      bash "$ROOT/scripts/test-in-session-driver.sh"
+harness worktree-prepare       bash "$ROOT/scripts/test-worktree.sh" --shard prepare
+harness review-with-claude     bash "$ROOT/scripts/test-review-with-claude.sh"
+harness factory-env            bash "$ROOT/scripts/test-factory-env.sh"
+harness worktree-delivery      bash "$ROOT/scripts/test-worktree.sh" --shard delivery-pressure
+harness preflight-coderabbit   bash "$ROOT/scripts/test-preflight-coderabbit.sh"
+harness sync-framework-claude  node "$ROOT/scripts/test-sync-framework.mjs" claude
+harness sync-framework-codex   node "$ROOT/scripts/test-sync-framework.mjs" codex
+harness resource-run           bash "$ROOT/scripts/test-resource-run.sh"
+harness preflight-workers      bash "$ROOT/scripts/test-preflight-workers.sh"
+harness unattended-handoff     bash "$ROOT/scripts/test-unattended-handoff.sh"
+harness projects               bash "$ROOT/scripts/test-projects.sh"
+harness review-with-codex      bash "$ROOT/scripts/test-review-with-codex.sh"
+harness check-rendered         bash "$ROOT/scripts/test-check-rendered-skills.sh"
+harness findings               bash "$ROOT/scripts/test-findings.sh"
+harness stage-findings         node "$ROOT/scripts/test-stage-findings.mjs"
+harness render-skills          bash "$ROOT/scripts/test-render-skills.sh"
+harness delivery               bash "$ROOT/scripts/test-delivery.sh"
+harness factory-refs-test      bash "$ROOT/scripts/test-factory-refs.sh"
+harness shared-lock            bash "$ROOT/scripts/test-shared-lock.sh"
+harness forge                  bash "$ROOT/scripts/test-forge.sh"
+harness delivery-workspace     node "$ROOT/scripts/test-delivery-workspace.mjs"
+harness runner-context         bash "$ROOT/scripts/test-runner-context-recovery.sh"
+harness story-slice            bash "$ROOT/scripts/test-story-slice.sh"
+harness component-registry     node "$ROOT/skills/beerfac_5_implementing/scripts/gen-component-registry.mjs" --selftest
+harness factory-refs           node "$ROOT/scripts/check-factory-refs.mjs"
+harness refinement-package     node "$ROOT/scripts/test-refinement-package.mjs"
 for i in "${!HARNESS_PIDS[@]}"; do
   wait "${HARNESS_PIDS[$i]}" 2>/dev/null || true # blocks until that harness is done; its verdict is the .rc file
   if [ "$(cat "$HARNESS_LOGS/${HARNESS_NAMES[$i]}.rc" 2>/dev/null)" != 0 ]; then

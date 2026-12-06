@@ -190,27 +190,41 @@ run_with_timeout() {
 [[ -f "$PROGRESS" ]] || fail "progress missing: $PROGRESS"
 command -v jq >/dev/null || fail "jq not installed"
 command -v git >/dev/null || fail "git not installed"
-jq -e "$WAVE_KEY" "$CFG" >/dev/null || fail "wave ${WAVE} not configured in $CFG"
-
-# CodeRabbit is opt-in: only an explicit coderabbit.enabled=true runs the review; absent, {} or false = off
-# (logged, never silent). Any other shape is a config error (64), never a silent skip.
-jq -e 'if has("coderabbit") then (.coderabbit | type=="object" and ((keys - ["enabled"]) | length==0) and ((has("enabled") | not) or (.enabled | type=="boolean"))) else true end' "$CFG" >/dev/null 2>&1 \
-  || { echo "❌ Wave ${WAVE} Gate CONFIG ERROR: coderabbit must be an object with an optional boolean 'enabled' ($CFG)" >&2; exit 64; }
-CODERABBIT_ENABLED=$(jq -r '.coderabbit.enabled | if type=="boolean" then . else false end' "$CFG")
-
-AC_TIMEOUT=$(jq -er '.timeouts.ac_seconds' "$CFG") || fail "timeouts.ac_seconds missing"
-BUILD_TIMEOUT=$(jq -er '.timeouts.build_seconds' "$CFG") || fail "timeouts.build_seconds missing"
-if [[ "$CODERABBIT_ENABLED" == true ]]; then
-  CODERABBIT_TIMEOUT=$(jq -er '.timeouts.coderabbit_seconds' "$CFG") || fail "timeouts.coderabbit_seconds missing"
-else # not required unless enabled; still validated below if present (1 is a placeholder that never runs)
-  CODERABBIT_TIMEOUT=$(jq -r '.timeouts.coderabbit_seconds // 1' "$CFG")
-fi
-BROWSER_TIMEOUT=$(jq -er '.timeouts.browser_seconds' "$CFG") || fail "timeouts.browser_seconds missing"
-RALPH_STALL_SECONDS=$(jq -r '.timeouts.ralph_stall_seconds // .timeouts.ac_seconds' "$CFG")
-COMPLEXITY_TIMEOUT=$(jq -r '.timeouts.complexity_seconds // .timeouts.ac_seconds' "$CFG")
-ARCH_RULES_TIMEOUT=$(jq -r '.timeouts.arch_rules_seconds // .timeouts.ac_seconds' "$CFG")
-RATE_LIMIT_BACKOFF_SECONDS=$(jq -r "${WAVE_KEY}.rate_limit_backoff_seconds // .rate_limit_backoff_seconds // 330" "$CFG")
-AUTH_PACING_SECONDS=$(jq -r "${WAVE_KEY}.auth_pacing_seconds // 0" "$CFG")
+# Validate and read all scalar config fields in one jq pass.
+# CodeRabbit and ac_only_defer_after_red are opt-in (default off); invalid shapes exit 64.
+_cfg_vars=$(jq -r --arg w "$WAVE" --arg cfg "$CFG" '
+  if (.waves[$w] // null) == null then "fail:wave \($w) not configured in \($cfg)"
+  elif (has("coderabbit") and ((.coderabbit | type == "object" and ((keys - ["enabled"]) | length == 0) and ((has("enabled") | not) or (.enabled | type == "boolean"))) | not)) then "cfgerr:coderabbit must be an object with an optional boolean '\''enabled'\''"
+  elif (has("ac_only_defer_after_red") and ((.ac_only_defer_after_red | type == "boolean") | not)) then "cfgerr:ac_only_defer_after_red must be a boolean"
+  else
+    (.coderabbit.enabled | if type=="boolean" then . else false end) as $cr_en
+    | if (.timeouts.ac_seconds // null) == null or .timeouts.ac_seconds == false then "fail:timeouts.ac_seconds missing"
+      elif (.timeouts.build_seconds // null) == null or .timeouts.build_seconds == false then "fail:timeouts.build_seconds missing"
+      elif $cr_en and ((.timeouts.coderabbit_seconds // null) == null or .timeouts.coderabbit_seconds == false) then "fail:timeouts.coderabbit_seconds missing"
+      elif (.timeouts.browser_seconds // null) == null or .timeouts.browser_seconds == false then "fail:timeouts.browser_seconds missing"
+      else
+        "CODERABBIT_ENABLED=\($cr_en | tostring | @sh)\n" +
+        "AC_TIMEOUT=\(.timeouts.ac_seconds | tostring | @sh)\n" +
+        "BUILD_TIMEOUT=\(.timeouts.build_seconds | tostring | @sh)\n" +
+        "CODERABBIT_TIMEOUT=\((if $cr_en then .timeouts.coderabbit_seconds else (.timeouts.coderabbit_seconds // 1) end) | tostring | @sh)\n" +
+        "BROWSER_TIMEOUT=\(.timeouts.browser_seconds | tostring | @sh)\n" +
+        "RALPH_STALL_SECONDS=\((.timeouts.ralph_stall_seconds // .timeouts.ac_seconds) | tostring | @sh)\n" +
+        "COMPLEXITY_TIMEOUT=\((.timeouts.complexity_seconds // .timeouts.ac_seconds) | tostring | @sh)\n" +
+        "ARCH_RULES_TIMEOUT=\((.timeouts.arch_rules_seconds // .timeouts.ac_seconds) | tostring | @sh)\n" +
+        "RATE_LIMIT_BACKOFF_SECONDS=\((.waves[$w].rate_limit_backoff_seconds // .rate_limit_backoff_seconds // 330) | tostring | @sh)\n" +
+        "AUTH_PACING_SECONDS=\((.waves[$w].auth_pacing_seconds // 0) | tostring | @sh)\n" +
+        "DEFER_AFTER_RED=\((.ac_only_defer_after_red // false) | tostring | @sh)\n" +
+        "AUTH_PREFLIGHT_CMD=\((.auth_budget.preflight_cmd // "") | @sh)\n" +
+        "AUTH_RATE_LIMIT_EVIDENCE_CMD=\((.auth_budget.rate_limit_evidence_cmd // "") | @sh)\n" +
+        "AUTH_EXHAUSTED_RC=\((.auth_budget.exhausted_exit_code // 75) | tostring | @sh)"
+      end
+  end
+' "$CFG") || fail "invalid config JSON: $CFG"
+case "$_cfg_vars" in
+  cfgerr:*) echo "❌ Wave ${WAVE} Gate CONFIG ERROR: ${_cfg_vars#cfgerr:} ($CFG)" >&2; exit 64 ;;
+  fail:*)   fail "${_cfg_vars#fail:}" ;;
+esac
+eval "$_cfg_vars"
 for pair in "ac:$AC_TIMEOUT" "build:$BUILD_TIMEOUT" "coderabbit:$CODERABBIT_TIMEOUT" "browser:$BROWSER_TIMEOUT" "stall:$RALPH_STALL_SECONDS" "backoff:$RATE_LIMIT_BACKOFF_SECONDS" "pacing:$AUTH_PACING_SECONDS" "complexity:$COMPLEXITY_TIMEOUT" "arch-rules:$ARCH_RULES_TIMEOUT"; do
   value="${pair#*:}"
   [[ "$value" =~ ^[0-9]+$ ]] || fail "invalid timeout/pacing ${pair}"
@@ -218,15 +232,6 @@ done
 for value in "$AC_TIMEOUT" "$BUILD_TIMEOUT" "$CODERABBIT_TIMEOUT" "$BROWSER_TIMEOUT"; do
   [[ "$value" -gt 0 ]] || fail "required timeouts must be greater than zero"
 done
-
-# Opt-in, default off: see "Deferral after a red AC" below. Any other shape is a config error (64), never a silent default.
-jq -e 'if has("ac_only_defer_after_red") then (.ac_only_defer_after_red | type=="boolean") else true end' "$CFG" >/dev/null 2>&1 \
-  || { echo "❌ Wave ${WAVE} Gate CONFIG ERROR: ac_only_defer_after_red must be a boolean ($CFG)" >&2; exit 64; }
-DEFER_AFTER_RED=$(jq -r '.ac_only_defer_after_red // false' "$CFG")
-
-AUTH_PREFLIGHT_CMD=$(jq -r '.auth_budget.preflight_cmd // empty' "$CFG")
-AUTH_RATE_LIMIT_EVIDENCE_CMD=$(jq -r '.auth_budget.rate_limit_evidence_cmd // empty' "$CFG")
-AUTH_EXHAUSTED_RC=$(jq -r '.auth_budget.exhausted_exit_code // 75' "$CFG")
 [[ "$AUTH_EXHAUSTED_RC" =~ ^[0-9]+$ && "$AUTH_EXHAUSTED_RC" -gt 0 && "$AUTH_EXHAUSTED_RC" -lt 256 ]] \
   || fail "auth_budget.exhausted_exit_code must be 1..255"
 
