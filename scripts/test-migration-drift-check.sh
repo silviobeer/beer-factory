@@ -77,4 +77,33 @@ run_guard "$unreachable"
 [[ "$RC" -eq 0 ]] || fail "unreachable DB: expected skip (exit 0), got $RC ($OUTPUT)"
 
 
+# --- check.completed: with <proj-x> <theme> one event in the PROJ's event log; output and exit code as with logging off
+PROJECTS="$TMP/projects"; EVENTS="$PROJECTS/PROJ-1-demo/logs/events.jsonl"; mkdir -p "$PROJECTS/PROJ-1-demo"
+logged_guard() { # <workdir> <expected-rc> [args…] — strict logging, compared with a run with logging off
+  local work="$1" want="$2" on off out_on out_off; shift 2
+  set +e
+  out_off="$(cd "$work" && PATH="$work/bin:$PATH" FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG=off bash "$GUARD" "$@" 2>&1)"; off=$?
+  out_on="$(cd "$work" && PATH="$work/bin:$PATH" FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG_STRICT=1 bash "$GUARD" "$@" 2>&1)"; on=$?
+  set -e
+  [[ "$on" -eq "$want" && "$off" -eq "$want" ]] || fail "check.completed $work $*: exit $on (logging on) / $off (off), expected $want ($out_on)"
+  [[ "$out_on" == "$out_off" ]] || fail "check.completed $work $*: logging changed the output: $out_on"
+}
+count() { if [[ -f "$EVENTS" ]]; then wc -l <"$EVENTS" | tr -d ' '; else echo 0; fi; }
+expect_event() { # <count> <jq condition on the last event>
+  [[ "$(count)" -eq "$1" ]] || fail "check.completed: expected $1 event(s), found $(count)"
+  jq -e --slurp ".[-1] | .type == \"check.completed\" and .proj == \"PROJ-1\" and .theme == \"demo\" and .step == \"5\"
+    and .data.check == \"migration-drift\" and .data.step == \"5\" and (.data.duration_ms | type == \"number\") and $2" "$EVENTS" >/dev/null \
+    || fail "check.completed: last event does not match $2: $(cat "$EVENTS")"
+}
+logged_guard "$clean" 0 1 demo
+expect_event 1 '.status == "ok" and .data.ok == true and .data.exit_code == 0 and .data.errors == 0'
+logged_guard "$drift" 1 1 demo
+expect_event 2 '.status == "failed" and .data.ok == false and .data.exit_code == 1 and .data.errors == 1'
+logged_guard "$unreachable" 0 1 demo
+expect_event 3 '.status == "skipped" and .data.ok == true and .data.exit_code == 0'
+# nothing recorded: no PROJ arguments (old callers), no supabase/migrations, an unknown PROJ folder
+logged_guard "$drift" 1; logged_guard "$noop" 0 1 demo; logged_guard "$clean" 0 2 other
+[[ "$(count)" -eq 3 ]] || fail "check.completed: recorded without PROJ arguments, migrations folder or PROJ folder"
+
+
 echo "migration drift guard tests: PASS"

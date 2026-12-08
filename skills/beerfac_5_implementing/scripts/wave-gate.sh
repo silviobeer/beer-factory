@@ -43,7 +43,15 @@ OWNS_RALPH=false
 # Round bookkeeping (see write_round): a round is one invocation that reached step 1, --ac-only or full.
 ROUND_OPEN=false; ROUND_STARTED_AT=""; ROUND_START=0; INFRA_FAILED=false
 AC_VISITED=(); PREVIOUSLY_FAILED_JSON='[]'
-STATIC_RUN=(); STATIC_REUSED=(); STATIC_FAILED_KINDS=(); STATIC_SKIPPED_REASON=""
+STATIC_RUN=(); STATIC_REUSED=(); STATIC_FAILED_KINDS=(); STATIC_SKIPPED_REASON=""; STATIC_RUNS=()
+# Round telemetry (rounds[].regressions/coderabbit/friction/stages and the event log); only what this invocation measured, null otherwise.
+REG_STAGE_REACHED=false; REG_RUNS=(); REG_SAME=(); REG_CROSS=()
+CR_MODE=""; REVIEW_FALLBACK_REASON=""; CR_FILES_IN_SCOPE=null; CR_DURATION=null; CR_RAW_FINDINGS=null
+BUILD_DURATION=null; DEV_READY_S=null
+AUTH_PACING_SLEPT=0; RATE_LIMIT_RETRIES=0; RATE_LIMIT_SLEPT=0; HEADROOM_WARNINGS=()
+ROUND_RECORDED=false
+# Outer Ralph: the first --ac-only verification plus the four recovery stages, each ending in a rerun (SKILL.md item 6).
+OUTER_RALPH_CAP=5
 
 fail() { echo "❌ Wave ${WAVE} Gate FAILED: $1" >&2; exit 1; }
 infra_fail() {
@@ -61,14 +69,30 @@ infra_fail() {
   exit "$code"
 }
 # Stage timings: step() closes the previous stage with bash's $SECONDS; the label is the step text before its first " (".
-GATE_START=$SECONDS; STAGE_LABEL=""; STAGE_START=$SECONDS; STAGE_TIMINGS=""
+GATE_START=$SECONDS; STAGE_LABEL=""; STAGE_START=$SECONDS; STAGE_TIMINGS=""; STAGE_SECS=()
 fmt_duration() {
   local t="$1"
   if [[ "$t" -lt 60 ]]; then printf '%ss' "$t"; else printf '%sm%02ds' $((t / 60)) $((t % 60)); fi
 }
+# The field of rounds[].stages a step label is recorded under (empty: not recorded).
+stage_key() {
+  case "$1" in
+    Pre-checks*) echo prechecks_s ;;
+    "0/6 "*) echo selection_s ;;
+    "Migration drift"*) echo migration_drift_s ;;
+    "1/6 "*) echo acs_s ;;
+    "1b/6 "*) echo static_checks_s ;;
+    "2/6 "*) echo regressions_s ;;
+    "3/6 "*) echo smoke_s ;;
+    "4/6 "*) echo registry_s ;;
+    "5–6/6 "*) echo build_review_s ;;
+  esac
+}
 stage_close() {
   [[ -n "$STAGE_LABEL" ]] || return 0
-  STAGE_TIMINGS+="${STAGE_TIMINGS:+ · }${STAGE_LABEL} $(fmt_duration $((SECONDS - STAGE_START)))"
+  local secs=$((SECONDS - STAGE_START)) key
+  STAGE_TIMINGS+="${STAGE_TIMINGS:+ · }${STAGE_LABEL} $(fmt_duration "$secs")"
+  key=$(stage_key "$STAGE_LABEL"); [[ -z "$key" ]] || STAGE_SECS+=("${key}=${secs}")
   STAGE_LABEL=""
 }
 step() { stage_close; STAGE_LABEL="${1%% (*}"; STAGE_START=$SECONDS; echo "→ [$(date +%H:%M:%S)] $1"; }
@@ -79,6 +103,7 @@ warn_headroom() {
   pct=$((secs * 100 / timeout))
   if [[ "$pct" -ge 80 ]]; then
     echo "   ⚠ ${label} took $(fmt_duration "$secs") of its $(fmt_duration "$timeout") timeout (${pct}%) — raise the timeout before it flips to a failure"
+    HEADROOM_WARNINGS+=("$(jq -nc --arg label "$label" --argjson s "$secs" --argjson t "$timeout" --argjson pct "$pct" '{label:$label,seconds:$s,timeout_s:$t,pct:$pct}')")
   fi
 }
 # Reads and removes a duration file a background job wrote for itself; prints the seconds or null.
@@ -101,9 +126,32 @@ source "$SCRIPT_DIR/env-local.sh"
 # blocked or interrupted round is recorded too; it never changes the exit status. record_ac overwrites per AC index, so
 # rounds[].acs.runs is the only lossless duration history of an AC across rounds.
 write_round() {
-  local rc="$1" outcome mode tmp order static_run static_reused static_failed ended
+  local rc="$1" outcome mode tmp order static_run static_reused static_failed ended stages static_runs static_dur regressions coderabbit friction
   [[ "$ROUND_OPEN" == true && -f "$RALPH_STATE" ]] || return 0
   ROUND_OPEN=false
+  stage_close # the stage a failed round stopped in counts up to the exit
+  stages=$(printf '%s\n' ${STAGE_SECS[@]+"${STAGE_SECS[@]}"} | jq -Rn --argjson dev "$DEV_READY_S" --argjson build "$BUILD_DURATION" --argjson cr "$CR_DURATION" '
+    ([inputs | select(length>0) | split("=") | {key:.[0], value:(.[1] | tonumber)}] | group_by(.key) | map({key:.[0].key, value:(map(.value) | add)}) | from_entries) as $s
+    | {prechecks_s:null, selection_s:null, migration_drift_s:null, acs_s:null, static_checks_s:null, regressions_s:null, smoke_s:null,
+       dev_server_ready_s:$dev, registry_s:null, build_review_s:null, build_s:$build, coderabbit_s:$cr} + $s') || stages=null
+  static_runs=$(printf '%s\n' ${STATIC_RUNS[@]+"${STATIC_RUNS[@]}"} | jq -sc .) || static_runs='[]'
+  static_dur=$(jq -c '.static_checks_s // null' <<<"$stages" 2>/dev/null) || static_dur=null
+  regressions=null
+  if [[ "$REG_STAGE_REACHED" == true ]]; then
+    regressions=$(jq -nc --argjson total "${REG_COUNT:-0}" --argjson runs "$(printf '%s\n' ${REG_RUNS[@]+"${REG_RUNS[@]}"} | jq -sc .)" \
+      --argjson same "$(jq -nc '$ARGS.positional' --args ${REG_SAME[@]+"${REG_SAME[@]}"})" --argjson cross "$(printf '%s\n' ${REG_CROSS[@]+"${REG_CROSS[@]}"} | jq -sc .)" '
+      {total:$total, run:($runs | length), reused:(($same | length) + ($cross | length)), reused_same_code:$same, reused_cross_wave:$cross,
+       failed:[$runs[] | select(.status != "passed") | .label], runs:$runs}') || regressions=null
+  fi
+  coderabbit=null
+  if [[ "$AC_ONLY" != true ]]; then
+    coderabbit=$(jq -nc --argjson enabled "$CODERABBIT_ENABLED" --arg mode "$CR_MODE" --arg why "$REVIEW_FALLBACK_REASON" --argjson files "$CR_FILES_IN_SCOPE" \
+      --argjson dur "$CR_DURATION" --argjson raw "$CR_RAW_FINDINGS" '
+      {enabled:$enabled, mode:(if $mode == "" then null else $mode end), fallback_reason:(if $why == "" then null else $why end),
+       files_in_scope:$files, duration_s:$dur, raw_findings:$raw}') || coderabbit=null
+  fi
+  friction=$(printf '%s\n' ${HEADROOM_WARNINGS[@]+"${HEADROOM_WARNINGS[@]}"} | jq -sc --argjson pacing "$AUTH_PACING_SLEPT" --argjson retries "$RATE_LIMIT_RETRIES" --argjson backoff "$RATE_LIMIT_SLEPT" '
+    {auth_pacing_sleep_s:$pacing, rate_limit_retries:$retries, rate_limit_backoff_s:$backoff, headroom_warnings:.}') || friction=null
   if [[ "$rc" -eq 0 ]]; then outcome=passed
   elif [[ "$INFRA_FAILED" == true ]]; then outcome=infrastructure_failed
   elif [[ "$rc" -eq 130 || "$rc" -eq 143 ]]; then outcome=interrupted
@@ -119,7 +167,9 @@ write_round() {
   jq --arg mode "$mode" --arg pass "${PASS_ID:-}" --arg started "$ROUND_STARTED_AT" --arg ended "$ended" --argjson duration "$((SECONDS - ROUND_START))" \
     --arg head "${VERIFIED_HEAD:-}" --arg fp "${CODE_FP:-}" --arg config "${CONFIG_HASH:-}" --arg outcome "$outcome" --argjson rc "$rc" \
     --argjson order "$order" --argjson prev "$PREVIOUSLY_FAILED_JSON" --argjson total "${AC_COUNT:-0}" \
-    --argjson static_run "$static_run" --argjson static_reused "$static_reused" --argjson static_failed "$static_failed" --arg skipped "$STATIC_SKIPPED_REASON" '
+    --argjson static_run "$static_run" --argjson static_reused "$static_reused" --argjson static_failed "$static_failed" --arg skipped "$STATIC_SKIPPED_REASON" \
+    --argjson static_runs "$static_runs" --argjson static_dur "$static_dur" --argjson stages "$stages" --argjson regressions "$regressions" \
+    --argjson coderabbit "$coderabbit" --argjson friction "$friction" '
       def red: (.status=="failed" or .status=="failed_empty_selection" or .status=="stalled");
       def executed: ((.reused // false) | not) and (.status | IN("passed","failed","failed_empty_selection","stalled","rate_limited"));
       def pos: (. as $id | ($order | index($id)) // 1000000);
@@ -137,9 +187,119 @@ write_round() {
             deferred:([$mine[] | select(.status=="deferred") | .id] | sort_by(pos)),
             blocked_external:([$mine[] | select(.status=="blocked_external") | .id] | sort_by(pos)),
             runs:([$mine[] | select(executed) | {id,status,duration_seconds}] | sort_by(.id | pos))},
-          static_checks:{run:$static_run,reused:$static_reused,failed:$static_failed,skipped_reason:(if $skipped=="" then null else $skipped end)}}])
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE" || rm -f "$tmp"
+          static_checks:{run:$static_run,reused:$static_reused,failed:$static_failed,skipped_reason:(if $skipped=="" then null else $skipped end),
+            duration_seconds:$static_dur,runs:$static_runs},
+          regressions:$regressions, coderabbit:$coderabbit, friction:$friction, stages:$stages}])
+    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE" && ROUND_RECORDED=true || rm -f "$tmp"
   return 0
+}
+
+# --- Telemetry: logs/events.jsonl through `factory log` (log.mjs). Best-effort: it runs after the verdict, never changes the
+# exit code, and a failed write only warns (FACTORY_LOG_STRICT=1 shows it; the exit code still stays the gate's own).
+FACTORY_CMD="$SCRIPT_DIR/factory"; [[ -f "$FACTORY_CMD" ]] || FACTORY_CMD="$SCRIPT_DIR/../../beerfac_factory/scripts/factory"
+factory_log() { [[ -f "$FACTORY_CMD" ]] || return 0; bash "$FACTORY_CMD" log "$@" >/dev/null || true; }
+SCRIPT_ACTOR='{"kind":"script","provider":"local"}'
+LOG_WAVE=(); [[ ! "$WAVE" =~ ^[1-9][0-9]*$ ]] || LOG_WAVE=(--wave "$WAVE")
+
+# gate.round for the round just recorded, plus one gate.friction per friction it saw (pacing, rate limit, timeout headroom).
+emit_round_events() {
+  local round data status duration line
+  round=$(jq -c '.rounds[-1] // empty' "$RALPH_STATE" 2>/dev/null) || return 0
+  [[ -n "$round" ]] || return 0
+  data=$(jq -c '{round, mode, outcome, exit_code, pass_id, code_fp, duration_s:.duration_seconds,
+      red_acs:((.acs.failed // []) | length),
+      acs:{total:.acs.total, run:.acs.run, reused:.acs.reused, shared_failed:.acs.shared_failed, failed:.acs.failed,
+        deferred:((.acs.deferred // []) | length), blocked_external:.acs.blocked_external},
+      static_checks:(.static_checks | {run, reused, failed, skipped_reason, duration_seconds}),
+      regressions:(.regressions | if . == null then null else {total, run, reused_same_code:(.reused_same_code | length),
+        reused_cross_wave:(.reused_cross_wave | length), failed} end),
+      coderabbit, friction, stages}' <<<"$round") || return 0
+  case "$(jq -r '.outcome' <<<"$round")" in
+    passed) status=ok ;; failed) status=failed ;; interrupted) status=skipped ;; *) status=blocked ;;
+  esac
+  duration=$(jq -r '(.duration_seconds // 0) * 1000 | floor' <<<"$round")
+  factory_log emit "$PROJ" "$THEME" gate.round ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status "$status" --duration-ms "$duration" --actor "$SCRIPT_ACTOR" --data "$data"
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    factory_log emit "$PROJ" "$THEME" gate.friction ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status degraded --actor "$SCRIPT_ACTOR" --data "$line"
+  done < <(jq -c '.round as $r | .friction // {} |
+      (select((.auth_pacing_sleep_s // 0) > 0) | {kind:"auth_pacing", round:$r, wait_ms:(.auth_pacing_sleep_s * 1000), sleep_s:.auth_pacing_sleep_s}),
+      (select((.rate_limit_retries // 0) > 0) | {kind:"rate_limit", round:$r, wait_ms:(.rate_limit_backoff_s * 1000), retries:.rate_limit_retries, backoff_s:.rate_limit_backoff_s}),
+      ((.headroom_warnings // [])[] | {kind:"timeout_headroom", round:$r} + .)' <<<"$round" 2>/dev/null)
+}
+
+# loop.closed for outer_ralph (the --ac-only rounds) and wave_gate (the full rounds) once the round just recorded ends that loop.
+# A loop spans its kind's rounds after the round that closed it last (.loop_closures in ralph-wave-N.json); infrastructure
+# failures and interruptions are no iterations and never close a loop. convergence = open blocking items per round: red plus
+# blocked-external ACs, for wave_gate also failed static checks and regressions (a failed full round with none of these, e.g.
+# a red build, smoke, registry or review verdict, counts as 1).
+#   outer_ralph closes on: an --ac-only round that passed (first_pass | resolved), blocked_external, the cap of OUTER_RALPH_CAP
+#     red rounds (escalated: the blocked path), or a passed or blocked full round while --ac-only rounds are still open.
+#   wave_gate (no cap) closes on a full round that passed (first_pass | resolved) or any blocked_external round.
+close_loops() {
+  local closures line kind tmp args
+  closures=$(jq -c --argjson cap "$OUTER_RALPH_CAP" '
+    def red_ids: ((.acs.failed // []) + (.acs.blocked_external // []));
+    def items(kind): (red_ids | length) as $acs
+      | if kind == "outer_ralph" then $acs
+        else ($acs + ((.static_checks.failed // []) | length) + ((.regressions.failed // []) | length)) as $n
+          | if .outcome == "failed" and $n == 0 then 1 else $n end end;
+    def green_ids: red_ids as $r | [(.order // [])[] | select(. as $id | ($r | index($id)) == null)] - (.acs.deferred // []);
+    (.rounds // []) as $rounds | ($rounds[-1] // null) as $last | (.loop_closures // {}) as $closed
+    | select($last != null and ($last.outcome | IN("passed", "failed", "blocked_external")))
+    | ({kind:"outer_ralph", mode:"ac-only", cap:$cap}, {kind:"wave_gate", mode:"full", cap:0}) as $loop
+    | [$rounds[] | select(.round > ($closed[$loop.kind] // 0) and .mode == $loop.mode and (.outcome | IN("passed", "failed", "blocked_external")))] as $mine
+    | ($mine | length) as $n
+    | select($n > 0)
+    | (if $last.outcome == "blocked_external" then "blocked_external"
+       elif $last.outcome == "passed" and ($last.mode == $loop.mode or $loop.kind == "outer_ralph") then (if $n == 1 and $last.mode == $loop.mode then "first_pass" else "resolved" end)
+       elif $loop.kind == "outer_ralph" and $last.mode == "ac-only" and $last.outcome == "failed" and $n >= $cap then "escalated"
+       else empty end) as $outcome
+    | [$mine[] | items($loop.kind)] as $conv
+    | ([$mine[] | red_ids[]] | unique) as $ids
+    | ([($ids | length), $conv[0]] | max) as $entered
+    | ([$mine[] | {red:red_ids, green:green_ids}]) as $seq
+    | ([$ids[] as $id | [$seq[] | if (.red | index($id)) != null then "r" elif (.green | index($id)) != null then "g" else empty end]
+        | join("") | select(test("r+g+r"))] | length) as $reopened
+    | ($mine[-1]) as $end
+    | (if $outcome == "escalated" then [($end.acs.failed // [])[] | {bucket:"escalated", id:., reason:"still red after the last Outer Ralph recovery stage"}]
+       elif $outcome == "blocked_external" then [($end.acs.blocked_external // [])[] | {bucket:"blocked_external", id:., reason:"awaits its declared external prerequisite"}]
+         + [($end.acs.failed // [])[] | {bucket:"carried_forward", id:., reason:"red when the run stopped on the external prerequisite"}]
+       else [] end) as $leftover
+    | {kind:$loop.kind, cap:$loop.cap, iterations:$n, outcome:$outcome, convergence:($conv | map(tostring) | join(",")),
+       entered:$entered, fixed:([$entered - $conv[-1], 0] | max), reopened:$reopened, leftover:$leftover, round:$last.round}
+  ' "$RALPH_STATE" 2>/dev/null) || return 0
+  [[ -n "$closures" ]] || return 0
+  # Mark the loops closed first: a lost event never makes the next round close the same loop again.
+  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 0
+  jq --argjson c "$(jq -sc . <<<"$closures")" '.loop_closures = ((.loop_closures // {}) + ($c | map({key:.kind, value:.round}) | from_entries))' "$RALPH_STATE" >"$tmp" \
+    && mv "$tmp" "$RALPH_STATE" || { rm -f "$tmp"; return 0; }
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    args=(--kind "$(jq -r .kind <<<"$line")" --cap "$(jq -r .cap <<<"$line")" --iterations "$(jq -r .iterations <<<"$line")"
+      --outcome "$(jq -r .outcome <<<"$line")" --convergence "$(jq -r .convergence <<<"$line")" --entered-blocking "$(jq -r .entered <<<"$line")"
+      --fixed "$(jq -r .fixed <<<"$line")" --reopened "$(jq -r .reopened <<<"$line")" --leftover-json "$(jq -c .leftover <<<"$line")")
+    factory_log loop "$PROJ" "$THEME" close "${args[@]}" ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --actor "$SCRIPT_ACTOR"
+  done <<<"$closures"
+}
+
+# Real per-worker API usage from the worker transcripts of this checkout (factory log collect-usage): silent and non-blocking;
+# without any transcript it is a no-op. FACTORY_LOG_STRICT=1 shows its errors, never its exit code.
+collect_usage() {
+  local args
+  [[ -f "$FACTORY_CMD" && "$WAVE" =~ ^[1-9][0-9]*$ ]] || return 0
+  args=(log collect-usage "$PROJ" "$THEME" --wave "$WAVE")
+  args+=(--worktree "$(git rev-parse --show-toplevel 2>/dev/null || pwd)") # the checkout the gate (and its workers) ran in
+  if [[ "${FACTORY_LOG_STRICT:-}" == 1 ]]; then bash "$FACTORY_CMD" "${args[@]}" >/dev/null || true
+  else bash "$FACTORY_CMD" "${args[@]}" >/dev/null 2>&1 || true; fi
+}
+
+round_telemetry() {
+  [[ "$ROUND_RECORDED" == true ]] || return 0
+  ROUND_RECORDED=false
+  emit_round_events || true
+  close_loops || true
+  collect_usage || true
 }
 
 cleanup() {
@@ -156,6 +316,7 @@ cleanup() {
   done
   [[ "$OWNS_RALPH" == false ]] || rm -f "$RALPH_PID"
   stop_dev_server
+  round_telemetry || true # last: after the verdict and every process is gone; never changes the exit code
 }
 stop_dev_server() {
   [[ -n "$DEV_PID" ]] || return 0
@@ -330,15 +491,17 @@ run_static_check() {
   fi
   while [[ -e "${BASE}/5_progress/ralph-wave-${WAVE}-${kind}-attempt-${attempt}.log" ]]; do attempt=$((attempt+1)); done
   log="${BASE}/5_progress/ralph-wave-${WAVE}-${kind}-attempt-${attempt}.log"
+  local started=$SECONDS duration
   heartbeat; set +e
   WAVE_BASE_SHA="$WAVE_BASE" wave_resource_run "$label" "${TIMEOUT_BIN[@]}" --foreground "$timeout_secs" bash -c "$command" >"$log" 2>&1; rc=$?
-  set -e; heartbeat
+  set -e; heartbeat; duration=$((SECONDS - started))
   assert_verified_head; assert_clean_worktree
   STATIC_COUNT=$(analysed_count "$log")
   local why=""
   if [[ "$rc" -eq 124 ]]; then why="timed out after ${timeout_secs}s"
   elif [[ "$rc" -ne 0 ]]; then why="failed rc=${rc}"
   elif [[ "$STATIC_COUNT" -le 0 ]]; then why="analysed 0 files or printed no analysed-file count — treated as a silent no-op"; fi
+  STATIC_RUNS+=("$(jq -nc --arg kind "$kind" --arg status "$([[ -z "$why" ]] && echo passed || echo failed)" --argjson d "$duration" --argjson n "$STATIC_COUNT" --argjson rc "$rc" '{kind:$kind,status:$status,duration_seconds:$d,count:$n,rc:$rc}')")
   if [[ -n "$why" ]]; then STATIC_FAILED_KINDS+=("$kind"); echo "   ✗ ${label} ${why} (log: $log) — tool output follows" >&2; cat "$log" >&2; return 1; fi
   record_static_check "$kind" "$command" "$STATIC_COUNT" "$log"
   STATIC_RUN+=("$kind")
@@ -410,7 +573,7 @@ run_test_command() {
   fi
   [[ -n "$AUTH_PREFLIGHT_CMD" ]] || infra_fail "auth-consuming command has no auth_budget.preflight_cmd"
   [[ -x scripts/worktree.sh ]] || infra_fail "auth-consuming command requires executable scripts/worktree.sh"
-  wave_resource_run "$(basename "$log")" env WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" \
+  wave_resource_run "$(basename "$log")" env WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
     scripts/worktree.sh with-shared-lock -- bash -c '
       source "$7"
       set +e
@@ -434,7 +597,7 @@ run_auth_budget_negative_control() {
   init_ralph_state
 
   set +e
-  env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" \
+  env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
     scripts/worktree.sh with-shared-lock -- bash -c "$AUTH_PREFLIGHT_CMD" >"$preflight_log" 2>&1
   rc=$?
   set -e
@@ -444,7 +607,7 @@ run_auth_budget_negative_control() {
 
   if [[ -n "$AUTH_RATE_LIMIT_EVIDENCE_CMD" ]]; then
     set +e
-    env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" \
+    env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
       AC_ID="negative-control" AC_LOG="$preflight_log" \
       scripts/worktree.sh with-shared-lock -- bash -c "$AUTH_RATE_LIMIT_EVIDENCE_CMD" >"$evidence_log" 2>&1
     rc=$?
@@ -573,12 +736,12 @@ decide_review_range() {
     fi
   fi
   if [[ -n "$why" ]]; then
-    REVIEW_LABEL="full wave ${WAVE_BASE:0:12}..${VERIFIED_HEAD:0:12}"
+    REVIEW_LABEL="full wave ${WAVE_BASE:0:12}..${VERIFIED_HEAD:0:12}"; REVIEW_FALLBACK_REASON="$why"
     echo "   ⚠ CodeRabbit range: FULL WAVE ${WAVE_BASE:0:12}..HEAD instead of a fix-diff review — ${why}"
     return 0
   fi
   if [[ "$(count_review_files "$last")" -eq 0 ]]; then
-    REVIEW_LABEL="full wave ${WAVE_BASE:0:12}..${VERIFIED_HEAD:0:12}"
+    REVIEW_LABEL="full wave ${WAVE_BASE:0:12}..${VERIFIED_HEAD:0:12}"; REVIEW_FALLBACK_REASON="nothing reviewable changed since the last completed review (empty fix diff)"
     echo "   ⚠ CodeRabbit range: FULL WAVE ${WAVE_BASE:0:12}..HEAD instead of a fix-diff review — nothing reviewable changed since the completed review of ${last:0:12} (the fix diff would be empty)"
     return 0
   fi
@@ -599,10 +762,10 @@ if [[ "$AC_ONLY" != true ]]; then
     # diff. Reasons (conservative on purpose): the limit is a sanity check that the wave is of reviewable size and that its
     # base tag is not stale; it must not depend on how many retries happened or which commit the last review covered, and a
     # wave that grew past it must be split no matter how small the latest fix is.
-    FILES_CHANGED=$(count_review_files "$WAVE_BASE")
+    FILES_CHANGED=$(count_review_files "$WAVE_BASE"); CR_FILES_IN_SCOPE="$FILES_CHANGED"
     [[ "$FILES_CHANGED" -le 150 ]] || fail "CodeRabbit scope ${FILES_CHANGED} exceeds 150 files (${WAVE_BASE:0:12}..HEAD, evidence excluded); split the wave or re-tag its base"
     echo "   ✓ CodeRabbit scope ${FILES_CHANGED} files, ledger clean"
-    decide_review_range
+    decide_review_range; CR_MODE="$REVIEW_MODE"
   fi
 fi
 echo "=== Wave ${WAVE} Completion Gate — current ACs + declared regressions (PROJ-${PROJ}-${THEME}) ==="
@@ -634,7 +797,7 @@ done < <(jq -r "[${WAVE_KEY}.ac_commands[]?.test_files[]?, ${WAVE_KEY}.regressio
 if [[ -d supabase/migrations ]]; then
   if [[ -x scripts/migration-drift-check.sh ]]; then
     step "Migration drift check"
-    scripts/migration-drift-check.sh \
+    scripts/migration-drift-check.sh "$PROJ" "$THEME" \
       || fail "local Supabase DB has migrations this worktree's supabase/migrations/ doesn't (see message above) — run \`supabase db reset\` from this worktree"
   else
     fail "supabase/migrations/ present but scripts/migration-drift-check.sh is missing (copy the beerfac_5_implementing helper set into scripts/)"
@@ -775,7 +938,7 @@ for index in "${AC_ORDER[@]}"; do
   if [[ "$auth" == true && "$AUTH_PACING_SECONDS" -gt 0 && -f "$LAST_AUTH" ]]; then
     last=$(tr -cd '0-9' <"$LAST_AUTH"); [[ ${#last} -ge 13 ]] || last=$((last * 1000))
     wait_for=$(( (AUTH_PACING_SECONDS * 1000 - ($(now_ms) - last) + 999) / 1000 ))
-    [[ "$wait_for" -le 0 ]] || sleep_with_heartbeat "$wait_for"
+    if [[ "$wait_for" -gt 0 ]]; then sleep_with_heartbeat "$wait_for"; AUTH_PACING_SLEPT=$((AUTH_PACING_SLEPT + wait_for)); fi
   fi
   attempts=$(jq -r --arg id "$id" '[.commands[]? | select(.id==$id)][0].attempts // 0' "$RALPH_STATE")
   for retry in 1 2; do
@@ -815,7 +978,7 @@ for index in "${AC_ORDER[@]}"; do
       set -e
       case "$evidence_rc" in 0) rate_limited=true ;; 1) ;; *) infra_fail "rate-limit evidence hook failed for AC ${id} rc=${evidence_rc} (log: $rate_limit_log)" "$evidence_rc" ;; esac
     fi
-    if [[ "$rate_limited" == true && "$retry" -eq 1 ]]; then echo "   ↻ provider rate limit evidenced; pausing"; record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$attempts" "$rc" "$selected" rate_limited "$log" "$VERIFIED_HEAD" "$ac_dur"; sleep_with_heartbeat "$RATE_LIMIT_BACKOFF_SECONDS"; continue; fi
+    if [[ "$rate_limited" == true && "$retry" -eq 1 ]]; then echo "   ↻ provider rate limit evidenced; pausing"; record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$attempts" "$rc" "$selected" rate_limited "$log" "$VERIFIED_HEAD" "$ac_dur"; sleep_with_heartbeat "$RATE_LIMIT_BACKOFF_SECONDS"; RATE_LIMIT_RETRIES=$((RATE_LIMIT_RETRIES + 1)); RATE_LIMIT_SLEPT=$((RATE_LIMIT_SLEPT + RATE_LIMIT_BACKOFF_SECONDS)); continue; fi
     record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$attempts" "$rc" "$selected" failed "$log" "$VERIFIED_HEAD" "$ac_dur"
     if [[ "$AC_ONLY" == true ]]; then AC_ONLY_FAILED=true; break; else fail "AC ${id} failed rc=${rc}, selected=${selected} (log: $log)"; fi
   done
@@ -878,7 +1041,7 @@ if [[ "$AC_ONLY" == true || "$EXTERNAL_BLOCKED" == true ]]; then
 fi
 
 step "2/6 Declared broad regression suite"
-REG_COUNT=$(jq -r "${WAVE_KEY}.regression_commands // [] | length" "$CFG")
+REG_COUNT=$(jq -r "${WAVE_KEY}.regression_commands // [] | length" "$CFG"); REG_STAGE_REACHED=true
 [[ "$REG_COUNT" -gt 0 ]] || fail "wave ${WAVE} has no declared broad regression_commands"
 REG_CAP=$(jq -r '.resources.max_parallel_commands // 2' "$CFG"); [[ "$REG_CAP" =~ ^[1-9][0-9]*$ ]] || REG_CAP=1
 REUSE_CACHE="${BASE}/5_progress/reuse-cache.jsonl"
@@ -906,11 +1069,15 @@ regression_finish() {
   [[ "$rc" -ne 74 ]] || infra_fail "auth-budget preflight failed for regression ${label}" 74
   if [[ "${R_AUTH[$i]}" == true ]] && { [[ "$rc" -eq "$AUTH_EXHAUSTED_RC" ]] || grep -q 'AUTH_BUDGET_EXHAUSTED' "$log" "$hook_log" 2>/dev/null; }; then infra_fail "auth budget exhausted before/during regression ${label}" "$AUTH_EXHAUSTED_RC"; fi
   [[ "$rc" -eq 124 ]] || warn_headroom "$label" "$dur" "$AC_TIMEOUT"
+  local reg_status=passed
   if [[ "$rc" -ne 0 ]]; then
+    reg_status=failed; [[ "$rc" -ne 124 ]] || reg_status=stalled
     record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" "$rc" "$selected" failed "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} failed rc=${rc}"
   elif [[ "${R_REQ[$i]}" == true && "$selected" -le 0 ]]; then
+    reg_status=failed_empty_selection
     record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" 0 0 failed_empty_selection "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} selected 0 tests"
   fi
+  REG_RUNS+=("$(jq -nc --arg label "$label" --arg status "$reg_status" --argjson d "$dur" --argjson rc "$rc" '{label:$label,status:$status,duration_seconds:$d,rc:$rc}')")
   if [[ -n "$why" ]]; then
     [[ "$soft" == true ]] || fail "$why"
     REG_SOFT_FAILED=true; [[ -n "$BATCH_WHY" ]] || BATCH_WHY="$why"; echo "   ✗ ${label} failed (rc=${rc})" >&2
@@ -987,6 +1154,7 @@ for ((index=0; index<REG_COUNT; index++)); do
   if [[ -n "$cached" && -f $(jq -r '.log // empty' <<<"$cached") ]]; then
     echo "   ✓ ${label}: reused deterministic regression (same code, fingerprint ${CODE_FP:0:12}) at ${VERIFIED_HEAD}"
     record_regression "$label" "$command" "$tests" false 0 "$(jq -r '.selected' <<<"$cached")" passed "$(jq -r '.log' <<<"$cached")" "$VERIFIED_HEAD" 0 true
+    REG_SAME+=("$label")
     R_DONE[$index]=1; assert_verified_head; assert_clean_worktree
     continue
   fi
@@ -997,6 +1165,7 @@ for ((index=0; index<REG_COUNT; index++)); do
       echo "   ✓ ${label}: reused from wave $(jq -r '.wave' <<<"$cached") — declared inputs unchanged (fingerprint ${input_fp:0:12}; log $(jq -r '.log' <<<"$cached"))"
       record_regression "$label" "$command" "$tests" false 0 "$(jq -r '.selected' <<<"$cached")" passed "$(jq -r '.log' <<<"$cached")" "$VERIFIED_HEAD" 0 true
       REG_REUSED+=("${label} (wave $(jq -r '.wave' <<<"$cached"))")
+      REG_CROSS+=("$(jq -c --arg label "$label" '{label:$label, wave:(.wave | tonumber? // .), input_fp}' <<<"$cached")")
       R_DONE[$index]=1; assert_verified_head; assert_clean_worktree
     fi
   fi
@@ -1047,13 +1216,16 @@ if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; e
     DEV_URL=$(jq -r '.frontend.dev_url // "http://localhost:3000"' "$CFG"); DEV_CMD=$(jq -r '.frontend.dev_cmd // empty' "$CFG")
     READY_PATH=$(jq -r '.frontend.readiness.path // "/"' "$CFG"); READY_TIMEOUT=$(jq -r '.frontend.readiness.timeout_seconds // .timeouts.browser_seconds' "$CFG"); READY_INTERVAL=$(jq -r '.frontend.readiness.interval_seconds // 1' "$CFG")
     READY_URL="${DEV_URL%/}/${READY_PATH#/}"
+    DEV_READY_S=0 # already serving: ready at once
     if ! curl -fsS --max-time 2 "$READY_URL" >/dev/null 2>&1; then
       [[ -n "$DEV_CMD" ]] || fail "dev server not ready at ${READY_URL} and frontend.dev_cmd is missing"
+      DEV_READY_S=null; dev_started=$SECONDS
       DEV_LOG="${BASE}/5_progress/dev-server-wave-${WAVE}.log"
       resource_check "$CFG" "dev server" || { rc=$?; [[ "$rc" != 77 ]] || infra_fail "dev server resource admission failed" 77; exit "$rc"; }
       "${SETSID_BIN[@]}" bash -c "$DEV_CMD" >"$DEV_LOG" 2>&1 & DEV_PID=$!; DEV_PROCESS_GROUP=$SETSID_GROUP
       deadline=$(( $(date +%s) + READY_TIMEOUT ))
       until curl -fsS --max-time 2 "$READY_URL" >/dev/null 2>&1; do kill -0 "$DEV_PID" 2>/dev/null || fail "dev server exited before readiness (log: $DEV_LOG)"; [[ $(date +%s) -lt "$deadline" ]] || fail "dev server readiness timed out (log: $DEV_LOG)"; sleep "$READY_INTERVAL"; done
+      DEV_READY_S=$((SECONDS - dev_started))
     fi
     for ((index=0; index<SMOKE_COUNT; index++)); do
       route=$(jq -c ".[$index]" <<<"$SMOKE_ROUTES_JSON"); path=$(jq -r '.path' <<<"$route"); auth_state=$(jq -r '.auth_state // empty' <<<"$route")
@@ -1107,12 +1279,13 @@ BUILD_RC=0
 if [[ "$COMMAND_CAP" == 1 ]]; then wait "$BUILD_PID" || BUILD_RC=$?; BUILD_PID=""; fi
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
   echo "   CodeRabbit range: ${REVIEW_LABEL} [${REVIEW_MODE}]"
-  "${SETSID_BIN[@]}" bash -c 'source "$1"; shift; resource_run "$@"' _ "$SCRIPT_DIR/compat.sh" "$CFG" review "${TIMEOUT_BIN[@]}" --kill-after=5s "$CODERABBIT_TIMEOUT" coderabbit review --agent --base-commit "$REVIEW_BASE" >"$CR_RAW" 2>"$CR_STDERR" & CR_PID=$!
+  "${SETSID_BIN[@]}" bash -c "$TIMED_RESOURCE_RUN" _ "$SCRIPT_DIR/compat.sh" "${CR_RAW}.duration" "$CFG" review "${TIMEOUT_BIN[@]}" --kill-after=5s "$CODERABBIT_TIMEOUT" coderabbit review --agent --base-commit "$REVIEW_BASE" >"$CR_RAW" 2>"$CR_STDERR" & CR_PID=$!
 fi
 if [[ -n "$BUILD_PID" ]]; then wait "$BUILD_PID" || BUILD_RC=$?; BUILD_PID=""; fi
 CR_RC=0
 if [[ -n "$CR_PID" ]]; then wait "$CR_PID" || CR_RC=$?; CR_PID=""; fi
 BUILD_DURATION=$(read_duration "${BUILD_LOG}.duration")
+[[ "$CODERABBIT_ENABLED" != true ]] || CR_DURATION=$(read_duration "${CR_RAW}.duration")
 [[ "$BUILD_RC" != 77 && "$CR_RC" != 77 ]] || infra_fail "build/review resource admission failed" 77
 [[ "$BUILD_RC" -eq 124 ]] || warn_headroom "build" "$BUILD_DURATION" "$BUILD_TIMEOUT"
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
@@ -1134,7 +1307,7 @@ if [[ "$CODERABBIT_ENABLED" == true ]]; then
       fail "CodeRabbit output is not valid JSONL (raw: $CR_RAW)"
     fi
   fi
-  RAW_FINDINGS=$(jq -s '[.[]|select(.type=="finding")]|length' "$CR_RAW")
+  RAW_FINDINGS=$(jq -s '[.[]|select(.type=="finding")]|length' "$CR_RAW"); CR_RAW_FINDINGS="$RAW_FINDINGS"
   NORMALIZED_FINDINGS=$(jq -s 'length' "$CR_NORMALIZED")
   [[ "$RAW_FINDINGS" -eq "$NORMALIZED_FINDINGS" ]] || fail "CodeRabbit finding count mismatch raw=${RAW_FINDINGS}, normalized=${NORMALIZED_FINDINGS}"
   jq -e -s 'all(.[]; (.source=="coderabbit") and (.severity|type=="string") and (.severity|IN("critical","high","medium","low")) and (.summary|type=="string" and test("\\S")) and ((.category==null) or (.category|type=="string")) and ((.file==null) or (.file|type=="string")) and ((.line==null) or ((.line|type)=="number" and (.line|floor)==.line)) and ((.anchor==null) or (.anchor|type=="string")))' "$CR_NORMALIZED" >/dev/null \

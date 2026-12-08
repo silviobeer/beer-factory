@@ -30,6 +30,8 @@ Environment:
   FACTORY_WORKTREE_ROOT          parent directory for persistent worktrees
   FACTORY_SHARED_RESOURCE_LOCK  shared database/auth lock file override
   FACTORY_DEV_PORT              explicit recorded dev port override
+  FACTORY_PROJ, FACTORY_THEME   with-shared-lock: report lock waits to that PROJ's event log
+  FACTORY_LOG_LOCK_WAIT_MS      lock wait (ms) above which it is reported (default 1000; timeouts always)
 Exit: 0 ok · 1 safety/precondition failure · 73 lock timeout · 64 usage
 EOF
   exit 64
@@ -57,6 +59,18 @@ done
 
 canonical_path() {
   abspath "$1"
+}
+
+# Uncommitted changes of a checkout, without the PROJ event logs (<projects>/PROJ-<X>-<theme>/logs/): telemetry that
+# log.mjs appends at any time is never a code change (AGENTS.md: every clean-worktree check excludes logs/).
+uncommitted_changes() {
+  local line path
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    path="${line:3}"; path="${path#* -> }"; path="${path#\"}"
+    case "$path" in PROJ-*/logs/*|*/PROJ-*/logs/*) continue ;; esac
+    printf '%s\n' "$line"
+  done < <(git -C "$1" status --porcelain=v1 --untracked-files=all)
 }
 
 git_common_dir() {
@@ -271,7 +285,7 @@ prepare() {
   branch="proj/PROJ-${proj}"
   control="$(canonical_path "$(git rev-parse --show-toplevel 2>/dev/null)")" || die "not inside the control checkout"
   [ "$(canonical_path "$PWD")" = "$control" ] || die "prepare must run from the control checkout root: $control"
-  [ -z "$(git -C "$control" status --porcelain)" ] || die "control checkout has uncommitted changes; commit or remove them before P0"
+  [ -z "$(uncommitted_changes "$control")" ] || die "control checkout has uncommitted changes; commit or remove them before P0"
   base_sha="$(git -C "$control" rev-parse HEAD)"
   state="$(proj_base "$control" "$proj" "$theme")/state.json"
   [ -f "$state" ] || die "$state is missing; P0 requires a committed CP1 approval"
@@ -448,7 +462,7 @@ cleanup() {
     || { retain "$proj" "$theme" "PROJ branch has no upstream"; return 1; }
   [ "$upstream" = "$head" ] \
     || { retain "$proj" "$theme" "upstream $upstream does not match local HEAD $head"; return 1; }
-  if [ -n "$(git -C "$worktree" status --porcelain)" ]; then
+  if [ -n "$(uncommitted_changes "$worktree")" ]; then # event lines appended after the seal go with the worktree
     retain "$proj" "$theme" "worktree has tracked or untracked changes"
     return 1
   fi
@@ -530,8 +544,28 @@ lock_snapshot() {
   echo "worktree.sh: inspect lslocks and fuser -v for $lock; absent holder data does not prove the lock is free" >&2
 }
 
+# Lock-wait friction for the PROJ event log (gate.friction, kind lock_wait) when the caller names the PROJ through
+# FACTORY_PROJ / FACTORY_THEME (the wave gate does; WAVE adds the wave): a wait above FACTORY_LOG_LOCK_WAIT_MS (default
+# 1000) and every timeout. Best-effort through `factory log`: it never changes the exit code or the command's output.
+report_lock_wait() { # <lock> <mode> <timeout-seconds> <wait-ms> <timed-out true|false>
+  local threshold="${FACTORY_LOG_LOCK_WAIT_MS:-1000}" self_dir factory wave=() status=degraded wait_ms="$4"
+  [ -n "${FACTORY_PROJ:-}" ] && [ -n "${FACTORY_THEME:-}" ] || return 0
+  case "$threshold" in ''|*[!0-9]*) threshold=1000 ;; esac
+  case "$wait_ms" in ''|*[!0-9]*) wait_ms=0 ;; esac # a clock step backwards is no wait
+  [ "$5" = true ] || [ "$wait_ms" -gt "$threshold" ] || return 0
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  factory="$self_dir/factory"; [ -f "$factory" ] || factory="$self_dir/../../beerfac_factory/scripts/factory"
+  [ -f "$factory" ] || return 0
+  case "${WAVE:-}" in ''|0*|*[!0-9]*) : ;; *) wave=(--wave "$WAVE") ;; esac
+  [ "$5" != true ] || status=failed
+  bash "$factory" log emit "$FACTORY_PROJ" "$FACTORY_THEME" gate.friction ${wave[@]+"${wave[@]}"} --status "$status" \
+    --actor '{"kind":"script","provider":"local"}' \
+    --data "$(jq -cn --arg lock "$1" --arg mode "$2" --argjson timeout "$3" --argjson wait "$wait_ms" --argjson timed_out "$5" \
+      '{kind:"lock_wait",wait_ms:$wait,lock:$lock,mode:$mode,timeout_s:$timeout,timed_out:$timed_out}')" >/dev/null </dev/null || true
+}
+
 with_shared_lock() {
-  local timeout=600 lock common mode=exclusive started=$SECONDS
+  local timeout=600 lock common mode=exclusive started=$SECONDS wait_started
   while [ "${1:-}" != "--" ]; do
     case "${1:-}" in
       --shared) mode=shared; shift ;;
@@ -555,6 +589,7 @@ with_shared_lock() {
   fi
   mkdir -p "$(dirname "$lock")"
   local rc=0
+  wait_started=$(now_ms)
   lock_acquire 8 "$mode" 0 "$lock" || rc=$?
   [ "$rc" -ne 2 ] || die "cannot open shared-resource lock $lock"
   if [ "$rc" -ne 0 ]; then
@@ -562,9 +597,11 @@ with_shared_lock() {
     lock_snapshot "$lock"
     if ! lock_acquire 8 "$mode" "$timeout" "$lock"; then
       echo "FACTORY_LOCK_TIMEOUT pid=$$ waited_seconds=$((SECONDS-started)) path=$lock" >&2
+      report_lock_wait "$lock" "$mode" "$timeout" "$(( $(now_ms) - wait_started ))" true
       exit 73
     fi
     echo "FACTORY_LOCK_ACQUIRED pid=$$ waited_seconds=$((SECONDS-started)) path=$lock" >&2
+    report_lock_wait "$lock" "$mode" "$timeout" "$(( $(now_ms) - wait_started ))" false
   fi
   "$@"
 }

@@ -2,6 +2,7 @@
 # Deterministic behavior tests for findings ingestion, dedupe, reopen and the debt: marker harvest.
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
+export FACTORY_LOG_STRICT=1 # a finding.lifecycle event that cannot be written fails the command
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TMP=$(mktemp -d)
@@ -121,6 +122,79 @@ run_suite() {
   [[ "$rc" -eq 64 ]] || fail "$label: harvest without a theme returned $rc, expected 64"
 }
 
+# Attribution fields and finding.lifecycle telemetry.
+attribution_suite() {
+  local ledger="$1" work="$TMP/attribution" events qa rc
+  mkdir -p "$work/specs/PROJ-2-attr"
+  events="$work/specs/PROJ-2-attr/logs/events.jsonl"; qa="$work/specs/PROJ-2-attr/6_qa/findings.json"
+  run() { (cd "$work" && node "$ledger" "$@"); }
+
+  # Flags fill every record that does not carry the field itself; a record's own value wins.
+  printf '%s\n' \
+    '{"source":"qa","severity":"high","summary":"Leaks token","file":"src/auth.ts","review_axis":"security"}' \
+    '{"source":"qa","severity":"low","summary":"Slow list","file":"src/list.ts"}' \
+    | run add 2 attr --stage qa --story PROJ-2-PRD-1-US-3 --author-role backend-implementer --author-model opus \
+        --axis spec --root-cause implementation --wave 2 >/dev/null
+  jq -e '.findings | length == 2
+    and all(.[]; .story_id == "PROJ-2-PRD-1-US-3" and .author_role == "backend-implementer" and .author_model == "opus"
+                 and .root_cause_phase == "implementation" and .wave == 2)
+    and ([.[] | .review_axis] == ["security", "spec"])' "$qa" >/dev/null || fail "attribution: flags or record fields not stored: $(cat "$qa")"
+  jq -se 'length == 2 and all(.[]; .type == "finding.lifecycle" and .data.action == "add" and .data.to_status == "open"
+      and .data.stage == "qa" and .step == "6" and .wave == 2 and .refs.story_id == "PROJ-2-PRD-1-US-3"
+      and (.refs.finding_id | test("^F-PROJ-2-00[12]$")) and .data.author_role == "backend-implementer"
+      and (has("data") and (.data | has("from_status") | not)))' "$events" >/dev/null || fail "attribution: add events wrong: $(cat "$events")"
+
+  # A merge keeps the recorded attribution and fills only missing fields.
+  printf '%s\n' '{"source":"review","severity":"high","summary":"Leaks token","file":"src/auth.ts","story_id":"PROJ-2-PRD-9-US-9","root_cause_phase":"prd"}' \
+    | run add 2 attr --stage qa >/dev/null
+  jq -e '.findings[0] | .story_id == "PROJ-2-PRD-1-US-3" and .root_cause_phase == "implementation"' "$qa" >/dev/null \
+    || fail "attribution: a merge overwrote recorded attribution"
+  [ "$(jq -sr '.[-1] | .data.action + " " + .data.reported_by + " " + .data.from_status' "$events")" = "merge review open" ] \
+    || fail "attribution: merge event missing"
+
+  # set-status records the root cause once it is known; the lifecycle carries from/to, the commit ref and attempts.
+  run record-attempt 2 attr F-PROJ-2-001 >/dev/null
+  run set-status 2 attr F-PROJ-2-001 fixed abc123 --root-cause architecture >/dev/null
+  jq -e '.findings[0].root_cause_phase == "architecture"' "$qa" >/dev/null || fail "attribution: set-status --root-cause not stored"
+  jq -se '.[-2].data.action == "record-attempt" and .[-2].data.fix_attempts == 1
+    and (.[-1] | .data.action == "set-status" and .data.from_status == "open" and .data.to_status == "fixed"
+      and .data.root_cause_phase == "architecture" and .refs.commit == "abc123" and .data.severity == "high")' "$events" >/dev/null \
+    || fail "attribution: set-status/record-attempt events wrong"
+  printf '%s\n' '{"source":"qa","severity":"high","summary":"Leaks token","file":"src/auth.ts"}' | run add 2 attr --stage qa >/dev/null
+  jq -se '.[-1] | .data.action == "reopen" and .data.from_status == "fixed" and .data.to_status == "open" and .data.reopen_count == 1' \
+    "$events" >/dev/null || fail "attribution: reopen event wrong"
+  run auto-defer 2 attr >/dev/null
+  jq -se '.[-1] | .type == "finding.lifecycle" and .status == "deferred" and .data.action == "auto-defer"
+    and .data.from_status == "open" and .data.to_status == "deferred" and .data.severity == "low"' "$events" >/dev/null \
+    || fail "attribution: auto-defer event wrong"
+
+  # Validation: bad values fail before anything is written; flags only where they belong.
+  local before; before="$(wc -l <"$events")"
+  for bad in "--axis style" "--root-cause qa" "--author-role Frontend" "--story US/1"; do
+    rc=0; printf '%s\n' '{"source":"qa","severity":"high","summary":"z"}' | run add 2 attr --stage qa $bad >/dev/null 2>&1 || rc=$?
+    [ "$rc" -ne 0 ] || fail "attribution: '$bad' was accepted"
+  done
+  rc=0; printf '%s\n' '{"source":"qa","severity":"high","summary":"z","review_axis":"style"}' | run add 2 attr --stage qa >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "attribution: an unknown review_axis in a record was accepted"
+  rc=0; run auto-defer 2 attr --axis spec >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 64 ] || fail "attribution: flags on auto-defer must be a usage error ($rc)"
+  [ "$(jq '.findings | length' "$qa")" -eq 2 ] && [ "$(wc -l <"$events")" -eq "$before" ] || fail "attribution: a refused call wrote something"
+
+  # Without a state.json the stage names the step; FACTORY_LOG=off writes no event and still writes the ledger.
+  printf '%s\n' '{"source":"cross-review","severity":"low","summary":"concept gap"}' | FACTORY_LOG=off run add 2 attr --stage concept >/dev/null
+  [ "$(wc -l <"$events")" -eq "$before" ] || fail "attribution: FACTORY_LOG=off still wrote an event"
+  printf '%s\n' '{"source":"cross-review","severity":"low","summary":"concept gap 2"}' | run add 2 attr --stage concept >/dev/null
+  jq -se '.[-1] | .step == "1" and .data.stage == "concept"' "$events" >/dev/null || fail "attribution: pre-run step not taken from the stage"
+  # A log that cannot be written never blocks the ledger unless FACTORY_LOG_STRICT=1.
+  rm -f "$events"; mkdir -p "$events"
+  printf '%s\n' '{"source":"qa","severity":"low","summary":"after broken log"}' | FACTORY_LOG_STRICT= run add 2 attr --stage qa >/dev/null 2>"$work/warn" \
+    || fail "attribution: a failed event must not fail the ledger write"
+  grep -q 'event not recorded' "$work/warn" || fail "attribution: a failed event must warn"
+  jq -e '[.findings[] | select(.summary == "after broken log")] | length == 1' "$qa" >/dev/null || fail "attribution: ledger not written"
+  rc=0; printf '%s\n' '{"source":"qa","severity":"low","summary":"strict broken log"}' | run add 2 attr --stage qa >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "attribution: FACTORY_LOG_STRICT=1 must surface a failed event ($rc)"
+}
+
 run_suite "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" shared
+attribution_suite "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs"
 
 echo 'findings behavior tests: PASS'

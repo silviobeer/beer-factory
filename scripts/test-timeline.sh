@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # factory timeline: per-phase time table, review rounds, counter-metrics and recorded stop reasons;
-# factory state transition ... blocked --reason: every stop keeps its cause in .stops.
+# factory state transition ... blocked --reason: every stop keeps its cause in .stops;
+# the transition telemetry (phase.changed, step.changed, the p6_qa_fix loop.closed) in logs/events.jsonl.
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
+export FACTORY_LOG_STRICT=1 # every transition event must be valid and written
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -145,6 +147,56 @@ has "First-pass yield: 2/3 ACs passed in round 1 (67%)"
 # malformed round entries must not break the report
 echo '{"version":2,"wave":"1","commands":[{"id":"AC-1","status":"passed","attempts":1}],"rounds":["x",null,{"mode":"ac-only"}]}' >specs/PROJ-1-demo/5_progress/ralph-wave-1.json
 $FACTORY timeline 1 demo --now "$NOW" >/dev/null || fail "malformed rounds broke the report"
+
+# --- transition telemetry (state.sh -> log.mjs) ---------------------------------------------------------------
+mkdir -p specs/PROJ-2-tele specs/PROJ-3-clean
+EV=specs/PROJ-2-tele/logs/events.jsonl
+ev() { jq -se "$1" "$EV" >/dev/null || { cat "$EV" >&2; fail "telemetry: $2"; }; }
+$FACTORY state init 2 tele >/dev/null
+[ ! -e "$EV" ] || fail "init must not log a transition"
+for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 done" "P6 running"; do $FACTORY state transition 2 tele $p >/dev/null; done
+ev '[.[] | select(.type == "phase.changed") | .data.to] == ["CP1:running","CP1:approved","P0:running","P0:done","P5:running","P5:done","P6:running"]
+  and ([.[] | select(.type == "phase.changed")][0] | .data.from == "CP1:pending" and .phase == "CP1" and .status == "ok")' "phase.changed per transition"
+ev '[.[] | select(.type == "step.changed") | [.step, .data.status, .data.to]] == [["5","running","CP1:running"],["5","done","P5:done"],["6","running","P6:running"]]' \
+  "step.changed only when the step's own status moves"
+# The P6 fix loop: one high fixed after an attempt, one critical out of attempts, one low left open.
+printf '%s\n' '{"source":"qa","severity":"high","summary":"h","file":"h"}' '{"source":"qa","severity":"critical","summary":"c","file":"c"}' \
+  '{"source":"qa","severity":"low","summary":"l","file":"l"}' | $FACTORY findings add 2 tele --stage qa >/dev/null
+$FACTORY findings record-attempt 2 tele F-PROJ-2-001 >/dev/null; $FACTORY findings set-status 2 tele F-PROJ-2-001 fixed abc >/dev/null
+for _ in 1 2 3; do $FACTORY findings record-attempt 2 tele F-PROJ-2-002 >/dev/null; done
+$FACTORY log loop 2 tele iteration --kind p6_qa_fix --iteration 1 --blocking 2 >/dev/null
+$FACTORY log loop 2 tele iteration --kind p6_qa_fix --iteration 2 --blocking 1 >/dev/null
+$FACTORY state transition 2 tele P6 blocked --reason "F-PROJ-2-002 failed three repairs" >/dev/null
+ev '(map(select(.type == "phase.changed"))[-1] | .status == "blocked" and .data.reason == "F-PROJ-2-002 failed three repairs")
+  and (map(select(.type == "step.changed"))[-1] | .step == "6" and .data.status == "blocked" and .data.reason == "F-PROJ-2-002 failed three repairs")' \
+  "a stop carries its reason"
+ev 'map(select(.type == "loop.closed")) | length == 1 and (.[0] | .status == "failed" and .phase == "P6" and .actor.kind == "script"
+  and (.data | .kind == "p6_qa_fix" and .cap == 4 and .iterations_used == 4 and .outcome == "escalated" and .cap_hit == true
+    and .convergence == [2, 1] and .entered == {blocking: 2, advisory: 1} and .resolved == {fixed: 1, false_positive: 0}
+    and .escalated == 1 and .carried_forward == 1 and .deferred == 0
+    and ([.leftover_items[] | [.bucket, .id, .reason]] == [["escalated","F-PROJ-2-002","fix attempt cap reached"],["carried_forward","F-PROJ-2-003","open Medium/Low, auto-deferred in P8"]])))' \
+  "P6 blocked closes the fix loop escalated"
+$FACTORY state transition 2 tele P6 running >/dev/null
+$FACTORY findings set-status 2 tele F-PROJ-2-002 false-positive >/dev/null
+$FACTORY findings auto-defer 2 tele >/dev/null
+$FACTORY state transition 2 tele P6 done >/dev/null
+ev 'map(select(.type == "loop.closed"))[-1] | .status == "deferred" and (.data | .outcome == "resolved_with_deferred"
+  and .resolved == {fixed: 1, false_positive: 1} and .deferred == 1 and .escalated == 0 and .leftover_items[0].bucket == "deferred")' \
+  "P6 done closes the fix loop with the deferred debt"
+# A clean QA: one round, nothing to fix, a first pass.
+$FACTORY state init 3 clean >/dev/null
+for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 done" "P6 running" "P6 done"; do $FACTORY state transition 3 clean $p >/dev/null; done
+[ "$(jq -sc 'map(select(.type == "loop.closed"))[0].data | [.outcome, .iterations_used, .convergence, .first_pass]' specs/PROJ-3-clean/logs/events.jsonl)" = '["first_pass",1,[0],true]' ] \
+  || fail "a clean P6 must close first_pass"
+# Telemetry never blocks a transition: FACTORY_LOG=off writes nothing; a broken log only warns unless strict.
+lines="$(wc -l <specs/PROJ-3-clean/logs/events.jsonl)"
+FACTORY_LOG=off $FACTORY state transition 3 clean P7 pending >/dev/null
+[ "$(wc -l <specs/PROJ-3-clean/logs/events.jsonl)" = "$lines" ] || fail "FACTORY_LOG=off still logged"
+mv specs/PROJ-3-clean/logs specs/PROJ-3-clean/logs.bak; printf 'x' >specs/PROJ-3-clean/logs
+FACTORY_LOG_STRICT= $FACTORY state transition 3 clean P7 running >/dev/null 2>"$TMP/warn" || fail "a failed event must not fail the transition"
+grep -q 'event not recorded' "$TMP/warn" || fail "a failed event must warn"
+rc=0; $FACTORY state transition 3 clean P7 done >/dev/null 2>&1 || rc=$?
+[ "$rc" = 1 ] && [ "$($FACTORY state get 3 clean '.phase + ":" + .status')" = "P7:done" ] || fail "strict mode must fail after the state write (rc $rc)"
 
 rc=0; $FACTORY timeline >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "usage should exit 64, got $rc"
 rc=0; $FACTORY timeline 9 none >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "missing state should exit 2, got $rc"

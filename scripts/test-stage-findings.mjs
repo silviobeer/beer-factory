@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 process.env.FACTORY_ENV ??= "/dev/null"; // the developer's factory .env (projects and docs folders) must not change the results
+process.env.FACTORY_LOG_STRICT = "1"; // every finding.lifecycle event must be valid and written
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,12 +32,22 @@ try {
     const aggregate = () => JSON.parse(ok(["list", "1", "test"])).findings;
     assert.equal(aggregate().length, 7); assert.equal(new Set(aggregate().map(f => f.id)).size, 7);
     assert.equal(fs.existsSync(path.join(base, "findings.json")), false, "no central copy");
+    // Parallel writers each log their add under the shared event lock: one event per finding, its stage named.
+    const events = () => fs.readFileSync(path.join(base, "logs/events.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+    const adds = events().filter(e => e.type === "finding.lifecycle" && e.data.action === "add");
+    assert.deepEqual(adds.map(e => e.data.stage).sort(), Object.keys(stages).sort());
+    assert.deepEqual(new Set(adds.map(e => e.refs.finding_id)), new Set(aggregate().map(f => f.id)));
+    for (const e of adds) assert.equal(e.step, { concept: "1", requirements: "2", architecture: "3", qa: "6", docs: "7", delivery: "8", implementation: "5" }[e.data.stage]);
     for (const [stage, directory] of Object.entries(stages)) {
       const file = path.join(base, directory, "findings.json");
       const findings = JSON.parse(fs.readFileSync(file)).findings; assert.equal(findings.length, 1);
       const id = findings[0].id;
       assert.equal(JSON.parse(ok(["list", "1", "test", "--stage", stage])).findings[0].id, id);
       ok(["set-status", "1", "test", id, "fixed", "abc"]);
+      // Without --stage, a status change names the stage of the ledger that owns the finding.
+      const last = events().at(-1);
+      assert.equal(last.data.action, "set-status"); assert.equal(last.refs.finding_id, id);
+      assert.equal(last.data.stage, stage);
       ok(["record-attempt", "1", "test", id]);
       assert.equal(JSON.parse(fs.readFileSync(file)).findings[0].fix_attempts, 1);
       ok(["add", "1", "test", "--stage", stage], record);

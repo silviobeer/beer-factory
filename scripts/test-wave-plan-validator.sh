@@ -455,3 +455,46 @@ run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "reuse_pass
 ! grep -F "$REPEAT_NOTE" "$CASE/output" >/dev/null || { cat "$CASE/output" >&2; echo "repeat note despite reuse_passed" >&2; exit 1; }
 
 echo "wave-plan validator repeat-note tests passed"
+
+# check.completed: one event per run in <projects>/PROJ-<X>-<theme>/logs/events.jsonl (strict logging, so a lost event
+# fails); stdout, stderr and the exit code stay exactly those of a run with logging off. A plan outside the projects
+# folder and a validator without a reachable log.mjs are silent no-ops.
+PROJECTS="$CASE/projects"; PROJ_DIR="$PROJECTS/PROJ-1-demo"; EVENTS="$PROJ_DIR/logs/events.jsonl"
+place_in_proj() { rm -rf "$PROJECTS"; mkdir -p "$PROJ_DIR"; cp -R "$CASE/plan" "$PROJ_DIR/3-4_plan"; cp -R "$CASE/2_PRDs" "$PROJ_DIR/2_PRDs"; }
+logged_run() { # <expected-rc> <validator> <plan-dir> <repo> — compares the run with logging on and off
+  local want="$1" on=0 off=0; shift
+  FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG=off node "$@" >"$CASE/off.out" 2>"$CASE/off.err" || off=$?
+  FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG_STRICT=1 node "$@" >"$CASE/on.out" 2>"$CASE/on.err" || on=$?
+  [ "$on" -eq "$want" ] && [ "$off" -eq "$want" ] || { cat "$CASE/on.err" >&2; echo "check.completed: exit $on (logging on) / $off (off), expected $want" >&2; exit 1; }
+  cmp -s "$CASE/on.out" "$CASE/off.out" && cmp -s "$CASE/on.err" "$CASE/off.err" \
+    || { diff "$CASE/off.out" "$CASE/on.out" >&2; diff "$CASE/off.err" "$CASE/on.err" >&2; echo "check.completed: logging changed the validator output" >&2; exit 1; }
+}
+expect_event() { # <line> <jq filter that must hold>
+  jq -e --slurp "length >= $1 and (.[$1 - 1] | .type == \"check.completed\" and .proj == \"PROJ-1\" and .theme == \"demo\" and .step == \"4\"
+    and .data.check == \"wave-plan\" and .data.step == \"4\" and (.data.duration_ms | type == \"number\") and $2)" "$EVENTS" >/dev/null \
+    || { cat "$EVENTS" >&2; echo "check.completed: event $1 does not match: $2" >&2; exit 1; }
+}
+prepare_case plan-valid.md config-valid.json; place_in_proj
+logged_run 0 "$VALIDATOR" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
+expect_event 1 '.status == "ok" and .data.ok == true and .data.exit_code == 0 and .data.errors == 0 and .data.warnings == 0'
+prepare_repeat_case 3; place_in_proj
+logged_run 0 "$VALIDATOR" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
+expect_event 1 '.data.ok == true and .data.warnings == 1'
+jq '.coverage_cmd="npm run coverage" | .lint_cmd=42' "$PROJ_DIR/3-4_plan/wave-gate-config.json" >"$CASE/config.tmp"
+mv "$CASE/config.tmp" "$PROJ_DIR/3-4_plan/wave-gate-config.json"
+logged_run 1 "$VALIDATOR" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
+expect_event 2 '.status == "failed" and .data.ok == false and .data.exit_code == 1 and .data.errors == 2'
+rm "$PROJ_DIR/3-4_plan/wave-gate-config.json"
+logged_run 1 "$VALIDATOR" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
+expect_event 3 '.status == "failed" and .data.errors == 1'
+# --stories is a reader, not a check (this plan has no story table: exit 2); a usage error records nothing
+logged_run 2 "$VALIDATOR" --stories "$PROJ_DIR/3-4_plan/PROJ-1-wave-1-plan.md"
+logged_run 2 "$VALIDATOR"
+[ "$(wc -l <"$EVENTS")" -eq 3 ] || { cat "$EVENTS" >&2; echo "check.completed: --stories or usage error logged" >&2; exit 1; }
+# plan outside the projects folder, or no log.mjs next to (or reachable from) the validator: nothing, silently
+prepare_case plan-valid.md config-valid.json; place_in_proj
+logged_run 0 "$VALIDATOR" "$CASE/plan" "$CASE"
+mkdir -p "$CASE/lone"; cp "$VALIDATOR" "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-parser.mjs" "$CASE/lone/"
+logged_run 0 "$CASE/lone/validate-wave-plan.mjs" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
+[ ! -e "$EVENTS" ] || { cat "$EVENTS" >&2; echo "check.completed: logged without a reachable log.mjs or outside the projects folder" >&2; exit 1; }
+echo "wave-plan validator check.completed tests passed"

@@ -7,8 +7,9 @@
 // FROM the selected ledgers — never maintained by hand. Plain node, no dependencies.
 //
 // Usage:
-//   node findings.mjs add            <proj-x> <theme> [--wave N]    read raw findings as JSON lines on stdin, dedupe + merge
-//   node findings.mjs set-status     <proj-x> <theme> <id> <status> [fix-commit]
+//   node findings.mjs add            <proj-x> <theme> [--wave N] [attribution flags]
+//                                    read raw findings as JSON lines on stdin, dedupe + merge
+//   node findings.mjs set-status     <proj-x> <theme> <id> <status> [fix-commit] [attribution flags]
 //   node findings.mjs record-attempt <proj-x> <theme> <id>          count a fix ATTEMPT (before dispatch; basis of the 3-attempt stop rule)
 //   node findings.mjs auto-defer     <proj-x> <theme>               open medium/low -> deferred (autonomy policy §8)
 //   node findings.mjs queue          <proj-x> <theme>               open critical/high clustered by file (fix queue, JSON)
@@ -19,7 +20,21 @@
 //
 // Raw input record (one JSON object per line):
 //   required: source, severity, summary
-//   optional: category, file, line, anchor, provider, wave, status, debt_marker
+//   optional: category, file, line, anchor, provider, wave, status, debt_marker,
+//             story_id, author_role, author_model, review_axis, root_cause_phase (attribution)
+//
+// Attribution (all optional): which story, worker role and model wrote the defective code, which review axis
+// found it and which phase caused it, so factory timeline can trace defects back. The flags
+//   --story <id> --author-role <role> --author-model <model> --axis <spec|standards|security|performance|test_quality>
+//   --root-cause <concept|prd|architecture|plan|implementation|tooling_env>
+// fill the field on every record of an add that does not carry it itself, and on set-status set it on the finding
+// (the root cause is often known only once the fix is in). A merge keeps the attribution already recorded and only
+// fills the fields that were missing.
+//
+// Telemetry: every mutation (add, merge, reopen, harvest, set-status, record-attempt, auto-defer) emits one
+// finding.lifecycle event per finding to <projects>/PROJ-<X>-<theme>/logs/events.jsonl via log.mjs, after the
+// ledger is written. Best-effort: a failed event only warns (FACTORY_LOG_STRICT=1 makes it fail) and never
+// changes the ledger.
 //
 // Dedupe key: file | anchor-or-line | category (case-insensitive). Findings
 // without a semantic anchor add a stable summary fingerprint so two distinct
@@ -37,11 +52,18 @@
 //
 // Exit codes: 0 ok · 1 invalid input / unknown severity / lock timeout (nothing written) · 2 findings.json missing · 64 usage
 import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, rmdirSync, statSync } from "node:fs";
-import { join, dirname, isAbsolute } from "node:path";
+import { join, dirname, isAbsolute, basename } from "node:path";
 import { stageDirectory, readFindingLedgers } from "./findings-store.mjs";
 import { createHash } from "node:crypto";
 import { projectsRoot, projDir } from "./projects-root.mjs";
 import { execFileSync } from "node:child_process";
+import { STAGE_DIRS } from "./findings-store.mjs";
+
+// The event writer sits next to this file in every layout; without it the ledger still works.
+const { emitEvent } = await import("./log.mjs").catch((error) => {
+  if (process.env.FACTORY_LOG_STRICT === "1") throw error;
+  return { emitEvent: null };
+});
 
 const SEVERITY_MAP = {
   blocker: "critical", critical: "critical",
@@ -52,14 +74,26 @@ const SEVERITY_MAP = {
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 const STATUSES = ["open", "fixed", "deferred", "false-positive"];
 const SOURCES = ["coderabbit", "sonar", "review", "qa", "merge-gate", "cross-review", "ci", "debt"];
+const REVIEW_AXES = ["spec", "standards", "security", "performance", "test_quality"];
+const ROOT_CAUSE_PHASES = ["concept", "prd", "architecture", "plan", "implementation", "tooling_env"];
+// field -> [CLI flag, check, what]
+const ATTRIBUTION = {
+  story_id: ["--story", (v) => /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(v), "a story id such as PROJ-3-PRD-1-US-2"],
+  author_role: ["--author-role", (v) => /^[a-z0-9][a-z0-9_.-]*$/.test(v), "a lower-case role slug such as frontend-implementer"],
+  author_model: ["--author-model", (v) => /^\S.{0,127}$/.test(v), "a model name (1-128 characters)"],
+  review_axis: ["--axis", (v) => REVIEW_AXES.includes(v), REVIEW_AXES.join("|")],
+  root_cause_phase: ["--root-cause", (v) => ROOT_CAUSE_PHASES.includes(v), ROOT_CAUSE_PHASES.join("|")],
+};
 
 function usage() {
   console.error(
     "Usage: findings.mjs <add|list|set-status|record-attempt|auto-defer|queue|stats|harvest> <proj-x> <theme> [args]\n" +
     "  --stage <concept|requirements|architecture|plan|implementation|qa|docs|delivery> selects the add/list location\n" +
-    "  add            [--wave N]   (raw findings as JSON lines on stdin)\n" +
+    "  add            [--wave N] [attribution]   (raw findings as JSON lines on stdin)\n" +
     "  harvest        [search-root]   (debt: markers -> deferred debt findings)\n" +
-    "  set-status     <id> <open|fixed|deferred|false-positive> [fix-commit]\n" +
+    "  set-status     <id> <open|fixed|deferred|false-positive> [fix-commit] [attribution]\n" +
+    "  attribution:   [--story ID] [--author-role ROLE] [--author-model MODEL]\n" +
+    `                 [--axis ${REVIEW_AXES.join("|")}] [--root-cause ${ROOT_CAUSE_PHASES.join("|")}]\n` +
     "  record-attempt <id>\n" +
     "  auto-defer | queue | stats",
   );
@@ -80,6 +114,18 @@ if (stageIndex >= 0) {
 let target;
 try { target = join(stageDirectory(base, stage ?? "implementation"), "findings.json"); }
 catch (error) { fail(error.message); }
+// Attribution flags (add and set-status only), validated before anything is read or written.
+const attributionFlags = {};
+for (const [field, [flag, check, what]] of Object.entries(ATTRIBUTION)) {
+  const index = rest.indexOf(flag);
+  if (index < 0) continue;
+  if (cmd !== "add" && cmd !== "set-status") usage();
+  const value = rest[index + 1];
+  if (value === undefined || value.startsWith("--")) usage();
+  if (!check(value)) fail(`${flag} must be ${what}, got '${value}' — nothing written`);
+  attributionFlags[field] = value;
+  rest.splice(index, 2);
+}
 let origins = new Map(), originals = new Map();
 const now = new Date().toISOString();
 
@@ -141,6 +187,41 @@ function validateLedger(ledger) {
       if (!f[req]) fail(`invalid record '${f.id ?? "?"}': missing ${req} — nothing written`);
     if (!(f.severity in SEVERITY_ORDER)) fail(`invalid record '${f.id}': severity '${f.severity}' — nothing written`);
     if (!STATUSES.includes(f.status)) fail(`invalid record '${f.id}': status '${f.status}' — nothing written`);
+    for (const [field, [, check, what]] of Object.entries(ATTRIBUTION))
+      if (f[field] != null && (typeof f[field] !== "string" || !check(f[field]))) fail(`invalid record '${f.id}': ${field} must be ${what} — nothing written`);
+  }
+}
+
+// --- telemetry: one finding.lifecycle event per changed finding, after the ledger write -----------------------------
+const stageOf = (finding) => {
+  if (stage) return stage;
+  const directory = basename(dirname(origins.get(finding.id) ?? target));
+  return Object.keys(STAGE_DIRS).find((key) => STAGE_DIRS[key] === directory) ?? "implementation";
+};
+const STEP_OF_STAGE = { concept: "1", requirements: "2", architecture: "3", plan: "4", implementation: "5", qa: "6", docs: "7", delivery: "8" };
+const pending = [];
+function lifecycle(action, finding, fromStatus, extra = {}) {
+  const data = { action, from_status: fromStatus, to_status: finding.status, severity: finding.severity, stage: stageOf(finding),
+    source: finding.source, category: finding.category, ...extra };
+  for (const field of Object.keys(ATTRIBUTION)) if (finding[field] != null) data[field] = finding[field];
+  if (fromStatus == null) delete data.from_status;
+  const refs = { finding_id: finding.id };
+  if (finding.story_id) refs.story_id = finding.story_id;
+  if (finding.fix_commit) refs.commit = finding.fix_commit;
+  pending.push({ data, refs, wave: Number.isInteger(finding.wave) && finding.wave >= 1 ? finding.wave : undefined });
+}
+function flushEvents() {
+  if (!emitEvent || pending.length === 0) return;
+  // Before P0 there is no state.json to derive the step from: the ledger's stage names it.
+  const preRun = !existsSync(join(base, "state.json"));
+  try {
+    for (const { data, refs, wave } of pending.splice(0)) {
+      emitEvent({ proj: projX, theme, type: "finding.lifecycle", status: data.to_status === "deferred" ? "deferred" : "ok",
+        ...(preRun && { step: STEP_OF_STAGE[data.stage] }), ...(wave !== undefined && { wave }), data, refs });
+    }
+  } catch (error) { // only under FACTORY_LOG_STRICT=1; the ledger is already written
+    console.error(`findings.mjs: event not recorded: ${error.message}`);
+    process.exitCode = 1;
   }
 }
 
@@ -250,6 +331,13 @@ if (cmd === "add" || cmd === "harvest") {
     const status = rec.status ?? "open";
     if (!STATUSES.includes(status)) fail(`unknown status '${rec.status}'`);
     if (rec.provider != null && !["claude", "codex"].includes(rec.provider)) fail(`unknown provider '${rec.provider}'`);
+    const attribution = {};
+    for (const [field, [, check, what]] of Object.entries(ATTRIBUTION)) {
+      const value = rec[field] ?? attributionFlags[field];
+      if (value == null) continue;
+      if (typeof value !== "string" || !check(value)) fail(`optional field '${field}' must be ${what}: ${line}`);
+      attribution[field] = value;
+    }
     return {
       source: rec.source, severity, status,
       category: rec.category ?? "general", summary: rec.summary,
@@ -259,6 +347,7 @@ if (cmd === "add" || cmd === "harvest") {
       ...(rec.provider && { provider: rec.provider }),
       ...(rec.debt_marker && { debt_marker: rec.debt_marker }),
       ...(wave != null && { wave }),
+      ...attribution,
     };
   });
 
@@ -281,15 +370,23 @@ if (cmd === "add" || cmd === "harvest") {
           existing.updated_at = now;
           changed = true;
         }
+        // Attribution already recorded stays; a re-report only fills what was missing.
+        for (const field of Object.keys(ATTRIBUTION)) {
+          if (existing[field] == null && incoming[field] != null) { existing[field] = incoming[field]; existing.updated_at = now; changed = true; }
+        }
         // A fresh OPEN report against a `fixed` finding means the repair did
         // not survive re-verification — reopen it. deferred/false-positive
         // are deliberate triage decisions and stay untouched.
+        const fromStatus = existing.status;
         if (existing.status === "fixed" && incoming.status === "open") {
           existing.status = "open";
           existing.updated_at = now;
           existing.reopen_count = (existing.reopen_count ?? 0) + 1;
           reopened++;
           changed = true;
+          lifecycle("reopen", existing, fromStatus, { reported_by: incoming.source, reopen_count: existing.reopen_count });
+        } else {
+          lifecycle("merge", existing, fromStatus, { reported_by: incoming.source });
         }
         merged++;
       } else {
@@ -297,6 +394,7 @@ if (cmd === "add" || cmd === "harvest") {
         ledger.findings.push(record);
         byKey.set(dedupeKey(record), record);
         added++; changed = true;
+        lifecycle(cmd, record, null);
       }
     }
 
@@ -304,19 +402,24 @@ if (cmd === "add" || cmd === "harvest") {
     const reopenNote = reopened > 0 ? `, ${reopened} REOPENED (fix did not survive re-report)` : "";
     console.log(`findings.mjs: ${added} added, ${merged} deduped${reopenNote} (${ledger.findings.length} total)`);
   });
+  flushEvents();
 } else if (cmd === "set-status") {
   const [id, status, fixCommit] = rest;
   if (!id || !STATUSES.includes(status)) usage();
   withLock(() => {
     const ledger = load({ mustExist: true });
     const f = findOrFail(ledger, id);
+    const fromStatus = f.status;
     if (status === "fixed" && f.status !== "fixed") f.fixed_at = now;
     f.status = status;
     f.updated_at = now;
     if (fixCommit) f.fix_commit = fixCommit;
+    Object.assign(f, attributionFlags);
     save(ledger);
+    lifecycle("set-status", f, fromStatus, { fix_attempts: f.fix_attempts ?? 0 });
     console.log(`findings.mjs: ${id} -> ${status}`);
   });
+  flushEvents();
 } else if (cmd === "record-attempt") {
   const [id] = rest;
   if (!id) usage();
@@ -326,8 +429,10 @@ if (cmd === "add" || cmd === "harvest") {
     f.fix_attempts = (f.fix_attempts ?? 0) + 1;
     f.updated_at = now;
     save(ledger);
+    lifecycle("record-attempt", f, f.status, { fix_attempts: f.fix_attempts });
     console.log(`findings.mjs: ${id} fix_attempts=${f.fix_attempts}${f.fix_attempts >= 3 ? " — 3-attempt cap reached: stop condition on next failure (§8)" : ""}`);
   });
+  flushEvents();
 } else if (cmd === "auto-defer") {
   withLock(() => {
     const ledger = load({ mustExist: true });
@@ -337,11 +442,13 @@ if (cmd === "add" || cmd === "harvest") {
         f.status = "deferred";
         f.updated_at = now;
         n++;
+        lifecycle("auto-defer", f, "open");
       }
     }
     if (n > 0) save(ledger);
     console.log(`findings.mjs: ${n} medium/low findings auto-deferred (decided at Checkpoint 2, not mid-run)`);
   });
+  flushEvents();
 } else if (cmd === "list") {
   const ledger = load();
   if (stage) ledger.findings = ledger.findings.filter(f => origins.get(f.id) === target);

@@ -104,6 +104,8 @@ jq -e --arg c "$repo" --arg w "$wt" '
   and .worktree.dependency_install == "installed"
   and .worktree.cleanup_status == "pending"
 ' "$wt/specs/PROJ-3-alpha/state.json" >/dev/null || fail "worktree state metadata invalid"
+# The PROJ event log is telemetry, never a code change: an uncommitted append in the control checkout does not block P0.
+mkdir -p "$repo/specs/PROJ-3-alpha/logs"; printf '{}\n' >>"$repo/specs/PROJ-3-alpha/logs/events.jsonl"
 resume_output="$(cd "$repo" && PATH="$fake_bin:$PATH" "$HELPER" prepare 3 alpha 2>&1)"
 wt_again="$(tail -n 1 <<<"$resume_output")"
 [ "$wt_again" = "$wt" ] || fail "resume did not return the same path"
@@ -497,6 +499,7 @@ init_repo "$repo" 9 eta absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 9 eta)"
 advance_to_p8_done "$wt" 9 eta
 head="$(git -C "$wt" rev-parse HEAD)"
+mkdir -p "$wt/specs/PROJ-9-eta/logs"; printf '{}\n' >>"$wt/specs/PROJ-9-eta/logs/events.jsonl" # telemetry alone is no dirt
 printf dirty >"$wt/untracked.txt"
 if (cd "$repo" && "$HELPER" cleanup 9 eta --ci-verified-head "$head" >/dev/null 2>&1); then fail "dirty cleanup succeeded"; fi
 [ -d "$wt" ] || fail "dirty worktree was removed"

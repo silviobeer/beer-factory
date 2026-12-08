@@ -3,9 +3,11 @@
 # role files per wave, contract/fan-out splits, cleanup, show,
 # fail-before-write), the implementer view of the ONE PROJ architecture
 # document (wave filter, dropped diagrams, strict item parsing, scope reuse),
-# the pre-CP1 `check` and the refusal of an architecture without Summary lines.
+# the pre-CP1 `check` and the refusal of an architecture without Summary lines; the initial-load telemetry
+# (5_progress/context-load.json and one context.compiled event per compiled wave).
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
+export FACTORY_LOG_STRICT=1 # a telemetry write that fails must fail the compile here (in production it only warns)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILL="$ROOT/skills/beerfac_5_implementing"
@@ -40,6 +42,9 @@ P="$CASE/specs/PROJ-1-demo"
 mkdir -p "$P/3-4_plan" "$CASE/docs"
 echo "# Product" >"$CASE/docs/PRODUCT.md"
 printf "## Antipatterns\nCHECKLIST_CONTENT_SENTINEL\n## Known Debt\n" >"$CASE/docs/review-checklist.md"
+# read by path, never injected: they count only as referenced files in the initial load
+awk 'BEGIN { print "# Components"; for (i = 0; i < 40; i++) print "- Button" i ": registered component REGISTRY_SENTINEL" }' >"$CASE/docs/components.md"
+mkdir -p "$P/1d_prototypes"; printf '# Handoff\nHANDOFF_SENTINEL screen notes\n' >"$P/1d_prototypes/implementation-handoff.md"
 cat >"$P/3-4_plan/PROJ-1-architecture.md" <<'ARCH'
 # PROJ-1 Architecture — demo
 
@@ -212,6 +217,63 @@ grep -qF 'SubagentStart' .claude/agents/factory-*.md && die "agent files still m
 [ "$(ls .claude/agents | tr '\n' ' ')" = "factory-backend-implementer.md factory-frontend-implementer.md factory-implementer.md factory-micro-fixer.md factory-reviewer.md implementer.md my-agent.md " ] \
   || die "unexpected agent files: $(ls .claude/agents | tr '\n' ' ')"
 
+# Initial load (level 1): the snapshot and one context.compiled event per compiled wave, cross-checked against the files.
+grep -rqE 'REGISTRY_SENTINEL|HANDOFF_SENTINEL' "$CTX" .claude && die "a read-by-path file was injected"
+load() { # waves expected in the snapshot, then the number of context.compiled events expected
+  node --input-type=module - "$@" <<'JS'
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const [waves, eventCount] = [process.argv[2].split(","), Number(process.argv[3])];
+const base = "specs/PROJ-1-demo", ctx = `${base}/context`;
+const tokens = (s) => Math.ceil(s.length / 4);
+const snapshot = JSON.parse(readFileSync(`${base}/5_progress/context-load.json`, "utf8"));
+assert.equal(snapshot.estimator, "ceil(chars / 4)");
+assert.deepEqual(Object.keys(snapshot.waves), waves, "the snapshot holds every compiled wave, the latest compile each");
+const events = readFileSync(`${base}/logs/events.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((e) => e.type === "context.compiled");
+assert.equal(events.length, eventCount, "one context.compiled event per compiled wave");
+for (const [w, load] of Object.entries(snapshot.waves)) {
+  const event = events.filter((e) => e.wave === Number(w)).at(-1);
+  assert.deepEqual({ ...event.data, estimator: undefined }, { ...load, estimator: undefined }, `wave ${w}: event and snapshot agree`);
+  assert.equal(event.refs.log, `${base}/5_progress/context-load.json`);
+  assert.equal(load.plan, `${base}/3-4_plan/PROJ-1-wave-${w}-plan.md`);
+  assert.deepEqual(load.roles.map((r) => r.role), ["backend-implementer", "frontend-implementer", "implementer", "reviewer"], "roles with an inject list only");
+  for (const r of load.roles) {
+    const file = readFileSync(`${ctx}/roles/wave-${w}/${r.role}.md`, "utf8"), agent = readFileSync(`.claude/agents/factory-${r.role}.md`, "utf8");
+    assert.equal(r.total_tokens, tokens(file.split("\n").slice(2).join("\n")), `${r.role}: total is the budgeted role context`);
+    assert.equal(r.budget_pct, Math.round((r.total_tokens / r.budget_tokens) * 1000) / 10);
+    assert.equal(r.agent_file_tokens, tokens(agent), `${r.role}: agent file tokens`);
+    assert.ok(r.preamble_duplicated_tokens > 0 && r.preamble_duplicated_tokens < r.agent_file_tokens, `${r.role}: the preamble repeated in the agent file is visible`);
+    const manifest = readFileSync(`${process.env.SKILL}/manifests/roles/${r.role}.md`, "utf8");
+    const inject = manifest.split("\ninject:\n")[1].split(/\n(?! {2}- )/)[0].split("\n").map((l) => l.replace(/^ {2}- /, ""));
+    assert.deepEqual(Object.keys(r.sources), ["preamble", ...inject], `${r.role}: one source per inject id`);
+    const parts = Object.values(r.sources).reduce((n, t) => n + t, 0);
+    assert.ok(Math.abs(parts - r.total_tokens) <= inject.length + 1, `${r.role}: the sources add up to the total (${parts} vs ${r.total_tokens})`);
+  }
+  assert.deepEqual(load.roles.find((r) => r.role === "reviewer").referenced_files_tokens, { "docs/review-checklist.md": tokens(readFileSync("docs/review-checklist.md", "utf8")) });
+  assert.deepEqual(load.roles.find((r) => r.role === "backend-implementer").referenced_files_tokens, {});
+  for (const worker of load.workers) {
+    const file = readFileSync(`${ctx}/workers/wave-${w}/${worker.worker_id}.md`, "utf8"), role = load.roles.find((r) => r.role === worker.role);
+    assert.equal(worker.compiled_initial_tokens, tokens(file), `${worker.worker_id}: compiled file tokens`);
+    assert.equal(worker.role_tokens, role.total_tokens);
+    assert.equal(worker.story_tokens, tokens(file.split("\n## Your Story\n\n")[1]));
+    const expected = { "docs/review-checklist.md": tokens(readFileSync("docs/review-checklist.md", "utf8")) };
+    if (worker.role !== "backend-implementer") Object.assign(expected, { "docs/components.md": tokens(readFileSync("docs/components.md", "utf8")),
+      "1d_prototypes/implementation-handoff.md": tokens(readFileSync(`${base}/1d_prototypes/implementation-handoff.md`, "utf8")) });
+    assert.deepEqual(Object.keys(worker.referenced_files_tokens).sort(), Object.keys(expected).sort(), `${worker.worker_id}: files read by path`);
+    for (const [k, v] of Object.entries(expected)) assert.equal(worker.referenced_files_tokens[k], v);
+    assert.equal(worker.effective_initial_load_tokens, worker.compiled_initial_tokens + Object.values(expected).reduce((n, t) => n + t, 0));
+    assert.equal(worker.agent_file_tokens, role.agent_file_tokens); assert.equal(worker.preamble_duplicated_tokens, role.preamble_duplicated_tokens);
+  }
+  if (w === "1") assert.deepEqual(load.workers.map((x) => [x.worker_id, x.story_id, x.role, x.complexity]), [
+    ["PROJ-1-PRD-1-US-1", "PROJ-1-PRD-1-US-1", "backend-implementer", "sonnet"],
+    ["PROJ-1-PRD-1-US-2.backend", "PROJ-1-PRD-1-US-2", "backend-implementer", "opus"],
+    ["PROJ-1-PRD-1-US-2.frontend", "PROJ-1-PRD-1-US-2", "frontend-implementer", "opus"],
+    ["PROJ-1-PRD-1-US-3", "PROJ-1-PRD-1-US-3", "implementer", "sonnet"]]);
+}
+JS
+}
+SKILL="$SKILL" load 1 1 || die "initial load after compile --wave 1"
+
 # role matrix over the file contents; sections are told apart by their titles
 # (preambles mention "design system" and "security baseline" in prose)
 T_PRODUCT='Product (docs/PRODUCT.md)'; T_ARCH='Architecture overview (docs/ARCHITECTURE.md)'; T_PROJ='PROJ architecture ('
@@ -250,6 +312,7 @@ grep -qF 'stays with frontend-implementer' "$CTX/roles/wave-1/implementer.md" &&
   || die "implementer budget must equal the frontend-implementer budget"
 
 run compile 1 demo --wave 2 >/dev/null
+SKILL="$SKILL" load 1,2 2 || die "compile --wave 2 must add wave 2 and keep wave 1 in the snapshot"
 B2="$CTX/roles/wave-2/backend-implementer.md"
 grep -qF 'Decision 2: Export queue' "$B2" || die "wave-2 decision missing"
 grep -qF 'Decision 1' "$B2" && die "wave-1 decision leaked into wave 2"
@@ -511,7 +574,9 @@ rm -rf templates
 
 # check: compiles every wave in memory, writes nothing, exits 1 on a breach
 rm -rf specs/PROJ-1-demo/context
+cp specs/PROJ-1-demo/logs/events.jsonl "$CASE/events.before"; cp specs/PROJ-1-demo/5_progress/context-load.json "$CASE/load.before"
 run check 1 demo >"$CASE/check.out" || die "check failed on a fitting PROJ"
+cmp -s specs/PROJ-1-demo/logs/events.jsonl "$CASE/events.before" && cmp -s specs/PROJ-1-demo/5_progress/context-load.json "$CASE/load.before" || die "check must record no telemetry"
 grep -q '^wave 2:' "$CASE/check.out" || die "check must cover every wave"
 [ -e specs/PROJ-1-demo/context ] && die "check must not write"
 [ "$(rc node "$COMPILE" check 1 demo --roles-dir "$CASE/tight")" -eq 1 ] && grep -qE 'reviewer [0-9]+/50 tokens' "$CASE/err" || die "check must exit 1 on a budget breach naming the role"
@@ -592,5 +657,13 @@ snap >"$CASE/nosummary.snap"
 [ "$(rc run compile 1 demo)" -eq 2 ] && grep -qF 'no **Summary:** lines' "$CASE/err" || die "architecture without Summary lines must exit 2"
 snap | cmp - "$CASE/nosummary.snap" || die "refused architecture changed files"
 cp "$CASE/arch.bak" "$P/3-4_plan/PROJ-1-architecture.md"
+
+# Telemetry never blocks a compile: an unwritable event log only warns (strict: exit 1, the context is written all the same).
+rm -rf specs/PROJ-1-demo/context specs/PROJ-1-demo/logs; touch specs/PROJ-1-demo/logs
+FACTORY_LOG_STRICT=0 run compile 1 demo >/dev/null 2>"$CASE/err" || die "a failing event log must not fail the compile"
+grep -qF 'warning: event not recorded' "$CASE/err" && [ -s "$CTX/workers/wave-1/PROJ-1-PRD-1-US-1.md" ] || die "non-strict: warn and compile"
+rm -rf "$CTX"
+[ "$(rc run compile 1 demo)" -eq 1 ] && grep -qF 'context.compiled not recorded' "$CASE/err" && [ -s "$CTX/workers/wave-1/PROJ-1-PRD-1-US-1.md" ] || die "strict: exit 1 after writing the context"
+rm specs/PROJ-1-demo/logs
 
 echo "compile-context-bundles: ok"

@@ -54,4 +54,54 @@ children=()
 rc=0
 (cd "$TEST_DIR/repo" && bash "$HELPER" with-shared-lock --shared -- bash -c 'exit 17') || rc=$?
 [ "$rc" -eq 17 ] || fail "child exit code lost"
+
+# Lock-wait friction: a wait above FACTORY_LOG_LOCK_WAIT_MS and every timeout become a gate.friction event in the named
+# PROJ's log; without FACTORY_PROJ/FACTORY_THEME nothing is written. Telemetry never changes the exit code.
+EVENTS="$TEST_DIR/repo/specs/PROJ-1-test/logs/events.jsonl"
+mkdir -p "$TEST_DIR/repo/specs/PROJ-1-test"
+friction_count() { if [ -f "$EVENTS" ]; then jq -s '[.[] | select(.type=="gate.friction" and .data.kind=="lock_wait")] | length' "$EVENTS"; else echo 0; fi; }
+hold_lock() { # holds the exclusive lock until $TEST_DIR/release exists
+  rm -f "$TEST_DIR/release" "$TEST_DIR/hold-ready"
+  (cd "$TEST_DIR/repo" && "${TIMEOUT_BIN[@]}" 10 bash "$HELPER" with-shared-lock -- bash -c 'touch "$1"; while [ ! -e "$2" ]; do sleep .02; done' _ "$TEST_DIR/hold-ready" "$TEST_DIR/release") >/dev/null 2>&1 &
+  children+=("$!"); await_file "$TEST_DIR/hold-ready"
+}
+release_lock() { touch "$TEST_DIR/release"; for pid in "${children[@]}"; do wait "$pid" || true; done; children=(); }
+export FACTORY_LOG_STRICT=1
+# 1. Not named: no event, even for a timeout.
+hold_lock
+rc=0; (cd "$TEST_DIR/repo" && bash "$HELPER" with-shared-lock --timeout 0 -- true) >/dev/null 2>&1 || rc=$?
+release_lock
+[ "$rc" -eq 73 ] && [ "$(friction_count)" -eq 0 ] || fail "lock wait without FACTORY_PROJ must time out (73) and write no event (rc=$rc, events=$(friction_count))"
+# 2. Named, a wait above the threshold: one event with the measured wait; the command still runs and keeps its exit code.
+hold_lock
+( sleep .4; touch "$TEST_DIR/release" ) &
+rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test WAVE=2 FACTORY_LOG_LOCK_WAIT_MS=100 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 5') >/dev/null 2>&1 || rc=$?
+wait "$!" 2>/dev/null || true; release_lock
+[ "$rc" -eq 5 ] || fail "lock-wait telemetry changed the command's exit code (rc=$rc)"
+[ "$(friction_count)" -eq 1 ] || fail "expected one lock_wait event, got $(friction_count)"
+jq -s -e 'map(select(.type=="gate.friction")) | .[0] | .proj=="PROJ-1" and .theme=="test" and .wave==2 and .status=="degraded"
+  and .data.kind=="lock_wait" and .data.wait_ms>=100 and .data.mode=="exclusive" and .data.timeout_s==5 and .data.timed_out==false
+  and (.data.lock|endswith("factory-shared-resources.lock")) and .actor.kind=="script"' "$EVENTS" >/dev/null \
+  || fail "lock_wait event wrong: $(cat "$EVENTS")"
+# 3. Named, a short wait below the default threshold (1000 ms): nothing.
+hold_lock
+( sleep .2; touch "$TEST_DIR/release" ) &
+(cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test bash "$HELPER" with-shared-lock --timeout 5 -- true) >/dev/null 2>&1 || fail "short wait failed"
+wait "$!" 2>/dev/null || true; release_lock
+[ "$(friction_count)" -eq 1 ] || fail "a wait below the threshold was reported"
+# 4. Named timeout: always reported (status failed, timed_out true), exit stays 73.
+hold_lock
+rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test bash "$HELPER" with-shared-lock --timeout 0 -- true) >/dev/null 2>&1 || rc=$?
+release_lock
+[ "$rc" -eq 73 ] || fail "lock timeout exit code changed by telemetry (rc=$rc)"
+jq -s -e 'map(select(.type=="gate.friction")) | length==2 and (.[1] | .status=="failed" and .data.timed_out==true and (has("wave")|not))' "$EVENTS" >/dev/null \
+  || fail "lock timeout not reported: $(cat "$EVENTS")"
+# 5. An unwritable log (a symlinked events file) only loses the event, never the command.
+rm -f "$EVENTS"; ln -s "$TEST_DIR/nowhere" "$EVENTS"
+hold_lock
+( sleep .3; touch "$TEST_DIR/release" ) &
+rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test FACTORY_LOG_LOCK_WAIT_MS=0 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 6') >/dev/null 2>&1 || rc=$?
+wait "$!" 2>/dev/null || true; release_lock
+[ "$rc" -eq 6 ] && [ ! -e "$TEST_DIR/nowhere" ] || fail "a failed event write changed the outcome (rc=$rc)"
+unset FACTORY_LOG_STRICT
 echo "shared-lock concurrency and diagnostics: PASS"

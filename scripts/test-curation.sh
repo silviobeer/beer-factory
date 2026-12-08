@@ -125,3 +125,39 @@ for provider in claude codex; do
   diff -u "$EXPECTED" "$TMP/$provider.txt" || fail "$provider transcript differs from $EXPECTED"
 done
 echo "test-curation: ok"
+
+# check.completed: caps on a PROJ branch (proj/PROJ-<X>) records one event in <projects>/PROJ-<X>-<theme>/logs/events.jsonl
+# (strict logging, so a lost event fails); the report and exit code equal a run with logging off. seal, --help, another
+# branch and a missing PROJ folder record nothing.
+PROJECTS="$TMP/projects"; EVENTS="$PROJECTS/PROJ-1-demo/logs/events.jsonl"; mkdir -p "$PROJECTS/PROJ-1-demo"
+git init -q "$TMP/projrepo"; git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/proj/PROJ-1
+FACTORY="$ROOT/skills/beerfac_factory/scripts/factory"
+logged() { # <expected-rc> <factory args…> — compares the run with logging on and off
+  local want="$1" on=0 off=0; shift
+  FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG=off bash "$FACTORY" "$@" >"$TMP/off.out" 2>"$TMP/off.err" || off=$?
+  FACTORY_PROJECTS_DIR="$PROJECTS" FACTORY_LOG_STRICT=1 bash "$FACTORY" "$@" >"$TMP/on.out" 2>"$TMP/on.err" || on=$?
+  [ "$on" -eq "$want" ] && [ "$off" -eq "$want" ] || { cat "$TMP/on.err" >&2; fail "check.completed: $* exit $on (logging on) / $off (off), expected $want"; }
+  cmp -s "$TMP/on.out" "$TMP/off.out" && cmp -s "$TMP/on.err" "$TMP/off.err" || { diff "$TMP/off.out" "$TMP/on.out" >&2; fail "check.completed: logging changed the report of $*"; }
+}
+event_count() { if [ -f "$EVENTS" ]; then wc -l <"$EVENTS" | tr -d ' '; else echo 0; fi; }
+expect_event() { # <count> <jq condition on the last event>
+  [ "$(event_count)" -eq "$1" ] || { cat "$EVENTS" >&2 2>/dev/null; fail "check.completed: expected $1 event(s), found $(event_count)"; }
+  jq -e --slurp ".[-1] | .type == \"check.completed\" and .proj == \"PROJ-1\" and .theme == \"demo\" and .step == \"7\"
+    and .data.check == \"caps\" and .data.step == \"7\" and (.data.duration_ms | type == \"number\") and $2" "$EVENTS" >/dev/null \
+    || { cat "$EVENTS" >&2; fail "check.completed: last event does not match: $2"; }
+}
+R="$TMP/projrepo/work"
+baseline; logged 0 check caps .
+expect_event 1 '.status == "ok" and .data.ok == true and .data.exit_code == 0 and .data.errors == 0 and .data.warnings == 0'
+baseline; lines 201 >docs/ARCHITECTURE.md; lines 41 >AGENTS.md; logged 1 check caps .
+expect_event 2 '.status == "failed" and .data.ok == false and .data.exit_code == 1 and .data.errors == 2'
+baseline; rm docs/PRODUCT.md docs/review-checklist.md; logged 0 check caps .
+expect_event 3 '.status == "ok" and .data.warnings == 2'
+logged 1 check caps --require-baseline .
+expect_event 4 '.status == "failed" and .data.errors == 2 and .data.warnings == 0'
+baseline; logged 1 check intake .; logged 0 check caps --help # intake: no decisions under the absolute projects folder
+[ "$(event_count)" -eq 4 ] || fail "check.completed: seal or --help recorded an event"
+git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/main; logged 0 check caps .
+git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/proj/PROJ-2; logged 0 check caps .
+[ "$(event_count)" -eq 4 ] || fail "check.completed: recorded off a PROJ branch or without a PROJ folder"
+echo "test-curation: check.completed ok"

@@ -81,6 +81,27 @@ if ! resource_lease_held; then
   resource_run "$GATE_CFG" preflight bash "$0" "$@" || resource_rc=$?
   resource_exit "$resource_rc"
 fi
+
+# check.completed telemetry (best-effort): one event in the PROJ's event log on every exit of the preflight run that
+# does the work (the lease holder below, not the re-exec wrapper); a silent no-op without the PROJ folder or log.mjs.
+# FACTORY_LOG_STRICT=1 only: an event that could not be written fails a passing preflight.
+_check_ms() { local t="${EPOCHREALTIME:-}"; t="${t/[.,]/}"; if [ -n "$t" ]; then echo $((10#$t / 1000)); else echo $((SECONDS * 1000)); fi; }
+CHECK_STARTED="$(_check_ms)" CHECK_SHELL="$BASHPID"
+emit_check() { # EXIT trap: the script's exit status stays as it was; subshells that inherit it (compat.sh's lock_acquire
+  # chains onto the EXIT trap) record nothing
+  local rc=$? log ok=false status=failed errors="${#HARD_MISSING[@]}" ms
+  [ "$BASHPID" = "$CHECK_SHELL" ] && [ -d "$BASE" ] && log="$(resolve_helper log.mjs)" || return 0
+  if [ "$rc" -eq 0 ]; then ok=true; status=ok; elif [ "$errors" -eq 0 ]; then errors=1; fi
+  ms=$(( $(_check_ms) - CHECK_STARTED ))
+  if ! node "$log" emit "$PROJ" "$THEME" check.completed --step 5 --status "$status" --duration-ms "$ms" \
+      --data "{\"check\":\"preflight\",\"ok\":$ok,\"exit_code\":$rc,\"errors\":$errors,\"warnings\":${#SKIPPED[@]},\"duration_ms\":$ms,\"step\":\"5\"}" >/dev/null \
+      && [ "${FACTORY_LOG_STRICT:-}" = 1 ] && [ "$rc" -eq 0 ]; then
+    exit 1
+  fi
+}
+_check_owner="$(trap -p EXIT | sed -E "s/^trap -- '(.*)' EXIT$/\1/")"
+eval "trap -- 'emit_check${_check_owner:+; $_check_owner}' EXIT"
+
 resource_check "$GATE_CFG" preflight || resource_exit "$?"
 agent_browser_contract() {
   agent-browser open --help >/dev/null 2>&1 \
@@ -244,7 +265,7 @@ fi
 # concurrent migrations, not this sequential drift.
 if [ "$SUPABASE_AVAILABLE" = true ] && [ -d supabase/migrations ]; then
   if DRIFT_SH="$(resolve_helper migration-drift-check.sh)"; then
-    if bash "$DRIFT_SH"; then
+    if bash "$DRIFT_SH" "$PROJ" "$THEME"; then
       say "✓ local Supabase DB matches this worktree's migrations"
     else
       say "❌ local Supabase DB has migrations this worktree's supabase/migrations/ doesn't (hard — see message above; run \`supabase db reset\` from this worktree)"

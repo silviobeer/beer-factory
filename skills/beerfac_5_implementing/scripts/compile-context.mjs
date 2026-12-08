@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 // Compile one bounded file per worker, preserving the story section verbatim.
 // Render every wave in memory before writing; check performs no writes.
+// After a compile, the initial load per role and worker (same ~4 chars/token estimate as the budget) goes to
+// <projects>/PROJ-<X>-<theme>/5_progress/context-load.json (snapshot, one entry per wave) and, one `context.compiled`
+// event per wave, to logs/events.jsonl via ./log.mjs. Both are telemetry: a failure only warns (FACTORY_LOG_STRICT=1:
+// exit 1 after the context files are written), and neither is read back by any gate.
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync, rmSync, realpathSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
@@ -241,7 +245,8 @@ function sourceContent(id, manifest, wave, prds) {
 // --- rendering (in memory) ---------------------------------------------------------
 // Role context = file parts 2 to 5 (preamble, project context, architecture,
 // contracts); the manifest budget applies to exactly this.
-function roleContext(manifest, wave, prds) {
+// Returns the body and its tokens per part: `preamble` (heading, role preamble, never-injected note) and one per inject source.
+function roleParts(manifest, wave, prds) {
   const parts = [
     `# Worker context — role: ${manifest.name} (tier ${manifest.tier}, scope ${manifest.scope})`,
     "",
@@ -251,12 +256,31 @@ function roleContext(manifest, wave, prds) {
     "SKILL.md texts, src/**/agent.md (reading protocol only — read the folder's",
     "agent.md before your first edit there)._",
   ];
+  const sources = { preamble: tokens(parts.join("\n")) };
   for (const id of manifest.inject) {
     const { title, text } = sourceContent(id, manifest, wave, prds);
     parts.push("", `## ${title}`, "", text);
+    sources[id] = tokens(`\n\n## ${title}\n\n${text}`);
   }
-  return parts.join("\n").trim() + "\n";
+  return { body: parts.join("\n").trim() + "\n", sources };
 }
+
+// Files a worker is told to read by path (not injected), counted whole when present: the component registry (roles
+// injecting `components`), the UI handoff (roles with the design system; the spawn prompt carries the sections the
+// slice names, so this is an upper bound) and the review checklist (reviewers; every story worker after writing,
+// for its Inner Ralph self-review).
+const REFERENCED = [
+  ["docs/components.md", () => "docs/components.md", (m) => m.inject.includes("components")],
+  ["1d_prototypes/implementation-handoff.md", () => join(BASE, "1d_prototypes", "implementation-handoff.md"), (m) => m.inject.includes("design-system")],
+  ["docs/review-checklist.md", () => "docs/review-checklist.md", (m, story) => story || m.inject.includes("review-checklist")],
+];
+function referencedTokens(manifest, story) {
+  const out = {};
+  for (const [label, path, applies] of REFERENCED)
+    if (applies(manifest, story) && existsSync(path())) out[label] = tokens(readFileSync(path(), "utf8"));
+  return out;
+}
+const sum = (counts) => Object.values(counts).reduce((n, t) => n + t, 0);
 
 const CONTRACT_SIDES = [["backend", "backend-implementer"], ["frontend", "frontend-implementer"]];
 // Worker file names (without .md) and roles of one resolved story.
@@ -296,12 +320,17 @@ function renderWave(wave, manifests) {
   const prds = wavePrds(text, path);
   const head = (role) => `Generated from ${path} @ ${sha256(text).slice(0, 12)} · role ${role} · wave ${wave}\n\n`;
   const files = new Map(), breaches = [], report = [];
-  const contexts = new Map();
+  const contexts = new Map(), roleLoad = new Map(), workerLoad = [];
   for (const m of manifests) {
     if (m.inject.length === 0) continue;   // tier 0 / explore: no file
-    const body = roleContext(m, wave, prds);
+    const { body, sources } = roleParts(m, wave, prds);
     const t = tokens(body);
     contexts.set(m.name, body);
+    // The Claude agent file repeats the role preamble the worker file already carries (kept on purpose; made visible).
+    const agentFile = m.claude?.agent_file === true;
+    roleLoad.set(m.name, { role: m.name, tier: m.tier, scope: m.scope, budget_tokens: m.budget_tokens, total_tokens: t,
+      budget_pct: Math.round((t / m.budget_tokens) * 1000) / 10, agent_file_tokens: agentFile ? tokens(agentFileContent(m)) : 0,
+      preamble_duplicated_tokens: agentFile ? tokens(m.preamble) : 0, sources, referenced_files_tokens: referencedTokens(m, false) });
     if (t > m.budget_tokens) breaches.push(`wave ${wave}: ${m.name} ${t}/${m.budget_tokens} tokens`);
     report.push(`${m.name} ${t}/${m.budget_tokens}`);
     files.set(join(OUT_DIR, "roles", `wave-${wave}`, `${m.name}.md`), head(m.name) + body);
@@ -313,10 +342,17 @@ function renderWave(wave, manifests) {
     let storyText;
     try { storyText = slice(text, target.story.id); }
     catch (error) { fail(`${path}: ${target.story.id}: ${error.message}`, 2); }
-    files.set(join(OUT_DIR, "workers", `wave-${wave}`, `${target.name}.md`), `${head(target.role)}${body}\n## Your Story\n\n${storyText}`);
+    const file = `${head(target.role)}${body}\n## Your Story\n\n${storyText}`;
+    files.set(join(OUT_DIR, "workers", `wave-${wave}`, `${target.name}.md`), file);
+    const role = roleLoad.get(target.role), referenced = referencedTokens(manifests.find((m) => m.name === target.role), true);
+    workerLoad.push({ worker_id: target.name, story_id: target.story.id, role: target.role, complexity: target.story.complexity ?? null,
+      role_tokens: role.total_tokens, story_tokens: tokens(storyText), compiled_initial_tokens: tokens(file), referenced_files_tokens: referenced,
+      effective_initial_load_tokens: tokens(file) + sum(referenced), agent_file_tokens: role.agent_file_tokens,
+      preamble_duplicated_tokens: role.preamble_duplicated_tokens });
     storyReport.push(`${target.name} (${target.role}, story ${tokens(storyText)} tokens)`);
   }
-  return { files, breaches, stories,
+  return { wave, files, breaches, stories,
+    load: { plan: path, plan_sha: sha256(text).slice(0, 12), roles: [...roleLoad.values()], workers: workerLoad },
     report: `wave ${wave}: roles ${report.join(", ")} · workers ${storyReport.join(", ")}` };
 }
 
@@ -333,6 +369,32 @@ function atomicWrite(path, content) {
   const tmp = `${path}.tmp-${process.pid}`;
   writeFileSync(tmp, content);
   renameSync(tmp, path);
+}
+
+// Initial load level 1 (telemetry): context-load.json keeps the latest compile of every planned wave; one
+// context.compiled event per compiled wave. effective_initial_load_tokens = the worker file plus the files it reads
+// by path; a Claude worker spawned as factory-<role> also loads agent_file_tokens, of which preamble_duplicated_tokens
+// repeat the worker file's preamble.
+async function recordLoad(rendered) {
+  const strict = process.env.FACTORY_LOG_STRICT === "1";
+  const warn = (what, error) => {
+    console.error(`compile-context.mjs: ${strict ? "" : "warning: "}${what} not recorded: ${error.message}`);
+    if (strict) process.exitCode = 1;
+  };
+  const snapshot = join(BASE, "5_progress", "context-load.json");
+  try {
+    let previous = {};
+    try { previous = JSON.parse(readFileSync(snapshot, "utf8")).waves ?? {}; } catch { /* first compile or unreadable: rebuilt */ }
+    const waves = Object.fromEntries(PLAN_WAVES.map((w) => [String(w), rendered.find((r) => r.wave === w)?.load ?? previous[String(w)]]).filter(([, load]) => load));
+    atomicWrite(snapshot, JSON.stringify({ estimator: "ceil(chars / 4)", waves }, null, 2) + "\n");
+  } catch (error) { warn(snapshot, error); }
+  let log;
+  try { log = await import("./log.mjs"); } catch (error) { warn("context.compiled", error); return; }
+  try {
+    for (const r of rendered)
+      log.emitEvent({ proj: projX, theme, type: "context.compiled", wave: r.wave, data: { estimator: "ceil(chars / 4)", ...r.load },
+        refs: { log: snapshot } });
+  } catch (error) { warn("context.compiled", error); }
 }
 
 const waveDirs = (kind) => existsSync(join(OUT_DIR, kind))
@@ -388,6 +450,7 @@ if (cmd === "compile") {
     console.log(r.report);
   }
   console.log(`✓ ${rendered.reduce((n, r) => n + r.files.size, 0)} file(s) -> ${OUT_DIR}/{workers,roles}/wave-{${waves.join(",")}} · ${agentFiles.length} agent file(s) -> .claude/agents/factory-*.md`);
+  return recordLoad(rendered);
 } else if (cmd === "check") {
   if (PLAN_WAVES.length === 0) fail(`${PLAN_DIR} has no PROJ-${projX}-wave-<N>-plan.md`, 2);
   const manifests = loadManifests();
@@ -431,4 +494,4 @@ if (cmd === "compile") {
 }
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
-if (isMain()) context(process.argv.slice(2));
+if (isMain()) await context(process.argv.slice(2));

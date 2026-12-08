@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { fenceMask, isPrdFile, parseStories, PRD_FORMAT } from "./document-parser.mjs";
 
 
@@ -61,6 +61,7 @@ export function validatePrd(text, file) {
 function main(args) {
   if (args.length !== 1) { console.error("usage: validate-prds.mjs <prd-directory>"); return 64; }
   const directory = args[0];
+  checked.target = directory;
   let entries;
   try { entries = fs.readdirSync(directory).filter(isPrdFile).sort().map(name => ({ file: path.join(directory, name), text: fs.readFileSync(path.join(directory, name), "utf8") })); }
   catch (error) { console.error(`${directory}:1: cannot read input: ${error.message}`); return 2; }
@@ -76,5 +77,34 @@ function main(args) {
     console.log(`PRD structure passed: ${ids.size} PRD(s)`); return 0;
   } catch (error) { console.error(error.message); return 1; }
 }
+// check.completed telemetry, best-effort: when the checked path lies inside <projects>/PROJ-<X>-<theme>/ and log.mjs
+// is reachable (./log.mjs in a synced repo, beerfac_5_implementing's copy in the skill tree), one event on exit.
+// Anything missing (no log.mjs, no PROJ folder, a path outside the projects folder, a usage error) is a silent no-op;
+// output and exit code never change (FACTORY_LOG_STRICT=1 only: an event that could not be written fails the check).
+const checked = { target: null, errors: 0, warnings: 0 };
+async function logCheckOnExit(check, step) {
+  const started = Date.now(), here = path.dirname(fileURLToPath(import.meta.url));
+  let log, root;
+  try {
+    const dir = [here, path.join(here, "../../beerfac_5_implementing/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
+    [log, root] = await Promise.all(["log.mjs", "projects-root.mjs"].map((name) => import(pathToFileURL(path.join(dir, name)).href)));
+  } catch { return; }
+  process.on("exit", (code) => {
+    let proj;
+    try {
+      if (code === 64 || !checked.target) return;
+      const rel = path.relative(fs.realpathSync(root.projectsRoot()), fs.realpathSync(checked.target));
+      proj = !rel.startsWith("..") && !path.isAbsolute(rel) && rel.split(path.sep)[0].match(/^PROJ-(\d+)-([A-Za-z0-9][A-Za-z0-9._-]*)$/);
+    } catch { return; }
+    if (!proj) return;
+    const ok = code === 0, duration_ms = Date.now() - started;
+    const errors = ok ? checked.errors : Math.max(checked.errors, 1);
+    try {
+      log.emitEvent({ proj: proj[1], theme: proj[2], type: "check.completed", step, status: ok ? "ok" : "failed", duration_ms,
+        data: { check, ok, exit_code: code, errors, warnings: checked.warnings, duration_ms, step } });
+    } catch (error) { console.error(`${check}: check.completed not recorded: ${error.message}`); process.exitCode = code || 1; }
+  });
+}
+
 const isMain = () => { try { return fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
-if (isMain()) process.exitCode = main(process.argv.slice(2));
+if (isMain()) { await logCheckOnExit("prds", "2"); process.exitCode = main(process.argv.slice(2)); }

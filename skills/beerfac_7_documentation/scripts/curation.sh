@@ -32,6 +32,10 @@
 #       (d) the file caps hold (caps --require-baseline) — interview output is
 #           curated, not dumped.
 #     Exit: 0 sealable · 1 not sealable (report on stdout)
+#
+#   caps records one check.completed event (check caps, step 7) in the PROJ's event log when the repo root is on a
+#   PROJ branch (proj/PROJ-<X>) whose PROJ folder exists; best-effort, never changes the report or the exit code.
+#   seal belongs to no PROJ (the intake baseline) and records nothing, also not for the caps run inside it.
 set -euo pipefail
 # The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
 _factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
@@ -53,7 +57,7 @@ caps() (
   done
   cd "$ROOT"
 
-  BREACH=0
+  BREACH=0 ERRORS=0 WARNINGS=0
 
   nonblank() { grep -c -v '^[[:space:]]*$' "$1" || true; }
   total()    { wc -l < "$1" | tr -d ' '; }
@@ -64,15 +68,16 @@ caps() (
       echo "OK      $file ${count}/${cap} ${unit}"
     else
       echo "BREACH  $file ${count}/${cap} ${unit} — curate: shrink before sealing"
-      BREACH=1
+      BREACH=1; ERRORS=$((ERRORS + 1))
     fi
   }
 
   missing() { # <file>
     if [ "$REQUIRE_BASELINE" -eq 1 ]; then
       echo "BREACH  $1 missing (required baseline file)"
-      BREACH=1
+      BREACH=1; ERRORS=$((ERRORS + 1))
     else
+      WARNINGS=$((WARNINGS + 1))
       echo "WARN    $1 missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)"
     fi
   }
@@ -147,6 +152,7 @@ caps() (
   else
     echo "❌ curation caps BREACHED — P7 must not seal until every file above fits its cap" >&2
   fi
+  check_counts "$ERRORS" "$WARNINGS"
   exit "$BREACH"
 )
 
@@ -239,7 +245,7 @@ seal() (
   fi
 
   # (d) file caps — the FORM gate above, run as its own process so its exit code counts
-  if ! bash "${BASH_SOURCE[0]}" caps --require-baseline .; then
+  if ! CURATION_NESTED=1 bash "${BASH_SOURCE[0]}" caps --require-baseline .; then
     FAIL=1
   fi
 
@@ -251,9 +257,47 @@ seal() (
   exit "$FAIL"
 )
 
+# check.completed telemetry for caps (best-effort): the repo root's branch proj/PROJ-<X> names the PROJ; a silent no-op
+# without such a branch, a single PROJ-<X>-<theme> folder or log.mjs. caps runs in a subshell and hands its counts over
+# in a temp file. FACTORY_LOG_STRICT=1 only: an event that could not be written fails an otherwise passing gate.
+_check_ms() { local t="${EPOCHREALTIME:-}"; t="${t/[.,]/}"; if [ -n "$t" ]; then echo $((10#$t / 1000)); else echo $((SECONDS * 1000)); fi; }
+check_counts() { [ -z "${CHECK_COUNTS:-}" ] || echo "$1 $2" >"$CHECK_COUNTS" 2>/dev/null || true; }
+check_target() { # <args…> -> "<x> <theme> <log.mjs>" on stdout, or return 1
+  local root="." arg branch dirs here log
+  [ -z "${CURATION_NESTED:-}" ] || return 1
+  for arg in "$@"; do case "$arg" in -h|--help) return 1 ;; --*) ;; *) root="$arg" ;; esac; done
+  branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null)" && [[ "$branch" =~ ^proj/PROJ-([0-9]+)$ ]] || return 1
+  dirs=("$PROJECTS_ROOT/PROJ-${BASH_REMATCH[1]}-"*/)
+  [ "${#dirs[@]}" -eq 1 ] && [ -d "${dirs[0]}" ] || return 1
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for log in "$here/log.mjs" "$here/../../beerfac_5_implementing/scripts/log.mjs"; do
+    [ -f "$log" ] && { dirs="$(basename "${dirs[0]}")"; echo "${BASH_REMATCH[1]} ${dirs#PROJ-"${BASH_REMATCH[1]}"-} $log"; return 0; }
+  done
+  return 1
+}
+emit_check() { # <x> <theme> <log.mjs> <check> <exit-code> <started-ms>
+  local rc="$5" ok=false status=failed errors=0 warnings=0 ms
+  [ -s "$CHECK_COUNTS" ] && read -r errors warnings <"$CHECK_COUNTS" || true
+  if [ "$rc" -eq 0 ]; then ok=true; status=ok; elif [ "$errors" -eq 0 ]; then errors=1; fi
+  ms=$(( $(_check_ms) - $6 ))
+  node "$3" emit "$1" "$2" check.completed --step 7 --status "$status" --duration-ms "$ms" \
+    --data "{\"check\":\"$4\",\"ok\":$ok,\"exit_code\":$rc,\"errors\":$errors,\"warnings\":$warnings,\"duration_ms\":$ms,\"step\":\"7\"}" >/dev/null \
+    || [ "${FACTORY_LOG_STRICT:-}" != 1 ] || [ "$rc" -ne 0 ]
+}
+
 sub="${1:-}"; [ $# -eq 0 ] || shift
 case "$sub" in
-  caps | seal) "$sub" "$@" ;;
+  caps | seal)
+    if [ "$sub" = caps ] && target="$(check_target "$@")" && CHECK_COUNTS="$(mktemp 2>/dev/null)"; then
+      started="$(_check_ms)" rc=0
+      caps "$@" || rc=$?
+      read -r x theme log <<<"$target"
+      emit_check "$x" "$theme" "$log" caps "$rc" "$started" || rc=1
+      rm -f "$CHECK_COUNTS"
+      exit "$rc"
+    fi
+    CHECK_COUNTS=""
+    "$sub" "$@" ;;
   -h | --help) usage ;;
   *) usage >&2; exit 64 ;;
 esac
