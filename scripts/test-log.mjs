@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // factory log: the sole writer of <projects>/PROJ-<X>-<theme>/logs/events.jsonl. Envelope and per-type validation (in
 // step with runner/schemas/events.schema.json), auto-fill from state.json, secret and path scrubbing, non-blocking vs
-// FACTORY_LOG_STRICT=1, parallel writers losing no line, lock stealing and timeouts, torn lines, query filters, the
+// FACTORY_LOG_STRICT=1, parallel writers losing no line, lock takeover only from a gone owner and timeouts, torn lines, query filters, the
 // single-repo PROJ worktree writing the control checkout's log, `path` and `absorb`.
 process.env.FACTORY_ENV ??= "/dev/null"; // the developer's factory .env (projects and docs folders) must not change the results
 process.env.FACTORY_PROJECTS_DIR = "specs"; // the projects folder of the tests: specs/ in each fixture repo
@@ -55,6 +55,12 @@ try {
   const workerRule = schema.allOf.find(rule => rule.if.properties.type.const === "worker.lifecycle").then.properties.data;
   assert.deepEqual(log.WORKER_EVENTS, workerRule.properties.event.enum);
   assert.deepEqual(schema.allOf.map(rule => rule.if.properties.type.const).sort(), [...log.EVENT_TYPES].sort(), "every type has its data rule");
+  // The whole per-type rule (data sub-schema and the envelope fields it needs) is embedded as published, descriptions aside.
+  const bare = value => Array.isArray(value) ? value.map(bare) : value && typeof value === "object"
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description").map(([key, item]) => [key, bare(item)])) : value;
+  assert.deepEqual(log.DATA_RULES, Object.fromEntries(schema.allOf.map(rule => [rule.if.properties.type.const,
+    { ...(rule.then.required ? { required: rule.then.required } : {}), data: bare(rule.then.properties.data) }])));
+  assert.deepEqual(log.SCHEMA_DEFS, bare(schema.$defs));
 
   // 2. Writers: envelope, defaults, auto-fill from state.json, explicit flags win.
   assert.equal(fs.existsSync(path.join(base, "logs")), false);
@@ -147,6 +153,12 @@ try {
   e = emit(["emit", "1", "test", "check.completed", "--data", JSON.stringify({ check: "x", k: `${work}2/other` }), "--echo"]);
   assert.equal(e.data.k, `${work}2/other`, "a sibling folder is not cut as if it were the working directory");
   assert.equal(log.scrub("/etc/not-a-secret"), "/etc/not-a-secret", "a path in a secret-named variable is not redacted");
+  // Keys are scrubbed too: a secret-named variable's value or an absolute path used as a (nested) data key.
+  const keySecret = "k3y-secret-from-env";
+  e = emit(["emit", "1", "test", "check.completed", "--data", JSON.stringify({ check: "keys", nested: { [keySecret]: 1, [`${work}/src/k.ts`]: 2 } }), "--echo"],
+    { MY_API_KEY: keySecret });
+  assert.deepEqual(e.data.nested, { "[REDACTED]": 1, "src/k.ts": 2 });
+  assert.equal(fs.readFileSync(events, "utf8").includes(keySecret), false, "a secret key leaked into the log");
   // factory worktree records the worktree as .worktree.path: scrubbed the same way.
   const stateFile = path.join(base, "state.json"), plain = fs.readFileSync(stateFile, "utf8");
   fs.writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(plain), worktree: { path: path.join(temp, "wt"), control_path: work, branch: "proj/PROJ-1" } }));
@@ -170,6 +182,19 @@ try {
   rejected(["emit", "1", "test", "loop.closed", "--data", '{"kind":"wave_gate"}'], /data.cap is required/);
   rejected(["emit", "1", "test", "loop.iteration", "--data", '{"kind":"wave_gate","iteration":1,"extra":1}'], /unknown data field 'extra'/);
   rejected(["emit", "1", "test", "phase.changed", "--data", '{"from":"P5","to":"P6:running"}'], /data.from must be phase:status/);
+  // Every data payload is checked against its type's sub-schema, not only the hand-picked fields.
+  rejected(["emit", "1", "test", "context.compiled", "--data", '{"plan":5}'], /context.compiled: data.plan must be a string/);
+  rejected(["emit", "1", "test", "context.compiled", "--data", '{"workers":{"US-1":{}}}'], /data.workers must be a list/);
+  rejected(["emit", "1", "test", "step.changed", "--data", '{"step":"3","status":"done","reason":1}'], /data.reason must be a string/);
+  rejected(["emit", "1", "test", "loop.closed", "--data", JSON.stringify(log.loopClosedData({ kind: "wave_gate", cap: 3, iterations_used: 1, outcome: "resolved",
+    leftover_items: [{ bucket: "deferred", id: 7 }] }))], /data.leftover_items\[0\].id must be a string/);
+  rejected(["emit", "1", "test", "loop.closed", "--data", JSON.stringify({ ...log.loopClosedData({ kind: "wave_gate", cap: 3, iterations_used: 1, outcome: "resolved" }),
+    entered: { blocking: 1, advisory: 0, other: 2 } })], /unknown data field 'entered.other'/);
+  rejected(["emit", "1", "test", "recovery.stage", "--wave", "1", "--data", '{"stage":1,"trigger":"ac_red","failed":[]}'], /data.failed must hold at least 1 item/);
+  rejected(["emit", "1", "test", "worker.lifecycle", "--wave", "1", "--data", '{"event":"start","worker_id":"","role":"implementer"}'], /data.worker_id must be a non-empty string/);
+  assert.equal(emit(["emit", "1", "test", "context.compiled", "--data", JSON.stringify({ estimator: "ceil(chars / 4)", plan: "4_plan/wave-1.md", plan_sha: "abc",
+    roles: [{ role: "implementer", total_tokens: 10 }], workers: [{ worker_id: "US-1", compiled_initial_tokens: 12 }] }), "--echo"]).data.plan, "4_plan/wave-1.md",
+    "a context.compiled event as compile-context.mjs writes it");
   rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--iterations", "1", "--outcome", "resolved"], /--cap is required/, 64);
   rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "3", "--iterations", "1", "--outcome", "won"], /--outcome must be one of/);
   rejected(["loop", "1", "test", "close", "--kind", "lunch", "--cap", "3", "--iterations", "1", "--outcome", "resolved"], /--kind must be one of/);
@@ -249,19 +274,57 @@ for (let i = 0; i < n; i++) if (!emitEvent({ proj: "1", theme: "test", type: "ga
   assert.equal(fs.existsSync(path.join(base, "logs/.events.lock")), false, "no lock left behind");
   assert.ok(fs.readFileSync(events, "utf8").endsWith("\n"));
 
-  // 7. Lock safety: a stale lock is stolen; a live one times out (non-blocking: warn, strict: fail), nothing written.
-  const lock = path.join(base, "logs/.events.lock");
-  fs.mkdirSync(lock); const old = new Date(Date.now() - 60000); fs.utimesSync(lock, old, old);
+  // 7. Lock safety: the lock records its owner (pid, host). It is taken over only from a writer provably gone (dead pid on
+  // this host; without a readable owner or on another host: older than 2 minutes), never from a live one however old;
+  // a held lock times out (non-blocking: warn, strict: fail) and nothing is written.
+  const lock = path.join(base, "logs/.events.lock"), ownerFile = path.join(lock, "owner");
+  const logsDir = path.join(base, "logs"), leftovers = () => fs.readdirSync(logsDir).filter(name => name.startsWith(".events.lock"));
+  const age = ms => { const t = new Date(Date.now() - ms); fs.utimesSync(lock, t, t); };
+  const holdLock = (owner, ageMs = 0) => { fs.mkdirSync(lock); if (owner) fs.writeFileSync(ownerFile, JSON.stringify(owner)); age(ageMs); };
+  const takenOver = kind => {
+    const n = lines().length;
+    emit(["emit", "1", "test", "gate.friction", "--data", JSON.stringify({ kind }), "--echo"]);
+    assert.equal(lines().length, n + 1, `${kind}: written`); assert.deepEqual(leftovers(), [], `${kind}: the orphaned lock and its takeover copy are gone`);
+  };
+  const notTakenOver = kind => {
+    const n = lines().length;
+    const r = run(["emit", "1", "test", "gate.friction", "--data", JSON.stringify({ kind })], { FACTORY_LOG_LOCK_TIMEOUT_MS: "150", FACTORY_LOG_STRICT: "1" });
+    assert.equal(r.status, 1, `${kind}: ${r.stderr}`); assert.match(r.stderr, /could not acquire .*within 150ms/);
+    assert.equal(lines().length, n, `${kind}: a lock timeout writes nothing`);
+    assert.equal(fs.existsSync(lock), true, `${kind}: the lock is not taken over`); fs.rmSync(lock, { recursive: true });
+  };
+  const deadPid = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout;
+  const host = os.hostname();
+  holdLock(null, 10 * 60000); takenOver("ownerless_old"); // the writer died between mkdir and owner file (or an older log.mjs)
+  holdLock({ pid: Number(deadPid), host, token: "t" }); takenOver("dead_owner"); // a dead pid on this host: at once
+  holdLock({ pid: process.pid, host, token: "t" }, 10 * 60000); notTakenOver("live_owner_old"); // a slow live writer keeps its lock
+  holdLock({ pid: Number(deadPid), host: `${host}-elsewhere`, token: "t" }); notTakenOver("other_host_young"); // liveness unknown: age decides
+  holdLock({ pid: Number(deadPid), host: `${host}-elsewhere`, token: "t" }, 10 * 60000); takenOver("other_host_old");
+  holdLock(null, 60000); notTakenOver("ownerless_young");
   count = lines().length;
-  emit(["emit", "1", "test", "gate.friction", "--data", '{"kind":"stale"}', "--echo"]);
-  assert.equal(lines().length, count + 1); assert.equal(fs.existsSync(lock), false, "the stale lock was removed");
-  assert.equal(fs.readdirSync(path.join(base, "logs")).filter(name => name.startsWith(".events.lock")).length, 0, "no stolen-lock leftovers");
   fs.mkdirSync(lock);
   const held = run(["emit", "1", "test", "gate.friction", "--data", '{"kind":"held"}'], { FACTORY_LOG_LOCK_TIMEOUT_MS: "150" });
   assert.equal(held.status, 0); assert.match(held.stderr, /could not acquire .*within 150ms/);
-  const heldStrict = run(["emit", "1", "test", "gate.friction", "--data", '{"kind":"held"}'], { FACTORY_LOG_LOCK_TIMEOUT_MS: "150", FACTORY_LOG_STRICT: "1" });
-  assert.equal(heldStrict.status, 1); assert.equal(lines().length, count + 1, "a lock timeout writes nothing");
-  assert.equal(fs.existsSync(lock), true, "a live lock is not taken over"); fs.rmdirSync(lock);
+  assert.equal(lines().length, count, "a lock timeout writes nothing"); fs.rmdirSync(lock);
+  // A writer records itself in its lock and removes it afterwards; parallel writers taking turns leave nothing behind.
+  const ownerSeen = path.join(temp, "owner-seen.mjs");
+  fs.writeFileSync(ownerSeen, `import fs from "node:fs";
+const lock = process.argv[2]; let seen = null;
+for (const t = Date.now(); Date.now() - t < 5000 && !seen;) { try { seen = JSON.parse(fs.readFileSync(lock + "/owner", "utf8")); } catch { /* not yet */ } }
+process.stdout.write(JSON.stringify(seen));
+`);
+  const watcher = spawn(process.execPath, [ownerSeen, lock], { stdio: ["ignore", "pipe", "inherit"] });
+  let watched = ""; watcher.stdout.on("data", data => watched += data);
+  const watcherDone = new Promise(resolve => watcher.on("exit", resolve));
+  const smallWriter = path.join(temp, "small-writer.mjs");
+  fs.writeFileSync(smallWriter, `import { emitEvent } from ${JSON.stringify(pathToFileURL(script).href)};
+for (let i = 0; i < 200; i++) if (!emitEvent({ proj: "1", theme: "test", type: "gate.friction", data: { kind: "owner_check" } }, { strict: true })) process.exit(3);
+`);
+  await spawnNode([smallWriter]);
+  await watcherDone;
+  const seen = JSON.parse(watched);
+  assert.ok(seen && Number.isInteger(seen.pid) && seen.host === host && /^[0-9a-f]{16}$/.test(seen.token), `the lock names its owner: ${watched}`);
+  assert.deepEqual(leftovers(), [], "no lock left behind");
 
   // 8. A torn last line (writer died mid-write) is closed first; readers skip it with a warning.
   fs.appendFileSync(events, '{"v":1,"id":"evt_torn');
@@ -350,7 +413,7 @@ for (let i = 0; i < n; i++) if (!emitEvent({ proj: "1", theme: "test", type: "ga
     "a projects folder outside the worktree (multi-repo) is the log of every checkout");
   fs.writeFileSync(path.join(wtBase, "state.json"), JSON.stringify(wtState));
 
-  // absorb: valid events of this PROJ the log lacks, appended unchanged; duplicates, junk and other PROJs skipped.
+  // absorb: valid events of this PROJ the log lacks, appended (a clean line byte for byte); duplicates, junk and other PROJs skipped.
   const [early] = fileLines(ctlEvents);
   const stray = [1, 2].map(i => ({ ...early, id: `evt_${1700000000000 + i}_0000000${i}`, data: { check: `stray-${i}` } }));
   const strayLines = [JSON.stringify(stray[0]), JSON.stringify(early), "{}", '{"v":1,"id":"evt_torn', JSON.stringify({ ...stray[1], id: "evt_1700000000009_00000009", proj: "PROJ-7" }), JSON.stringify(stray[1])];
@@ -362,6 +425,23 @@ for (let i = 0; i < n; i++) if (!emitEvent({ proj: "1", theme: "test", type: "ga
   assert.equal(ok(runIn(tree, ["absorb", "2", "wt", "--from", strayFile], { FACTORY_LOG: "off" }), "absorb again").trim(), "0", "absorb is idempotent (and not switched off)");
   assert.equal(ok(runIn(control, ["absorb", "2", "wt", "--from", ctlEvents]), "absorb the log itself").trim(), "0");
   assert.equal(fileLines(ctlEvents).length, 4);
+  // The absorbed lines go through emit's scrubbing and validation: a secret never reaches the log through absorb, a
+  // schema-invalid event is skipped, and the id is kept, so a second run still adds nothing.
+  const leakSecret = "env-secret-for-absorb";
+  const leaky = { ...early, id: "evt_1700000000003_00000003", data: { check: "leaky", auth: "Authorization: Bearer abcdefghijklmnop.qrs", nested: { [leakSecret]: `${tree}/src/x.ts` } } };
+  const invalid = { ...early, id: "evt_1700000000004_00000004", type: "context.compiled", data: { plan: 5 } };
+  const leakFile = path.join(temp, "leaky.jsonl"); fs.writeFileSync(leakFile, `${JSON.stringify(leaky)}\n${JSON.stringify(invalid)}\n`);
+  const absorbedLeak = runIn(tree, ["absorb", "2", "wt", "--from", leakFile], { MY_SERVICE_TOKEN: leakSecret });
+  assert.equal(ok(absorbedLeak, "absorb a leaky line").trim(), "1"); assert.match(absorbedLeak.stderr, /1 event\(s\) added .*; 0 already there, 1 line\(s\) skipped/);
+  const logged = fs.readFileSync(ctlEvents, "utf8");
+  for (const leak of ["abcdefghijklmnop", leakSecret, tree]) assert.equal(logged.includes(leak), false, `absorb leaked into the log: ${leak}`);
+  const leakQuery = ok(runIn(tree, ["query", "2", "wt", "--json"], { MY_SERVICE_TOKEN: leakSecret }), "query after absorb");
+  assert.equal(leakQuery.includes("abcdefghijklmnop"), false, "query shows no absorbed secret");
+  const absorbedEvent = fileLines(ctlEvents).at(-1);
+  assert.equal(absorbedEvent.id, leaky.id, "absorb keeps the id");
+  assert.deepEqual(absorbedEvent.data, { check: "leaky", auth: "Authorization: Bearer [REDACTED]", nested: { "[REDACTED]": "src/x.ts" } });
+  assert.equal(ok(runIn(tree, ["absorb", "2", "wt", "--from", leakFile], { MY_SERVICE_TOKEN: leakSecret }), "absorb the leaky file again").trim(), "0", "the scrubbed event is deduplicated by its id");
+  assert.equal(fileLines(ctlEvents).length, 5);
   assert.equal(runIn(tree, ["absorb", "2", "wt"]).status, 64, "--from is required");
   assert.equal(runIn(tree, ["absorb", "2", "wt", "--from", path.join(temp, "none.jsonl")]).status, 1, "a missing file fails");
   fs.symlinkSync(strayFile, path.join(temp, "link.jsonl"));

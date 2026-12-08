@@ -70,7 +70,10 @@ uncommitted_changes() {
   local line path only="${2:-}"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
-    path="${line:3}"; path="${path#* -> }"; path="${path#\"}"
+    path="${line:3}"
+    # A rename or copy (old -> new) is never telemetry, even into logs/: its source is a code change.
+    case "$path" in *" -> "*) printf '%s\n' "$line"; continue ;; esac
+    path="${path#\"}"
     if [ -n "$only" ]; then
       case "$path" in "$only"/logs/*|*/"$only"/logs/*) continue ;; esac
     else

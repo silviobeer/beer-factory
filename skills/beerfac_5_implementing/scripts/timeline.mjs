@@ -406,12 +406,13 @@ function loopRows(events) {
     .map(({ order, ...r }) => r);
 }
 
-// Gate rounds: gate.round events; a wave without any falls back to the ralph-wave-N.json rounds that carry `stages`.
+// Gate rounds: gate.round events; a round without one (a missed emit, or a run older than the event log) falls back to
+// the ralph-wave-N.json round of the same wave and number when that carries `stages`.
 function gateRounds(events, fileWaves) {
   const fromEvents = events.filter((e) => e.type === "gate.round" && isObj(e.data) && Number.isInteger(e.data.round))
     .map((e) => ({ wave: Number.isInteger(e.wave) ? e.wave : null, ...e.data, duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : null, source: "event" }));
-  const covered = new Set(fromEvents.map((r) => r.wave));
-  const fromFiles = fileWaves.filter((w) => !covered.has(w.wave)).flatMap((w) => w.rounds.filter((r) => isObj(r.stages))
+  const covered = new Set(fromEvents.map((r) => `${r.wave}:${r.round}`));
+  const fromFiles = fileWaves.flatMap((w) => w.rounds.filter((r) => isObj(r.stages) && !covered.has(`${w.wave}:${r.round ?? null}`))
     .map((r) => ({ wave: w.wave, ...r, duration_seconds: isNum(r.duration_seconds) ? r.duration_seconds : null, source: "file" })));
   return [...fromEvents, ...fromFiles].map((r) => ({
     wave: r.wave, round: r.round ?? null, mode: r.mode ?? null, outcome: r.outcome ?? null, duration_seconds: r.duration_seconds, source: r.source,

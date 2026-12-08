@@ -70,8 +70,8 @@ try {
 
   // Initial Load level 1: context.compiled events (an older wave-1 value, then the latest; a per-worker event of wave 2).
   for (const [wave, data] of [
-    [1, { workers: { "PROJ-1-PRD-1-US-1": { compiled_initial_tokens: 9999 } } }],
-    [1, { workers: { "PROJ-1-PRD-1-US-1": { role: "backend-implementer", compiled_initial_tokens: 5000 } }, roles: { "backend-implementer": { total_tokens: 2500 } } }],
+    [1, { workers: [{ worker_id: "PROJ-1-PRD-1-US-1", compiled_initial_tokens: 9999 }] }],
+    [1, { workers: [{ worker_id: "PROJ-1-PRD-1-US-1", role: "backend-implementer", compiled_initial_tokens: 5000 }], roles: [{ role: "backend-implementer", total_tokens: 2500 }] }],
     [2, { worker_id: "PROJ-1-PRD-2-US-1", role: "backend-implementer", compiled_initial_tokens: 8000 }],
   ]) assert.ok(log.emitEvent({ proj: "1", theme: "test", type: "context.compiled", wave, data }, { strict: true }));
 

@@ -160,4 +160,10 @@ baseline; logged 1 check intake .; logged 0 check caps --help # intake: no decis
 git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/main; logged 0 check caps .
 git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/proj/PROJ-2; logged 0 check caps .
 [ "$(event_count)" -eq 4 ] || fail "check.completed: recorded off a PROJ branch or without a PROJ folder"
+# A failing counter inside caps fails the check with its exit code, logged or not (errexit stays active in caps).
+git -C "$TMP/projrepo" symbolic-ref HEAD refs/heads/proj/PROJ-1
+mkdir -p "$TMP/stub"; real_awk="$(command -v awk)"
+printf '#!/usr/bin/env bash\ncase "$*" in *"## Traps"*) echo 0; exit 42 ;; esac\nexec %q "$@"\n' "$real_awk" >"$TMP/stub/awk"; chmod +x "$TMP/stub/awk"
+baseline; PATH="$TMP/stub:$PATH" logged 42 check caps .
+expect_event 5 '.status == "failed" and .data.exit_code == 42'
 echo "test-curation: check.completed ok"

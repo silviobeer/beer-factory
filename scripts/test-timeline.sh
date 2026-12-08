@@ -197,6 +197,17 @@ FACTORY_LOG_STRICT= $FACTORY state transition 3 clean P7 running >/dev/null 2>"$
 grep -q 'event not recorded' "$TMP/warn" || fail "a failed event must warn"
 rc=0; $FACTORY state transition 3 clean P7 done >/dev/null 2>&1 || rc=$?
 [ "$rc" = 1 ] && [ "$($FACTORY state get 3 clean '.phase + ":" + .status')" = "P7:done" ] || fail "strict mode must fail after the state write (rc $rc)"
+# A slow event-log lock never holds the state lock: while a transition waits for logs/.events.lock, another lane's
+# state mutation goes through at once (the transition only warns).
+rm -f specs/PROJ-3-clean/logs; mv specs/PROJ-3-clean/logs.bak specs/PROJ-3-clean/logs
+mkdir specs/PROJ-3-clean/logs/.events.lock
+FACTORY_LOG_STRICT= FACTORY_LOG_LOCK_TIMEOUT_MS=3000 $FACTORY state transition 3 clean P8 running >/dev/null 2>&1 & tpid=$!
+for _ in $(seq 50); do [ "$($FACTORY state get 3 clean .phase)" = P8 ] && break; sleep 0.1; done
+started=$SECONDS
+FACTORY_LOG=off $FACTORY state set 3 clean .notes '"parallel lane"' >/dev/null || fail "a state mutation failed while a transition waited for the event log"
+[ $((SECONDS - started)) -lt 2 ] || fail "a waiting transition held the state lock for $((SECONDS - started))s"
+wait "$tpid" || fail "a transition with a busy event log must not fail outside strict mode"
+rmdir specs/PROJ-3-clean/logs/.events.lock
 
 # --- telemetry sections and the factory scorecard (scripts/fixtures/timeline) ------------------------------------------
 # PROJ-901-telemetry: a run with a full event log and no ralph-wave/quality evidence (events are the primary source);
@@ -261,6 +272,12 @@ has "- Auth pacing: 30s slept"
 has "| root_cause_phase | plan | 1 | 1 | 0 | 1 |"
 grep -qF "| coverage |" <<<"$out" && fail "an untimed quality record must not be shown"
 grep -qF "## Loops & Convergence" <<<"$out" && fail "no loop.closed: no loops section"
+# A logged round never hides the evidence rounds of the same wave it has no event for (a missed emit, a resumed run).
+mkdir -p "$TMP/mixed" && cp -R "$FX/PROJ-903-evidence" "$TMP/mixed/"
+FACTORY_PROJECTS_DIR="$TMP/mixed" FACTORY_LOG_STRICT=1 $FACTORY log emit 903 evidence gate.round --phase P5 --wave 1 --status ok \
+  --data '{"round":3,"mode":"full","outcome":"passed","stages":{"acs_s":1}}' >/dev/null || fail "mixed: emit failed"
+[ "$(FACTORY_PROJECTS_DIR="$TMP/mixed" $FACTORY timeline 903 evidence --now 2026-11-20T12:00:00Z --json | jq -c '[.telemetry.gate.rounds[] | [.round, .source]]')" \
+  = '[[1,"file"],[2,"file"],[3,"event"]]' ] || fail "mixed: one logged round hid the evidence rounds of its wave"
 # An old PROJ reads byte for byte as before, alone or in --all; without log.mjs the log is still read.
 TL 902 legacy --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy.md" || fail "legacy md output changed"
 TL 902 legacy --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy.json" || fail "legacy json output changed"

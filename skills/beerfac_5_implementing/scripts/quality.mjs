@@ -42,12 +42,13 @@ function snapshotFile(name) {
 function inputs() {
   const changed = [...git('diff', '--name-only', 'HEAD', '-z').split('\0'), ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0')].filter(Boolean);
   if (changed.some(name => !operational(name))) throw new Error('commit non-evidence changes before verification');
-  // Evidence-only commits do not invalidate the code/configuration being verified.
+  // Evidence-only commits do not invalidate the code/configuration being verified; nor does telemetry configuration
+  // (FACTORY_LOG*, FACTORY_RUN_ID), which never changes what is built or tested.
   const tree = git('ls-tree', '-rz', 'HEAD').split('\0').filter(line => line && !operational(line.split('\t')[1]));
   const local = fs.readdirSync('.').filter(name => name === '.env' || name.startsWith('.env.'));
   for (const name of ['node_modules/.package-lock.json', 'node_modules/.modules.yaml']) if (fs.existsSync(name)) local.push(name);
   const installEpoch = fs.existsSync('node_modules') ? fs.statSync('node_modules').mtimeMs : null;
-  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE'].includes(name)).sort(), process.version, process.platform, process.arch]));
+  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE', 'FACTORY_RUN_ID'].includes(name) && !/^FACTORY_LOG(_|$)/.test(name)).sort(), process.version, process.platform, process.arch]));
 }
 function artifacts(names) {
   if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !name.trim())) throw new Error('artifact paths must be non-empty strings');

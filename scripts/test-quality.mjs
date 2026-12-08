@@ -115,6 +115,9 @@ try {
     fs.rmSync(path.join(cwd, '.env.local')); // re-verify all commands with one environment
     ok('run', 'build'); ok('run', 'coverage'); scan(); ok('run', 'lint'); ok('run', 'test:integration'); ok('review', `${progress}/review.md`);
     assert.equal(proof().status, 0, proof().stderr);
+    // Telemetry settings never invalidate evidence: logging off or another run id seals the same green result.
+    const telemetry = spawnSync(process.execPath, [qualityScript, 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: { ...qualityEnv, FACTORY_LOG: 'off', FACTORY_LOG_LOCK_TIMEOUT_MS: '50', FACTORY_RUN_ID: 'another-run' } });
+    assert.equal(telemetry.status, 0, telemetry.stderr);
     // The seal closes the loops it can see (no mutation_cmd here): Sonar from the scan history, review/build/lint from the reviews.
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cwd, `${progress}/quality-sonar-rounds.json`), 'utf8')).map(round => round.open), [0, 0], 'each scan notes its open count');
     assert.equal(loops('quality_mutation').length, 0);

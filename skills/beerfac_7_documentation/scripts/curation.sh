@@ -290,7 +290,8 @@ case "$sub" in
   caps | seal)
     if [ "$sub" = caps ] && target="$(check_target "$@")" && CHECK_COUNTS="$(mktemp 2>/dev/null)"; then
       started="$(_check_ms)" rc=0
-      caps "$@" || rc=$?
+      # Not `caps || rc=$?`: on the left of || bash ignores errexit inside caps, so a failing parser would pass.
+      set +e; ( set -e; caps "$@" ); rc=$?; set -e
       read -r x theme log <<<"$target"
       emit_check "$x" "$theme" "$log" caps "$rc" "$started" || rc=1
       rm -f "$CHECK_COUNTS"

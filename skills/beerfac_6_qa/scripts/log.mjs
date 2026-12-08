@@ -21,9 +21,10 @@
 //   log.mjs loop     <proj-x> <theme> iteration --kind <loop_kind> --iteration N [--blocking N] [--advisory N] [envelope flags]
 //   log.mjs query    <proj-x> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]
 //   log.mjs path     <proj-x> <theme>                 prints the PROJ's events file (absolute; see "where the stream lives")
-//   log.mjs absorb   <proj-x> <theme> --from <file>   appends, under the log lock, every valid event line of <file> whose
-//                    id the log lacks, unchanged; prints the count. Idempotent. `factory worktree cleanup` absorbs a
-//                    worktree-local log before it removes the worktree. Fails normally (1, usage 64), FACTORY_LOG=off too.
+//   log.mjs absorb   <proj-x> <theme> --from <file>   appends, under the log lock, every event line of <file> whose id
+//                    the log lacks, scrubbed and validated as emit does (invalid lines skipped); prints the count.
+//                    Idempotent. `factory worktree cleanup` absorbs a worktree-local log before it removes the worktree.
+//                    Fails normally (1, usage 64), FACTORY_LOG=off too.
 //   envelope flags: [--step S] [--phase P] [--wave N] [--status S] [--duration-ms MS] [--span ID] [--parent ID]
 //                   [--run-id ID] [--actor JSON] [--refs JSON] [--echo]   (--echo prints the written line)
 //   log.mjs collect-usage <proj-x> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR]
@@ -40,7 +41,7 @@
 //
 // Auto-filled when not given: phase from state.json; step from the phase (CP1 approved, P0 to P5 -> 5, P6..P8 -> 6..8);
 // wave from .waves.current in P5; run_id from FACTORY_RUN_ID.
-// Every string is scrubbed before the write: tokens (sk-…, ghp_…, github_pat_…, glpat-…, xox?-…, AKIA…, JWTs,
+// Every string (object keys included) is scrubbed before the write: tokens (sk-…, ghp_…, github_pat_…, glpat-…, xox?-…, AKIA…, JWTs,
 // Bearer …, key=value secrets, values of secret-named environment variables) become [REDACTED]; the worktree becomes
 // <worktree>, the projects folder outside the working directory <projects>, the working directory a relative path, $HOME ~.
 // The projects folder is the one projects-root.mjs resolves (FACTORY_PROJECTS_DIR, else specs/ in the working directory).
@@ -50,8 +51,10 @@
 // .worktree.control_path exists) that is the control checkout's file, so the log is one file across CP1, P0..P8 and
 // after cleanup. state.json (auto-fill, scrubbing) is always the current checkout's.
 //
-// Concurrency: a lock directory logs/.events.lock (atomic mkdir, as factory findings does; a lock older than 10s is
-// stolen by an atomic rename). Under the lock one write(2) of the whole line on an O_APPEND descriptor, then fsync; a
+// Concurrency: a lock directory logs/.events.lock (atomic mkdir, as factory findings does) recording its owner (pid,
+// host); a waiter takes it over (atomic rename) only when that owner is provably gone: its pid is dead on this host, or,
+// where that cannot be checked (no owner file, another host), the lock is older than 2 minutes — never from a live
+// writer (details at withLock). Under the lock one write(2) of the whole line on an O_APPEND descriptor, then fsync; a
 // torn last line from a crashed writer is closed with a newline first, and readers skip lines that do not parse.
 //
 // In-process API for the other Node helpers (same folder in every layout: import from "./log.mjs"):
@@ -60,9 +63,9 @@
 //   collectUsage(projX, theme, options) -> { events, collected, unmatched, running }
 //   eventsPath(projX, theme) -> the events file         absorbEvents(projX, theme, file) -> { added, present, skipped }
 import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
-  realpathSync, renameSync, rmdirSync, statSync, writeSync } from "node:fs";
+  realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { eventsFile, projectsRoot } from "./projects-root.mjs";
@@ -90,16 +93,13 @@ export const USAGE_TOTALS = ["input", "cache_read", "cache_creation", "output", 
 const USAGE_COUNTS = ["turn1_context_tokens", "post_brief_context_tokens", "peak_context_tokens", "compiled_initial_tokens"];
 export const USAGE_REQUIRED = ["worker_id", "provider", "source", ...USAGE_COUNTS.slice(0, 2), "brief_delta_tokens", USAGE_COUNTS[2], "totals",
   USAGE_COUNTS[3], "overhead_ratio"];
-const LANE_COUNTS = ["tokens", "tokens_in", "tokens_out", "cache_read_tokens", "cache_creation_tokens", "num_turns"];
 const ENVELOPE_KEYS = ["v", "id", "ts", "proj", "theme", "run_id", "step", "phase", "wave", "span_id", "parent_span_id", "actor",
   "type", "status", "duration_ms", "data", "refs"];
 
-const LOCK_STALE_MS = 10000;
 const MAX_STRING = 16384, MAX_LINE = 256 * 1024;
 const RE = {
   id: /^evt_[0-9]+_[0-9a-f]{8}$/, ts: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/, proj: /^PROJ-[0-9]+$/,
   theme: /^[A-Za-z0-9][A-Za-z0-9._-]*$/, step: /^[0-8][a-z]?$/, slug: /^[a-z0-9][a-z0-9_.-]*$/, span: /^[A-Za-z0-9_.:-]{1,128}$/,
-  phaseStatus: /^(CP1|P0|P5|P6|P7|P8|done):(pending|running|approved|blocked|done)$/,
 };
 
 const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -191,115 +191,129 @@ function scrubString(text, ctx) {
   return out;
 }
 
+// Keys are scrubbed like values: a secret or an absolute path can be a map key as well (e.g. {path: tokens}).
+const scrubContext = options => ({ envSecrets: secretEnvValues(), paths: pathRules(options) });
 export function scrub(value, options = {}) {
-  const ctx = options.ctx ?? { envSecrets: secretEnvValues(), paths: pathRules(options) };
+  const ctx = options.ctx ?? scrubContext(options);
   if (typeof value === "string") return scrubString(value, ctx);
   if (Array.isArray(value)) return value.map(item => scrub(item, { ctx }));
-  if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub(item, { ctx })]));
+  if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [scrubString(key, ctx), scrub(item, { ctx })]));
   return value;
 }
 
 // --- validation (mirrors runner/schemas/events.schema.json) --------------------------------------------------------
-function dataErrors(type, data, errors) {
-  const need = (...keys) => { for (const key of keys) if (data[key] === undefined) errors.push(`${type}: data.${key} is required`); };
-  const oneOf = (key, values) => { if (data[key] !== undefined && !values.includes(data[key])) errors.push(`${type}: data.${key} '${data[key]}' is not one of ${values.join("|")}`); };
-  const slug = key => { if (data[key] !== undefined && (typeof data[key] !== "string" || !RE.slug.test(data[key]))) errors.push(`${type}: data.${key} must be a lower-case slug`); };
-  const count = (key, obj = data, label = key) => { if (obj[key] !== undefined && !isCount(obj[key])) errors.push(`${type}: data.${label} must be a whole number >= 0`); };
-  const str = key => { if (data[key] !== undefined && (typeof data[key] !== "string" || !data[key])) errors.push(`${type}: data.${key} must be a non-empty string`); };
-  const int = key => { if (data[key] !== undefined && !Number.isInteger(data[key])) errors.push(`${type}: data.${key} must be an integer`); };
-  const bool = key => { if (data[key] !== undefined && typeof data[key] !== "boolean") errors.push(`${type}: data.${key} must be true or false`); };
-  const closed = allowed => { for (const key of Object.keys(data)) if (!allowed.includes(key)) errors.push(`${type}: unknown data field '${key}'`); };
-  switch (type) {
-    case "step.changed":
-      need("step", "status"); oneOf("status", STEP_STATUSES);
-      if (data.step !== undefined && (typeof data.step !== "string" || !RE.step.test(data.step))) errors.push(`${type}: data.step must look like 1, 1b, 4`);
-      break;
-    case "phase.changed":
-      need("from", "to");
-      for (const key of ["from", "to"]) if (data[key] !== undefined && !RE.phaseStatus.test(String(data[key]))) errors.push(`${type}: data.${key} must be phase:status`);
-      break;
-    case "check.completed": need("check"); slug("check"); int("exit_code"); break;
-    case "context.compiled": break;
-    case "worker.lifecycle":
-      need("event", "worker_id", "role"); oneOf("event", WORKER_EVENTS); str("worker_id"); slug("role");
-      oneOf("kind", WORKER_KINDS); oneOf("tier", TIERS); oneOf("mode", MODES); oneOf("outcome", WORKER_OUTCOMES); str("model");
-      count("files_owned"); count("files_touched");
-      if (data.inner_ralph !== undefined) {
-        if (!isObject(data.inner_ralph)) errors.push(`${type}: data.inner_ralph must be an object`);
-        else for (const key of ["found", "fixed", "unresolved"]) {
-          if (data.inner_ralph[key] === undefined) errors.push(`${type}: data.inner_ralph.${key} is required`);
-          count(key, data.inner_ralph, `inner_ralph.${key}`);
-        }
-      }
-      break;
-    case "worker.usage": {
-      const nullable = (key, test, what, obj = data, label = key) => {
-        if (obj[key] !== undefined && obj[key] !== null && !test(obj[key])) errors.push(`${type}: data.${label} must be ${what} or null`);
-      };
-      const ratio = v => typeof v === "number" && Number.isFinite(v) && v >= 0;
-      need(...USAGE_REQUIRED); closed([...USAGE_REQUIRED, "role", "kind", "matched_by", "model", "started_at", "ended_at"]);
-      str("worker_id"); slug("role"); oneOf("kind", WORKER_KINDS); oneOf("provider", USAGE_PROVIDERS); oneOf("source", USAGE_SOURCES);
-      oneOf("matched_by", USAGE_MATCHES); str("started_at"); str("ended_at");
-      nullable("model", v => typeof v === "string" && v, "a non-empty string");
-      for (const key of USAGE_COUNTS) nullable(key, isCount, "a whole number >= 0");
-      nullable("brief_delta_tokens", Number.isInteger, "an integer");
-      nullable("overhead_ratio", ratio, "a number >= 0");
-      if (data.totals !== undefined) {
-        if (!isObject(data.totals) || Object.keys(data.totals).some(k => !USAGE_TOTALS.includes(k))) errors.push(`${type}: data.totals must be {${USAGE_TOTALS.join(", ")}}`);
-        else for (const key of USAGE_TOTALS) {
-          if (data.totals[key] === undefined) errors.push(`${type}: data.totals.${key} is required`);
-          nullable(key, key === "cost_usd" ? ratio : isCount, key === "cost_usd" ? "a number >= 0" : "a whole number >= 0", data.totals, `totals.${key}`);
-        }
-      }
-      break;
-    }
-    case "lane.completed":
-      need("lane"); str("lane"); int("exit_code"); oneOf("provider", ["claude", "codex"]); str("role"); str("model"); str("output_file");
-      for (const key of LANE_COUNTS) count(key);
-      if (data.cost_usd !== undefined && !(typeof data.cost_usd === "number" && data.cost_usd >= 0)) errors.push(`${type}: data.cost_usd must be a number >= 0`);
-      break;
-    case "gate.round": need("round"); if (data.round !== undefined && !(Number.isInteger(data.round) && data.round >= 1)) errors.push(`${type}: data.round must be an integer >= 1`); break;
-    case "gate.friction": need("kind"); slug("kind"); count("wait_ms"); break;
-    case "recovery.stage":
-      need("stage", "trigger", "failed"); oneOf("stage", [1, 2, 3, 4]); slug("trigger"); slug("root_cause"); bool("same_failure"); bool("resolved");
-      if (data.failed !== undefined && !(Array.isArray(data.failed) && data.failed.length && data.failed.every(s => typeof s === "string" && s))) errors.push(`${type}: data.failed must be a non-empty list of ids`);
-      if (data.commits !== undefined && !(Array.isArray(data.commits) && data.commits.every(s => typeof s === "string" && s))) errors.push(`${type}: data.commits must be a list of commit ids`);
-      break;
-    case "quality.run":
-      need("stream"); slug("stream"); int("exit_code"); bool("reused");
-      if (data.attempt !== undefined && !(Number.isInteger(data.attempt) && data.attempt >= 1)) errors.push(`${type}: data.attempt must be an integer >= 1`);
-      break;
-    case "review.completed": need("mode"); slug("mode"); count("findings_added"); break;
-    case "finding.lifecycle": need("action"); oneOf("action", FINDING_ACTIONS); break;
-    case "loop.iteration":
-      need("kind", "iteration"); oneOf("kind", LOOP_KINDS); count("blocking"); count("advisory");
-      if (data.iteration !== undefined && !(Number.isInteger(data.iteration) && data.iteration >= 1)) errors.push(`${type}: data.iteration must be an integer >= 1`);
-      closed(["kind", "iteration", "blocking", "advisory"]);
-      break;
-    case "loop.closed": {
-      const required = ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved",
-        "reopened_in_loop", ...LEFTOVER_BUCKETS, "leftover_items"];
-      need(...required); closed([...required, "convergence_shape"]);
-      oneOf("kind", LOOP_KINDS); oneOf("outcome", LOOP_OUTCOMES); oneOf("convergence_shape", SHAPES);
-      for (const key of ["cap", "iterations_used", "reopened_in_loop", ...LEFTOVER_BUCKETS]) count(key);
-      bool("first_pass"); bool("cap_hit");
-      if (data.convergence !== undefined && !(Array.isArray(data.convergence) && data.convergence.every(isCount))) errors.push(`${type}: data.convergence must be a list of whole numbers >= 0`);
-      for (const [key, parts] of [["entered", ["blocking", "advisory"]], ["resolved", ["fixed", "false_positive"]]]) {
-        if (data[key] === undefined) continue;
-        if (!isObject(data[key]) || Object.keys(data[key]).some(k => !parts.includes(k))) { errors.push(`${type}: data.${key} must be {${parts.join(", ")}}`); continue; }
-        for (const part of parts) { if (data[key][part] === undefined) errors.push(`${type}: data.${key}.${part} is required`); count(part, data[key], `${key}.${part}`); }
-      }
-      if (data.leftover_items !== undefined) {
-        if (!Array.isArray(data.leftover_items)) errors.push(`${type}: data.leftover_items must be a list`);
-        else data.leftover_items.forEach((item, i) => {
-          if (!isObject(item)) errors.push(`${type}: data.leftover_items[${i}] must be an object`);
-          else if (!LEFTOVER_BUCKETS.includes(item.bucket)) errors.push(`${type}: data.leftover_items[${i}].bucket must be one of ${LEFTOVER_BUCKETS.join("|")}`);
-        });
-      }
-      if (data.outcome === "first_pass" && isCount(data.iterations_used) && data.iterations_used > 1) errors.push(`${type}: outcome first_pass with ${data.iterations_used} iterations`);
-      break;
+// The per-type rules of the schema's allOf, as JSON schema (descriptions left out; test-log.mjs keeps both equal):
+// DATA_RULES[type] = { required?: envelope fields the type needs, data: the data sub-schema }. The skill copies of this
+// file run without runner/, so the rules are embedded; schemaErrors() checks the subset they use.
+export const SCHEMA_DEFS = {
+  count: { type: "integer", minimum: 0 },
+  countOrNull: { type: ["integer", "null"], minimum: 0 },
+  slug: { type: "string", pattern: "^[a-z0-9][a-z0-9_.-]*$" },
+  spanId: { type: "string", pattern: "^[A-Za-z0-9_.:-]{1,128}$" },
+  phaseStatus: { type: "string", pattern: "^(CP1|P0|P5|P6|P7|P8|done):(pending|running|approved|blocked|done)$" },
+  loopKind: { enum: LOOP_KINDS },
+};
+const ref = name => ({ $ref: `#/$defs/${name}` });
+const COUNT = ref("count"), COUNT_OR_NULL = ref("countOrNull"), SLUG = ref("slug"), STRING = { type: "string" };
+const NON_EMPTY = { type: "string", minLength: 1 }, INTEGER = { type: "integer" }, BOOLEAN = { type: "boolean" };
+const counts = keys => Object.fromEntries(keys.map(key => [key, COUNT]));
+export const DATA_RULES = {
+  "step.changed": { data: { required: ["step", "status"],
+    properties: { step: { type: "string", pattern: "^[0-8][a-z]?$" }, status: { enum: STEP_STATUSES }, reason: STRING } } },
+  "phase.changed": { data: { required: ["from", "to"], properties: { from: ref("phaseStatus"), to: ref("phaseStatus"), reason: STRING } } },
+  "check.completed": { data: { required: ["check"], properties: { check: SLUG, exit_code: INTEGER } } },
+  "context.compiled": { data: { properties: { estimator: STRING, plan: STRING, plan_sha: STRING, roles: { type: "array" }, workers: { type: "array" } } } },
+  "worker.lifecycle": { required: ["wave"], data: { required: ["event", "worker_id", "role"], properties: {
+    event: { enum: WORKER_EVENTS }, worker_id: NON_EMPTY, role: SLUG, kind: { enum: WORKER_KINDS }, tier: { enum: TIERS }, model: NON_EMPTY,
+    mode: { enum: MODES }, outcome: { enum: WORKER_OUTCOMES }, files_owned: COUNT, files_touched: COUNT,
+    inner_ralph: { type: "object", required: ["found", "fixed", "unresolved"], additionalProperties: false, properties: counts(["found", "fixed", "unresolved"]) },
+    reason: STRING } } },
+  "worker.usage": { data: { required: USAGE_REQUIRED, additionalProperties: false, properties: {
+    worker_id: NON_EMPTY, role: SLUG, kind: { enum: WORKER_KINDS }, provider: { enum: USAGE_PROVIDERS }, source: { enum: USAGE_SOURCES },
+    matched_by: { enum: USAGE_MATCHES }, model: { type: ["string", "null"] },
+    turn1_context_tokens: COUNT_OR_NULL, post_brief_context_tokens: COUNT_OR_NULL, brief_delta_tokens: { type: ["integer", "null"] },
+    peak_context_tokens: COUNT_OR_NULL,
+    totals: { type: "object", required: USAGE_TOTALS, additionalProperties: false, properties: {
+      input: COUNT_OR_NULL, cache_read: COUNT_OR_NULL, cache_creation: COUNT_OR_NULL, output: COUNT_OR_NULL, turns: COUNT_OR_NULL,
+      cost_usd: { type: ["number", "null"], minimum: 0 } } },
+    compiled_initial_tokens: COUNT_OR_NULL, overhead_ratio: { type: ["number", "null"], minimum: 0 }, started_at: STRING, ended_at: STRING } } },
+  "lane.completed": { data: { required: ["lane"], properties: {
+    lane: NON_EMPTY, provider: { enum: ["claude", "codex"] }, role: NON_EMPTY, model: NON_EMPTY, exit_code: INTEGER, output_file: NON_EMPTY,
+    ...counts(["tokens", "tokens_in", "tokens_out", "cache_read_tokens", "cache_creation_tokens"]), cost_usd: { type: "number", minimum: 0 },
+    num_turns: COUNT } } },
+  "gate.round": { data: { required: ["round"], properties: { round: { type: "integer", minimum: 1 } } } },
+  "gate.friction": { data: { required: ["kind"], properties: { kind: SLUG, wait_ms: COUNT } } },
+  "recovery.stage": { required: ["wave"], data: { required: ["stage", "trigger", "failed"], properties: {
+    stage: { enum: [1, 2, 3, 4] }, trigger: SLUG, failed: { type: "array", minItems: 1, items: NON_EMPTY }, same_failure: BOOLEAN,
+    root_cause: SLUG, resolved: BOOLEAN, commits: { type: "array", items: NON_EMPTY } } } },
+  "quality.run": { data: { required: ["stream"], properties: { stream: SLUG, exit_code: INTEGER, attempt: { type: "integer", minimum: 1 }, reused: BOOLEAN } } },
+  "review.completed": { data: { required: ["mode"], properties: { mode: SLUG, findings_added: COUNT } } },
+  "finding.lifecycle": { data: { required: ["action"], properties: { action: { enum: FINDING_ACTIONS } } } },
+  "loop.iteration": { data: { required: ["kind", "iteration"], additionalProperties: false, properties: {
+    kind: ref("loopKind"), iteration: { type: "integer", minimum: 1 }, blocking: COUNT, advisory: COUNT } } },
+  "loop.closed": { data: {
+    required: ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop",
+      ...LEFTOVER_BUCKETS, "leftover_items"],
+    additionalProperties: false,
+    properties: {
+      kind: ref("loopKind"), cap: COUNT, iterations_used: COUNT, outcome: { enum: LOOP_OUTCOMES }, first_pass: BOOLEAN, cap_hit: BOOLEAN,
+      convergence: { type: "array", items: COUNT }, convergence_shape: { enum: SHAPES },
+      entered: { type: "object", required: ["blocking", "advisory"], additionalProperties: false, properties: counts(["blocking", "advisory"]) },
+      resolved: { type: "object", required: ["fixed", "false_positive"], additionalProperties: false, properties: counts(["fixed", "false_positive"]) },
+      reopened_in_loop: COUNT, ...counts(LEFTOVER_BUCKETS),
+      leftover_items: { type: "array", items: { type: "object", required: ["bucket"],
+        properties: { bucket: { enum: LEFTOVER_BUCKETS }, id: STRING, severity: STRING, summary: STRING, reason: STRING } } },
+    } } },
+};
+
+// The JSON-schema subset DATA_RULES uses: $ref (#/$defs), type (one or a list), enum, minimum, minLength, pattern, minItems,
+// items, required, properties, additionalProperties (false or a schema). report(message) gets one message per violation.
+const DEF_WORDS = { count: "a whole number >= 0", countOrNull: "a whole number >= 0 or null", slug: "a lower-case slug",
+  spanId: "a span id", phaseStatus: "phase:status", loopKind: `one of ${LOOP_KINDS.join("|")}` };
+const TYPE_WORDS = { string: "a string", integer: "an integer", number: "a number", boolean: "true or false", array: "a list", object: "an object", null: "null" };
+const patterns = new Map();
+const matchesPattern = (pattern, text) => {
+  if (!patterns.has(pattern)) patterns.set(pattern, new RegExp(pattern, "u"));
+  return patterns.get(pattern).test(text);
+};
+const hasType = (type, v) => type === "null" ? v === null : type === "integer" ? Number.isInteger(v)
+  : type === "number" ? typeof v === "number" && Number.isFinite(v) : type === "array" ? Array.isArray(v)
+  : type === "object" ? isObject(v) : typeof v === type;
+
+function schemaErrors(rule, value, label, report) {
+  if (rule.$ref) {
+    const name = rule.$ref.replace(/^#\/\$defs\//, "");
+    let bad = false;
+    schemaErrors(SCHEMA_DEFS[name], value, label, () => { bad = true; });
+    if (bad) report(`${label} must be ${DEF_WORDS[name]}`);
+    return;
+  }
+  const types = rule.type === undefined ? null : [].concat(rule.type);
+  if (types && !types.some(type => hasType(type, value))) { report(`${label} must be ${types.map(type => TYPE_WORDS[type]).join(" or ")}`); return; }
+  if (rule.enum && !rule.enum.includes(value)) { report(`${label} must be one of ${rule.enum.join("|")}, got '${value}'`); return; }
+  if (typeof value === "number" && rule.minimum !== undefined && value < rule.minimum) report(`${label} must be >= ${rule.minimum}`);
+  if (typeof value === "string") {
+    if (rule.minLength !== undefined && [...value].length < rule.minLength) report(`${label} must be a non-empty string`);
+    if (rule.pattern !== undefined && !matchesPattern(rule.pattern, value)) report(`${label} must match ${rule.pattern}`);
+  }
+  if (Array.isArray(value)) {
+    if (rule.minItems !== undefined && value.length < rule.minItems) report(`${label} must hold at least ${rule.minItems} item(s)`);
+    if (rule.items) value.forEach((item, i) => schemaErrors(rule.items, item, `${label}[${i}]`, report));
+  }
+  if (isObject(value)) {
+    for (const key of rule.required ?? []) if (value[key] === undefined) report(`${label}.${key} is required`);
+    for (const [key, item] of Object.entries(value)) {
+      if (rule.properties && Object.hasOwn(rule.properties, key)) schemaErrors(rule.properties[key], item, `${label}.${key}`, report);
+      else if (rule.additionalProperties === false) report(`unknown data field '${`${label}.${key}`.replace(/^data\./, "")}'`);
+      else if (isObject(rule.additionalProperties)) schemaErrors(rule.additionalProperties, item, `${label}.${key}`, report);
     }
   }
+}
+
+function dataErrors(type, data, errors) {
+  schemaErrors(DATA_RULES[type].data, data, "data", message => errors.push(`${type}: ${message}`));
+  // Beyond the schema: a first pass takes one iteration.
+  if (type === "loop.closed" && data.outcome === "first_pass" && isCount(data.iterations_used) && data.iterations_used > 1) errors.push(`${type}: outcome first_pass with ${data.iterations_used} iterations`);
 }
 
 export function validateEvent(event) {
@@ -335,7 +349,7 @@ export function validateEvent(event) {
   if (event.refs !== undefined && (!isObject(event.refs) || Object.values(event.refs).some(v => typeof v !== "string"))) errors.push("refs must be an object of strings");
   if (event.data !== undefined && !isObject(event.data)) errors.push("data must be an object");
   else if (event.data && EVENT_TYPES.includes(event.type)) dataErrors(event.type, event.data, errors);
-  if (["worker.lifecycle", "recovery.stage"].includes(event.type) && event.wave === undefined) errors.push(`${event.type} needs a wave`);
+  for (const key of DATA_RULES[event.type]?.required ?? []) if (event[key] === undefined) errors.push(`${event.type} needs a ${key}`);
   return errors;
 }
 
@@ -418,13 +432,55 @@ export function buildEvent(fields) {
 }
 
 const sleepMs = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-const heldLocks = new Set();
+// The lock is the directory logs/.events.lock (atomic mkdir) with its owner in logs/.events.lock/owner ({pid, host,
+// token}), written right after the mkdir (tmp file + rename, so a reader never sees half of it). A waiter takes the lock
+// over only from a writer that is provably gone: an owner on this host whose pid no longer exists (kill 0: ESRCH). A live
+// owner is never taken over, however long it holds the lock. Only where liveness cannot be checked (no readable owner:
+// the writer died between mkdir and owner file, or an older log.mjs; an owner on another host) the lock's age decides,
+// LOCK_ORPHAN_MS. The takeover is an atomic rename (one waiter wins); a writer releases only a lock carrying its token.
+const LOCK_ORPHAN_MS = 120000, LOCK_OWNER = "owner";
+const heldLocks = new Map(); // lock dir -> token
 let exitHookInstalled = false;
 function installExitHook() {
   if (exitHookInstalled) return;
   exitHookInstalled = true;
   // process.exit() in a caller skips finally blocks; release any lock this process still holds.
-  process.on("exit", () => { for (const lock of heldLocks) { try { rmdirSync(lock); } catch { /* released */ } } });
+  process.on("exit", () => { for (const [lock, token] of heldLocks) releaseLock(lock, token); });
+}
+
+function readOwner(lock) {
+  try {
+    const owner = JSON.parse(readFileSync(join(lock, LOCK_OWNER), "utf8"));
+    return isObject(owner) && Number.isInteger(owner.pid) && owner.pid > 0 && typeof owner.host === "string" && typeof owner.token === "string" ? owner : null;
+  } catch { return null; }
+}
+function ownerGone(owner, mtimeMs) {
+  if (!owner || owner.host !== hostname()) return Date.now() - mtimeMs > LOCK_ORPHAN_MS;
+  try { process.kill(owner.pid, 0); return false; } catch (error) { return error.code === "ESRCH"; } // EPERM: alive, not ours
+}
+// true: the lock is gone or was taken over (retry the mkdir at once); false: a live writer holds it (wait).
+function takeOverOrphan(lock) {
+  let before;
+  try { before = statSync(lock); } catch { return true; }
+  const owner = readOwner(lock);
+  if (!ownerGone(owner, before.mtimeMs)) return false;
+  const stale = `${lock}.stale-${process.pid}-${randomBytes(3).toString("hex")}`;
+  try { renameSync(lock, stale); } catch { return true; } // another waiter was first
+  // Between the check and the rename another waiter may have taken the orphan over and a new writer the lock: then the
+  // renamed directory is that live lock, handed back (should the path be taken again meanwhile, that writer's lock is
+  // lost, and its release, finding another token, leaves the new lock alone).
+  let after;
+  try { after = statSync(stale); } catch { return true; }
+  if (after.ino !== before.ino || readOwner(stale)?.token !== owner?.token) {
+    try { renameSync(stale, lock); return false; } catch { /* taken again */ }
+  }
+  try { rmSync(stale, { recursive: true, force: true }); } catch { /* someone else's leftovers */ }
+  return true;
+}
+function releaseLock(lock, token) {
+  heldLocks.delete(lock);
+  if (readOwner(lock)?.token !== token) return; // no longer ours: never remove another writer's lock
+  try { rmSync(lock, { recursive: true, force: true }); } catch { /* already released */ }
 }
 
 function withLock(dir, fn) {
@@ -437,21 +493,19 @@ function withLock(dir, fn) {
     try { mkdirSync(lock); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          // Steal atomically: only one waiter wins the rename; the loser sees ENOENT and retries.
-          const stale = `${lock}.stale-${process.pid}-${randomBytes(3).toString("hex")}`;
-          renameSync(lock, stale);
-          try { rmdirSync(stale); } catch { /* someone else's leftovers */ }
-          continue;
-        }
-      } catch { /* lock vanished between check and steal: retry */ }
-      if (Date.now() > deadline) throw new LogError(`could not acquire ${lock} within ${waitMs}ms (stale writer?)`);
+      if (takeOverOrphan(lock)) continue;
+      if (Date.now() > deadline) throw new LogError(`could not acquire ${lock} within ${waitMs}ms (held by a live writer?)`);
       sleepMs(5 + Math.floor(Math.random() * 20));
     }
   }
-  heldLocks.add(lock);
-  try { return fn(); } finally { heldLocks.delete(lock); try { rmdirSync(lock); } catch { /* already released */ } }
+  const token = randomBytes(8).toString("hex");
+  try {
+    const tmp = join(lock, `${LOCK_OWNER}.tmp`);
+    writeFileSync(tmp, JSON.stringify({ pid: process.pid, host: hostname(), token }));
+    renameSync(tmp, join(lock, LOCK_OWNER));
+  } catch (error) { try { rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ } throw error; }
+  heldLocks.set(lock, token);
+  try { return fn(); } finally { releaseLock(lock, token); }
 }
 
 function refuseSymlink(path) {
@@ -539,23 +593,28 @@ export function readEvents(x, theme, filters = {}) {
 
 // --- absorb: a second copy of the log back into the PROJ's log -------------------------------------------------------
 // A worktree-local events.jsonl (written before .worktree was recorded, by an older log.mjs, or while the control
-// checkout was missing) joins the PROJ's log before `factory worktree cleanup` removes the worktree. Under the log lock,
-// every line of `from` that is a valid event of this PROJ and whose id the log lacks is appended unchanged, in file
-// order; lines that do not parse or validate are skipped (reported). A second run adds nothing.
+// checkout was missing, or by hand) joins the PROJ's log before `factory worktree cleanup` removes the worktree. Every
+// line of `from` goes through the same scrubbing and validation as emit (its id kept, so the dedupe holds; a clean line
+// is re-serialized byte for byte); under the log lock, each valid event of this PROJ whose id the log lacks is appended,
+// in file order. Lines that do not parse or validate are skipped (reported). A second run adds nothing.
 export function absorbEvents(x, theme, from) {
   if (typeof from !== "string" || !from) throw usageError("absorb needs --from <file>");
   const file = logFile(x, theme), proj = `PROJ-${projX(x)}`;
   refuseSymlink(from);
   if (!existsSync(from) || !statSync(from).isFile()) throw new LogError(`${from} is not a file`);
   const result = { added: 0, present: 0, skipped: 0, file };
+  const ctx = scrubContext({ worktree: stateWorktree(readState(projBase(x, theme))), projects: projectsRoot() });
   const incoming = [];
   for (const raw of readFileSync(from, "utf8").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
+    if (!raw.trim()) continue;
     let event;
-    try { event = JSON.parse(line); } catch { result.skipped++; continue; }
-    if (validateEvent(event).length || event.proj !== proj || event.theme !== theme || Buffer.byteLength(line) > MAX_LINE) { result.skipped++; continue; }
-    incoming.push({ id: event.id, line });
+    try { event = JSON.parse(raw); } catch { result.skipped++; continue; }
+    if (!isObject(event)) { result.skipped++; continue; }
+    const clean = scrub(event, { ctx });
+    if (Object.hasOwn(event, "id")) clean.id = event.id;
+    const line = JSON.stringify(clean);
+    if (validateEvent(clean).length || clean.proj !== proj || clean.theme !== theme || Buffer.byteLength(line) > MAX_LINE) { result.skipped++; continue; }
+    incoming.push({ id: clean.id, line });
   }
   if (existsSync(file) && realOr(from) === realOr(file)) { result.present = incoming.length; return result; } // the log itself
   appendLines(file, target => {

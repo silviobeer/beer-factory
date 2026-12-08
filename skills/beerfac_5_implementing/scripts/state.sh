@@ -253,6 +253,12 @@ lock_state() {
   [ "$rc" -ne 2 ] || fail "cannot create ${BASE}/.state.lock"
   [ "$rc" -eq 0 ] || fail "could not acquire state lock within 10s (stale run?)"
 }
+# Release the state lock once the write is done, before any telemetry: a slow event-log lock must never hold up
+# another lane's state mutation.
+unlock_state() {
+  exec 9>&-
+  _compat_unlock; _COMPAT_LOCK_DIRS=()
+}
 
 # Atomic, validated write: $1 = jq filter, remaining args passed to jq.
 write() {
@@ -384,6 +390,7 @@ case "$CMD" in
       --arg fp "$FROM_PHASE" --arg fs "$FROM_STATUS" \
       --argjson has "$HAS_REASON" --arg reason "$REASON"
     echo "state.sh: ${FROM_PHASE}:${FROM_STATUS} -> ${TO_PHASE}:${TO_STATUS}"
+    unlock_state
     emit_transition_events
     ;;
 

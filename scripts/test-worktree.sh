@@ -894,6 +894,40 @@ fi
 [ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-44-own/state.json")" = retained ] || fail "another PROJ's log did not retain the worktree"
 ok "cleanup retains a worktree that holds another PROJ's event log"
 
+# --- a staged rename into this PROJ's logs/ is a code change, not telemetry: cleanup retains ---
+repo="$TMP_ROOT/eventlog-rename/control"; remote="$TMP_ROOT/eventlog-rename/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 47 mv absent "$remote"
+add_log_helper "$repo"
+wt="$(cd "$repo" && "$HELPER" prepare 47 mv)"
+printf 'code\n' >"$wt/code.txt"; git -C "$wt" add code.txt && git -C "$wt" commit -qm "PROJ-47 code"
+advance_to_p8_done "$wt" 47 mv
+mkdir -p "$wt/specs/PROJ-47-mv/logs"
+git -C "$wt" mv code.txt specs/PROJ-47-mv/logs/code.txt && printf 'local edit\n' >>"$wt/specs/PROJ-47-mv/logs/code.txt"
+head="$(git -C "$wt" rev-parse HEAD)"
+if (cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 47 mv --ci-verified-head "$head" >"$TMP_ROOT/eventlog-rename.out" 2>&1); then
+  fail "cleanup removed a worktree with a staged rename into logs/"
+fi
+[ -f "$wt/specs/PROJ-47-mv/logs/code.txt" ] || fail "the staged rename was lost"
+[ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-47-mv/state.json")" = retained ] || fail "a staged rename into logs/ did not retain"
+ok "cleanup retains a worktree whose staged rename moves code into logs/"
+
+# --- an event for another PROJ, emitted inside this PROJ's worktree, lands in that PROJ's control log ---
+repo="$TMP_ROOT/eventlog-cross/control"; remote="$TMP_ROOT/eventlog-cross/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 48 home absent "$remote"
+add_log_helper "$repo"
+mkdir -p "$repo/specs/PROJ-49-side"; printf '{}\n' >"$repo/specs/PROJ-49-side/state.json"
+git -C "$repo" add specs/PROJ-49-side && git -C "$repo" commit -qm "PROJ-49 planned" && git -C "$repo" push -q
+wt="$(cd "$repo" && "$HELPER" prepare 48 home)"
+[ "$(cd "$wt" && bash scripts/factory log path 49 side)" = "$repo/specs/PROJ-49-side/logs/events.jsonl" ] \
+  || fail "another PROJ's log inside a worktree must resolve to the control checkout"
+emit "$wt" 49 side check.completed --data '{"check":"cross"}'
+[ ! -e "$wt/specs/PROJ-49-side/logs" ] || fail "another PROJ's event split into the worktree"
+jq -e -s '[.[] | .data.check] == ["cross"]' "$repo/specs/PROJ-49-side/logs/events.jsonl" >/dev/null \
+  || fail "another PROJ's event is missing from its control log"
+ok "single-repo: an event for another PROJ from inside a worktree joins that PROJ's control log"
+
 # --- multi-repo: an absolute projects folder outside both checkouts is the one log of every checkout ---
 projects="$TMP_ROOT/eventlog-multi/projects"; repo="$TMP_ROOT/eventlog-multi/control"; remote="$TMP_ROOT/eventlog-multi/remote.git"
 mkdir -p "$projects" "$(dirname "$repo")"

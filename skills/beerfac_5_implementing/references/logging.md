@@ -10,16 +10,18 @@ Contract of one line: `runner/schemas/events.schema.json`.
 prints the file every write and read uses. Multi-repo: the projects checkout's
 file, the same from every code checkout; commit it there with the other PROJ
 artifacts (`git -C <projects> add PROJ-<X>-<theme>/logs`). Single-repo: inside the
-PROJ worktree (`.worktree.path` in its `state.json`) the log is the control
-checkout's file (`.worktree.control_path`), so the events before P0, during
-P0 to P8 and after the P8 seal stay in one file that outlives the worktree.
+PROJ worktree (`.worktree.path` in the `state.json` of the PROJ that owns it) the
+log of every PROJ is the control checkout's file (`.worktree.control_path`), so the
+events before P0, during P0 to P8 and after the P8 seal stay in one file that
+outlives the worktree.
 It is never on the PROJ branch: commit it in the control checkout with the
 next artifact commit on main. `factory worktree cleanup` first absorbs any
 worktree-local copy (`bash scripts/factory log absorb <X> <theme> --from <file>`:
-the events the log lacks, unchanged, idempotent) and retains the worktree
+the events the log lacks, scrubbed and validated as on emit, idempotent) and retains the worktree
 when that fails or when the worktree holds another PROJ's log.
 
-Writing never blocks: a bad call or a failed write warns on stderr and exits 0.
+Writing never blocks: a bad call (a `data` payload its type's schema rejects
+included) or a failed write warns on stderr, records nothing and exits 0.
 `FACTORY_LOG_STRICT=1` makes it fail (exit 1, usage errors 64; tests set it),
 `FACTORY_LOG=off` makes every write a no-op, `FACTORY_RUN_ID` tags the events.
 Phase, step and (in P5) wave are filled from `state.json` when not given.
