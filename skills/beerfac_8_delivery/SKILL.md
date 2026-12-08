@@ -235,8 +235,9 @@ or remote head change between poll and cleanup. The helper additionally
 requires `.pr.ci == "green"`, `P8:done`, authoritative `MERGED` PR state, the sealed
 `removed` intent, the expected branch/registration, an identical pushed
 upstream commit, and a clean tree (the event log `logs/` is ignored: in a
-single-repo layout event lines written after the seal commit, such as the final
-poll's, are not committed and go with the worktree). It removes only the registered worktree
+single-repo layout it lives in the control checkout, so the final poll's events
+survive; `factory log path` shows where, and a worktree-local copy is absorbed
+into it first, else the worktree is retained). It removes only the registered worktree
 (including its reproducible ignored dependencies and managed env symlink) and
 keeps the branch. On any failed predicate it changes the retained worktree to
 `cleanup_status: "retained"` via `factory state`, records the exact reason, moves a

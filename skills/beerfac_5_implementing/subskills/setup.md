@@ -119,6 +119,11 @@ original checkout, detached control path, and approved SHA in `progress.md` in
 the resulting PROJ worktree. The helper records the clean control path as
 `.worktree.control_path`. Keep both new worktrees through the normal delivery
 cleanup; the PROJ worktree can depend on its control checkout's environment.
+In a single-repo layout the PROJ event log then lives in the clean control
+checkout (`factory log path`): after `prepare`, move the events the original
+checkout recorded before it there with
+`bash @SKILLS_HOME@/beerfac_factory/scripts/factory log absorb <X> <theme> --from "$ORIGINAL_CONTROL/<projects>/PROJ-<X>-<theme>/logs/events.jsonl"`
+(run in the clean control checkout, when that file exists).
 
 The default target uses the **control directory's basename**, so a control named
 `repo-cp1-control` produces `repo-cp1-control-proj<X>`, not `repo-proj<X>`.

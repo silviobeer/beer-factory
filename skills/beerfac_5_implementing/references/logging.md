@@ -4,8 +4,20 @@ Every PROJ has one append-only telemetry stream,
 `<projects>/PROJ-<X>-<theme>/logs/events.jsonl`. Its only writer is `factory log`:
 never append, edit or `jq`-rewrite the file. It is telemetry, never
 gate evidence: every code fingerprint and clean-worktree check excludes `logs/`.
-Commit it with the other PROJ artifacts (`git -C <projects> add PROJ-<X>-<theme>/logs`).
 Contract of one line: `runner/schemas/events.schema.json`.
+
+**One log per PROJ, in every layout.** `bash scripts/factory log path <X> <theme>`
+prints the file every write and read uses. Multi-repo: the projects checkout's
+file, the same from every code checkout; commit it there with the other PROJ
+artifacts (`git -C <projects> add PROJ-<X>-<theme>/logs`). Single-repo: inside the
+PROJ worktree (`.worktree.path` in its `state.json`) the log is the control
+checkout's file (`.worktree.control_path`), so the events before P0, during
+P0 to P8 and after the P8 seal stay in one file that outlives the worktree.
+It is never on the PROJ branch: commit it in the control checkout with the
+next artifact commit on main. `factory worktree cleanup` first absorbs any
+worktree-local copy (`bash scripts/factory log absorb <X> <theme> --from <file>`:
+the events the log lacks, unchanged, idempotent) and retains the worktree
+when that fails or when the worktree holds another PROJ's log.
 
 Writing never blocks: a bad call or a failed write warns on stderr and exits 0.
 `FACTORY_LOG_STRICT=1` makes it fail (exit 1, usage errors 64; tests set it),
@@ -112,7 +124,3 @@ report no cost (`null`). Pass `--model` as the model the worker runs.
 for them and their token and cost fields stay `null` (never estimated).
 Pass `--model` as the model the worker runs (`inherit` → the session model).
 <!-- /only -->
-
-In a single-repo layout the PROJ folder sits in the worktree: event lines
-written after the last commit of `logs/` (for example the final CI poll after
-the P8 seal) stay uncommitted and are removed with the worktree at cleanup.

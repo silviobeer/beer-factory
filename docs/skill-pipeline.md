@@ -155,7 +155,9 @@ and worker handover in
 and the guarded post-merge cleanup in
 [beerfac_8_delivery/SKILL.md](../skills/beerfac_8_delivery/SKILL.md) (the worktree stays
 while the PR is open and is removed only after an authoritative `MERGED` state
-with green CI on that exact head).
+with green CI on that exact head). The PROJ event log is not in the worktree:
+in a single-repo layout it is the control checkout's file (`factory log path`),
+and cleanup absorbs any worktree-local copy into it before the removal.
 
 **Wave gate.** Wave plans carry structured AC/test-file mappings, targeted
 regressions, auth-budget metadata and deterministic route expectations, and

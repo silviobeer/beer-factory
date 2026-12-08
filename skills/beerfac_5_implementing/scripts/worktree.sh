@@ -13,8 +13,9 @@
 # ignored .env.local, installs dependencies from a lockfile, and records the
 # topology through state.sh. `cleanup` is deliberately conservative: the
 # final CI head, upstream head, branch, registration, and clean tree must all
-# agree before the exact registered worktree is removed. The PROJ branch is
-# never deleted.
+# agree before the exact registered worktree is removed, and a worktree-local
+# PROJ event log is first absorbed into the PROJ's log (factory log absorb).
+# The PROJ branch is never deleted.
 set -euo pipefail
 
 usage() {
@@ -63,12 +64,18 @@ canonical_path() {
 
 # Uncommitted changes of a checkout, without the PROJ event logs (<projects>/PROJ-<X>-<theme>/logs/): telemetry that
 # log.mjs appends at any time is never a code change (AGENTS.md: every clean-worktree check excludes logs/).
+# <only-proj> (PROJ-<X>-<theme>, cleanup): exclude only that PROJ's log, which cleanup absorbs; any other PROJ's log in
+# the worktree is a change that keeps the worktree, so no event is ever removed with it.
 uncommitted_changes() {
-  local line path
+  local line path only="${2:-}"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     path="${line:3}"; path="${path#* -> }"; path="${path#\"}"
-    case "$path" in PROJ-*/logs/*|*/PROJ-*/logs/*) continue ;; esac
+    if [ -n "$only" ]; then
+      case "$path" in "$only"/logs/*|*/"$only"/logs/*) continue ;; esac
+    else
+      case "$path" in PROJ-*/logs/*|*/PROJ-*/logs/*) continue ;; esac
+    fi
     printf '%s\n' "$line"
   done < <(git -C "$1" status --porcelain=v1 --untracked-files=all)
 }
@@ -404,6 +411,28 @@ retain() {
   retain_at "$(canonical_path "$worktree")" "$proj" "$theme" "$reason"
 }
 
+# The PROJ event log outlives the worktree. In a single-repo layout log.mjs writes it to the control checkout's copy
+# of the PROJ folder (factory log path); a worktree-local logs/events.jsonl (the base commit's copy, an old or early
+# write) is absorbed into that log (factory log absorb: missing events appended, idempotent) before the worktree goes.
+# Multi-repo: the worktree's PROJ folder is the shared one, nothing to do. Returns 1 when the events cannot be secured.
+absorb_worktree_log() { # worktree proj theme
+  local worktree="$1" proj="$2" theme="$3" file self_dir factory canonical
+  file="$(proj_base "$worktree" "$proj" "$theme")/logs/events.jsonl"
+  [ -e "$file" ] || [ -L "$file" ] || return 0
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  factory="$self_dir/factory"; [ -f "$factory" ] || factory="$self_dir/../../beerfac_factory/scripts/factory"
+  [ -f "$factory" ] || { echo "worktree.sh: factory dispatcher not found; cannot absorb $file" >&2; return 1; }
+  canonical="$(cd "$worktree" && bash "$factory" log path "$proj" "$theme" </dev/null)" && [ -n "$canonical" ] || return 1
+  [ "$(canonical_path "$canonical")" != "$(canonical_path "$file")" ] || {
+    case "$PROJECTS_ROOT" in /*) return 0 ;; esac # the shared projects folder: the file is the log
+    echo "worktree.sh: the PROJ event log resolves inside the worktree ($file)" >&2; return 1
+  }
+  case "$(canonical_path "$canonical")/" in "$worktree"/*)
+    echo "worktree.sh: the PROJ event log resolves inside the worktree ($canonical)" >&2; return 1 ;;
+  esac
+  (cd "$worktree" && bash "$factory" log absorb "$proj" "$theme" --from "$file" </dev/null >/dev/null)
+}
+
 cleanup() {
   [ $# -eq 4 ] && [ "$3" = "--ci-verified-head" ] || usage
   local proj="$1" theme="$2" ci_head="$4" branch worktree state control head upstream upstream_ref remote merge_ref remote_branch pr_number pr_state
@@ -462,7 +491,7 @@ cleanup() {
     || { retain "$proj" "$theme" "PROJ branch has no upstream"; return 1; }
   [ "$upstream" = "$head" ] \
     || { retain "$proj" "$theme" "upstream $upstream does not match local HEAD $head"; return 1; }
-  if [ -n "$(uncommitted_changes "$worktree")" ]; then # event lines appended after the seal go with the worktree
+  if [ -n "$(uncommitted_changes "$worktree" "PROJ-${proj}-${theme}")" ]; then # the PROJ event log is absorbed below, never part of this check
     retain "$proj" "$theme" "worktree has tracked or untracked changes"
     return 1
   fi
@@ -508,6 +537,11 @@ cleanup() {
   done <<<"$ignored"
   if [ "${#unexpected[@]}" -gt 0 ]; then
     retain "$proj" "$theme" "worktree contains unexpected ignored payloads: ${unexpected[*]}"
+    return 1
+  fi
+
+  if ! absorb_worktree_log "$worktree" "$proj" "$theme"; then
+    retain "$proj" "$theme" "the worktree's event log could not be absorbed into the PROJ event log; removing the worktree would lose it"
     return 1
   fi
 

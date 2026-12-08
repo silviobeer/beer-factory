@@ -260,6 +260,7 @@ harness quality-mutation       node "$ROOT/scripts/test-quality.mjs" --shard mut
 harness quality-core           node "$ROOT/scripts/test-quality.mjs" --shard core
 harness worktree-cleanup1      bash "$ROOT/scripts/test-worktree.sh" --shard cleanup1
 harness worktree-cleanup2      bash "$ROOT/scripts/test-worktree.sh" --shard cleanup2
+harness worktree-eventlog      bash "$ROOT/scripts/test-worktree.sh" --shard eventlog
 harness wave-gate-core2b       bash "$ROOT/scripts/test-wave-gate.sh" --shard core2b
 harness wave-gate-rounds       bash "$ROOT/scripts/test-wave-gate.sh" --shard rounds
 harness p7-runner-gate         bash "$ROOT/scripts/test-p7-runner-gate.sh"

@@ -29,7 +29,7 @@ import { readFileSync, existsSync, readdirSync, lstatSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { readFindings } from "./findings-store.mjs";
-import { projectsRoot, projDir } from "./projects-root.mjs";
+import { eventsFile, projectsRoot, projDir } from "./projects-root.mjs";
 
 // The event log reader; without log.mjs next to this file the log is read directly (same tolerant line parse).
 let logApi = null;
@@ -303,10 +303,11 @@ const storyOf = (id) => String(id ?? "").replace(/\.(backend|frontend)$/, "");
 const byStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0); // code-unit order: locale-independent
 const add = (a, b) => (isNum(b) ? (a ?? 0) + b : a);
 
-// All events of one PROJ, in log order. log.mjs reads the configured projects folder; a folder elsewhere (--all <dir>)
+// All events of one PROJ, in log order, from the file eventsFile() resolves (in a single-repo PROJ worktree the control
+// checkout's log, as log.mjs writes it). log.mjs reads the configured projects folder; a folder elsewhere (--all <dir>)
 // or a repo without log.mjs is read directly with the same tolerance (unreadable lines skipped).
 function loadEvents(base) {
-  const file = join(base, "logs", "events.jsonl");
+  const file = eventsFile(base);
   if (!existsSync(file)) return [];
   const m = /^PROJ-(\d+)-(.+)$/.exec(basename(base));
   if (logApi && m) {

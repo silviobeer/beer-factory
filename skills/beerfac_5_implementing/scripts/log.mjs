@@ -20,6 +20,10 @@
 //                    [--leftover-json JSON] [envelope flags]
 //   log.mjs loop     <proj-x> <theme> iteration --kind <loop_kind> --iteration N [--blocking N] [--advisory N] [envelope flags]
 //   log.mjs query    <proj-x> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]
+//   log.mjs path     <proj-x> <theme>                 prints the PROJ's events file (absolute; see "where the stream lives")
+//   log.mjs absorb   <proj-x> <theme> --from <file>   appends, under the log lock, every valid event line of <file> whose
+//                    id the log lacks, unchanged; prints the count. Idempotent. `factory worktree cleanup` absorbs a
+//                    worktree-local log before it removes the worktree. Fails normally (1, usage 64), FACTORY_LOG=off too.
 //   envelope flags: [--step S] [--phase P] [--wave N] [--status S] [--duration-ms MS] [--span ID] [--parent ID]
 //                   [--run-id ID] [--actor JSON] [--refs JSON] [--echo]   (--echo prints the written line)
 //   log.mjs collect-usage <proj-x> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR]
@@ -32,7 +36,7 @@
 //
 // Writing is non-blocking: any failure (bad input, missing PROJ folder, lock timeout, disk error) prints a warning on
 // stderr and exits 0, so telemetry can never stop a gate. FACTORY_LOG_STRICT=1 turns every failure into exit 1
-// (usage errors: 64). FACTORY_LOG=off makes every write a no-op. query is a read and fails normally (1, usage 64).
+// (usage errors: 64). FACTORY_LOG=off makes every write a no-op. query, path and absorb fail normally (1, usage 64).
 //
 // Auto-filled when not given: phase from state.json; step from the phase (CP1 approved, P0 to P5 -> 5, P6..P8 -> 6..8);
 // wave from .waves.current in P5; run_id from FACTORY_RUN_ID.
@@ -40,6 +44,11 @@
 // Bearer …, key=value secrets, values of secret-named environment variables) become [REDACTED]; the worktree becomes
 // <worktree>, the projects folder outside the working directory <projects>, the working directory a relative path, $HOME ~.
 // The projects folder is the one projects-root.mjs resolves (FACTORY_PROJECTS_DIR, else specs/ in the working directory).
+//
+// Where the stream lives: <PROJ folder>/logs/events.jsonl, resolved by eventsFile() in projects-root.mjs. In a PROJ
+// worktree of a single-repo layout (the PROJ folder lies inside its state.json's .worktree.path and
+// .worktree.control_path exists) that is the control checkout's file, so the log is one file across CP1, P0..P8 and
+// after cleanup. state.json (auto-fill, scrubbing) is always the current checkout's.
 //
 // Concurrency: a lock directory logs/.events.lock (atomic mkdir, as factory findings does; a lock older than 10s is
 // stolen by an atomic rename). Under the lock one write(2) of the whole line on an O_APPEND descriptor, then fsync; a
@@ -49,13 +58,14 @@
 //   emitEvent(fields, { strict }) -> event | null      buildEvent(fields) -> event (throws)      validateEvent(event) -> errors[]
 //   readEvents(projX, theme, filters) -> events[]      loopClosedData(opts) -> data      scrub(value) -> value
 //   collectUsage(projX, theme, options) -> { events, collected, unmatched, running }
+//   eventsPath(projX, theme) -> the events file         absorbEvents(projX, theme, file) -> { added, present, skipped }
 import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
   realpathSync, renameSync, rmdirSync, statSync, writeSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { projectsRoot } from "./projects-root.mjs";
+import { eventsFile, projectsRoot } from "./projects-root.mjs";
 
 export const SCHEMA_VERSION = 1;
 export const EVENT_TYPES = ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage",
@@ -113,7 +123,14 @@ function checkTheme(theme) {
   return theme;
 }
 const projBase = (x, theme) => join(projectsRoot(), `PROJ-${projX(x)}-${checkTheme(theme)}`);
-export const eventsPath = (x, theme) => join(projBase(x, theme), "logs", "events.jsonl");
+// The PROJ's events file: the single resolution every writer and reader uses (projects-root.mjs eventsFile).
+export const eventsPath = (x, theme) => eventsFile(projBase(x, theme));
+// The events file of an existing PROJ folder (a missing folder is a wrong proj/theme, never created here).
+function logFile(x, theme, code = 1) {
+  const base = projBase(x, theme);
+  if (!existsSync(base) || !statSync(base).isDirectory()) throw new LogError(`${base} does not exist — wrong proj/theme?`, code);
+  return eventsFile(base);
+}
 
 function readState(base) {
   try { return JSON.parse(readFileSync(join(base, "state.json"), "utf8")); } catch { return null; }
@@ -441,10 +458,10 @@ function refuseSymlink(path) {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new LogError(`refusing symlink: ${path}`);
 }
 
-// produce(file) runs under the lock and returns the lines to append (all in one write); [] writes nothing.
-function appendLines(base, produce) {
-  if (!existsSync(base) || !statSync(base).isDirectory()) throw new LogError(`${base} does not exist — wrong proj/theme?`);
-  const dir = join(base, "logs"), file = join(dir, "events.jsonl");
+// produce(file) runs under the lock (logs/.events.lock next to file) and returns the lines to append (all in one
+// write); [] writes nothing. file: logFile().
+function appendLines(file, produce) {
+  const dir = dirname(file);
   refuseSymlink(dir);
   mkdirSync(dir, { recursive: true });
   refuseSymlink(file);
@@ -470,14 +487,14 @@ function appendLines(base, produce) {
     return lines;
   });
 }
-const appendLine = (base, line) => appendLines(base, () => [line]);
+const appendLine = (file, line) => appendLines(file, () => [line]);
 
 export function writeEvent(event) {
   const errors = validateEvent(event);
   if (errors.length) throw new LogError(`invalid ${event?.type ?? "event"}: ${errors.join("; ")}`);
   const line = JSON.stringify(event);
   if (Buffer.byteLength(line) > MAX_LINE) throw new LogError(`event of ${Buffer.byteLength(line)} bytes exceeds ${MAX_LINE}`);
-  appendLine(projBase(event.proj, event.theme), line);
+  appendLine(logFile(event.proj, event.theme), line);
   return event;
 }
 
@@ -495,12 +512,10 @@ export function emitEvent(fields, options = {}) {
 // --- reading ------------------------------------------------------------------------------------------------------
 // filters: { type: string|string[], wave, phase, step, status, since (ISO) }
 export function readEvents(x, theme, filters = {}) {
-  const base = projBase(x, theme);
-  if (!existsSync(base)) throw new LogError(`${base} does not exist — wrong proj/theme?`, 2);
+  const file = logFile(x, theme, 2);
   const types = filters.type === undefined ? null : [].concat(filters.type).flatMap(t => String(t).split(",")).filter(Boolean);
   const since = filters.since === undefined ? null : Date.parse(filters.since);
   if (filters.since !== undefined && Number.isNaN(since)) throw new LogError(`--since '${filters.since}' is not a date`, 64);
-  const file = join(base, "logs", "events.jsonl");
   refuseSymlink(file);
   if (!existsSync(file)) return [];
   let skipped = 0;
@@ -520,6 +535,44 @@ export function readEvents(x, theme, filters = {}) {
   }
   if (skipped) console.error(`log.mjs: warning: skipped ${skipped} unreadable line(s) in ${file}`);
   return events;
+}
+
+// --- absorb: a second copy of the log back into the PROJ's log -------------------------------------------------------
+// A worktree-local events.jsonl (written before .worktree was recorded, by an older log.mjs, or while the control
+// checkout was missing) joins the PROJ's log before `factory worktree cleanup` removes the worktree. Under the log lock,
+// every line of `from` that is a valid event of this PROJ and whose id the log lacks is appended unchanged, in file
+// order; lines that do not parse or validate are skipped (reported). A second run adds nothing.
+export function absorbEvents(x, theme, from) {
+  if (typeof from !== "string" || !from) throw usageError("absorb needs --from <file>");
+  const file = logFile(x, theme), proj = `PROJ-${projX(x)}`;
+  refuseSymlink(from);
+  if (!existsSync(from) || !statSync(from).isFile()) throw new LogError(`${from} is not a file`);
+  const result = { added: 0, present: 0, skipped: 0, file };
+  const incoming = [];
+  for (const raw of readFileSync(from, "utf8").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    let event;
+    try { event = JSON.parse(line); } catch { result.skipped++; continue; }
+    if (validateEvent(event).length || event.proj !== proj || event.theme !== theme || Buffer.byteLength(line) > MAX_LINE) { result.skipped++; continue; }
+    incoming.push({ id: event.id, line });
+  }
+  if (existsSync(file) && realOr(from) === realOr(file)) { result.present = incoming.length; return result; } // the log itself
+  appendLines(file, target => {
+    const known = new Set();
+    if (existsSync(target)) for (const line of readFileSync(target, "utf8").split("\n")) {
+      if (!line.includes('"id"')) continue;
+      try { const e = JSON.parse(line); if (isObject(e) && typeof e.id === "string") known.add(e.id); } catch { /* torn */ }
+    }
+    const fresh = [];
+    for (const { id, line } of incoming) {
+      if (known.has(id)) { result.present++; continue; }
+      known.add(id); fresh.push(line);
+    }
+    result.added = fresh.length;
+    return fresh;
+  });
+  return result;
 }
 
 // --- collect-usage: real per-worker API usage (Initial Load level 2) ------------------------------------------------
@@ -819,7 +872,7 @@ export function collectUsage(x, theme, options = {}) {
   }
   if (!built.length) return result;
   // Dedupe again under the lock: a concurrent collect-usage may have written the same transcripts meanwhile.
-  appendLines(base, file => {
+  appendLines(logFile(x, theme), file => {
     const done = collectedIds(file);
     const fresh = built.filter(e => !done.has(e.refs.transcript_id));
     result.collected += built.length - fresh.length;
@@ -998,7 +1051,7 @@ const SUBCOMMANDS = {
 
 function usage() {
   return [
-    "Usage: factory log <emit|worker|recovery|loop|collect-usage|query> <proj-x> <theme> …",
+    "Usage: factory log <emit|worker|recovery|loop|collect-usage|query|path|absorb> <proj-x> <theme> …",
     "  emit     <X> <theme> <type> [--data JSON]",
     "  worker   <X> <theme> <start|end|replaced|local-fallback> --wave N --id <US|Finding> --role <role> [--kind K] [--tier T] [--model M]",
     "           [--mode parallel|sequential] [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N]",
@@ -1012,6 +1065,8 @@ function usage() {
     "  collect-usage <X> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR] [--worktree PATH]",
     "           [--run-id ID] [--echo]   (worker.usage from Claude subagent transcripts and Codex rollouts; nothing found: no-op)",
     "  query    <X> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]",
+    "  path     <X> <theme>   (the PROJ's events file; in a single-repo PROJ worktree the control checkout's)",
+    "  absorb   <X> <theme> --from <file>   (appends the valid events of <file> the log lacks; prints the count; idempotent)",
     "  writer flags: [--step S] [--phase P] [--wave N] [--status S] [--duration-ms MS] [--span ID] [--parent ID] [--run-id ID]",
     "                [--actor JSON] [--refs JSON] [--echo]",
     `  types: ${EVENT_TYPES.join(", ")}`,
@@ -1039,6 +1094,23 @@ function query(args) {
   }
 }
 
+function pathCli(args) {
+  const { positional } = parseFlags(args, []);
+  const [x, theme, ...extra] = positional;
+  if (!x || !theme || extra.length) throw usageError("path needs <proj-x> <theme>");
+  console.log(resolve(logFile(x, theme, 2)));
+}
+
+function absorbCli(args) {
+  const { flags, positional } = parseFlags(args, ["--from"]);
+  const [x, theme, ...extra] = positional;
+  if (!x || !theme || extra.length) throw usageError("absorb needs <proj-x> <theme> --from <file>");
+  need(flags, "--from");
+  const result = absorbEvents(x, theme, flags["--from"]);
+  console.error(`absorb: ${result.added} event(s) added to ${resolve(result.file)}; ${result.present} already there, ${result.skipped} line(s) skipped`);
+  console.log(result.added);
+}
+
 function collectUsageCli(args) {
   const { flags, positional } = parseFlags(args, ["--wave", "--provider", "--claude-dir", "--codex-dir", "--worktree", "--run-id", "--echo"]);
   const [x, theme, ...extra] = positional;
@@ -1056,8 +1128,9 @@ function collectUsageCli(args) {
 function main(argv) {
   const [command, ...args] = argv;
   if (!command || command === "-h" || command === "--help") { console.error(usage()); return command ? 0 : 64; }
-  if (command === "query") {
-    try { query(args); return 0; }
+  const reads = { query, path: pathCli, absorb: absorbCli }; // not telemetry writes: they fail normally
+  if (Object.hasOwn(reads, command)) {
+    try { reads[command](args); return 0; }
     catch (error) { console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 2 || error.code === 64 ? error.code : 1; }
   }
   const strict = strictEnv();

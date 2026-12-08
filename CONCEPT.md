@@ -1234,7 +1234,10 @@ Inner Ralph result. Runner lanes record the usage their provider reports
 workers' real token usage from the Claude subagent transcripts and Codex
 rollouts (Antigravity exports none). The log is telemetry, never gate
 evidence: code fingerprints and clean-worktree checks exclude `logs/`, and a
-failed write only warns.
+failed write only warns. One log per PROJ in every layout: in a single-repo
+layout the PROJ worktree writes the control checkout's copy (`factory log
+path`), committed on main, never on the PROJ branch; the worktree cleanup
+absorbs a worktree-local copy first (`factory log absorb`).
 
 ---
 

@@ -85,7 +85,7 @@ Those blocks are appended by `scripts/factory gate wave`. Manual checklist edits
 
 ### `logs/events.jsonl`
 
-The PROJ's telemetry stream, written only by `factory log`. The scripts log their own work (gate rounds, quality runs, reviews, finding changes, loop closures, worker token usage); the lead adds worker start and end, each Outer Ralph recovery stage and each Inner Ralph result. It replaces the free-text run notes on models, recovery stages and gate rounds, and it is never gate evidence. The calls: [logging reference](../skills/beerfac_5_implementing/references/logging.md).
+The PROJ's telemetry stream, written only by `factory log`. The scripts log their own work (gate rounds, quality runs, reviews, finding changes, loop closures, worker token usage); the lead adds worker start and end, each Outer Ralph recovery stage and each Inner Ralph result. It replaces the free-text run notes on models, recovery stages and gate rounds, and it is never gate evidence. In a single-repo layout the PROJ worktree writes the control checkout's copy (`factory log path`), so the log is one file that survives the worktree's cleanup. The calls: [logging reference](../skills/beerfac_5_implementing/references/logging.md).
 
 ### `agent.md`
 

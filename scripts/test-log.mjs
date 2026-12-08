@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // factory log: the sole writer of <projects>/PROJ-<X>-<theme>/logs/events.jsonl. Envelope and per-type validation (in
 // step with runner/schemas/events.schema.json), auto-fill from state.json, secret and path scrubbing, non-blocking vs
-// FACTORY_LOG_STRICT=1, parallel writers losing no line, lock stealing and timeouts, torn lines, query filters.
+// FACTORY_LOG_STRICT=1, parallel writers losing no line, lock stealing and timeouts, torn lines, query filters, the
+// single-repo PROJ worktree writing the control checkout's log, `path` and `absorb`.
 process.env.FACTORY_ENV ??= "/dev/null"; // the developer's factory .env (projects and docs folders) must not change the results
 process.env.FACTORY_PROJECTS_DIR = "specs"; // the projects folder of the tests: specs/ in each fixture repo
 import assert from "node:assert/strict";
@@ -307,6 +308,66 @@ for (let i = 0; i < n; i++) if (!emitEvent({ proj: "1", theme: "test", type: "ga
   const sibling = spawnSync(process.execPath, [path.join(root, "skills/beerfac_6_qa/scripts/log.mjs"), "emit", "1", "test", "check.completed", "--data", '{"check":"qa"}', "--echo"],
     { cwd: work, encoding: "utf8", env: { ...baseEnv, FACTORY_LOG_STRICT: "1" } });
   assert.equal(sibling.status, 0, sibling.stderr); assert.equal(JSON.parse(sibling.stdout).data.check, "qa");
+
+  // 13. Single-repo PROJ worktree: the PROJ folder inside its state's .worktree.path writes and reads the control
+  // checkout's log (one file, never removed with the worktree); auto-fill still comes from the worktree's state.
+  // `path` prints the resolved file, `absorb` merges a second copy idempotently.
+  const control = path.join(temp, "control"), tree = path.join(temp, "control-proj2");
+  const ctlBase = path.join(control, "specs/PROJ-2-wt"), wtBase = path.join(tree, "specs/PROJ-2-wt");
+  const ctlEvents = path.join(ctlBase, "logs/events.jsonl"), wtEvents = path.join(wtBase, "logs/events.jsonl");
+  fs.mkdirSync(ctlBase, { recursive: true }); fs.mkdirSync(wtBase, { recursive: true });
+  fs.writeFileSync(path.join(ctlBase, "state.json"), JSON.stringify({ proj: "PROJ-2", theme: "wt", phase: "CP1", status: "approved" }));
+  const wtState = { proj: "PROJ-2", theme: "wt", phase: "P5", status: "running", waves: { current: 3 }, worktree: { path: tree, control_path: control } };
+  fs.writeFileSync(path.join(wtBase, "state.json"), JSON.stringify(wtState));
+  const runIn = (cwd, args, env = {}) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8", env: { ...baseEnv, FACTORY_LOG_STRICT: "1", ...env } });
+  const ok = (r, what) => { assert.equal(r.status, 0, `${what}: ${r.stderr}`); return r.stdout; };
+  const fileLines = file => fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
+  assert.equal(ok(runIn(tree, ["path", "2", "wt"]), "path in the worktree").trim(), ctlEvents, "the worktree resolves to the control checkout's log");
+  assert.equal(ok(runIn(control, ["path", "2", "wt"]), "path in the control checkout").trim(), ctlEvents);
+  ok(runIn(control, ["emit", "2", "wt", "check.completed", "--data", '{"check":"before-prepare"}']), "control emit");
+  const inTree = JSON.parse(ok(runIn(tree, ["emit", "2", "wt", "gate.round", "--data", '{"round":1}', "--echo"]), "worktree emit"));
+  assert.equal(inTree.phase, "P5"); assert.equal(inTree.wave, 3, "auto-fill reads the worktree's state");
+  assert.equal(fs.existsSync(path.join(wtBase, "logs")), false, "nothing is written in the worktree");
+  assert.deepEqual(fileLines(ctlEvents).map(event => event.type), ["check.completed", "gate.round"]);
+  for (const cwd of [tree, control]) {
+    assert.deepEqual(JSON.parse(ok(runIn(cwd, ["query", "2", "wt", "--json"]), "query")).map(event => event.type), ["check.completed", "gate.round"]);
+  }
+  // The in-process reader and the lock follow the same file; the lock lives next to it.
+  process.chdir(tree);
+  assert.equal(path.resolve(log.eventsPath("2", "wt")), ctlEvents);
+  assert.deepEqual(log.readEvents("2", "wt").map(event => event.type), ["check.completed", "gate.round"]);
+  fs.mkdirSync(path.join(ctlBase, "logs/.events.lock"));
+  assert.equal(runIn(tree, ["emit", "2", "wt", "gate.round", "--data", '{"round":2}'], { FACTORY_LOG_LOCK_TIMEOUT_MS: "100" }).status, 1, "the control log's lock serialises the worktree too");
+  fs.rmdirSync(path.join(ctlBase, "logs/.events.lock"));
+  process.chdir(work);
+  // No redirect: a missing control checkout (local file, absorbed at cleanup) and a PROJ folder outside the worktree.
+  fs.writeFileSync(path.join(wtBase, "state.json"), JSON.stringify({ ...wtState, worktree: { path: tree, control_path: path.join(temp, "gone") } }));
+  assert.equal(ok(runIn(tree, ["path", "2", "wt"]), "missing control").trim(), wtEvents);
+  const shared = path.join(temp, "shared-projects"), sharedBase = path.join(shared, "PROJ-2-wt");
+  fs.mkdirSync(sharedBase, { recursive: true });
+  fs.writeFileSync(path.join(sharedBase, "state.json"), JSON.stringify(wtState));
+  assert.equal(ok(runIn(tree, ["path", "2", "wt"], { FACTORY_PROJECTS_DIR: shared }), "shared projects folder").trim(), path.join(sharedBase, "logs/events.jsonl"),
+    "a projects folder outside the worktree (multi-repo) is the log of every checkout");
+  fs.writeFileSync(path.join(wtBase, "state.json"), JSON.stringify(wtState));
+
+  // absorb: valid events of this PROJ the log lacks, appended unchanged; duplicates, junk and other PROJs skipped.
+  const [early] = fileLines(ctlEvents);
+  const stray = [1, 2].map(i => ({ ...early, id: `evt_${1700000000000 + i}_0000000${i}`, data: { check: `stray-${i}` } }));
+  const strayLines = [JSON.stringify(stray[0]), JSON.stringify(early), "{}", '{"v":1,"id":"evt_torn', JSON.stringify({ ...stray[1], id: "evt_1700000000009_00000009", proj: "PROJ-7" }), JSON.stringify(stray[1])];
+  const strayFile = path.join(temp, "stray.jsonl"); fs.writeFileSync(strayFile, `${strayLines.join("\n")}\n`);
+  const absorbed = runIn(tree, ["absorb", "2", "wt", "--from", strayFile]);
+  assert.equal(ok(absorbed, "absorb").trim(), "2"); assert.match(absorbed.stderr, /2 event\(s\) added .*; 1 already there, 3 line\(s\) skipped/);
+  assert.deepEqual(fileLines(ctlEvents).map(event => event.data.check ?? event.data.round), ["before-prepare", 1, "stray-1", "stray-2"]);
+  assert.equal(fs.readFileSync(ctlEvents, "utf8").split("\n").filter(Boolean).at(-1), JSON.stringify(stray[1]), "the line is kept as written");
+  assert.equal(ok(runIn(tree, ["absorb", "2", "wt", "--from", strayFile], { FACTORY_LOG: "off" }), "absorb again").trim(), "0", "absorb is idempotent (and not switched off)");
+  assert.equal(ok(runIn(control, ["absorb", "2", "wt", "--from", ctlEvents]), "absorb the log itself").trim(), "0");
+  assert.equal(fileLines(ctlEvents).length, 4);
+  assert.equal(runIn(tree, ["absorb", "2", "wt"]).status, 64, "--from is required");
+  assert.equal(runIn(tree, ["absorb", "2", "wt", "--from", path.join(temp, "none.jsonl")]).status, 1, "a missing file fails");
+  fs.symlinkSync(strayFile, path.join(temp, "link.jsonl"));
+  assert.equal(runIn(tree, ["absorb", "2", "wt", "--from", path.join(temp, "link.jsonl")]).status, 1, "a symlink is refused");
+  assert.equal(runIn(tree, ["path", "9", "nope"]).status, 2, "path of a missing PROJ folder");
+  assert.equal(runIn(tree, ["path", "2"]).status, 64);
   console.log("test-log: ok");
 } finally {
   process.chdir(root);
