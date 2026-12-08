@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // factory log collect-usage: real per-worker API usage (Initial Load level 2) from synthetic, anonymized provider
 // transcripts (scripts/fixtures/log-usage: Claude subagent transcripts, Codex rollouts; __WORKTREE__ is replaced with the
-// fixture worktree). Claude and Codex parsing, worker matching (worker file, role file + Brief, another PROJ, explore
-// agents), still-running transcripts, the link to context.compiled (overhead_ratio), dedupe on a second run, the --wave
+// fixture worktree). Claude and Codex parsing, worker matching (worker file, role file + Brief, another PROJ's worker file
+// or Brief line, explore agents), still-running transcripts, the link to context.compiled (overhead_ratio), dedupe on a second run, the --wave
 // and --provider filters, a missing transcript folder as a clean no-op, and the schema mirror of worker.usage.
 process.env.FACTORY_ENV ??= "/dev/null"; // the developer's factory .env (projects and docs folders) must not change the results
 process.env.FACTORY_PROJECTS_DIR = "specs"; // the projects folder of the tests: specs/ in the fixture repo
@@ -79,10 +79,11 @@ try {
   install(path.join(fixtures, "claude"), path.join(claudeDir, work.replace(/[^A-Za-z0-9]/g, "-")));
   install(path.join(fixtures, "codex"), codexDir);
 
-  // 3. Claude only, wave 1: the story worker and the fix worker; explore agent and another PROJ's worker file are no
-  //    workers; the still-running transcript waits.
+  // 3. Claude only, wave 1: the story worker and the fix worker; the explore agent, another PROJ's worker file, this PROJ's
+  //    role file with a Brief naming PROJ-2's story, and a Brief naming PROJ-12's story (PROJ-1 is its prefix) are no
+  //    workers of PROJ-1; the still-running transcript waits.
   out = collect(["--provider", "claude", "--wave", "1"]);
-  assert.match(out, /2 worker\.usage event\(s\) written; 0 already collected, 2 transcript\(s\) of no worker, 1 still running/);
+  assert.match(out, /2 worker\.usage event\(s\) written; 0 already collected, 4 transcript\(s\) of no worker, 1 still running/);
   assert.equal(usage().length, 2);
   const story = byWorker("PROJ-1-PRD-1-US-1");
   assert.equal(story.wave, 1); assert.equal(story.phase, "P5"); assert.equal(story.status, "ok");
@@ -98,9 +99,10 @@ try {
     compiled_initial_tokens: 5000, overhead_ratio: 2.6, // the latest context.compiled entry wins
     started_at: "2026-12-01T10:00:00.000Z", ended_at: "2026-12-01T10:05:00.000Z",
   });
-  const fix = byWorker("F-003");
+  assert.equal(usage().some(e => /PROJ-(2|12)-/.test(e.data.worker_id)), false, "no other PROJ's story is attributed to PROJ-1");
+  const fix = byWorker("F-PROJ-1-003");
   assert.equal(fix.data.kind, "fix"); assert.equal(fix.data.matched_by, "role-file"); assert.equal(fix.wave, 1);
-  assert.deepEqual(fix.refs, { transcript_id: "claude:a0000000000000002", finding_id: "F-003" });
+  assert.deepEqual(fix.refs, { transcript_id: "claude:a0000000000000002", finding_id: "F-PROJ-1-003" });
   assert.equal(fix.data.turn1_context_tokens, 7004); assert.equal(fix.data.post_brief_context_tokens, 8501);
   assert.equal(fix.data.compiled_initial_tokens, 2500, "a fix worker's compiled load is its role file");
   assert.equal(fix.data.overhead_ratio, 3.4);
@@ -109,7 +111,8 @@ try {
   // 4. Second run: the Claude transcripts are not collected again; the Codex rollout of the worktree is (wave 2). The
   //    rollout of another cwd is ignored; the rollout without task_complete waits.
   out = collect();
-  assert.match(out, /1 worker\.usage event\(s\) written; 2 already collected, 2 transcript\(s\) of no worker, 2 still running/);
+  assert.match(out, /1 worker\.usage event\(s\) written; 2 already collected, 4 transcript\(s\) of no worker, 2 still running/);
+  assert.equal(usage().some(e => /PROJ-(2|12)-/.test(e.data.worker_id)), false, "without --wave, a Brief of another PROJ stays unattributed");
   const codex = byWorker("PROJ-1-PRD-2-US-1");
   assert.equal(codex.wave, 2); assert.equal(codex.actor.provider, "codex"); assert.equal(codex.actor.model, "codex-fixture-model");
   assert.deepEqual(codex.refs, { transcript_id: "codex:00000000-0000-4000-9000-00000000c0d1", story_id: "PROJ-1-PRD-2-US-1" });
@@ -150,7 +153,7 @@ try {
   assert.equal(bad.status, 1); assert.match(bad.stderr, /--provider must be one of auto\|claude\|codex/);
   assert.equal(run(["collect-usage", "1"]).status, 64);
 
-  console.log("log-collect-usage: ok (schema mirror, no-op, claude story + fix workers, codex rollout, dedupe, running transcripts, overhead_ratio, filters)");
+  console.log("log-collect-usage: ok (schema mirror, no-op, claude story + fix workers, other PROJs never attributed, codex rollout, dedupe, running transcripts, overhead_ratio, filters)");
 } finally {
   process.chdir(root);
   fs.rmSync(temp, { recursive: true, force: true });

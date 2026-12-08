@@ -7,13 +7,10 @@
 // `run sonar` also appends to quality-sonar-rounds.json (scan history); `sonar-issues FILE` binds the saved output of
 // `sonar list issues` to the current scan (and notes its open count on that scan's round); `seal` then checks the
 // carry-forward notes in progress.md against both.
-//   review REPORT [--spec-p0 N … --spec-p3 N] [--standards-p0 N … --standards-p3 N]   the reviewer's counts per axis and
-//   severity, stored as `findings` in quality-review.json (optional; never gate evidence).
 // Every record carries started_at, ended_at, duration_seconds, reused (the evidence was taken over from another run:
 // record-build) and attempt (1 + the attempt of the record it replaces). Telemetry (best-effort, via ./log.mjs into
 // <projects>/PROJ-<X>-<theme>/logs/events.jsonl, never evidence): one `quality.run` event per run/record-build/review/
-// skip-sonar/sonar-issues call, also on failure and reuse, with the raw log in refs.log; a sealable `seal` closes the
-// quality_mutation, quality_sonar and quality_review_build_lint loops (`loop.closed`, once per unchanged result).
+// skip-sonar/sonar-issues call, also on failure and reuse, with the raw log in refs.log; `seal` logs nothing.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -94,17 +91,6 @@ function timing({ started = call.started, reused = false, attempt, measured = tr
   const ended = Date.now();
   Object.assign(call, { attempt, reused, duration: measured ? ended - started : undefined });
   return { started_at: new Date(started).toISOString(), ended_at: new Date(ended).toISOString(), duration_seconds: measured ? Math.round((ended - started) / 10) / 100 : null, reused, attempt };
-}
-const AXES = ['spec', 'standards'];
-// review REPORT [--spec-p0 N] … [--standards-p3 N]: counts per axis and severity, only those given.
-function reviewCounts(flags) {
-  const counts = {};
-  for (let i = 0; i < flags.length; i += 2) {
-    const [, axis, severity] = /^--(spec|standards)-(p[0-3])$/.exec(flags[i]) ?? [];
-    if (!axis || !/^\d+$/.test(flags[i + 1] ?? '')) throw new Error('usage: review REPORT [--spec-p0 N … --spec-p3 N] [--standards-p0 N … --standards-p3 N] (whole numbers)');
-    (counts[axis] ??= {})[severity] = Number(flags[i + 1]);
-  }
-  return Object.keys(counts).length ? counts : undefined;
 }
 function commandFor(key, config) {
   if (key.startsWith('test:')) return (config.phase_commands ?? []).find(entry => entry.phase === 'quality' && entry.label === key.slice(5))?.command;
@@ -218,7 +204,6 @@ async function act(config, fingerprint) {
       if (missing.length) throw new Error(`Sonar issues missing from "### Carried Forward (Sonar": ${missing.map(issue => issue.key).join(', ')}`);
     }
     if (config.mutation_cmd && valid('mutation', config, fingerprint).rc === 1 && !/^\s*[-*] /m.test(carriedForward(text, 'Mutation') ?? '')) throw new Error('Mutation survivors need a bullet under "### Carried Forward (Mutation"');
-    call.seal = { config, fingerprint, head: git('rev-parse', 'HEAD') };
     console.log('✓ Quality Gate proof present (code review, build, Sonar disposition)'); return;
   }
   if (action === 'sonar-issues') {
@@ -238,22 +223,19 @@ async function act(config, fingerprint) {
     const head = git('rev-parse', 'HEAD');
     Object.assign(call, { key: 'sonar-issues', log: kind, head, rc: 0, extra: { ce_task: sonar.ce_task, open_issues: open.length } });
     write('sonar-issues', { head, inputs: fingerprint, rc: 0, log: kind, log_hash: snapshotFile(kind), artifacts: [], ce_task: sonar.ce_task, base_sha: baseSha, open, source: 'file', ...timing({ attempt: nextAttempt('sonar-issues') }) });
-    // The open count per scan is the Sonar loop's convergence; the round count stays the carry-forward rule.
-    const history = rounds();
-    if (history.some(round => round.ce_task === sonar.ce_task)) fs.writeFileSync(roundsPath, JSON.stringify(history.map(round => round.ce_task === sonar.ce_task ? { ...round, open: open.length } : round), null, 2) + '\n');
     console.log(`✓ sonar issues: ${open.length} open BLOCKER/CRITICAL/MAJOR in changed files`); return;
   }
   if (action === 'review' || action === 'skip-sonar') {
     const key = action === 'review' ? 'review' : 'sonar-skip';
     call.key = key;
-    const findings = action === 'review' ? reviewCounts(args) : undefined;
+    if (action === 'review' && args.length) throw new Error('usage: review REPORT');
     if (action === 'skip-sonar' && !canSkip(kind, config)) throw new Error('invalid Sonar skip');
     const log = action === 'review' ? kind : `${progress}/quality-sonar-skip.log`;
     if (action === 'skip-sonar') fs.writeFileSync(log, kind + '\n');
     if (!fs.readFileSync(log, 'utf8').trim()) throw new Error('review report is empty');
     const head = git('rev-parse', 'HEAD');
-    Object.assign(call, { log, head, rc: 0, extra: { ...(findings ? { findings } : {}), ...(action === 'skip-sonar' ? { reason: kind } : {}) } });
-    write(key, { head, inputs: fingerprint, rc: 0, log, log_hash: snapshotFile(log), artifacts: [], reason: action === 'skip-sonar' ? kind : undefined, ...(findings ? { findings } : {}), ...timing({ attempt: nextAttempt(key) }) }); return;
+    Object.assign(call, { log, head, rc: 0, extra: action === 'skip-sonar' ? { reason: kind } : {} });
+    write(key, { head, inputs: fingerprint, rc: 0, log, log_hash: snapshotFile(log), artifacts: [], reason: action === 'skip-sonar' ? kind : undefined, ...timing({ attempt: nextAttempt(key) }) }); return;
   }
   if (action !== 'run' && action !== 'record-build') throw new Error('unknown action');
   const key = action === 'record-build' ? 'build' : kind;
@@ -378,55 +360,11 @@ function qualityRun(failure) {
   return { proj, theme, type: 'quality.run', status, ...(call.duration !== undefined ? { duration_ms: Math.max(0, Math.round(call.duration)) } : {}), data,
     refs: { ...(call.log ? { log: call.log } : {}), ...(call.head ? { commit: call.head } : {}) } };
 }
-// Blocking items per round, newest last; each loop falls back to the current record when no run was logged.
-function sealLoops(log) {
-  const { config, fingerprint } = call.seal, loops = [];
-  const runs = log.readEvents(proj, theme, { type: 'quality.run' }).filter(event => event.data && typeof event.data === 'object');
-  const of = key => runs.filter(event => event.data.key === key);
-  if (config.mutation_cmd) {
-    // Survivor evidence only: exit 0 (threshold met, nothing blocks) or exit 1 with mutants analysed and survivors printed.
-    const record = readRecord('mutation'), blocking = record.rc === 1 ? record.survivors : 0;
-    const counted = of('mutation').filter(event => !event.data.reused && event.data.mutants > 0 && (event.data.exit_code === 0 || (event.data.exit_code === 1 && event.data.survivors > 0)));
-    const convergence = counted.length ? counted.map(event => event.data.exit_code === 1 ? event.data.survivors : 0) : [blocking];
-    const outcome = blocking ? 'carried_forward' : convergence.length === 1 ? 'first_pass' : 'resolved';
-    loops.push(log.loopClosedData({ kind: 'quality_mutation', cap: 4, iterations_used: convergence.length, outcome, convergence,
-      entered: { blocking: convergence[0], advisory: 0 }, resolved: { fixed: Math.max(0, convergence[0] - blocking), false_positive: 0 }, carried_forward: blocking }));
-  }
-  if (!fs.existsSync(evidencePath('sonar-skip'))) {
-    const open = readRecord('sonar-issues').open, history = rounds();
-    const logged = ceTask => of('sonar-issues').filter(event => event.data.ce_task === ceTask && Number.isInteger(event.data.open_issues)).at(-1)?.data.open_issues;
-    const counted = history.map(round => Number.isInteger(round.open) ? round.open : logged(round.ce_task)).filter(Number.isInteger);
-    const convergence = counted.length ? counted : [open.length];
-    const used = Math.max(history.length, convergence.length, 1);
-    const outcome = open.length ? 'carried_forward' : used === 1 ? 'first_pass' : 'resolved';
-    loops.push(log.loopClosedData({ kind: 'quality_sonar', cap: 4, iterations_used: used, outcome, convergence,
-      entered: { blocking: convergence[0], advisory: 0 }, resolved: { fixed: Math.max(0, convergence[0] - open.length), false_positive: 0 },
-      leftover_items: open.map(issue => ({ bucket: 'carried_forward', id: issue.key, severity: issue.severity, summary: `${issue.rule} ${issue.file}${issue.line === null ? '' : `:${issue.line}`}` })) }));
-  }
-  // Review rounds by their P0/P1 counts (when the reviewer gave them); failed build/lint/test runs count as fixed blockers.
-  const sum = (counts, severities) => AXES.reduce((n, axis) => n + severities.reduce((m, severity) => m + (counts?.[axis]?.[severity] ?? 0), 0), 0);
-  const reviews = of('review').filter(event => event.status === 'ok');
-  const current = readRecord('review')?.findings;
-  const convergence = reviews.length ? reviews.map(event => sum(event.data.findings, ['p0', 'p1'])) : [sum(current, ['p0', 'p1'])];
-  const failed = runs.filter(event => event.status === 'failed' && event.data.classification !== 'infrastructure' && /^(build|lint|coverage|test:)/.test(event.data.key)).length;
-  const last = convergence.at(-1), deferred = sum(current, ['p2', 'p3']);
-  const outcome = last ? 'carried_forward' : convergence.length === 1 && !convergence[0] && !failed ? 'first_pass' : deferred ? 'resolved_with_deferred' : 'resolved';
-  loops.push(log.loopClosedData({ kind: 'quality_review_build_lint', cap: 3, iterations_used: convergence.length, outcome, convergence,
-    entered: { blocking: convergence[0] + failed, advisory: sum(reviews[0]?.data.findings ?? current, ['p2', 'p3']) },
-    resolved: { fixed: Math.max(0, convergence[0] - last) + failed, false_positive: 0 }, deferred, carried_forward: last }));
-  // A seal repeated on an unchanged result closes nothing new.
-  const closed = log.readEvents(proj, theme, { type: 'loop.closed' });
-  return loops.filter(data => {
-    const previous = closed.filter(event => event.data?.kind === data.kind).at(-1);
-    return !(previous?.refs?.inputs === fingerprint && JSON.stringify(previous.data) === JSON.stringify(data));
-  });
-}
 async function telemetry(failure) {
-  if (!(TRACKED.includes(action) || (action === 'seal' && call.seal)) || !/^[0-9]+$/.test(proj ?? '') || !/^[\w-]+$/.test(theme ?? '')) return;
+  if (!TRACKED.includes(action) || !/^[0-9]+$/.test(proj ?? '') || !/^[\w-]+$/.test(theme ?? '')) return;
   try {
     const log = await import('./log.mjs');
-    if (action !== 'seal') { log.emitEvent(qualityRun(failure)); return; }
-    for (const data of sealLoops(log)) log.emitEvent({ proj, theme, type: 'loop.closed', status: data.outcome === 'carried_forward' ? 'carried_forward' : 'ok', data, refs: { inputs: call.seal.fingerprint, commit: call.seal.head } });
+    log.emitEvent(qualityRun(failure));
   } catch (error) {
     // emitEvent itself only throws under FACTORY_LOG_STRICT=1; a missing logger or unreadable stream only warns.
     console.error(`quality: ${process.env.FACTORY_LOG_STRICT === '1' ? '' : 'warning: '}telemetry not recorded: ${error.message}`);

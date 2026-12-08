@@ -23,13 +23,6 @@
 #                     omissions + omitted_paths, reviewer_provider/model, author_provider/model, joint, degraded_fallback,
 #                     personas, persisted;
 #                     duration_ms on the envelope, refs.review_mode.
-#   loop.iteration    one per completed call = one round (--round): kind cross_review; in qa mode p6_qa_fix, since
-#                     the qa rounds ARE the P6 fix loop (persona panel = round 1, each fix batch's re-verification the
-#                     next) and state.sh closes that loop at P6:done/blocked.
-#   loop.closed       kind cross_review (not qa) when this call ends the producing skill's loop: a clean round (no
-#                     finding at all, none open blocking) or the automatic cap (round 3, SKILL.md). Manual rounds past
-#                     the cap close only on a clean round. Each call is one round, so only those two ends are visible
-#                     to the script.
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_implementing/scripts/compat.sh"; fi
@@ -40,7 +33,6 @@ if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 START_MS="$(now_ms)"
-CROSS_REVIEW_AUTO_ROUNDS=3 # the automatic maximum of the producing skill's review loop (SKILL.md)
 MODE="${1:-}"; PROJ="${2:-}"; THEME="${3:-}"
 usage() {
   echo "Usage: cross-review.sh <concept|requirements|architecture|plan|qa|docs> <proj-x> <theme> --artifacts <file...> [--ground-truth <file...>] [--author-provider claude|codex|antigravity] [--author-model M] [--author-key K] [--also-focus M,...] [--joint] [--personas [chen,weber,...]] [--persist] [--require-provider claude|codex] [--round N] [--diff-base SHA] [--diff-paths <git-pathspec...>] [--timeout S]" >&2
@@ -283,51 +275,6 @@ review_event() {
       + (if $open != "" then {open_blocking: ($open | tonumber)} else {} end)
       + (if $rc != "" then {exit_code: ($rc | tonumber)} else {} end)')"
 }
-# review_loop_events: loop.iteration for this round; loop.closed (cross_review) when this round ends the loop.
-review_loop_events() {
-  [ -d "$BASE" ] || return 0
-  local envelope kind=cross_review events ledger args
-  mapfile -t envelope < <(review_envelope)
-  [ "$MODE" != qa ] || kind=p6_qa_fix
-  log_event loop "$PROJ" "$THEME" iteration --kind "$kind" --iteration "$ROUND" --blocking "$ROUND_BLOCKING" \
-    --advisory "$((FINDINGS_ADDED - ROUND_BLOCKING))" "${envelope[@]}"
-  [ "$kind" = cross_review ] || return 0
-  { [ "$FINDINGS_ADDED" -eq 0 ] && [ "$BLOCKING" -eq 0 ]; } || [ "$ROUND" -eq "$CROSS_REVIEW_AUTO_ROUNDS" ] || return 0
-  events="$(node "$LOG_MJS" query "$PROJ" "$THEME" --type loop.iteration,loop.closed --json 2>/dev/null || echo '[]')"; [ -n "$events" ] || events='[]'
-  ledger="$(node "$LEDGER" list "$PROJ" "$THEME" --stage "$MODE" 2>/dev/null | jq -c '.findings // []' 2>/dev/null || echo '[]')"; [ -n "$ledger" ] || ledger='[]'
-  # This loop: the iterations after the last close of this mode. Its findings: cross-review findings of the stage
-  # ledger created or changed since that close (all of them before the first close).
-  mapfile -t args < <(jq -rn --argjson ev "$events" --argjson f "$ledger" --arg mode "$MODE" --argjson round "$ROUND" \
-    --argjson cap "$CROSS_REVIEW_AUTO_ROUNDS" --argjson clean "$([ "$FINDINGS_ADDED" -eq 0 ] && echo true || echo false)" '
-    def blocking: .severity == "critical" or .severity == "high";
-    def item($bucket; $reason): {bucket: $bucket, id, severity, summary: (.summary | tostring | .[0:200]), reason: $reason};
-    [$ev[] | select(.data.kind == "cross_review" and .refs.review_mode == $mode)] as $mine
-    | ([$mine | to_entries[] | select(.value.type == "loop.closed") | .key] | max // -1) as $last
-    | [$mine[$last + 1:][] | select(.type == "loop.iteration")] as $loop
-    | ($loop | group_by(.data.iteration) | map(last) | sort_by(.data.iteration)) as $iters
-    | (if $last >= 0 then $mine[$last].ts else "" end) as $since
-    | [$f[] | select((.source == "cross-review" or ((.sources // []) | index("cross-review")))
-                     and (((.created_at // "") >= $since) or ((.updated_at // "") >= $since)))] as $found
-    | [$found[] | select(.status == "open" and blocking)] as $open_blocking
-    | [$found[] | select(.status == "open" and (blocking | not))] as $open_advisory
-    | [$found[] | select(.status == "deferred")] as $deferred
-    | (if ($open_blocking | length) > 0 then "escalated"
-       elif $clean and $round == 1 and ($deferred | length) == 0 and ($open_advisory | length) == 0 then "first_pass"
-       elif $clean and ($deferred | length) == 0 and ($open_advisory | length) == 0 then "resolved"
-       else "resolved_with_deferred" end) as $outcome
-    | ([$open_blocking[] | item("escalated"; "open Critical/High after the automatic rounds: the human decides")]
-       + [$open_advisory[] | item("deferred"; "open Medium/Low: reported or deferred as debt")]
-       + [$deferred[] | item("deferred"; "deferred")]) as $leftover
-    | "--kind", "cross_review", "--cap", "\($cap)", "--iterations", "\($round)", "--outcome", $outcome,
-      "--convergence", ([$iters[] | (.data.blocking // 0) + (.data.advisory // 0)] | map(tostring) | join(",")),
-      "--entered-blocking", "\($iters[0].data.blocking // 0)", "--entered-advisory", "\($iters[0].data.advisory // 0)",
-      "--fixed", "\([$found[] | select(.status == "fixed")] | length)",
-      "--false-positive", "\([$found[] | select(.status == "false-positive")] | length)",
-      "--reopened", "\([$found[] | .reopen_count // 0] | add // 0)",
-      "--leftover-json", ($leftover | tojson)' 2>/dev/null)
-  [ "${#args[@]}" -gt 0 ] || { [ "${FACTORY_LOG_STRICT:-}" != 1 ] || { echo "cross-review.sh: cross_review loop could not be derived" >&2; exit 1; }; return 0; }
-  log_event loop "$PROJ" "$THEME" close "${args[@]}" "${envelope[@]}"
-}
 
 PROMPT_FILE="$(mktemp)"; OUT_A="$(mktemp)"; OUT_B="$(mktemp)"; QA_PERSONA_DIR="$(mktemp -d)"
 trap 'rm -rf "$PROMPT_FILE" "$OUT_A" "$OUT_B" "$QA_PERSONA_DIR"' EXIT
@@ -459,7 +406,6 @@ if [ -n "$FINDING_LINES" ]; then printf '%s\n' "$FINDING_LINES" | node "$LEDGER"
 BLOCKING="$(node "$LEDGER" list "$PROJ" "$THEME" | jq '[.findings[]? | select(.status == "open") | select(.severity == "critical" or .severity == "high") | select(.source == "cross-review" or ((.sources // []) | index("cross-review")))] | length')"
 REVIEW_STATUS=ok; [ "$BLOCKING" -eq 0 ] || REVIEW_STATUS=blocked
 review_event "$REVIEW_STATUS"
-review_loop_events
 if [ "$PERSIST" -eq 0 ]; then
   [ -z "$FINDING_LINES" ] || printf '%s\n' "$FINDING_LINES"
   echo "cross-review (${MODE}): this call: ${ROUND_BLOCKING} Critical/High finding(s)" >&2

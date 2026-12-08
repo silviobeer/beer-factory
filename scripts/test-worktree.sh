@@ -798,7 +798,7 @@ init_repo "$repo" 40 log absent "$remote"
 add_log_helper "$repo"
 canon="$repo/specs/PROJ-40-log/logs/events.jsonl"
 emit "$repo" 40 log check.completed --data '{"check":"concept"}'
-(cd "$repo" && bash scripts/factory log loop 40 log close --kind cross_review --cap 3 --iterations 1 --outcome first_pass >/dev/null)
+(cd "$repo" && bash scripts/factory log loop 40 log close --kind wave_gate --cap 0 --iterations 1 --outcome first_pass >/dev/null)
 [ "$(wc -l <"$canon")" -ge 1 ] || fail "control events before prepare were not written"
 wt="$(cd "$repo" && "$HELPER" prepare 40 log)" || fail "prepare refused a control checkout with an untracked event log"
 [ "$(cd "$wt" && bash scripts/factory log path 40 log)" = "$canon" ] || fail "factory log path in the worktree must name the control checkout's log"

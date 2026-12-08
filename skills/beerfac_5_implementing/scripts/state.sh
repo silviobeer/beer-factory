@@ -35,10 +35,8 @@
 # Telemetry: every transition emits phase.changed (data: from, to as phase:status, reason) and, when the pipeline
 # step's own status changes, step.changed (data: step, status running|done|blocked, from, to, reason) to
 # <projects>/PROJ-<X>-<theme>/logs/events.jsonl via log.mjs (next to this file). CP1 running to P5 is Step 5, P6..P8
-# are Steps 6..8; a pending phase has not started its step. A transition to P6:done or P6:blocked also closes the
-# P6 fix loop: loop.closed kind p6_qa_fix, derived from 6_qa/findings.json (read-only) and the P6 rounds (see
-# p6_loop_close). Best-effort: a failed event only warns and never changes the exit code (FACTORY_LOG_STRICT=1:
-# exit 1 after the state write).
+# are Steps 6..8; a pending phase has not started its step. Best-effort: a failed event only warns and never
+# changes the exit code (FACTORY_LOG_STRICT=1: exit 1 after the state write).
 #
 # Exit codes:
 #   0  ok
@@ -83,10 +81,6 @@ fail() { echo "state.sh: $*" >&2; exit 1; }
 
 # --- telemetry (best-effort; never part of the state contract) --------------------------------------------------
 LOG_MJS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/log.mjs"
-# The P6 fix loop: round 1 is the QA run with its persona panel, every later round one fix batch with its fresh
-# re-verification (runner/prompts/p6-controller.md). The cap is that first round plus the three fix attempts a
-# finding may take before it is a stop condition (§8).
-P6_FIX_ATTEMPT_CAP=3
 log_event() { # <log.mjs args…>
   [ -f "$LOG_MJS" ] && command -v node >/dev/null 2>&1 || return 0
   node "$LOG_MJS" "$@" >/dev/null && return 0
@@ -105,66 +99,7 @@ step_of() {
   esac
 }
 
-# p6_loop_close <done|blocked>: loop.closed kind p6_qa_fix from the QA ledger (6_qa/findings.json, read only).
-#   iterations: the P6 rounds since P6 opened — the highest qa review round in .cross_review (the persona panel is
-#               round 1, each fix batch's re-verification the next), the highest p6_qa_fix loop.iteration event, or
-#               1 + the most fix attempts any finding took; at least 1. cap: 1 + P6_FIX_ATTEMPT_CAP.
-#   convergence: the blocking findings per round from the p6_qa_fix loop.iteration events (cross-review.sh, mode qa);
-#               without them [blocking at entry, blocking open now].
-#   buckets:    deferred = deferred findings; escalated = open Critical/High (a stop); carried_forward = open
-#               Medium/Low (P8 auto-defers them); fixed / false-positive / reopen_count as recorded.
-#   outcome:    blocked -> escalated; done -> carried_forward, resolved_with_deferred, first_pass (one round, nothing
-#               fixed) or resolved.
-p6_loop_close() {
-  local to_status="$1" ledger="${BASE}/6_qa/findings.json" findings='[]' events='[]' args
-  if [ -f "$ledger" ] && [ ! -L "$ledger" ]; then findings="$(jq -c '.findings // []' "$ledger" 2>/dev/null || echo '[]')"; fi
-  [ -n "$findings" ] || findings='[]'
-  if [ -f "$LOG_MJS" ] && command -v node >/dev/null 2>&1; then
-    events="$(node "$LOG_MJS" query "$PROJ" "$THEME" --type loop.iteration --json 2>/dev/null || echo '[]')"
-    [ -n "$events" ] || events='[]'
-  fi
-  mapfile -t args < <(jq -r --argjson f "$findings" --argjson ev "$events" --arg to "$to_status" --argjson attempts "$P6_FIX_ATTEMPT_CAP" '
-    def epoch: if type != "string" then null else
-      (first(capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")) // null) as $c
-      | if $c == null then null else ($c.d + "Z" | fromdateiso8601)
-          - (if $c.z == "Z" then 0 else (($c.z[0:1] + "1") | tonumber) * (($c.z[1:3] | tonumber) * 3600 + ($c.z[4:6] | tonumber) * 60) end) end end;
-    def blocking: .severity == "critical" or .severity == "high";
-    def item($bucket; $reason): {bucket: $bucket, id, severity, summary: (.summary | tostring | .[0:200])} + (if $reason then {reason: $reason} else {} end);
-    (first((.history // [])[] | select(.to | startswith("P6:")) | .at | epoch) // 0) as $start
-    | ([(.cross_review // [])[] | select(.mode == "qa" and ((.at | epoch) // 0) >= $start) | .round] | max // 0) as $qa_rounds
-    | ([$ev[] | select(.data.kind == "p6_qa_fix" and ((.ts | epoch) // 0) >= $start)]
-        | group_by(.data.iteration) | map(last) | sort_by(.data.iteration)) as $iters
-    | ([$f[] | .fix_attempts // 0] | max // 0) as $max_attempts
-    | ([1, $qa_rounds, ($iters | map(.data.iteration) | max // 0), (if $max_attempts > 0 then 1 + $max_attempts else 0 end)] | max) as $used
-    | ([$f[] | select(blocking)] | length) as $entered_blocking
-    | ([$f[] | select(.status == "open" and blocking)]) as $open_blocking
-    | ([$f[] | select(.status == "open" and (blocking | not))]) as $open_advisory
-    | ([$f[] | select(.status == "deferred")]) as $deferred
-    | ([$f[] | select(.status == "fixed")] | length) as $fixed
-    | ([$f[] | select(.status == "false-positive")] | length) as $false_positive
-    | (if ($iters | length) > 0 then [$iters[] | .data.blocking // 0]
-       elif $used > 1 then [$entered_blocking, ($open_blocking | length)]
-       else [($open_blocking | length)] end) as $convergence
-    | (if $to == "blocked" then "escalated"
-       elif ($open_advisory | length) > 0 then "carried_forward"
-       elif ($deferred | length) > 0 then "resolved_with_deferred"
-       elif $used == 1 and $fixed == 0 then "first_pass"
-       else "resolved" end) as $outcome
-    | ([$open_blocking[] | item("escalated"; (if (.fix_attempts // 0) >= $attempts then "fix attempt cap reached" else "open at P6 stop" end))]
-       + [$open_advisory[] | item("carried_forward"; "open Medium/Low, auto-deferred in P8")]
-       + [$deferred[] | item("deferred"; null)]) as $leftover
-    | "--kind", "p6_qa_fix", "--cap", "\(1 + $attempts)", "--iterations", "\($used)", "--outcome", $outcome,
-      "--convergence", ($convergence | map(tostring) | join(",")),
-      "--entered-blocking", "\($entered_blocking)", "--entered-advisory", "\(($f | length) - $entered_blocking)",
-      "--fixed", "\($fixed)", "--false-positive", "\($false_positive)",
-      "--reopened", "\([$f[] | .reopen_count // 0] | add // 0)",
-      "--leftover-json", ($leftover | tojson)
-  ' "$STATE" 2>/dev/null)
-  [ "${#args[@]}" -gt 0 ] || { [ "${FACTORY_LOG_STRICT:-}" != 1 ] || fail "p6_qa_fix loop could not be derived"; echo "state.sh: warning: p6_qa_fix loop not recorded" >&2; return 0; }
-  log_event loop "$PROJ" "$THEME" close "${args[@]}" --phase P6 --actor '{"kind":"script","provider":"local"}'
-}
-
-# emit_transition_events: phase.changed always, step.changed when the step's own status moved, P6 loop.closed.
+# emit_transition_events: phase.changed always, step.changed when the step's own status moved.
 emit_transition_events() {
   local from="${FROM_PHASE}:${FROM_STATUS}" to="${TO_PHASE}:${TO_STATUS}" reason="" status=ok data old_step new_step
   [ "$TO_STATUS" != blocked ] || { status=blocked; reason="$(jq -r '.stops[-1].reason // empty' "$STATE" 2>/dev/null || true)"; }
@@ -176,7 +111,6 @@ emit_transition_events() {
       '{step: $step, status: $st, from: $from, to: $to} + (if $reason != "" then {reason: $reason} else {} end)')"
     log_event emit "$PROJ" "$THEME" step.changed --step "${new_step% *}" --phase "$TO_PHASE" --status "$status" --data "$data"
   fi
-  if [ "$TO_PHASE" = P6 ] && { [ "$TO_STATUS" = done ] || [ "$TO_STATUS" = blocked ]; }; then p6_loop_close "$TO_STATUS"; fi
   return 0
 }
 

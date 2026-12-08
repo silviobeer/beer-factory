@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # factory timeline: per-phase time table, review rounds, counter-metrics and recorded stop reasons;
 # factory state transition ... blocked --reason: every stop keeps its cause in .stops;
-# the transition telemetry (phase.changed, step.changed, the p6_qa_fix loop.closed) in logs/events.jsonl.
+# the transition telemetry (phase.changed, step.changed; no loop.closed: only the wave gate closes loops) in logs/events.jsonl;
+# the telemetry sections, the evidence-file fallback labels and the --all overview on the fixtures under scripts/fixtures/timeline.
 set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_LOG_STRICT=1 # every transition event must be valid and written
@@ -159,35 +160,19 @@ ev '[.[] | select(.type == "phase.changed") | .data.to] == ["CP1:running","CP1:a
   and ([.[] | select(.type == "phase.changed")][0] | .data.from == "CP1:pending" and .phase == "CP1" and .status == "ok")' "phase.changed per transition"
 ev '[.[] | select(.type == "step.changed") | [.step, .data.status, .data.to]] == [["5","running","CP1:running"],["5","done","P5:done"],["6","running","P6:running"]]' \
   "step.changed only when the step's own status moves"
-# The P6 fix loop: one high fixed after an attempt, one critical out of attempts, one low left open.
-printf '%s\n' '{"source":"qa","severity":"high","summary":"h","file":"h"}' '{"source":"qa","severity":"critical","summary":"c","file":"c"}' \
-  '{"source":"qa","severity":"low","summary":"l","file":"l"}' | $FACTORY findings add 2 tele --stage qa >/dev/null
-$FACTORY findings record-attempt 2 tele F-PROJ-2-001 >/dev/null; $FACTORY findings set-status 2 tele F-PROJ-2-001 fixed abc >/dev/null
-for _ in 1 2 3; do $FACTORY findings record-attempt 2 tele F-PROJ-2-002 >/dev/null; done
-$FACTORY log loop 2 tele iteration --kind p6_qa_fix --iteration 1 --blocking 2 >/dev/null
-$FACTORY log loop 2 tele iteration --kind p6_qa_fix --iteration 2 --blocking 1 >/dev/null
-$FACTORY state transition 2 tele P6 blocked --reason "F-PROJ-2-002 failed three repairs" >/dev/null
-ev '(map(select(.type == "phase.changed"))[-1] | .status == "blocked" and .data.reason == "F-PROJ-2-002 failed three repairs")
-  and (map(select(.type == "step.changed"))[-1] | .step == "6" and .data.status == "blocked" and .data.reason == "F-PROJ-2-002 failed three repairs")' \
+# A P6 stop carries its reason; the P6 fix loop writes no loop.closed / loop.iteration (only the wave gate closes loops).
+printf '%s\n' '{"source":"qa","severity":"high","summary":"h","file":"h"}' | $FACTORY findings add 2 tele --stage qa >/dev/null
+$FACTORY state transition 2 tele P6 blocked --reason "F-PROJ-2-001 failed three repairs" >/dev/null
+ev '(map(select(.type == "phase.changed"))[-1] | .status == "blocked" and .data.reason == "F-PROJ-2-001 failed three repairs")
+  and (map(select(.type == "step.changed"))[-1] | .step == "6" and .data.status == "blocked" and .data.reason == "F-PROJ-2-001 failed three repairs")' \
   "a stop carries its reason"
-ev 'map(select(.type == "loop.closed")) | length == 1 and (.[0] | .status == "failed" and .phase == "P6" and .actor.kind == "script"
-  and (.data | .kind == "p6_qa_fix" and .cap == 4 and .iterations_used == 4 and .outcome == "escalated" and .cap_hit == true
-    and .convergence == [2, 1] and .entered == {blocking: 2, advisory: 1} and .resolved == {fixed: 1, false_positive: 0}
-    and .escalated == 1 and .carried_forward == 1 and .deferred == 0
-    and ([.leftover_items[] | [.bucket, .id, .reason]] == [["escalated","F-PROJ-2-002","fix attempt cap reached"],["carried_forward","F-PROJ-2-003","open Medium/Low, auto-deferred in P8"]])))' \
-  "P6 blocked closes the fix loop escalated"
 $FACTORY state transition 2 tele P6 running >/dev/null
-$FACTORY findings set-status 2 tele F-PROJ-2-002 false-positive >/dev/null
-$FACTORY findings auto-defer 2 tele >/dev/null
+$FACTORY findings set-status 2 tele F-PROJ-2-001 fixed abc >/dev/null
 $FACTORY state transition 2 tele P6 done >/dev/null
-ev 'map(select(.type == "loop.closed"))[-1] | .status == "deferred" and (.data | .outcome == "resolved_with_deferred"
-  and .resolved == {fixed: 1, false_positive: 1} and .deferred == 1 and .escalated == 0 and .leftover_items[0].bucket == "deferred")' \
-  "P6 done closes the fix loop with the deferred debt"
-# A clean QA: one round, nothing to fix, a first pass.
+ev 'map(select(.type == "loop.closed" or .type == "loop.iteration")) == []' "P6 transitions must not close a loop"
 $FACTORY state init 3 clean >/dev/null
 for p in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 done" "P6 running" "P6 done"; do $FACTORY state transition 3 clean $p >/dev/null; done
-[ "$(jq -sc 'map(select(.type == "loop.closed"))[0].data | [.outcome, .iterations_used, .convergence, .first_pass]' specs/PROJ-3-clean/logs/events.jsonl)" = '["first_pass",1,[0],true]' ] \
-  || fail "a clean P6 must close first_pass"
+[ "$(jq -s 'map(select(.type == "loop.closed")) | length' specs/PROJ-3-clean/logs/events.jsonl)" = 0 ] || fail "a clean P6 must not close a loop"
 # Telemetry never blocks a transition: FACTORY_LOG=off writes nothing; a broken log only warns unless strict.
 lines="$(wc -l <specs/PROJ-3-clean/logs/events.jsonl)"
 FACTORY_LOG=off $FACTORY state transition 3 clean P7 pending >/dev/null
@@ -209,7 +194,7 @@ FACTORY_LOG=off $FACTORY state set 3 clean .notes '"parallel lane"' >/dev/null |
 wait "$tpid" || fail "a transition with a busy event log must not fail outside strict mode"
 rmdir specs/PROJ-3-clean/logs/.events.lock
 
-# --- telemetry sections and the factory scorecard (scripts/fixtures/timeline) ------------------------------------------
+# --- telemetry sections (scripts/fixtures/timeline) --------------------------------------------------------------------
 # PROJ-901-telemetry: a run with a full event log and no ralph-wave/quality evidence (events are the primary source);
 # PROJ-902-legacy: an old run without any telemetry, its expected output captured before the telemetry sections existed;
 # PROJ-903-evidence: no event log, but the new evidence fields (context-load.json, rounds[].stages, timed quality records).
@@ -225,17 +210,18 @@ TL() { FACTORY_PROJECTS_DIR="$FX" $FACTORY timeline "$@"; }
 TNOW=2026-11-11T12:00:00Z
 out="$(TL 901 telemetry --now "$TNOW")"
 has "## Worker Initial Load & Token Usage"
-has "| 1 | PROJ-901-PRD-1-US-1 | frontend-implementer | standard | claude-sonnet-4-6 | 6,080 (proj-architecture 1,400) | 9,800 → 16,400 | 61,200 | 485,600 | 88% | 34 | \$1.84 |"
-has "| 1 | PROJ-901-PRD-1-US-2.backend | backend-implementer | strong | gpt-5.1-codex | 5,130 (proj-architecture 1,400) | 11,200 → 17,900 | 88,000 | 782,000 | 84% | 41 | – |"
-has "| 1 | PROJ-901-PRD-1-US-2.frontend | frontend-implementer | standard | gemini-3-pro | 6,230 (proj-architecture 1,400) | – | – | – | – | – | – |"
+has "| 1 | PROJ-901-PRD-1-US-1 | frontend-implementer | standard | claude-sonnet-4-6 | 6,080 (proj-architecture 1,400) | 9,800 → 16,400 | 61,200 | 485,600 | 88% | 34 | \$1.84 | yes |"
+has "| 1 | PROJ-901-PRD-1-US-2.backend | backend-implementer | strong | gpt-5.1-codex | 5,130 (proj-architecture 1,400) | 11,200 → 17,900 | 88,000 | 782,000 | 84% | 41 | unavailable (Codex) | no |"
+has "| 1 | PROJ-901-PRD-1-US-2.frontend | frontend-implementer | standard | gemini-3-pro | 6,230 (proj-architecture 1,400) | – | – | – | – | – | – | no |"
+# Every total states its coverage; a Codex worker's cost is unavailable, never 0.
+has "- Totals (only the workers that reported them): tokens 1,537,800 (3 of 4 workers with usage); cost \$2.76 (2 of 4 workers with a cost; unavailable for 1 Codex worker, Codex reports no cost)"
 has "## Loops & Convergence"
 has "| outer_ralph | 1 | 2/5 | 1→0 (solved) | 1 | 0 | 0 | 0 | 0 | resolved |"
 has "| wave_gate | 1 | 1/– | 0 (solved) | 0 | 0 | 0 | 0 | 0 | first_pass |"
-has "| quality_mutation | — | 2/4 | 9→3 (improving) | 6 | 0 | 3 | 0 | 0 | carried_forward |"
-has "| p6_qa_fix | — | 2/4 | 2→0 (solved) | 2 | 1 | 0 | 0 | 0 | resolved_with_deferred |"
-has "| p8_ci | — | 2/3 | 1→0 (solved) | 1 | 0 | 0 | 0 | 0 | resolved |"
-has "- Clean resolution: 9 of 13 loops closed first pass or resolved; 0 hit their cap"
-has "  - quality_sonar: carried_forward AX-issue-1 — typescript:S1234 src/api/orders.ts:42"
+has "- Clean resolution: 4 of 4 loops closed first pass or resolved; 0 hit their cap"
+for gone in inner_ralph cross_review quality_mutation quality_sonar p6_qa_fix p8_ci "Review findings P0/P1/P2/P3" "evidence files"; do
+  grep -qF -- "$gone" <<<"$out" && { printf '%s\n' "$out" >&2; fail "901 must not show: $gone"; }
+done
 has "## Gate & Quality Gate Breakdown"
 has "| 1 | 3 | full | passed | 21m50s | 11s | 2s | 7s | 4s | 5s | 10m10s | 45s | 38s | 6s | 9m20s | 3m10s | 5m40s |"
 has "| all | 6 | | | 58m05s |"
@@ -243,33 +229,44 @@ has "- Reuse: ACs 8 run / 13 reused (62% reused); regressions 6 run / 3 reused (
 has "- CodeRabbit: 2 reviews (full, incremental), 29 files in scope, 5 raw findings, 7m40s"
 has "| mutation | 2 | 2 | 0 | 2 | 48m20s | failed, exit 1, 3/120 survivors |"
 has "| sonar-issues | 1 | 0 | 0 | 1 | 2s | ok, exit 0, 2 open issues |"
-has "- Review findings P0/P1/P2/P3: spec 0/1/2/0 · standards 0/0/3/1 → spec 0/0/2/0 · standards 0/0/3/1 (2 reviews)"
 has "- Timeout headroom warnings: 1 (worst PROJ-901-PRD-1-US-2-AC-3 4m10s of 5m00s, 83%)"
 has "- Lock waits: 1, 4s in total (longest 4s on build; 0 timed out)"
 has "- Rate limits: 1 retry, 1m00s backoff"
+# Root causes case by case, no counts or rankings.
 has "## Root-Cause & Attribution"
-has "| root_cause_phase | implementation | 2 | 1 | 1 | 0 |"
-has "| author_model | gpt-5.1-codex | 1 | 1 | 1 | 0 |"
-has "| author_model | (not attributed) | 2 | 0 | 0 | 0 |"
-has "- Stories with the most findings: PROJ-901-PRD-1-US-2 2 (1 critical/high)"
-has "- Outer Ralph recovery root causes: missing-migration 1, stale-fixture 1"
+has "| F-PROJ-901-001 | high | qa | fixed | PROJ-901-PRD-1-US-2 | implementation | spec | backend-implementer · gpt-5.1-codex |"
+has "| F-PROJ-901-004 | medium | review | fixed | PROJ-901-PRD-1-US-2 | implementation | standards | frontend-implementer |"
+has "  - wave 1 stage 1: missing-migration (ac-red: PROJ-901-PRD-1-US-2-AC-1), resolved"
+has "  - wave 2 stage 2: stale-fixture (regression-red: web suite), resolved"
+grep -qF "Stories with the most findings" <<<"$out" && fail "attribution must not rank stories"
 # Without ralph-wave evidence the counter-metrics read the gate.round events.
 has "- First-pass yield: 6/7 ACs passed in round 1 (86%)"
 has "  - wave 2: 1 ac-only round (1m00s) + 2 full rounds (15m00s, 11m40s); ACs run/reused/failed 2/0/0"
 json="$(TL 901 telemetry --now "$TNOW" --json)"
-[ "$(jq -c '.telemetry | [.events, (.workers | length), (.loops | length), (.gate.rounds | length), .gate.friction.lock_wait.count, .gate.reuse.regressions.reused_cross_wave, .attribution.dimensions[0].values[0].value]' <<<"$json")" = '[65,4,13,6,1,1,"implementation"]' ] \
+[ "$(jq -c '.telemetry | [.events, (.workers | length), (.loops | map(.kind) | unique), (.gate.rounds | length), .gate.friction.lock_wait.count, .gate.reuse.regressions.reused_cross_wave, (.attribution.findings | map(.id)), (.attribution.recoveries | map(.root_cause)), .record_sources, (.gate | has("review_axes"))]' <<<"$json")" \
+  = '[54,4,["outer_ralph","wave_gate"],6,1,1,["F-PROJ-901-004","F-PROJ-901-001","F-PROJ-901-002","F-PROJ-901-003"],["missing-migration","stale-fixture"],{"workers":"events","quality":"events"},false]' ] \
   || fail "json: telemetry $(jq -c '.telemetry | keys' <<<"$json")"
-[ "$(jq -c '.telemetry.workers[] | select(.worker_id == "PROJ-901-PRD-1-US-2.backend") | [.tier, .first_pass, .cost_usd, .cache_hit, .turns]' <<<"$json")" = '["strong",false,null,0.8421,41]' ] || fail "json: worker row"
+[ "$(jq -c '.telemetry.workers[] | select(.worker_id == "PROJ-901-PRD-1-US-2.backend") | [.tier, .story_verdict, .first_pass, .cost_usd, .cache_hit, .turns]' <<<"$json")" = '["strong","fail",false,null,0.8421,41]' ] || fail "json: worker row"
+[ "$(jq -c '.telemetry.worker_totals' <<<"$json")" = '{"workers":4,"tokens":{"total":1537800,"workers_reporting":3},"cost_usd":{"total":2.76,"workers_reporting":2,"codex_unavailable":1}}' ] || fail "json: worker_totals"
 [ "$(TL 901 telemetry --now "$TNOW" --format json)" = "$json" ] || fail "--format json must equal --json for one PROJ"
 # The fallback sources: no event log, the same fields from the evidence files (records before the timing fields are left out).
 out="$(TL 903 evidence --now 2026-11-20T12:00:00Z)"
-has "| 1 | PROJ-903-PRD-1-US-1 | implementer | – | – | 3,630 (proj-architecture 1,700) | – | – | – | – | – | – |"
+# A story with an AC result passes; one with no worker start and no AC result is untested, never a pass.
+has "| 1 | PROJ-903-PRD-1-US-1 | implementer | – | – | 3,630 (proj-architecture 1,700) | – | – | – | – | – | – | yes |"
+has "| 1 | PROJ-903-PRD-1-US-2 | implementer | – | – | 3,430 (proj-architecture 1,700) | – | – | – | – | – | – | untested |"
+has "- Totals (only the workers that reported them): tokens – (0 of 2 workers with usage); cost – (0 of 2 workers with a cost)"
+# Every fallback record is labelled as coming from the evidence files.
+has "_Compiled load from evidence files (5_progress/context-load.json, latest records per wave): no context.compiled events._"
+has "_From evidence files (ralph-wave-N.json .rounds), no gate.round event: wave 1 rounds 1, 2 (with their friction)._"
+has "_Quality streams from evidence files (5_progress/quality-*.json, latest records: one run per stream, earlier runs not kept): no quality.run events._"
 has "| 1 | 2 | full | passed | 6m40s | 4s | 1s | 2s | 1s | 3m00s | 20s | 15s | 3s | 3m00s | 1m20s | 1m35s |"
 has "| lint | 1 | 0 | 0 | 2 | 9s | ok, exit 0 |"
-has "- Review findings P0/P1/P2/P3: spec 0/0/1/0 · standards 0/0/2/0"
 has "- Timeout headroom warnings: 1 (worst web suite 2m50s of 3m20s, 85%)"
 has "- Auth pacing: 30s slept"
-has "| root_cause_phase | plan | 1 | 1 | 0 | 1 |"
+has "| F-PROJ-903-001 | high | review | open | PROJ-903-PRD-1-US-1 | plan | spec | implementer |"
+grep -qF "Review findings" <<<"$out" && fail "the review-axis counts are gone"
+[ "$(TL 903 evidence --now 2026-11-20T12:00:00Z --json | jq -c '.telemetry | [.record_sources, [.workers[] | [.story_verdict, .first_pass]]]')" \
+  = '[{"workers":"evidence_files","quality":"evidence_files"},[["pass",true],["untested",null]]]' ] || fail "json: 903 sources and story verdicts"
 grep -qF "| coverage |" <<<"$out" && fail "an untimed quality record must not be shown"
 grep -qF "## Loops & Convergence" <<<"$out" && fail "no loop.closed: no loops section"
 # A logged round never hides the evidence rounds of the same wave it has no event for (a missed emit, a resumed run).
@@ -278,6 +275,19 @@ FACTORY_PROJECTS_DIR="$TMP/mixed" FACTORY_LOG_STRICT=1 $FACTORY log emit 903 evi
   --data '{"round":3,"mode":"full","outcome":"passed","stages":{"acs_s":1}}' >/dev/null || fail "mixed: emit failed"
 [ "$(FACTORY_PROJECTS_DIR="$TMP/mixed" $FACTORY timeline 903 evidence --now 2026-11-20T12:00:00Z --json | jq -c '[.telemetry.gate.rounds[] | [.round, .source]]')" \
   = '[[1,"file"],[2,"file"],[3,"event"]]' ] || fail "mixed: one logged round hid the evidence rounds of its wave"
+# Event-only first-pass yield: acs.run already excludes reused and blocked_external ACs, so only the executed reds
+# (failed - shared_failed) come off it. Wave 2: 3 run (1 red), 1 reused green, 1 shared red, 1 blocked external -> 3 of 6.
+FACTORY_PROJECTS_DIR="$TMP/mixed" FACTORY_LOG_STRICT=1 $FACTORY log emit 903 evidence gate.round --phase P5 --wave 2 --status failed \
+  --data '{"round":1,"mode":"ac-only","outcome":"failed","acs":{"total":6,"run":3,"reused":1,"shared_failed":1,"failed":["X-AC-1","X-AC-2"],"deferred":0,"blocked_external":["X-AC-3"]}}' >/dev/null || fail "yield: emit failed"
+[ "$(FACTORY_PROJECTS_DIR="$TMP/mixed" $FACTORY timeline 903 evidence --now 2026-11-20T12:00:00Z --json | jq -c '.counter_metrics.first_pass_yield.waves[] | select(.wave == 2) | [.first_pass, .acs]')" = '[3,6]' ] \
+  || fail "event-only yield must not subtract shared failures or external blocks from acs.run"
+# A history ending at P8:done is delivered: nothing stays open, and a later --now adds no idle time.
+mkdir -p "$TMP/delivered" && cp -R "$FX/PROJ-901-telemetry" "$TMP/delivered/"
+jq '.status = "done" | .history += [{"from":"P8:running","to":"P8:done","at":"2026-11-11T11:00:00+00:00"}]' "$FX/PROJ-901-telemetry/state.json" >"$TMP/delivered/PROJ-901-telemetry/state.json"
+p8() { FACTORY_PROJECTS_DIR="$TMP/delivered" $FACTORY timeline 901 telemetry --now "$1" --json | jq -c '[(.phases[] | select(.phase == "P8") | [.wall_ms, .idle_ms, .open]), .wall, .idle]'; }
+[ "$(p8 2026-11-11T12:00:00Z)" = "$(p8 2027-12-01T00:00:00Z)" ] && [ "$(p8 2027-12-01T00:00:00Z)" = '[[5400000,0,false],97200000,50700000]' ] \
+  || fail "P8:done must close at its own timestamp: $(p8 2026-11-11T12:00:00Z) vs $(p8 2027-12-01T00:00:00Z)"
+FACTORY_PROJECTS_DIR="$TMP/delivered" $FACTORY timeline 901 telemetry --now 2027-12-01T00:00:00Z | grep -qF "| P8 | 2026-11-11 09:30 | 1h 30m | 1h 30m | 0m | 0m |" || fail "P8:done md row"
 # An old PROJ reads byte for byte as before, alone or in --all; without log.mjs the log is still read.
 TL 902 legacy --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy.md" || fail "legacy md output changed"
 TL 902 legacy --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy.json" || fail "legacy json output changed"
@@ -287,28 +297,23 @@ $FACTORY timeline --all "$TMP/legacy-only" --now 2026-10-05T15:00:00Z --json | c
 mkdir -p "$TMP/nolog"; cp "$ROOT/skills/beerfac_5_implementing/scripts/"{timeline.mjs,findings-store.mjs,projects-root.mjs} "$TMP/nolog/"
 [ "$(FACTORY_PROJECTS_DIR="$FX" node "$TMP/nolog/timeline.mjs" 901 telemetry --now "$TNOW")" = "$(TL 901 telemetry --now "$TNOW")" ] || fail "without log.mjs the event log must still be read"
 
-# --all: the scorecard (md once any PROJ has telemetry), --last N, --format json|csv; stable bytes on every run.
+# --all: the overview only (no scorecard), --last N, --format json rows whose partial sums carry their coverage; no csv.
 all="$($FACTORY timeline --all "$FX" --now "$TNOW")"
-for line in "| PROJ-901 telemetry | P8:running |" "## Factory Scorecard" "| strong | backend-implementer | 1 | 0/1 | 0% | 1 | 1 |" \
-  "| standard | frontend-implementer | 2 | 1/2 | 50% | 2 | 1 |" "| proj-architecture | 5 | 1,490 | 7,450 |" "| outer_ralph | 2 | 2 | 100% | 0 | 0% | 1.5 | 0 | 0 | 0 | 0 |" \
-  "| p8_ci | 1 | 1 | 100% |" "- 5 items carried forward by pre-QA loops; 1 came back as a critical/high QA finding (20%)" "| 1 | idle | P6 |" "| 1 | finding | implementation | 2 |"; do
-  grep -qF -- "$line" <<<"$all" || { printf '%s\n' "$all" >&2; fail "--all lacks: $line"; }
-done
-sc="$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)"
-[ "$sc" = "$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)" ] || fail "--format json must be deterministic"
-[ "$(jq -S . <<<"$sc")" = "$(jq . <<<"$sc")" ] || fail "--format json keys must be sorted"
-[ "$(jq -c '[(.projects | map(.proj)), .scorecard.totals.projects_with_telemetry, (.scorecard.loops | map(.kind) | length), .scorecard.carry_forward.converted_to_qa_high, .scorecard.root_causes[0].cause, .scorecard.bottlenecks[0].rank]' <<<"$sc")" \
-  = '[["PROJ-901","PROJ-902","PROJ-903"],2,9,1,"implementation",1]' ] || fail "--format json: $(jq -c .scorecard.totals <<<"$sc")"
+[ "$(head -3 <<<"$all")" = "$(head -3 "$FIX/expected/legacy-all.md")" ] || fail "--all must keep the overview header"
+grep -qF "| PROJ-901 telemetry | P8:running | 1d 4h 0m | 13h 55m | 0m | 14h 5m | 2 | 3 | n/a | 86% | 1 | 0 |" <<<"$all" || { printf '%s\n' "$all" >&2; fail "--all lacks the PROJ-901 row"; }
+[ "$(wc -l <<<"$all")" = 7 ] || { printf '%s\n' "$all" >&2; fail "--all must print the overview table only"; }
+grep -qF "Scorecard" <<<"$all" && fail "the scorecard is gone"
+rows="$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)"
+[ "$rows" = "$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)" ] || fail "--format json must be deterministic"
+[ "$(jq -S . <<<"$rows")" = "$(jq . <<<"$rows")" ] || fail "--format json keys must be sorted"
+[ "$(jq -c 'keys' <<<"$rows")" = '["projects"]' ] || fail "--format json prints the rows only"
+[ "$(jq -c '.projects[] | select(.proj == "PROJ-901") | [.workers, .worker_tokens, .worker_cost_usd, .lane_tokens, .loops_closed, .first_pass_yield]' <<<"$rows")" \
+  = '[4,{"total":1537800,"workers_reporting":3},{"codex_unavailable":1,"total":2.76,"workers_reporting":2},{"lanes":0,"lanes_reporting":0,"total":null},4,0.86]' ] \
+  || fail "--format json: PROJ-901 row $(jq -c '.projects[0]' <<<"$rows")"
+[ "$(jq -c '.projects[] | select(.proj == "PROJ-902") | .lane_tokens' <<<"$rows")" = '{"lanes":2,"lanes_reporting":1,"total":50210}' ] || fail "--format json: lane token coverage"
 [ "$($FACTORY timeline --all "$FX" --now "$TNOW" --format json --last 2 | jq -c '.projects | map(.proj)')" = '["PROJ-902","PROJ-903"]' ] || fail "--last 2"
 [ "$($FACTORY timeline --all "$FX" --now "$TNOW" --last 1 --json | jq -r 'map(.proj) | join(",")')" = PROJ-903 ] || fail "--last with --json"
-csv="$($FACTORY timeline --all "$FX" --now "$TNOW" --format csv)"
-[ "$(head -1 <<<"$csv")" = "section,group,metric,value" ] || fail "csv header"
-[ "$(tail -n +2 <<<"$csv")" = "$(tail -n +2 <<<"$csv" | LC_ALL=C sort -t, -k1,1 -k2,2 -k3,3)" ] || fail "csv rows must be sorted"
-for row in "loop,outer_ralph,clean_rate,1" "carry_forward,all,converted_to_qa_high,1" "tier_role,strong/backend-implementer,first_pass,0" \
-  "project,PROJ-902 legacy,events,0" "project,PROJ-901 telemetry,first_pass_yield,0.86" "root_cause,finding/implementation,rank,1"; do
-  grep -qxF -- "$row" <<<"$csv" || fail "csv lacks: $row"
-done
-for bad in "901 telemetry --format csv" "--all --last 0" "--all --last x" "901 telemetry --last 2" "--all --json --format json" "--all --format xml" "--all --format"; do
+for bad in "--all --format csv" "901 telemetry --format csv" "--all --last 0" "--all --last x" "901 telemetry --last 2" "--all --json --format json" "--all --format xml" "--all --format"; do
   rc=0; TL $bad >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "'timeline $bad' must exit 64, got $rc"
 done
 

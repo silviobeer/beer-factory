@@ -283,23 +283,11 @@ close_loops() {
   done <<<"$closures"
 }
 
-# Real per-worker API usage from the worker transcripts of this checkout (factory log collect-usage): silent and non-blocking;
-# without any transcript it is a no-op. FACTORY_LOG_STRICT=1 shows its errors, never its exit code.
-collect_usage() {
-  local args
-  [[ -f "$FACTORY_CMD" && "$WAVE" =~ ^[1-9][0-9]*$ ]] || return 0
-  args=(log collect-usage "$PROJ" "$THEME" --wave "$WAVE")
-  args+=(--worktree "$(git rev-parse --show-toplevel 2>/dev/null || pwd)") # the checkout the gate (and its workers) ran in
-  if [[ "${FACTORY_LOG_STRICT:-}" == 1 ]]; then bash "$FACTORY_CMD" "${args[@]}" >/dev/null || true
-  else bash "$FACTORY_CMD" "${args[@]}" >/dev/null 2>&1 || true; fi
-}
-
 round_telemetry() {
   [[ "$ROUND_RECORDED" == true ]] || return 0
   ROUND_RECORDED=false
   emit_round_events || true
   close_loops || true
-  collect_usage || true
 }
 
 cleanup() {

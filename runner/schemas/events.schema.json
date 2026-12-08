@@ -28,7 +28,7 @@
         "role": { "type": "string", "minLength": 1 }
       }
     },
-    "type": { "enum": ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage", "lane.completed", "gate.round", "gate.friction", "recovery.stage", "quality.run", "review.completed", "finding.lifecycle", "loop.closed", "loop.iteration"] },
+    "type": { "enum": ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage", "lane.completed", "gate.round", "gate.friction", "recovery.stage", "quality.run", "review.completed", "finding.lifecycle", "loop.closed"] },
     "status": { "enum": ["ok", "failed", "blocked", "skipped", "reused", "degraded", "carried_forward", "deferred"] },
     "duration_ms": { "type": "integer", "minimum": 0 },
     "data": { "type": "object", "description": "Type-specific payload; the per-type rules below" },
@@ -74,12 +74,10 @@
         "outcome": { "enum": ["ok", "failed", "escalated"] },
         "files_owned": { "$ref": "#/$defs/count" },
         "files_touched": { "$ref": "#/$defs/count" },
-        "inner_ralph": { "type": "object", "required": ["found", "fixed", "unresolved"], "additionalProperties": false,
-          "properties": { "found": { "$ref": "#/$defs/count" }, "fixed": { "$ref": "#/$defs/count" }, "unresolved": { "$ref": "#/$defs/count" } } },
         "reason": { "type": "string" }
       } } } } },
     { "if": { "properties": { "type": { "const": "worker.usage" } } }, "then": { "properties": { "data": {
-      "description": "Real API usage of one worker transcript (factory log collect-usage: Claude subagent transcripts, Codex rollouts; refs.transcript_id is provider:id and is collected once). Per turn the context is the whole input sent (Claude input + cache_read + cache_creation; Codex input_tokens incl. cached). turn1 = first turn (harness overhead), post_brief = the turn right after the read of the worker or role file (the real initial load), brief_delta = post_brief - turn1, peak = largest turn. A value the provider does not export is null, never an estimate.",
+      "description": "Real API usage of one worker transcript, written only by the manual diagnostic factory log collect-usage (Claude subagent transcripts, Codex rollouts; refs.transcript_id is provider:id and is collected once). A transcript is matched to a worker of this PROJ heuristically (its ID must start with PROJ-<X>- or F-PROJ-<X>-). Per turn the context is the whole input sent (Claude input + cache_read + cache_creation; Codex input_tokens incl. cached). turn1 = first turn (harness overhead), post_brief = the turn right after the read of the worker or role file (the real initial load), brief_delta = post_brief - turn1, peak = largest turn. A value the provider does not export is null, never an estimate.",
       "required": ["worker_id", "provider", "source", "turn1_context_tokens", "post_brief_context_tokens", "brief_delta_tokens", "peak_context_tokens", "totals", "compiled_initial_tokens", "overhead_ratio"],
       "additionalProperties": false,
       "properties": {
@@ -147,7 +145,7 @@
       } } } } },
     { "if": { "properties": { "type": { "const": "quality.run" } } }, "then": { "properties": { "data": {
       "required": ["stream"],
-      "description": "One factory quality action (run, record-build, review, skip-sonar, sonar-issues), also on failure and reuse. Extras: key, action, duration_seconds, selected (tests) or mutants/survivors (mutation), classification (infrastructure), ce_task, open_issues (sonar-issues), findings (review: per axis and severity, from --spec-p0..p3 / --standards-p0..p3), reason (skip-sonar), error. refs.log is the raw log, refs.commit the head.",
+      "description": "One factory quality action (run, record-build, review, skip-sonar, sonar-issues), also on failure and reuse. Extras: key, action, duration_seconds, selected (tests) or mutants/survivors (mutation), classification (infrastructure), ce_task, open_issues (sonar-issues), reason (skip-sonar), error. refs.log is the raw log, refs.commit the head.",
       "properties": { "stream": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" }, "attempt": { "type": "integer", "minimum": 1 }, "reused": { "type": "boolean" } } } } } },
     { "if": { "properties": { "type": { "const": "review.completed" } } }, "then": { "properties": { "data": {
       "required": ["mode"],
@@ -157,17 +155,8 @@
       "required": ["action"],
       "description": "One finding changed by factory findings, after the ledger write: from_status, to_status, severity, stage, source, category, plus the attribution fields (story_id, author_role, author_model, review_axis, root_cause_phase) when the finding has them.",
       "properties": { "action": { "enum": ["add", "merge", "reopen", "set-status", "record-attempt", "auto-defer", "harvest"] } } } } } },
-    { "if": { "properties": { "type": { "const": "loop.iteration" } } }, "then": { "properties": { "data": {
-      "required": ["kind", "iteration"],
-      "additionalProperties": false,
-      "properties": {
-        "kind": { "$ref": "#/$defs/loopKind" },
-        "iteration": { "type": "integer", "minimum": 1 },
-        "blocking": { "$ref": "#/$defs/count" },
-        "advisory": { "$ref": "#/$defs/count" }
-      } } } } },
     { "if": { "properties": { "type": { "const": "loop.closed" } } }, "then": { "properties": { "data": {
-      "description": "One closed factory loop. first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved/resolved_with_deferred (blocking items cleared on the last allowed round). convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
+      "description": "One closed factory loop, written by the wave gate (factory gate wave): outer_ralph (its --ac-only rounds) and wave_gate (its full rounds). first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved/resolved_with_deferred (blocking items cleared on the last allowed round). convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
       "required": ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop", "deferred", "carried_forward", "blocked_external", "escalated", "leftover_items"],
       "additionalProperties": false,
       "properties": {
@@ -206,6 +195,6 @@
     "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
     "spanId": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$" },
     "phaseStatus": { "type": "string", "pattern": "^(CP1|P0|P5|P6|P7|P8|done):(pending|running|approved|blocked|done)$" },
-    "loopKind": { "enum": ["cross_review", "inner_ralph", "outer_ralph", "wave_gate", "quality_mutation", "quality_sonar", "quality_review_build_lint", "p6_qa_fix", "p8_ci"] }
+    "loopKind": { "enum": ["outer_ralph", "wave_gate"] }
   }
 }

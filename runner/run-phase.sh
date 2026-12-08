@@ -25,8 +25,7 @@
 # Usage telemetry: claude lanes run with --output-format json (answer text
 # still lands in the lane's .out, usage in .out.usage.json); every recorded
 # lane carries its reported tokens/cost in state.json .lanes[] and a
-# lane.completed event; after P5 and P6 `factory log collect-usage` records
-# the workers' real usage. Logging never changes an exit code.
+# lane.completed event. Logging never changes an exit code.
 #
 # Usage:
 #   run-phase.sh <P0|P5|P6|P7|P8> <proj-x> <theme> [--timeout S] [--writer claude|codex]
@@ -797,10 +796,6 @@ run_one_phase() {
   setup_providers
   if [ "$PHASE" = "P6" ]; then run_p6; else run_generic; fi
   journal settle accepted
-  # Real per-worker API usage (Initial Load level 2) from the provider transcripts; telemetry only, never blocks.
-  if { [ "$PHASE" = P5 ] || [ "$PHASE" = P6 ]; } && factory_has log; then
-    factory log collect-usage "$PROJ" "$THEME" --worktree "$PWD" || true
-  fi
   step "$PHASE done"
 }
 

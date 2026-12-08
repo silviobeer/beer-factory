@@ -123,23 +123,22 @@ with `findings_added` per round, commits, lanes and tokens, plus the
 counter-metrics that keep speed honest: QA findings, finding lifecycle (time to
 fix, reopens), rework commits after CP1, first-pass yield per wave, CI cycles,
 human attention events and every stop with its reason. When the PROJ has an event log,
-four more sections follow: worker initial load and token usage, loops and
-convergence (all nine factory loops), the gate and Quality Gate breakdown
+four more sections follow: worker initial load and token usage (every token and cost
+total states how many workers reported it; Codex cost reads unavailable), the
+outer_ralph and wave_gate loops, the gate and Quality Gate breakdown
 (stage timings, reuse, quality streams, friction) and root cause and
-attribution. `factory timeline --all [projects-dir] [--last N] [--format md|json|csv]`
-gives one row per PROJ for comparing runs, plus a factory scorecard once any PROJ
-has telemetry: first-pass yield and QA findings per story by tier × role, initial
-load and context bloat per source, clean-resolution and cap-hit rate per loop,
-carry-forward → QA-high conversion, top bottlenecks and top root causes. Stop reasons come from
+attribution, listed finding by finding. Records read from evidence files
+instead of events are labelled so. `factory timeline --all [projects-dir] [--last N] [--format md|json]`
+gives one row per PROJ for comparing runs. Stop reasons come from
 `factory state transition … blocked --reason`, CI cycles from `factory state append
 … .pr.ci_rounds`; whatever a run never recorded reads "not recorded" or "n/a".
 Lane tokens are what the provider reports, never an estimate: Claude lanes
 (`--output-format json`) report input, output, cache and cost, Codex lanes
 their `tokens used` total. Every phase also appends telemetry to the PROJ's
-event log `logs/events.jsonl` through `factory log` (never gate evidence), and
-`factory log collect-usage` records each worker's real token usage from the
-Claude subagent transcripts and Codex rollouts after every wave gate and after
-P5 and P6.
+event log `logs/events.jsonl` through `factory log` (never gate evidence).
+`factory log collect-usage` is a manual diagnostic: run by hand, it records
+each worker's real token usage from the Claude subagent transcripts and Codex
+rollouts, matched to the workers heuristically.
 
 **Worktree and shared resources.** P0 creates or resumes a persistent sibling
 worktree for `proj/PROJ-X` that the runner re-enters for every later phase;

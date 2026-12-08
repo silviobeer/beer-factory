@@ -155,7 +155,7 @@ sync-back is Stage 3 — do not improvise ticket comments.
 ### 4. CI polling with a bounded fix loop
 
 Run `bash scripts/factory check ci <pr-number> --proj <X> --theme <theme>`
-(the PROJ flags log each poll as a `p8_ci` loop round in `logs/events.jsonl`;
+(the PROJ flags log each poll's CI runs as `check.completed` in `logs/events.jsonl`;
 without them the PROJ comes from the branch `proj/PROJ-<X>`, else nothing is logged):
 
 Record every poll result so the run's CI cycles stay measurable:

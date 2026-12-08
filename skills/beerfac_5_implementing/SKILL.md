@@ -116,7 +116,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
    Read `references/worker-lifecycle.md` before dispatching every
    wave, sequential ones included: worker status, stopping, and replacement
    rules apply even without shared resources. Log every worker's start and end
-   (`factory log worker`, Inner Ralph counts from its report).
+   (`factory log worker`).
 6. **Outer Ralph.** After all workers of a wave are integrated and committed,
    close the wave first: match every story's `Smoke Test` route/behavior to gate
    smoke or this wave's authenticated scenarios; missing scenarios go to the
@@ -150,7 +150,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
    coverage, Sonar once per PROJ with at most three fix rounds,
    combined recovery rounds; triage findings before fixing
    (`quality-gate.md` § Handling findings). Zero P0/P1 review findings to
-   pass; bind the review with its per-axis counts (`references/logging.md`). Write the findings under `## Quality Gate — PROJ-X`, then `bash scripts/factory quality seal <X> <theme>`
+   pass; bind the review (`factory quality <X> <theme> review <report>`). Write the findings under `## Quality Gate — PROJ-X`, then `bash scripts/factory quality seal <X> <theme>`
    must exit 0.
 9. **Handoff.** Framework run (state.json exists): `bash scripts/factory state transition <X> <theme> P5 done`,
    then by the answer to the handoff question. Runner: stop; it starts P6 as

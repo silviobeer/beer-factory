@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # factory check conflicts (delivery.sh probe): verdicts none / trivial / semantic, no side effects
-# on real branches, usage and missing-branch exits. The poll's telemetry (check.completed, the p8_ci loop) is
+# on real branches, usage and missing-branch exits. The poll's telemetry (check.completed only, no loop event) is
 # covered at the end; its gate behaviour by test-worktree.sh.
 set -euo pipefail
 export FACTORY_FORGE="${FACTORY_FORGE-gitlab}" # these harnesses fake glab; test-forge.sh covers GitHub
@@ -46,8 +46,8 @@ for provider in claude codex; do
   rc=0; (cd "$REPO" && bash "$FACTORY" check ci) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "$provider: poll usage should exit 64, got $rc"
 done
 
-# --- poll telemetry: check.completed per CI run + "ci", one p8_ci round per poll, the loop closed on green,
-# at a timeout, or at the 4th red round (first poll + 3 fix attempts). The PROJ comes from the branch.
+# --- poll telemetry: check.completed per CI run + "ci" per poll and nothing else (no loop.iteration, no p8_ci
+# loop.closed), whether the poll is red, green, red again and again, or times out. The PROJ comes from the branch.
 ci_bin="$TMP/ci-bin"; mkdir -p "$ci_bin"
 cat >"$ci_bin/glab" <<'STUB'
 #!/usr/bin/env bash
@@ -73,35 +73,21 @@ ci() { # <expected-rc> [poll args…]
   [ "$rc" = "$want" ] || { cat "$TMP/ci.out" >&2; fail "poll $* should exit $want, got $rc"; }
 }
 ev() { jq -se "$1" "$EV" >/dev/null || { cat "$EV" >&2; fail "telemetry: $2"; }; }
-closed() { jq -sc '[.[] | select(.type == "loop.closed")]' "$EV"; }
 
 runs failed failed; ci 1
 ev '[.[] | select(.type == "check.completed")] | length == 3
   and (map(.data.check) | sort) == ["ci", "ci.external", "ci.push"] and all(.[]; .status == "failed" and .refs == {pr: "7", commit: "'"$HEAD_SHA"'"} and .phase == "CP1")
   and (map(select(.data.check == "ci"))[0].data | .result == "red" and .exit_code == 1 and .runs == 2 and .red == 2 and .unfinished == 0)
   and (map(select(.data.check == "ci.push"))[0].data | .name == "push" and .run_id == "11" and .ci_status == "failed")' "red poll: per-run and summary checks"
-ev '[.[] | select(.type == "loop.iteration")] | length == 1 and .[0].data == {kind: "p8_ci", iteration: 1, blocking: 2}' "red poll: round 1"
-[ "$(closed)" = "[]" ] || fail "a red round below the cap must not close the loop"
 runs success failed; ci 1
 runs success success; ci 0
-ev '[.[] | select(.type == "loop.closed")] | length == 1 and (.[0] | .status == "ok" and .refs.pr == "7" and (.data | .kind == "p8_ci"
-  and .cap == 4 and .iterations_used == 3 and .outcome == "resolved" and .convergence == [2, 1, 0] and .entered.blocking == 2
-  and .resolved.fixed == 2 and .escalated == 0 and .leftover_items == []))' "green after two red rounds closes resolved"
 ev '[.[] | select(.type == "check.completed" and .data.check == "ci")][-1] | .status == "ok" and .data.result == "green" and (.duration_ms | type) == "number"' \
   "green poll: summary check"
-# The seal's re-poll opens a new loop: green at once is a first pass.
-ci 0
-[ "$(closed | jq -c '.[-1].data | [.outcome, .iterations_used, .convergence]')" = '["first_pass",1,[0]]' ] || fail "a fresh green poll must close first_pass"
-# Four red rounds hit the cap and escalate what is still red.
-runs failed success; for _ in 1 2 3; do ci 1; done
-[ "$(closed | jq length)" = 2 ] || fail "red rounds below the cap closed the loop"
-ci 1
-[ "$(closed | jq -c '.[-1] | [.status, .data.outcome, .data.cap_hit, .data.convergence, .data.escalated, .data.leftover_items[0].id]')" = '["failed","escalated",true,[1,1,1,1],1,"push"]' ] \
-  || fail "the 4th red round must close escalated at the cap: $(closed | jq -c '.[-1]')"
-# A timeout closes the loop at once, escalating what never finished.
+runs failed success; for _ in 1 2 3 4; do ci 1; done # past the old fix-loop cap
 runs running success; ci 2
-[ "$(closed | jq -c '.[-1].data | [.outcome, .iterations_used, .leftover_items[0].reason]')" = '["escalated",1,"CI timeout"]' ] || fail "a timeout must close escalated"
 ev '[.[] | select(.type == "check.completed" and .data.check == "ci")][-1].data | .result == "timeout" and .exit_code == 2 and .unfinished == 1' "timeout summary"
+ev '[.[] | select(.type == "check.completed" and .data.check == "ci") | .data.result] == ["red", "red", "green", "red", "red", "red", "red", "timeout"]
+  and all(.[]; .type == "check.completed")' "a poll writes check.completed only: no loop.iteration, no p8_ci loop.closed"
 # No PROJ to log to: another PR than the recorded one, a branch that is no PROJ branch. Explicit flags win.
 lines="$(wc -l <"$EV")"
 (cd "$REPO" && bash "$ROOT/skills/beerfac_factory/scripts/factory" state set 4 shop .pr '{"number":8,"url":"u","ci":"pending"}' >/dev/null)
@@ -112,7 +98,7 @@ git -C "$REPO" checkout -q -b feature/x; mkdir -p "$REPO/specs/PROJ-5-other"
 ci 0
 [ "$(wc -l <"$EV")" = "$lines" ] && [ ! -e "$REPO/specs/PROJ-5-other/logs" ] || fail "a poll outside a PROJ branch must not log"
 ci 0 --proj 5 --theme other
-[ "$(jq -s '[.[] | select(.type == "loop.closed")] | length' "$REPO/specs/PROJ-5-other/logs/events.jsonl")" = 1 ] || fail "--proj/--theme must name the PROJ"
+[ "$(jq -s '[.[] | select(.type == "check.completed" and .data.check == "ci")] | length' "$REPO/specs/PROJ-5-other/logs/events.jsonl")" = 1 ] || fail "--proj/--theme must name the PROJ"
 rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh" poll 7 0 --proj x) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--proj needs a number ($rc)"
 rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh" poll 7 0 --theme) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--theme needs a value ($rc)"
 echo "test-delivery: ok"

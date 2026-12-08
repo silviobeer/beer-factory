@@ -10,15 +10,13 @@
 //   log.mjs emit     <proj-x> <theme> <type> [envelope flags] [--data JSON]
 //   log.mjs worker   <proj-x> <theme> <start|end|replaced|local-fallback> --wave N --id <US|Finding> --role <role>
 //                    [--kind story|fix|diagnosis|review] [--tier standard|strong] [--model M] [--mode parallel|sequential]
-//                    [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N]
-//                    [--inner-found N --inner-fixed N --inner-unresolved N] [--reason TEXT] [envelope flags]
+//                    [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N] [--reason TEXT] [envelope flags]
 //   log.mjs recovery <proj-x> <theme> --wave N --stage 1|2|3|4 --trigger <kind> --failed <csv> [--same-failure]
 //                    [--root-cause <tag>] [--resolved true|false] [--commits <csv>] [envelope flags]
-//   log.mjs loop     <proj-x> <theme> close --kind <loop_kind> --cap N --iterations N --outcome <outcome>
+//   log.mjs loop     <proj-x> <theme> close --kind outer_ralph|wave_gate --cap N --iterations N --outcome <outcome>
 //                    [--convergence 5,3,1,0] [--entered-blocking N] [--entered-advisory N] [--fixed N] [--false-positive N]
 //                    [--deferred N] [--carried-forward N] [--blocked-external N] [--escalated N] [--reopened N]
-//                    [--leftover-json JSON] [envelope flags]
-//   log.mjs loop     <proj-x> <theme> iteration --kind <loop_kind> --iteration N [--blocking N] [--advisory N] [envelope flags]
+//                    [--leftover-json JSON] [envelope flags]   (wave-gate.sh closes both loop kinds)
 //   log.mjs query    <proj-x> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]
 //   log.mjs path     <proj-x> <theme>                 prints the PROJ's events file (absolute; see "where the stream lives")
 //   log.mjs absorb   <proj-x> <theme> --from <file>   appends, under the log lock, every event line of <file> whose id
@@ -29,7 +27,8 @@
 //                   [--run-id ID] [--actor JSON] [--refs JSON] [--echo]   (--echo prints the written line)
 //   log.mjs collect-usage <proj-x> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR]
 //                    [--worktree PATH] [--run-id ID] [--echo]
-//     Real per-worker API usage (Initial Load level 2) from the provider transcripts, no hooks: Claude subagent
+//     A manual diagnostic (no gate or runner calls it): per-worker API usage (Initial Load level 2) from the provider
+//     transcripts, no hooks, matched to a worker of this PROJ heuristically: Claude subagent
 //     transcripts (<claude-dir, default ${CLAUDE_CONFIG_DIR:-~/.claude}/projects>/<encoded worktree>/**/subagents/agent-*.jsonl)
 //     and Codex rollouts (<codex-dir, default ${CODEX_HOME:-~/.codex}/sessions>/YYYY/MM/DD/rollout-*.jsonl whose cwd is the
 //     worktree). One worker.usage event per transcript matched to a worker, deduplicated on refs.transcript_id; details at
@@ -59,7 +58,7 @@
 //
 // In-process API for the other Node helpers (same folder in every layout: import from "./log.mjs"):
 //   emitEvent(fields, { strict }) -> event | null      buildEvent(fields) -> event (throws)      validateEvent(event) -> errors[]
-//   readEvents(projX, theme, filters) -> events[]      loopClosedData(opts) -> data      scrub(value) -> value
+//   readEvents(projX, theme, filters) -> events[]      scrub(value) -> value
 //   collectUsage(projX, theme, options) -> { events, collected, unmatched, running }
 //   eventsPath(projX, theme) -> the events file         absorbEvents(projX, theme, file) -> { added, present, skipped }
 import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
@@ -73,13 +72,12 @@ import { eventsFile, projectsRoot } from "./projects-root.mjs";
 export const SCHEMA_VERSION = 1;
 export const EVENT_TYPES = ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage",
   "lane.completed", "gate.round", "gate.friction", "recovery.stage", "quality.run", "review.completed", "finding.lifecycle",
-  "loop.closed", "loop.iteration"];
+  "loop.closed"];
 export const STATUSES = ["ok", "failed", "blocked", "skipped", "reused", "degraded", "carried_forward", "deferred"];
 export const ACTOR_KINDS = ["script", "lead", "worker", "runner", "human"];
 export const PROVIDERS = ["claude", "codex", "gemini", "local"];
 export const PHASES = ["CP1", "P0", "P5", "P6", "P7", "P8", "done"];
-export const LOOP_KINDS = ["cross_review", "inner_ralph", "outer_ralph", "wave_gate", "quality_mutation", "quality_sonar",
-  "quality_review_build_lint", "p6_qa_fix", "p8_ci"];
+export const LOOP_KINDS = ["outer_ralph", "wave_gate"];
 export const LOOP_OUTCOMES = ["first_pass", "resolved", "resolved_with_deferred", "carried_forward", "blocked_external", "escalated"];
 export const LEFTOVER_BUCKETS = ["deferred", "carried_forward", "blocked_external", "escalated"];
 export const WORKER_EVENTS = ["start", "end", "replaced", "local-fallback"];
@@ -225,9 +223,7 @@ export const DATA_RULES = {
   "context.compiled": { data: { properties: { estimator: STRING, plan: STRING, plan_sha: STRING, roles: { type: "array" }, workers: { type: "array" } } } },
   "worker.lifecycle": { required: ["wave"], data: { required: ["event", "worker_id", "role"], properties: {
     event: { enum: WORKER_EVENTS }, worker_id: NON_EMPTY, role: SLUG, kind: { enum: WORKER_KINDS }, tier: { enum: TIERS }, model: NON_EMPTY,
-    mode: { enum: MODES }, outcome: { enum: WORKER_OUTCOMES }, files_owned: COUNT, files_touched: COUNT,
-    inner_ralph: { type: "object", required: ["found", "fixed", "unresolved"], additionalProperties: false, properties: counts(["found", "fixed", "unresolved"]) },
-    reason: STRING } } },
+    mode: { enum: MODES }, outcome: { enum: WORKER_OUTCOMES }, files_owned: COUNT, files_touched: COUNT, reason: STRING } } },
   "worker.usage": { data: { required: USAGE_REQUIRED, additionalProperties: false, properties: {
     worker_id: NON_EMPTY, role: SLUG, kind: { enum: WORKER_KINDS }, provider: { enum: USAGE_PROVIDERS }, source: { enum: USAGE_SOURCES },
     matched_by: { enum: USAGE_MATCHES }, model: { type: ["string", "null"] },
@@ -249,8 +245,6 @@ export const DATA_RULES = {
   "quality.run": { data: { required: ["stream"], properties: { stream: SLUG, exit_code: INTEGER, attempt: { type: "integer", minimum: 1 }, reused: BOOLEAN } } },
   "review.completed": { data: { required: ["mode"], properties: { mode: SLUG, findings_added: COUNT } } },
   "finding.lifecycle": { data: { required: ["action"], properties: { action: { enum: FINDING_ACTIONS } } } },
-  "loop.iteration": { data: { required: ["kind", "iteration"], additionalProperties: false, properties: {
-    kind: ref("loopKind"), iteration: { type: "integer", minimum: 1 }, blocking: COUNT, advisory: COUNT } } },
   "loop.closed": { data: {
     required: ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop",
       ...LEFTOVER_BUCKETS, "leftover_items"],
@@ -636,11 +630,14 @@ export function absorbEvents(x, theme, from) {
 
 // --- collect-usage: real per-worker API usage (Initial Load level 2) ------------------------------------------------
 // Reads provider transcripts after the fact (no hooks) and writes one worker.usage event per transcript that belongs to
-// a factory worker of this PROJ. Matching, in this order (the ID is the worker's US-ID, fix workers their finding id):
+// a factory worker of this PROJ. A manual diagnostic: the matching is a heuristic over what the transcript happens to
+// show, so a worker whose transcript names neither its brief file nor a Brief line is missed. Matching, in this order (the
+// ID is the worker's US-ID, fix workers their finding id; either way it must belong to this PROJ: PROJ-<X>- or F-PROJ-<X>-):
 //   1. one of the transcript's first BRIEF_CALLS tool calls names context/workers/wave-<N>/<ID>.md of this PROJ;
 //   2. it names context/roles/wave-<N>/<role>.md and the last assistant message starts with `Brief: <ID>`;
 //   3. the last assistant message starts with `Brief: <ID>` (no wave, no post-brief turn).
-// Anything else (explore agents, the lead's own lanes) is not a worker and is skipped. Per turn, the context is everything
+// Anything else (explore agents, the lead's own lanes, a Brief naming another PROJ's story) is not a worker of this PROJ
+// and is skipped. Per turn, the context is everything
 // sent as input: Claude input + cache_read + cache_creation of the API message (a message split over several transcript
 // lines counts once); Codex last_token_usage.input_tokens (cached tokens are part of it). turn1 = the first turn (harness
 // overhead), post_brief = the turn right after the one that read the brief (the real initial load), brief_delta = post_brief
@@ -695,13 +692,18 @@ const timeSpan = stamps => {
   return { started_at: new Date(start).toISOString(), ended_at: new Date(end).toISOString(), duration_ms: end - start };
 };
 
-// The worker a transcript belongs to, or null. calls: [{ turn, text }] in order; lastText: the last assistant text.
-function matchWorker(calls, lastText, projDir) {
-  const brief = typeof lastText === "string" ? lastText.match(BRIEF_RE)?.[1] : undefined;
+// The worker of PROJ-<x> a transcript belongs to, or null. calls: [{ turn, text }] in order; lastText: the last assistant text.
+// Only IDs of this PROJ count (a story PROJ-<x>-…, a finding F-PROJ-<x>-…): a Brief line or a relative brief path naming
+// another PROJ's story never attributes the transcript here.
+function matchWorker(calls, lastText, x, projDir) {
+  const ours = id => typeof id === "string" && id.replace(/^F-/, "").startsWith(`PROJ-${x}-`);
+  const named = typeof lastText === "string" ? lastText.match(BRIEF_RE)?.[1] : undefined;
+  const brief = ours(named) ? named : undefined;
   let role = null;
   for (const call of calls.slice(0, BRIEF_CALLS)) {
     for (const m of call.text.matchAll(PATH_RE)) {
       if (m[1] && m[1] !== projDir) continue; // another PROJ's file
+      if (m[2] === "workers" && !ours(m[4])) continue; // another PROJ's worker brief under a relative path
       if (m[2] === "workers") return { worker_id: m[4], wave: Number(m[3]), matched_by: "worker-file", brief_turn: call.turn };
       role ??= { role: m[4], wave: Number(m[3]), brief_turn: call.turn };
     }
@@ -887,7 +889,7 @@ function collectedIds(file) {
 // options: { wave, provider: auto|claude|codex, claudeDir, codexDir, worktree, run_id }
 // -> { events (written), collected (already in the log), unmatched, running }
 export function collectUsage(x, theme, options = {}) {
-  const base = projBase(x, theme), projDir = `PROJ-${projX(x)}-${theme}`;
+  const n = projX(x), base = projBase(x, theme), projDir = `PROJ-${n}-${theme}`;
   if (!existsSync(base)) throw new LogError(`${base} does not exist — wrong proj/theme?`);
   const state = readState(base);
   const worktree = options.worktree ?? stateWorktree(state) ?? process.cwd();
@@ -905,7 +907,7 @@ export function collectUsage(x, theme, options = {}) {
   for (const t of transcripts) {
     if (t.collected) { result.collected++; continue; }
     if (t.running) { result.running++; continue; }
-    const hit = matchWorker(t.calls, t.lastText, projDir);
+    const hit = matchWorker(t.calls, t.lastText, n, projDir);
     if (!hit) { result.unmatched++; continue; }
     if (options.wave !== undefined && hit.wave !== options.wave) continue;
     const role = hit.role ?? t.role;
@@ -1012,7 +1014,7 @@ const SUBCOMMANDS = {
   },
   worker: {
     flags: [...ENVELOPE_FLAGS, "--echo", "--id", "--role", "--kind", "--tier", "--model", "--mode", "--outcome", "--files-owned",
-      "--files-touched", "--inner-found", "--inner-fixed", "--inner-unresolved", "--reason"],
+      "--files-touched", "--reason"],
     build(args) {
       const { flags, positional } = parseFlags(args, this.flags);
       const [x, theme, event, ...extra] = positional;
@@ -1030,24 +1032,10 @@ const SUBCOMMANDS = {
       for (const [flag, key] of [["--files-owned", "files_owned"], ["--files-touched", "files_touched"]]) {
         const value = int(flags, flag); if (value !== undefined) data[key] = value;
       }
-      const inner = ["--inner-found", "--inner-fixed", "--inner-unresolved"];
-      const given = inner.filter(flag => flags[flag] !== undefined);
-      if (given.length && given.length < inner.length) throw usageError(`${inner.join(", ")} go together`);
-      if (given.length) data.inner_ralph = { found: int(flags, "--inner-found"), fixed: int(flags, "--inner-fixed"), unresolved: int(flags, "--inner-unresolved") };
       if (flags["--reason"] !== undefined) data.reason = flags["--reason"];
       const status = data.outcome === "failed" ? "failed" : data.outcome === "escalated" ? "blocked" : event === "local-fallback" ? "degraded" : "ok";
       const refs = /^F-/.test(id) ? { finding_id: id } : { story_id: id };
-      const fields = { proj: x, theme, type: "worker.lifecycle", ...envelope(flags, { status, actor: LEAD, refs }), data, echo: flags["--echo"] };
-      // `end` with self-review counts also closes that worker's Inner Ralph loop (cap 1), so the lead makes one call.
-      if (event === "end" && data.inner_ralph) {
-        const { found, fixed, unresolved } = data.inner_ralph;
-        const outcome = found === 0 ? "first_pass" : unresolved === 0 ? "resolved" : "carried_forward";
-        const loop = loopClosedData({ kind: "inner_ralph", cap: 1, iterations_used: 1, outcome, convergence: [found],
-          entered: { blocking: found }, resolved: { fixed }, carried_forward: unresolved });
-        fields.also = [{ ...fields, echo: undefined, also: undefined, type: "loop.closed", duration_ms: undefined,
-          status: outcome === "carried_forward" ? "carried_forward" : "ok", data: loop }];
-      }
-      return fields;
+      return { proj: x, theme, type: "worker.lifecycle", ...envelope(flags, { status, actor: LEAD, refs }), data, echo: flags["--echo"] };
     },
   },
   recovery: {
@@ -1070,22 +1058,12 @@ const SUBCOMMANDS = {
   loop: {
     flags: [...ENVELOPE_FLAGS, "--echo", "--kind", "--cap", "--iterations", "--outcome", "--convergence", "--entered-blocking",
       "--entered-advisory", "--fixed", "--false-positive", "--deferred", "--carried-forward", "--blocked-external", "--escalated",
-      "--reopened", "--leftover-json", "--iteration", "--blocking", "--advisory"],
+      "--reopened", "--leftover-json"],
     build(args) {
       const { flags, positional } = parseFlags(args, this.flags);
       const [x, theme, action, ...extra] = positional;
-      if (!x || !theme || !["close", "iteration"].includes(action) || extra.length) throw usageError("loop needs <proj-x> <theme> close|iteration");
+      if (!x || !theme || action !== "close" || extra.length) throw usageError("loop needs <proj-x> <theme> close");
       oneOfFlag(flags, "--kind", LOOP_KINDS);
-      const closeOnly = ["--cap", "--iterations", "--outcome", "--convergence", "--entered-blocking", "--entered-advisory", "--fixed", "--false-positive",
-        "--deferred", "--carried-forward", "--blocked-external", "--escalated", "--reopened", "--leftover-json"];
-      const iterationOnly = ["--iteration", "--blocking", "--advisory"];
-      for (const flag of action === "close" ? iterationOnly : closeOnly) if (flags[flag] !== undefined) throw usageError(`${flag} does not belong to loop ${action}`);
-      if (action === "iteration") {
-        need(flags, "--kind", "--iteration");
-        const data = { kind: flags["--kind"], iteration: int(flags, "--iteration", { min: 1 }) };
-        for (const [flag, key] of [["--blocking", "blocking"], ["--advisory", "advisory"]]) { const v = int(flags, flag); if (v !== undefined) data[key] = v; }
-        return { proj: x, theme, type: "loop.iteration", ...envelope(flags, { actor: LEAD }), data, echo: flags["--echo"] };
-      }
       need(flags, "--kind", "--cap", "--iterations", "--outcome");
       const outcome = oneOfFlag(flags, "--outcome", LOOP_OUTCOMES);
       const convergence = flags["--convergence"] === undefined ? [] : csv(flags["--convergence"]).map(n => {
@@ -1113,16 +1091,15 @@ function usage() {
     "Usage: factory log <emit|worker|recovery|loop|collect-usage|query|path|absorb> <proj-x> <theme> …",
     "  emit     <X> <theme> <type> [--data JSON]",
     "  worker   <X> <theme> <start|end|replaced|local-fallback> --wave N --id <US|Finding> --role <role> [--kind K] [--tier T] [--model M]",
-    "           [--mode parallel|sequential] [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N]",
-    "           [--inner-found N --inner-fixed N --inner-unresolved N] [--reason TEXT]",
+    "           [--mode parallel|sequential] [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N] [--reason TEXT]",
     "  recovery <X> <theme> --wave N --stage 1|2|3|4 --trigger <kind> --failed <csv> [--same-failure] [--root-cause <tag>]",
     "           [--resolved true|false] [--commits <csv>]",
-    "  loop     <X> <theme> close --kind <loop_kind> --cap N --iterations N --outcome <outcome> [--convergence 5,3,1,0]",
+    "  loop     <X> <theme> close --kind outer_ralph|wave_gate --cap N --iterations N --outcome <outcome> [--convergence 5,3,1,0]",
     "           [--entered-blocking N] [--entered-advisory N] [--fixed N] [--false-positive N] [--deferred N] [--carried-forward N]",
     "           [--blocked-external N] [--escalated N] [--reopened N] [--leftover-json JSON]",
-    "  loop     <X> <theme> iteration --kind <loop_kind> --iteration N [--blocking N] [--advisory N]",
     "  collect-usage <X> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR] [--worktree PATH]",
-    "           [--run-id ID] [--echo]   (worker.usage from Claude subagent transcripts and Codex rollouts; nothing found: no-op)",
+    "           [--run-id ID] [--echo]   (manual diagnostic: worker.usage from Claude subagent transcripts and Codex rollouts,",
+    "           matched to this PROJ's workers heuristically; nothing found: no-op)",
     "  query    <X> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]",
     "  path     <X> <theme>   (the PROJ's events file; in a single-repo PROJ worktree the control checkout's)",
     "  absorb   <X> <theme> --from <file>   (appends the valid events of <file> the log lacks; prints the count; idempotent)",
@@ -1198,10 +1175,9 @@ function main(argv) {
     const sub = SUBCOMMANDS[command];
     if (!sub) throw usageError(`unknown subcommand '${command}'`);
     if (disabled()) return 0;
-    const { echo, also = [], ...fields } = sub.build(args);
+    const { echo, ...fields } = sub.build(args);
     const event = writeEvent(buildEvent(fields));
     if (echo) console.log(JSON.stringify(event));
-    for (const { echo: _e, also: _a, ...extra } of also) writeEvent(buildEvent(extra));
     return 0;
   } catch (error) {
     if (strict) { console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 64 ? 64 : 1; }

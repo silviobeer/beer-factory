@@ -6,8 +6,8 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-# The gate ends with `factory log collect-usage`: it must never read the developer's own agent transcripts.
-export CLAUDE_CONFIG_DIR="$TMP/no-claude-home" CODEX_HOME="$TMP/no-codex-home"
+# Agent homes of the tests only: the telemetry suite plants a worker transcript there that the gate must never scan.
+export CLAUDE_CONFIG_DIR="$TMP/claude-home" CODEX_HOME="$TMP/codex-home"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 expect_fail() { set +e; "$@" >"$GATE_OUT" 2>&1; local rc=$?; set -e; [[ "$rc" -ne 0 ]] || fail "$LABEL: expected failure"; }
@@ -1184,6 +1184,11 @@ run_suite_telemetry() {
   case_dir telemetry-loops
   write_config "$(ac_config "$(ac_entry AC-1 a fixable)" "$(ac_entry AC-2 b pass)" "$(ac_entry AC-3 c fixable)" | jq '.waves["1"].regression_commands[0].reuse_passed=true')"; commit_case
   state_file="$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json"
+  # A finished wave-1 worker transcript of this PROJ for this checkout (factory log collect-usage would match it): the gate
+  # never scans transcripts, collect-usage is a manual diagnostic only.
+  local transcripts
+  transcripts="$CLAUDE_CONFIG_DIR/projects/$(cd "$CASE" && pwd -P | sed 's/[^A-Za-z0-9]/-/g')"
+  mkdir -p "$transcripts"; cp -R "$ROOT/scripts/fixtures/log-usage/claude/session-0001" "$transcripts/"
   expect_rc 1 ac_only_gate
   ev_ok 'map(select(.type=="gate.round")) | length==1 and (.[0] | .status=="failed" and .wave==1 and .actor.kind=="script" and .data.round==1 and .data.mode=="ac-only" and .data.outcome=="failed" and .data.red_acs==2 and .data.acs.failed==["AC-1","AC-3"] and (.duration_ms|type)=="number")' \
     || fail "$LABEL: gate.round of the red round wrong: $(ev_dump)"
@@ -1223,6 +1228,8 @@ run_suite_telemetry() {
     || fail "$LABEL: the event log changed the fingerprint or the reuse: $(jq -c '[.rounds[] | {round,code_fp,acs:.acs.reused,reg:.regressions.reused_same_code}]' "$state_file")"
   ev_ok '[.[] | select(.type=="loop.closed" and .data.kind=="wave_gate") | .data.outcome]==["first_pass","first_pass","first_pass"] and ([.[] | select(.type=="loop.closed" and .data.kind=="outer_ralph")] | length)==1' \
     || fail "$LABEL: later full rounds closed the wrong loops: $(ev_dump)"
+  ev_ok 'map(select(.type=="worker.usage")) | length==0' \
+    || fail "$LABEL: the gate scanned the agent transcripts (worker.usage): $(jq -sc 'map(.type) | unique' "$(EV_FILE)")"
   valid_events
 
   # 2. Outer Ralph cap: the fifth red --ac-only round closes the loop as escalated with the red ACs as leftovers.
@@ -1271,7 +1278,7 @@ run_suite_telemetry() {
   valid_events
   unset RETRY_FILE LOCK_ENV_LOG
 
-  # 5. Telemetry never decides: an unwritable log or FACTORY_LOG=off keeps exit codes and the round record; collect-usage is silent.
+  # 5. Telemetry never decides: an unwritable log or FACTORY_LOG=off keeps exit codes and the round record.
   unset FACTORY_LOG_STRICT
   case_dir telemetry-unwritable
   write_config "$(ac_config "$(ac_entry AC-1 a exit2)")"; commit_case
@@ -1280,7 +1287,6 @@ run_suite_telemetry() {
   [[ ! -e "$TMP/$PLATFORM-telemetry-nowhere" ]] && jq -e '(.rounds|length)==1 and .rounds[0].outcome=="failed"' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null \
     || fail "$LABEL: an unwritable event log changed the round"
   grep -q 'event not recorded' "$GATE_OUT" || fail "$LABEL: a lost event must warn"
-  ! grep -q 'collect-usage' "$GATE_OUT" || fail "$LABEL: collect-usage was not silent"
   FACTORY_LOG_STRICT=1 expect_rc 1 ac_only_gate
   rm -f "$(EV_FILE)"
   FACTORY_LOG=off expect_rc 1 ac_only_gate

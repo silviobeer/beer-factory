@@ -283,8 +283,8 @@ quota_review docs 1 test --artifacts artifact.md --author-provider claude --pers
 [ "$(jq '.cross_review|length' specs/PROJ-1-test/state.json)" -eq "$before" ]
 grep -q '"classification":"infrastructure"' "$CASE/out"
 
-# Telemetry: review.completed per call, loop.iteration per round (qa: the P6 fix loop), loop.closed when the
-# producing skill's loop ends (a clean round, or the automatic round 3); nothing outside a PROJ folder.
+# Telemetry: one review.completed per call; no loop event at all (no loop.iteration, no cross_review or p6_qa_fix
+# loop.closed), whichever round ends the loop; nothing outside a PROJ folder.
 unset FACTORY_MEMINFO_FILE FACTORY_CGROUP_DIR FACTORY_RESOURCE_LOCK_DIR
 rm -f specs/PROJ-1-test/3-4_plan/wave-gate-config.json
 mkdir -p specs/PROJ-2-tele
@@ -300,44 +300,25 @@ ev '[.[] | select(.type == "review.completed")] | length == 1 and (.[0] | .statu
   and .data.blocking == 1 and .data.advisory == 1 and .data.open_blocking == 1 and .data.reviewer_provider == "codex"
   and .data.persisted == false and .data.omissions == 0 and .data.payload_bytes > 0 and .data.prompt_bytes > .data.payload_bytes
   and (.duration_ms | type) == "number")' "review.completed of a blocking round"
-ev '([.[] | select(.type == "loop.iteration")] | length == 1 and .[0].data == {kind: "cross_review", iteration: 1, blocking: 1, advisory: 1})
-  and ([.[] | select(.type == "loop.closed")] | length == 0)' \
-  "round 1 must log one iteration and close nothing"
 node "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" set-status 2 tele "$(jq -r '.findings[] | select(.severity == "high") | .id' specs/PROJ-2-tele/3-4_plan/findings.json)" fixed >/dev/null
 REVIEW_OUTPUT='{"severity":"medium","category":"wording","summary":"second term","file":"artifact.md"}' tele architecture --round 2 >"$CASE/out" 2>&1
-ev '[.[] | select(.type == "loop.closed")] | length == 0' "a round with findings below the cap must not close the loop"
-tele architecture --round 3 >"$CASE/out" 2>&1
-ev '[.[] | select(.type == "loop.closed")] | length == 1 and (.[0] | .status == "deferred" and .refs.review_mode == "architecture"
-  and (.data | .kind == "cross_review" and .cap == 3 and .iterations_used == 3 and .outcome == "resolved_with_deferred"
-    and .convergence == [2, 1, 0] and .entered == {blocking: 1, advisory: 1} and .resolved.fixed == 1 and .deferred == 2
-    and .escalated == 0 and ([.leftover_items[].bucket] == ["deferred", "deferred"])))' "the clean round 3 closes with the open Medium/Low as debt"
-# The next loop of the mode starts fresh: a clean first round is a first pass.
-tele architecture --round 1 >"$CASE/out" 2>&1
-ev '[.[] | select(.type == "loop.closed")][-1].data | .outcome == "first_pass" and .iterations_used == 1 and .convergence == [0] and .deferred == 0' \
-  "a clean first round must close as first_pass, counting only this loop"
-# The automatic cap with a blocking finding left escalates.
-for round in 1 2 3; do
-  rc=0; REVIEW_OUTPUT='{"severity":"critical","category":"risk","summary":"data loss","file":"plan.md"}' tele plan --round "$round" >"$CASE/out" 2>&1 || rc=$?
-  [ "$rc" -eq 3 ] || { cat "$CASE/out" >&2; exit 1; }
-done
-ev '[.[] | select(.type == "loop.closed" and .refs.review_mode == "plan")] | length == 1 and (.[0] | .status == "failed"
-  and (.data | .outcome == "escalated" and .cap_hit == true and .escalated == 1 and .convergence == [1, 1, 1] and .convergence_shape == "stagnation"))' \
-  "round 3 with an open Critical must close escalated at the cap"
-# qa rounds are the P6 fix loop: they log p6_qa_fix iterations and never close a cross_review loop (state.sh closes P6).
-rc=0; tele qa --round 2 >"$CASE/out" 2>&1 || rc=$? # the open Critical of the plan loop still blocks (exit 3)
-[ "$rc" -eq 3 ] || { cat "$CASE/out" >&2; exit 1; }
-ev '(.[-1] | .type == "loop.iteration" and .step == "6" and .data == {kind: "p6_qa_fix", iteration: 2, blocking: 0, advisory: 0})
-  and ([.[] | select(.type == "loop.closed" and .refs.review_mode == "qa")] | length == 0)' "qa rounds must log p6_qa_fix iterations only"
+tele architecture --round 3 >"$CASE/out" 2>&1 # the clean round at the automatic cap
+tele architecture --round 1 >"$CASE/out" 2>&1 # a clean first round
+rc=0; tele qa --round 2 >"$CASE/out" 2>&1 || rc=$? # a qa round (the P6 fix loop)
+[ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || { cat "$CASE/out" >&2; exit 1; }
+ev '[.[] | select(.type == "review.completed") | .data.mode + ":" + (.data.round | tostring)] == ["architecture:1", "architecture:2", "architecture:3", "architecture:1", "qa:2"]
+  and ([.[] | select(.type != "review.completed" and .type != "finding.lifecycle")] | length == 0)' \
+  "a review call logs review.completed (and its findings' lifecycle) only: no loop.iteration, no loop.closed"
 # A failed adapter logs a failed review.completed with its exit code and no round.
 mkdir -p "$CASE/badcodex"
 printf '#!/usr/bin/env bash\nif [[ "${1:-} ${2:-}" == "login status" ]]; then exit 0; fi\ncat >/dev/null; echo broken >&2; exit 2\n' >"$CASE/badcodex/codex"
 chmod +x "$CASE/badcodex/codex"
-before="$(jq -s '[.[] | select(.type == "loop.iteration")] | length' "$EV")"
+before="$(jq -s 'length' "$EV")"
 rc=0; PATH="$CASE/badcodex:$PATH" bash "$SCRIPT" docs 2 tele --artifacts artifact.md --author-provider claude --round 1 >"$CASE/out" 2>&1 || rc=$?
 [ "$rc" -eq 1 ] || { cat "$CASE/out" >&2; exit 1; }
 ev ".[-1] | .type == \"review.completed\" and .status == \"failed\" and .data.mode == \"docs\" and .data.exit_code > 0 and (.data | has(\"findings_added\") | not)" \
   "a failed adapter must log a failed review.completed"
-[ "$(jq -s '[.[] | select(.type == "loop.iteration")] | length' "$EV")" -eq "$before" ] || { echo "a failed review must not log a round" >&2; exit 1; }
+[ "$(jq -s 'length' "$EV")" -eq $((before + 1)) ] || { echo "a failed review must log its failed review.completed only" >&2; exit 1; }
 # A free-standing review (no PROJ folder) logs nothing and creates nothing.
 PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" docs 3 none --artifacts artifact.md --author-provider claude >"$CASE/out" 2>&1
 [ ! -e specs/PROJ-3-none ] || { echo "a free-standing review created a PROJ folder" >&2; exit 1; }

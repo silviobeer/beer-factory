@@ -6,17 +6,17 @@
 // (logs/events.jsonl, read through ./log.mjs) is the primary source of the telemetry sections below.
 //
 //   timeline.mjs <proj-x> <theme> [--json | --format md|json] [--now <iso>]   one run in detail
-//   timeline.mjs --all [projects-dir] [--last N] [--json | --format md|json|csv] [--now <iso>]
+//   timeline.mjs --all [projects-dir] [--last N] [--json | --format md|json] [--now <iso>]
 //       one row per PROJ under projects-dir (default: the projects folder), the last N PROJs by number with --last;
-//       md adds the Factory Scorecard once any PROJ has telemetry; --format json|csv print the rows and the scorecard
-//       (sorted keys and rows); --json keeps the older output (an array of the per-PROJ reports)
+//       --format json prints the rows (sorted keys); --json keeps the older output (an array of the per-PROJ reports)
 //
 // Telemetry sections (each only when its data exists, so a PROJ without it reads exactly as before):
 // Worker Initial Load & Token Usage (context.compiled, worker.lifecycle, worker.usage; 5_progress/context-load.json),
-// Loops & Convergence (loop.closed), Gate & Quality Gate Breakdown (gate.round, quality.run, gate.friction; else the
-// rounds[].stages of ralph-wave-N.json and the timed quality-*.json records), Root-Cause & Attribution (the findings
-// ledgers' attribution fields, completed from finding.lifecycle; recovery.stage root causes). A value never reported
-// is shown as "–", never estimated.
+// Loops & Convergence (loop.closed of outer_ralph and wave_gate), Gate & Quality Gate Breakdown (gate.round, quality.run,
+// gate.friction; else the rounds[].stages of ralph-wave-N.json and the timed quality-*.json records), Root-Cause &
+// Attribution (case by case: the findings that carry attribution, completed from finding.lifecycle, and each
+// recovery.stage root cause). A value never reported is shown as "–", never estimated; a total says how many workers
+// reported it; whatever comes from the evidence files instead of events is labelled so.
 //
 // Per phase: wall time split into running / blocked / idle (idle = waiting for a human or the next
 // phase), cross-review rounds with findings_added per round, commits, lanes and tokens, stops.
@@ -37,7 +37,7 @@ try { logApi = await import("./log.mjs"); } catch { /* not synced: plain read be
 
 const PHASES = ["CP1", "P0", "P5", "P6", "P7", "P8"];
 const usage = () => {
-  console.error("Usage: timeline.mjs <proj-x> <theme> [--json | --format md|json] [--now <iso>]\n       timeline.mjs --all [projects-dir] [--last N] [--json | --format md|json|csv] [--now <iso>]");
+  console.error("Usage: timeline.mjs <proj-x> <theme> [--json | --format md|json] [--now <iso>]\n       timeline.mjs --all [projects-dir] [--last N] [--json | --format md|json] [--now <iso>]");
   process.exit(64);
 };
 
@@ -55,9 +55,8 @@ const all = flags["--all"] === true;
 const nowArg = flags["--now"] ?? null;
 if ("--now" in flags && Number.isNaN(Date.parse(nowArg))) usage();
 const format = flags["--format"] ?? (flags["--json"] ? "json" : "md");
-if (!["md", "json", "csv"].includes(format) || (flags["--json"] && "--format" in flags)) usage();
-if (format === "csv" && !all) usage();
-const legacyJson = flags["--json"] === true; // --all --json: the per-PROJ reports as before; --format json: rows + scorecard
+if (!["md", "json"].includes(format) || (flags["--json"] && "--format" in flags)) usage();
+const legacyJson = flags["--json"] === true; // --all --json: the per-PROJ reports as before; --format json: the rows
 const last = "--last" in flags ? Number(flags["--last"]) : null;
 if (last !== null && (!all || !/^[1-9][0-9]*$/.test(flags["--last"]))) usage();
 const json = format === "json";
@@ -102,12 +101,15 @@ function analyze(base) {
 
   // ---- phase intervals from history ---------------------------------------
   // Each history entry opens a (phase,status) segment that lasts until the next entry; the last
-  // one lasts until NOW, except the terminal done:done which closes at its own timestamp.
+  // one lasts until NOW, except a terminal one (done:done, or P8:done: the run is delivered) which
+  // closes at its own timestamp.
   const history = [...(state.history ?? [])].sort((a, b) => ms(a.at) - ms(b.at));
+  const terminal = (phase, status) => phase === "done" || (phase === "P8" && status === "done");
   const seg = history.map((h, i) => {
     const [phase, status] = h.to.split(":");
-    const end = i + 1 < history.length ? ms(history[i + 1].at) : (phase === "done" ? ms(h.at) : NOW);
-    return { phase, status, start: ms(h.at), end, open: i + 1 === history.length && phase !== "done" };
+    const last = i + 1 === history.length;
+    const end = !last ? ms(history[i + 1].at) : (terminal(phase, status) ? ms(h.at) : NOW);
+    return { phase, status, start: ms(h.at), end, open: last && !terminal(phase, status) };
   });
   const rows = PHASES.map((phase) => {
     const blank = { phase, started: null, end: null, wall: 0, running: 0, blocked: 0, idle: 0, open: false, rounds: [], commits: 0, lanes: 0, laneMs: 0, failedLanes: 0, tokens: 0, laneTokens: 0, stops: 0 };
@@ -231,7 +233,10 @@ function analyze(base) {
     } catch { return []; }
   }).sort((a, b) => a.wave - b.wave) : [];
   // A wave without ralph-wave evidence (pruned 5_progress, another checkout) is read from its gate.round events: the same
-  // round records, with the AC counts only (first pass = run + reused - red in the first round with a verdict).
+  // round records, with the AC counts only. First pass = the ACs that went green in the first round with a verdict:
+  // acs.run counts the executed ACs (red ones included; reused and blocked_external ones not), acs.reused the reused
+  // greens, acs.failed every red AC (executed ones and the shared_failed reused reds), so the executed reds are
+  // failed - shared_failed and blocked_external ACs were never part of run.
   const events = loadEvents(base);
   const covered = new Set([...waves.map((w) => w.wave), ...outerRalph.map((o) => o.wave)]);
   const eventRounds = new Map();
@@ -243,8 +248,8 @@ function analyze(base) {
     outerRalph.push({ wave, rounds });
     const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number");
     if (!verdict) continue;
-    const red = countOf(verdict.acs.failed) + countOf(verdict.acs.blocked_external);
-    waves.push({ wave, acs: verdict.acs.total, passed: null, first_pass: Math.max(0, countOf(verdict.acs.run) + countOf(verdict.acs.reused) - red), basis: "round", round: verdict.round });
+    const executedRed = Math.max(0, countOf(verdict.acs.failed) - countOf(verdict.acs.shared_failed));
+    waves.push({ wave, acs: verdict.acs.total, passed: null, first_pass: Math.max(0, countOf(verdict.acs.run) - executedRed) + countOf(verdict.acs.reused), basis: "round", round: verdict.round });
   }
   waves.sort((a, b) => a.wave - b.wave);
   const fpy = {
@@ -293,12 +298,12 @@ function analyze(base) {
 // ==== telemetry (the PROJ event log; the evidence files only where they carry the same new fields) ====================
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
-const LOOP_KINDS = ["cross_review", "inner_ralph", "outer_ralph", "wave_gate", "quality_mutation", "quality_sonar", "quality_review_build_lint", "p6_qa_fix", "p8_ci"];
+// The loops the wave gate closes; loop.closed of any other kind (older logs) is not shown.
+const LOOP_KINDS = ["outer_ralph", "wave_gate"];
 const STAGES = [["prechecks_s", "Prechecks"], ["selection_s", "Selection"], ["migration_drift_s", "Migration drift"], ["acs_s", "ACs"],
   ["static_checks_s", "Static checks"], ["regressions_s", "Regressions"], ["smoke_s", "Smoke"], ["dev_server_ready_s", "Dev server ¹"],
   ["registry_s", "Registry"], ["build_review_s", "Build + review"], ["build_s", "Build ¹"], ["coderabbit_s", "CodeRabbit ¹"]];
 const ATTRIBUTION = ["root_cause_phase", "review_axis", "author_role", "author_model"];
-const HIGH = ["critical", "high"];
 const storyOf = (id) => String(id ?? "").replace(/\.(backend|frontend)$/, "");
 const byStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0); // code-unit order: locale-independent
 const add = (a, b) => (isNum(b) ? (a ?? 0) + b : a);
@@ -322,21 +327,24 @@ function loadEvents(base) {
   } catch { return []; }
 }
 
-// Worker rows: compiled load (latest context.compiled per wave, else context-load.json), lifecycle and real usage.
+// Worker rows: compiled load (latest context.compiled per wave, else the context-load.json snapshot), lifecycle and real
+// usage. Returns the rows and where the compiled load came from ("events", "evidence_files" or null).
 function workerRows(base, events) {
   const compiled = new Map();
   for (const e of events) if (e.type === "context.compiled" && Number.isInteger(e.wave) && isObj(e.data) && Array.isArray(e.data.workers)) compiled.set(e.wave, e.data);
+  let compiledSource = compiled.size ? "events" : null;
   if (!compiled.size) {
     try {
       const snap = readJson(join(base, "5_progress", "context-load.json"));
       for (const [w, load] of Object.entries(snap.waves ?? {})) if (/^[1-9][0-9]*$/.test(w) && isObj(load) && Array.isArray(load.workers)) compiled.set(Number(w), load);
+      if (compiled.size) compiledSource = "evidence_files";
     } catch { /* no snapshot */ }
   }
   const rows = new Map();
   const row = (wave, id) => {
     const key = `${wave ?? ""}\u0000${id}`;
     if (!rows.has(key)) rows.set(key, { wave, worker_id: id, story_id: storyOf(id), role: null, tier: null, model: null, kind: null, complexity: null, outcome: null,
-      replaced: false, compiled_tokens: null, effective_tokens: null, top_source: null, top_source_tokens: null, provider: null, transcripts: 0,
+      started: false, replaced: false, compiled_tokens: null, effective_tokens: null, top_source: null, top_source_tokens: null, provider: null, transcripts: 0,
       turn1_context_tokens: null, post_brief_context_tokens: null, peak_context_tokens: null,
       totals: { input: null, cache_read: null, cache_creation: null, output: null, turns: null, cost_usd: null }, sources: null });
     return rows.get(key);
@@ -365,6 +373,7 @@ function workerRows(base, events) {
     if (e.type !== "worker.lifecycle" || !isObj(e.data) || typeof e.data.worker_id !== "string") continue;
     const d = e.data, r = row(Number.isInteger(e.wave) ? e.wave : null, d.worker_id);
     for (const k of ["role", "tier", "model", "kind"]) if (typeof d[k] === "string") r[k] = d[k];
+    if (d.event === "start") r.started = true;
     if (d.event === "end" && typeof d.outcome === "string") r.outcome = d.outcome;
     if (d.event === "replaced") r.replaced = true;
   }
@@ -383,7 +392,7 @@ function workerRows(base, events) {
     for (const k of Object.keys(r.totals)) r.totals[k] = add(r.totals[k], d.totals?.[k]);
     if (r.compiled_tokens === null && isNum(d.compiled_initial_tokens)) r.compiled_tokens = d.compiled_initial_tokens;
   }
-  return [...rows.values()].map((r) => {
+  const list = [...rows.values()].map((r) => {
     const t = r.totals, parts = [t.input, t.cache_read, t.cache_creation, t.output].filter(isNum);
     const context = [t.input, t.cache_read, t.cache_creation];
     const total = parts.length ? parts.reduce((s, x) => s + x, 0) : null;
@@ -391,6 +400,19 @@ function workerRows(base, events) {
     return { ...r, total_tokens: total, cache_hit: denominator ? Number((t.cache_read / denominator).toFixed(4)) : null,
       cost_usd: isNum(t.cost_usd) ? Number(t.cost_usd.toFixed(4)) : null };
   }).sort((x, y) => (x.wave ?? Infinity) - (y.wave ?? Infinity) || byStr(x.worker_id, y.worker_id));
+  return { rows: list, compiledSource };
+}
+
+// Token and cost totals over the workers that reported them, always with their coverage: a sum over 3 of 4 workers is
+// never shown as the PROJ total. Codex rollouts report no cost: such a worker's cost is unavailable, never 0.
+function workerTotals(workers) {
+  const withTokens = workers.filter((w) => isNum(w.total_tokens)), withCost = workers.filter((w) => isNum(w.cost_usd));
+  return {
+    workers: workers.length,
+    tokens: { total: withTokens.length ? withTokens.reduce((t, w) => t + w.total_tokens, 0) : null, workers_reporting: withTokens.length },
+    cost_usd: { total: withCost.length ? Number(withCost.reduce((t, w) => t + w.cost_usd, 0).toFixed(4)) : null, workers_reporting: withCost.length,
+      codex_unavailable: workers.filter((w) => w.provider === "codex" && !isNum(w.cost_usd)).length },
+  };
 }
 
 function loopRows(events) {
@@ -428,7 +450,7 @@ function gateRounds(events, fileWaves) {
 // Quality Gate streams: quality.run events; without any, the timed quality-<key>.json records (one run each).
 function qualityRuns(base, events) {
   const runs = events.filter((e) => e.type === "quality.run" && isObj(e.data) && typeof e.data.stream === "string")
-    .map((e) => ({ key: String(e.data.key || e.data.stream), status: e.status, ...e.data }));
+    .map((e) => ({ key: String(e.data.key || e.data.stream), status: e.status, ...e.data, source: "event" }));
   if (runs.length) return runs;
   const progress = join(base, "5_progress");
   if (!existsSync(progress)) return [];
@@ -440,7 +462,7 @@ function qualityRuns(base, events) {
       if (!Number.isInteger(r.attempt)) return []; // records before the timing fields: not shown
       const key = decodeURIComponent(m[1]);
       return [{ key, status: r.rc === 0 ? (r.reused ? "reused" : "ok") : "failed", exit_code: r.rc, attempt: r.attempt, reused: r.reused === true,
-        duration_seconds: r.duration_seconds, mutants: r.mutants, survivors: r.survivors, open_issues: Array.isArray(r.open) ? r.open.length : undefined, findings: r.findings }];
+        duration_seconds: r.duration_seconds, mutants: r.mutants, survivors: r.survivors, open_issues: Array.isArray(r.open) ? r.open.length : undefined, source: "file" }];
     } catch { return []; }
   });
 }
@@ -516,71 +538,66 @@ function attributedFindings(findings, events) {
   return out;
 }
 
-function attributionSummary(list, events) {
-  const dims = ATTRIBUTION.map((dimension) => {
-    const groups = new Map();
-    for (const f of list) {
-      const value = f[dimension] ?? null, g = groups.get(value) ?? { value, findings: 0, critical_high: 0, qa: 0, open: 0 };
-      g.findings++; if (HIGH.includes(f.severity)) g.critical_high++; if (f.source === "qa") g.qa++; if (f.status === "open") g.open++;
-      groups.set(value, g);
-    }
-    return { dimension, values: [...groups.values()].sort((x, y) => (x.value === null) - (y.value === null) || y.findings - x.findings || byStr(String(x.value), String(y.value))) };
-  });
-  const stories = new Map();
-  for (const f of list.filter((x) => x.story_id)) {
-    const s = stories.get(f.story_id) ?? { story_id: f.story_id, findings: 0, critical_high: 0 };
-    s.findings++; if (HIGH.includes(f.severity)) s.critical_high++; stories.set(f.story_id, s);
-  }
-  const recovery = new Map();
-  for (const e of events) if (e.type === "recovery.stage" && typeof e.data?.root_cause === "string") recovery.set(e.data.root_cause, (recovery.get(e.data.root_cause) ?? 0) + 1);
+// Case by case, no counts or rankings: each finding that carries attribution, and each recovery stage's root cause.
+function attributionCases(list, events) {
   return {
-    dimensions: dims,
-    stories: [...stories.values()].sort((x, y) => y.findings - x.findings || byStr(x.story_id, y.story_id)).slice(0, 5),
-    recovery_root_causes: [...recovery].map(([cause, count]) => ({ cause, count })).sort((x, y) => y.count - x.count || byStr(x.cause, y.cause)),
+    findings: list.filter((f) => ATTRIBUTION.some((k) => f[k] !== null)),
+    recoveries: events.filter((e) => e.type === "recovery.stage" && isObj(e.data) && typeof e.data.root_cause === "string").map((e) => ({
+      wave: Number.isInteger(e.wave) ? e.wave : null, stage: isNum(e.data.stage) ? e.data.stage : null, trigger: typeof e.data.trigger === "string" ? e.data.trigger : null,
+      root_cause: e.data.root_cause, failed: Array.isArray(e.data.failed) ? e.data.failed.map(String) : [], resolved: typeof e.data.resolved === "boolean" ? e.data.resolved : null })),
   };
 }
 
-// The first gate round of a wave that reached a verdict: its red ACs decide a story's first pass.
+// The first gate round of a wave that reached a verdict: its red ACs decide a story's first pass; `results` are the ACs it
+// recorded a result for (a gate.round event names only its red ones, a ralph-wave round also the ones it ran).
 function firstVerdicts(rounds, fileWaves) {
   const verdict = (list) => list.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome));
   const out = new Map();
   const eventWaves = new Set(rounds.filter((r) => r.source === "event").map((r) => r.wave));
-  for (const w of eventWaves) { const v = verdict(rounds.filter((r) => r.wave === w && r.source === "event")); if (v) out.set(w, v.acs.red); }
+  for (const w of eventWaves) { const v = verdict(rounds.filter((r) => r.wave === w && r.source === "event")); if (v) out.set(w, { red: v.acs.red, results: v.acs.red }); }
   for (const w of fileWaves) {
     if (out.has(w.wave) || eventWaves.has(w.wave)) continue;
     const v = verdict(w.rounds);
-    if (v) out.set(w.wave, [...(Array.isArray(v.acs?.failed) ? v.acs.failed : []), ...(Array.isArray(v.acs?.blocked_external) ? v.acs.blocked_external : [])]);
+    if (!v) continue;
+    const red = [...(Array.isArray(v.acs?.failed) ? v.acs.failed : []), ...(Array.isArray(v.acs?.blocked_external) ? v.acs.blocked_external : [])];
+    out.set(w.wave, { red, results: [...(Array.isArray(v.acs?.runs) ? v.acs.runs.filter(isObj).map((x) => x.id) : []), ...red] });
   }
   return out;
 }
 
 function telemetry(base, events, findings, fileWaves) {
-  const workers = workerRows(base, events);
+  const { rows: workers, compiledSource } = workerRows(base, events);
   const loops = loopRows(events);
   const rounds = gateRounds(events, fileWaves);
   const runs = qualityRuns(base, events);
   const friction = frictionItems(events, rounds);
   const attributed = attributedFindings(findings, events);
-  const hasAttribution = attributed.some((f) => ATTRIBUTION.some((k) => f[k] !== null));
+  const cases = attributionCases(attributed, events);
+  const hasAttribution = cases.findings.length > 0 || cases.recoveries.length > 0;
   const recoveries = events.filter((e) => e.type === "recovery.stage" && isObj(e.data));
-  // A story passed first time: its wave's first verdict had none of its ACs red, no recovery stage named it, and its
-  // worker was neither replaced nor ended failed/escalated. Unknown (null) without round evidence for the wave.
+  // A story's first-pass verdict (story_verdict): "pass" when its wave's first verdict had none of its ACs red, no recovery
+  // stage named it, and its worker was neither replaced nor ended failed/escalated; "fail" otherwise; "untested" when
+  // nothing recorded it as tested (no worker start, no AC result in that round), never a pass; null without round
+  // evidence for the wave. first_pass is the same verdict as true/false/null.
   const verdicts = firstVerdicts(rounds, fileWaves);
   const recoveryIds = recoveries.flatMap((e) => (Array.isArray(e.data.failed) ? e.data.failed : []));
   const names = (story, ids) => ids.some((id) => id === story || String(id).startsWith(`${story}-AC-`));
   for (const w of workers) {
-    const red = verdicts.get(w.wave);
-    w.first_pass = red === undefined ? null : !names(w.story_id, red) && !names(w.story_id, recoveryIds) && !w.replaced && !["failed", "escalated"].includes(w.outcome);
+    const v = verdicts.get(w.wave);
+    w.story_verdict = v === undefined ? null : !w.started && !names(w.story_id, v.results) ? "untested"
+      : !names(w.story_id, v.red) && !names(w.story_id, recoveryIds) && !w.replaced && !["failed", "escalated"].includes(w.outcome) ? "pass" : "fail";
+    w.first_pass = w.story_verdict === "pass" ? true : w.story_verdict === "fail" ? false : null;
   }
-  const reviews = runs.filter((r) => r.key === "review" && isObj(r.findings) && r.status !== "failed");
   return {
     events: events.length,
     workers, loops, rounds, runs, friction, attributed, recoveries,
     has: { workers: workers.length > 0, loops: loops.length > 0, gate: rounds.length > 0 || runs.length > 0 || friction.length > 0, attribution: hasAttribution },
+    // Where each section's records came from: the event log, or the evidence files when the log has none.
+    record_sources: { workers: compiledSource, quality: runs.length ? (runs[0].source === "file" ? "evidence_files" : "events") : null },
+    worker_totals: workerTotals(workers),
     quality: qualityStreams(runs),
-    review_axes: reviews.length ? { reviews: reviews.length, first: reviews[0].findings, latest: reviews.at(-1).findings } : null,
     frictionSummary: frictionSummary(friction),
-    attribution: hasAttribution ? attributionSummary(attributed, events) : null,
+    attribution: hasAttribution ? cases : null,
   };
 }
 
@@ -644,12 +661,14 @@ const hasTelemetry = (t) => Object.values(t.has).some(Boolean);
 function telemetryModel(t) {
   return {
     events: t.events,
+    record_sources: t.record_sources,
     workers: t.has.workers ? t.workers.map(({ totals, sources, ...w }) => ({ ...w, ...totals, cost_usd: w.cost_usd, sources })) : null,
+    worker_totals: t.has.workers ? t.worker_totals : null,
     loops: t.has.loops ? t.loops : null,
     gate: t.has.gate ? {
       rounds: t.rounds.map(({ friction, ...r }) => r),
       reuse: reuseSummary(t.rounds), coderabbit: coderabbitSummary(t.rounds),
-      quality: t.quality, review_axes: t.review_axes, friction: t.frictionSummary,
+      quality: t.quality, friction: t.frictionSummary,
     } : null,
     attribution: t.attribution,
   };
@@ -680,16 +699,22 @@ const ratio = (x, digits = 0) => (isNum(x) ? `${(x * 100).toFixed(digits)}%` : "
 const usd = (x) => (isNum(x) ? `$${x.toFixed(2)}` : "–");
 const secsOr = (x) => (isNum(x) ? secs(x) : "–");
 
+const VERDICT = { pass: "yes", fail: "no", untested: "untested" };
+const costCell = (w) => (isNum(w.cost_usd) ? usd(w.cost_usd) : w.provider === "codex" ? "unavailable (Codex)" : "–");
+
 function workerSection(t) {
   const out = ["", "## Worker Initial Load & Token Usage", "",
-    "| Wave | Worker | Role | Tier | Model | Compiled load (top source) | Initial load T1 → post-brief | Peak context | Total tokens | Cache hit | Turns | Cost |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|"];
+    "| Wave | Worker | Role | Tier | Model | Compiled load (top source) | Initial load T1 → post-brief | Peak context | Total tokens | Cache hit | Turns | Cost | First pass |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|"];
   for (const w of t.workers) {
     const load = isNum(w.compiled_tokens) ? `${num(w.compiled_tokens)}${w.top_source ? ` (${w.top_source} ${num(w.top_source_tokens)})` : ""}` : "–";
     const initial = w.turn1_context_tokens === null && w.post_brief_context_tokens === null ? "–" : `${num(w.turn1_context_tokens)} → ${num(w.post_brief_context_tokens)}`;
-    out.push(`| ${w.wave ?? "–"} | ${cell(w.worker_id)} | ${cell(w.role ?? "–")} | ${w.tier ?? "–"} | ${cell(w.model ?? "–")} | ${cell(load)} | ${initial} | ${num(w.peak_context_tokens)} | ${num(w.total_tokens)} | ${ratio(w.cache_hit)} | ${num(w.totals.turns)} | ${usd(w.cost_usd)} |`);
+    out.push(`| ${w.wave ?? "–"} | ${cell(w.worker_id)} | ${cell(w.role ?? "–")} | ${w.tier ?? "–"} | ${cell(w.model ?? "–")} | ${cell(load)} | ${initial} | ${num(w.peak_context_tokens)} | ${num(w.total_tokens)} | ${ratio(w.cache_hit)} | ${num(w.totals.turns)} | ${costCell(w)} | ${VERDICT[w.story_verdict] ?? "–"} |`);
   }
-  out.push("", "_Compiled = the worker file (role context + story, ~4 chars/token); T1 = the first turn (harness overhead), post-brief = the turn after the brief was read (the real initial load); – = not reported._");
+  const wt = t.worker_totals, of = (n) => `${n} of ${wt.workers} worker${wt.workers === 1 ? "" : "s"}`;
+  out.push("", `- Totals (only the workers that reported them): tokens ${num(wt.tokens.total)} (${of(wt.tokens.workers_reporting)} with usage); cost ${usd(wt.cost_usd.total)} (${of(wt.cost_usd.workers_reporting)} with a cost${wt.cost_usd.codex_unavailable ? `; unavailable for ${wt.cost_usd.codex_unavailable} Codex worker${wt.cost_usd.codex_unavailable === 1 ? "" : "s"}, Codex reports no cost` : ""})`);
+  if (t.record_sources.workers === "evidence_files") out.push("", "_Compiled load from evidence files (5_progress/context-load.json, latest records per wave): no context.compiled events._");
+  out.push("", "_Compiled = the worker file (role context + story, ~4 chars/token); T1 = the first turn (harness overhead), post-brief = the turn after the brief was read (the real initial load); First pass = the story's ACs green in its wave's first gate verdict, untested = no worker start and no AC result recorded; – = not reported._");
   return out;
 }
 
@@ -721,6 +746,11 @@ function gateSection(t) {
     const total = (k) => t.rounds.reduce((s, r) => s + (r.stages[k] ?? 0), 0);
     out.push(`| all | ${t.rounds.length} | | | ${secs(t.rounds.reduce((s, r) => s + (r.duration_seconds ?? 0), 0))} | ${cols.map(([k]) => secs(total(k))).join(" | ")} |`);
     if (cols.some(([, l]) => l.endsWith("¹"))) out.push("", "_¹ measured inside another stage (dev server in Smoke, build and CodeRabbit in Build + review), not added on top._");
+    const fileRounds = t.rounds.filter((r) => r.source === "file");
+    if (fileRounds.length) {
+      const waves = [...new Set(fileRounds.map((r) => r.wave))];
+      out.push("", `_From evidence files (ralph-wave-N.json .rounds), no gate.round event: ${waves.map((w) => `wave ${w ?? "–"} round${fileRounds.filter((r) => r.wave === w).length === 1 ? "" : "s"} ${fileRounds.filter((r) => r.wave === w).map((r) => r.round ?? "–").join(", ")}`).join("; ")} (with their friction)._`);
+    }
     const u = reuseSummary(t.rounds), share = (run, reused) => (run + reused ? ` (${Math.round((reused / (run + reused)) * 100)}% reused)` : "");
     out.push("", `- Reuse: ACs ${u.acs.run} run / ${u.acs.reused} reused${share(u.acs.run, u.acs.reused)}; regressions ${u.regressions.run} run / ${u.regressions.reused_same_code + u.regressions.reused_cross_wave} reused (${u.regressions.reused_same_code} same code, ${u.regressions.reused_cross_wave} cross-wave); static checks ${u.static_checks.run} run / ${u.static_checks.reused} reused`);
     const cr = coderabbitSummary(t.rounds);
@@ -733,11 +763,7 @@ function gateSection(t) {
         "survivors" in l ? `${l.survivors}/${l.mutants ?? "?"} survivors` : null, "open_issues" in l ? `${l.open_issues} open issues` : null].filter(Boolean).join(", ");
       out.push(`| ${cell(s.stream)} | ${s.runs} | ${s.failed} | ${s.reused} | ${s.attempts || "–"} | ${secs(s.seconds)} | ${lastText} |`);
     }
-    if (t.review_axes) {
-      const axis = (counts, a) => ["p0", "p1", "p2", "p3"].map((p) => counts?.[a]?.[p] ?? 0).join("/");
-      const both = (c) => `spec ${axis(c, "spec")} · standards ${axis(c, "standards")}`;
-      out.push("", `- Review findings P0/P1/P2/P3: ${both(t.review_axes.first)}${t.review_axes.reviews > 1 ? ` → ${both(t.review_axes.latest)} (${t.review_axes.reviews} reviews)` : ""}`);
-    }
+    if (t.record_sources.quality === "evidence_files") out.push("", "_Quality streams from evidence files (5_progress/quality-*.json, latest records: one run per stream, earlier runs not kept): no quality.run events._");
   }
   const f = t.frictionSummary, lines = [];
   if (f.timeout_headroom.count) { const w = f.timeout_headroom.worst; lines.push(`- Timeout headroom warnings: ${f.timeout_headroom.count} (worst ${cell(w.label ?? "?")} ${secsOr(w.seconds)} of ${secsOr(w.timeout_s)}, ${w.pct ?? "?"}%)`); }
@@ -750,11 +776,19 @@ function gateSection(t) {
 }
 
 function attributionSection(t) {
-  const s = t.attribution, out = ["", "## Root-Cause & Attribution", "",
-    "| Dimension | Value | Findings | Critical/High | From QA | Open |", "|---|---|---|---|---|---|"];
-  for (const d of s.dimensions) for (const v of d.values) out.push(`| ${d.dimension} | ${cell(v.value ?? "(not attributed)")} | ${v.findings} | ${v.critical_high} | ${v.qa} | ${v.open} |`);
-  out.push("", `- Stories with the most findings: ${s.stories.length ? s.stories.map((x) => `${x.story_id} ${x.findings} (${x.critical_high} critical/high)`).join(", ") : "none attributed"}`);
-  if (s.recovery_root_causes.length) out.push(`- Outer Ralph recovery root causes: ${s.recovery_root_causes.map((x) => `${x.cause} ${x.count}`).join(", ")}`);
+  const s = t.attribution, out = ["", "## Root-Cause & Attribution"];
+  if (s.findings.length) {
+    out.push("", "| Finding | Severity | Source | Status | Story | Root cause | Axis | Author |", "|---|---|---|---|---|---|---|---|");
+    for (const f of s.findings) {
+      const author = [f.author_role, f.author_model].filter(Boolean).join(" · ") || "–";
+      out.push(`| ${cell(f.id)} | ${f.severity ?? "–"} | ${f.source ?? "–"} | ${f.status ?? "–"} | ${cell(f.story_id ?? "–")} | ${cell(f.root_cause_phase ?? "–")} | ${cell(f.review_axis ?? "–")} | ${cell(author)} |`);
+    }
+  }
+  if (s.recoveries.length) {
+    out.push("", "- Outer Ralph recovery root causes:");
+    for (const r of s.recoveries) out.push(`  - wave ${r.wave ?? "–"}${r.stage === null ? "" : ` stage ${r.stage}`}: ${cell(r.root_cause)}${r.trigger ? ` (${cell(r.trigger)}${r.failed.length ? `: ${r.failed.map(cell).join(", ")}` : ""})` : ""}${r.resolved === null ? "" : r.resolved ? ", resolved" : ", not resolved"}`);
+  }
+  out.push("", "_Only findings that carry attribution, one by one; the ledgers stay the record._");
   return out;
 }
 
@@ -823,176 +857,24 @@ function overview(entries) {
   return out.join("\n");
 }
 
-// ---- Factory Scorecard (--all) -------------------------------------------------------------
-const rate = (n, d) => (d ? Number((n / d).toFixed(4)) : null);
-const fixed2 = (x) => (isNum(x) ? String(Number(x.toFixed(2))) : "n/a");
-const avg = (xs) => (xs.length ? Math.round(xs.reduce((t, x) => t + x, 0) / xs.length) : null);
-
+// ---- --all --format json: one row per PROJ ---------------------------------------------------
+// Partial sums always carry their coverage (how many lanes / workers reported them), never a bare total.
 function projectRow(a) {
-  const m = model(a), c = m.counter_metrics, t = a.tele;
-  const costs = t.workers.map((w) => w.cost_usd).filter(isNum), tokens = t.workers.map((w) => w.total_tokens).filter(isNum);
+  const m = model(a), c = m.counter_metrics, t = a.tele, wt = t.worker_totals;
   return {
     proj: a.state.proj, theme: a.state.theme, status: m.status, wall_ms: a.totals.wall, running_ms: a.totals.running, blocked_ms: a.totals.blocked, idle_ms: a.totals.idle,
     review_rounds: a.reviews.length, stories: a.stories, qa_findings: a.qa, qa_findings_per_story: c.qa_findings_per_story,
     rework_commits_after_cp1: c.rework_commits_after_cp1, first_pass_yield: a.fpy.rate, ci_red: a.ci.recorded ? a.ci.red : null, stops: a.stops.length,
-    lane_tokens: a.laneWithTokens ? m.tokens.total : null, events: t.events, telemetry: hasTelemetry(t), workers: t.workers.length,
-    worker_tokens: tokens.length ? tokens.reduce((s, x) => s + x, 0) : null, worker_cost_usd: costs.length ? Number(costs.reduce((s, x) => s + x, 0).toFixed(4)) : null,
+    lane_tokens: { total: a.laneWithTokens ? m.tokens.total : null, lanes_reporting: a.laneWithTokens, lanes: a.laneTotal },
+    events: t.events, telemetry: hasTelemetry(t), workers: wt.workers,
+    worker_tokens: { total: wt.tokens.total, workers_reporting: wt.tokens.workers_reporting },
+    worker_cost_usd: { total: wt.cost_usd.total, workers_reporting: wt.cost_usd.workers_reporting, codex_unavailable: wt.cost_usd.codex_unavailable },
     loops_closed: t.loops.length,
   };
 }
 
-function scorecard(entries) {
-  const as = entries.map(({ a }) => a);
-  // First-pass yield & QA findings per story by tier × role (a contract story counts for both of its roles).
-  const groups = new Map(), storyGroups = new Map();
-  for (const a of as) for (const w of a.tele.workers) {
-    if (w.kind && w.kind !== "story") continue;
-    const tier = w.tier ?? "unknown", role = w.role ?? "unknown", key = `${tier}\u0000${role}`, story = `${a.state.proj}\u0000${w.story_id}`;
-    const g = groups.get(key) ?? { tier, role, stories: new Map(), qa: 0 };
-    const prev = g.stories.get(story);
-    g.stories.set(story, prev === false || w.first_pass === false ? false : prev === true || w.first_pass === true ? true : null);
-    groups.set(key, g);
-    storyGroups.set(story, new Set([...(storyGroups.get(story) ?? []), key]));
-  }
-  let unmapped = 0;
-  for (const a of as) for (const f of a.tele.attributed.filter((x) => x.source === "qa")) {
-    const keys = storyGroups.get(`${a.state.proj}\u0000${f.story_id}`);
-    if (!f.story_id || !keys) { unmapped++; continue; }
-    for (const k of keys) groups.get(k).qa++;
-  }
-  const tierRole = [...groups.values()].map((g) => {
-    const verdicts = [...g.stories.values()].filter((v) => v !== null), passed = verdicts.filter(Boolean).length;
-    return { tier: g.tier, role: g.role, stories: g.stories.size, stories_with_verdict: verdicts.length, first_pass: passed, first_pass_yield: rate(passed, verdicts.length),
-      qa_findings: g.qa, qa_findings_per_story: rate(g.qa, g.stories.size) };
-  }).sort((x, y) => byStr(x.tier, y.tier) || byStr(x.role, y.role));
-
-  // Initial load and context bloat per source (average tokens a source adds to one worker's initial load).
-  const workers = as.flatMap((a) => a.tele.workers);
-  const loaded = workers.filter((w) => w.sources);
-  const sources = new Map();
-  for (const w of loaded) for (const [k, v] of Object.entries(w.sources)) { const s = sources.get(k) ?? { source: k, workers: 0, total_tokens: 0 }; s.workers++; s.total_tokens += v; sources.set(k, s); }
-  const grand = [...sources.values()].reduce((t, s) => t + s.total_tokens, 0);
-  const ratios = workers.filter((w) => isNum(w.post_brief_context_tokens) && w.compiled_tokens > 0).map((w) => w.post_brief_context_tokens / w.compiled_tokens);
-  const initialLoad = {
-    workers: workers.length, workers_compiled: workers.filter((w) => isNum(w.compiled_tokens)).length,
-    avg_compiled_tokens: avg(workers.map((w) => w.compiled_tokens).filter(isNum)), avg_effective_tokens: avg(workers.map((w) => w.effective_tokens).filter(isNum)),
-    workers_with_usage: workers.filter((w) => w.transcripts > 0).length,
-    avg_turn1_context_tokens: avg(workers.map((w) => w.turn1_context_tokens).filter(isNum)), avg_post_brief_context_tokens: avg(workers.map((w) => w.post_brief_context_tokens).filter(isNum)),
-    avg_peak_context_tokens: avg(workers.map((w) => w.peak_context_tokens).filter(isNum)),
-    avg_overhead_ratio: ratios.length ? Number((ratios.reduce((t, x) => t + x, 0) / ratios.length).toFixed(2)) : null,
-    sources: [...sources.values()].map((s) => ({ ...s, avg_tokens_per_worker: Math.round(s.total_tokens / loaded.length), share: rate(s.total_tokens, grand) }))
-      .sort((x, y) => y.total_tokens - x.total_tokens || byStr(x.source, y.source)),
-  };
-
-  // Loops: clean resolution (first pass or resolved without leftovers) and cap hits per kind.
-  const allLoops = as.flatMap((a) => a.tele.loops);
-  const loops = LOOP_KINDS.map((kind) => {
-    const l = allLoops.filter((x) => x.kind === kind), sum = (k) => l.reduce((t, x) => t + x[k], 0);
-    const clean = l.filter((x) => ["first_pass", "resolved"].includes(x.outcome)).length, capHits = l.filter((x) => x.cap_hit).length;
-    return { kind, closed: l.length, first_pass: l.filter((x) => x.outcome === "first_pass").length, clean, clean_rate: rate(clean, l.length), cap_hits: capHits,
-      cap_hit_rate: rate(capHits, l.length), avg_iterations: l.length ? Number((sum("iterations_used") / l.length).toFixed(2)) : null,
-      deferred: sum("deferred"), carried_forward: sum("carried_forward"), blocked_external: sum("blocked_external"), escalated: sum("escalated") };
-  });
-
-  // Carry-forward -> QA high: items the pre-QA loops carried forward that came back as a critical/high QA finding (same
-  // id, an AC of the finding's story, or the finding's file named in the item).
-  let carried = 0, converted = 0, projsCarry = 0, projsCarryHigh = 0, qaHigh = 0;
-  for (const a of as) {
-    const pre = a.tele.loops.filter((l) => !["p6_qa_fix", "p8_ci"].includes(l.kind));
-    const n = pre.reduce((t, l) => t + l.carried_forward, 0), highs = a.tele.attributed.filter((f) => f.source === "qa" && HIGH.includes(f.severity));
-    carried += n; qaHigh += highs.length;
-    if (n) { projsCarry++; if (highs.length) projsCarryHigh++; }
-    const items = pre.flatMap((l) => l.leftover_items.filter((i) => i.bucket === "carried_forward"));
-    converted += items.filter((i) => highs.some((f) => i.id === f.id || (f.story_id && String(i.id ?? "").startsWith(`${f.story_id}-AC-`))
-      || (f.file && String(i.summary ?? "").includes(f.file)))).length;
-  }
-  const carryForward = { carried_forward: carried, converted_to_qa_high: converted, conversion_rate: rate(converted, carried), qa_high_findings: qaHigh,
-    projects_with_carry_forward: projsCarry, projects_with_carry_forward_and_qa_high: projsCarryHigh };
-
-  // Top bottlenecks: where the time went, across PROJs (parked and idle phases, gate stages, quality streams, friction waits).
-  const sinks = new Map();
-  const sink = (category, where, seconds) => {
-    if (!(seconds > 0)) return;
-    const key = `${category}\u0000${where}`, s = sinks.get(key) ?? { category, where, seconds: 0, occurrences: 0 };
-    s.seconds += seconds; s.occurrences++; sinks.set(key, s);
-  };
-  for (const a of as) {
-    for (const r of a.rows) { sink("blocked", r.phase, r.blocked / 1000); sink("idle", r.phase, r.idle / 1000); }
-    for (const r of a.tele.rounds) for (const [k, l] of STAGES) sink("gate stage", l.replace(" ¹", ""), r.stages[k] ?? 0);
-    for (const s of a.tele.quality) sink("quality stream", s.stream, s.seconds);
-    for (const f of a.tele.friction) if (isNum(f.wait_ms)) sink("friction", f.kind, f.wait_ms / 1000);
-  }
-  const bottlenecks = [...sinks.values()].map((s) => ({ ...s, seconds: Math.round(s.seconds) }))
-    .sort((x, y) => y.seconds - x.seconds || byStr(x.category, y.category) || byStr(x.where, y.where)).slice(0, 5).map((s, i) => ({ rank: i + 1, ...s }));
-
-  // Top root causes: the findings' root_cause_phase and the Outer Ralph recovery root-cause tags.
-  const causes = new Map();
-  const cause = (source, name) => { const key = `${source}\u0000${name}`, c = causes.get(key) ?? { source, cause: name, count: 0 }; c.count++; causes.set(key, c); };
-  for (const a of as) {
-    for (const f of a.tele.attributed) if (f.root_cause_phase) cause("finding", f.root_cause_phase);
-    for (const e of a.tele.recoveries) if (typeof e.data.root_cause === "string") cause("recovery", e.data.root_cause);
-  }
-  const rootCauses = [...causes.values()].sort((x, y) => y.count - x.count || byStr(x.source, y.source) || byStr(x.cause, y.cause)).slice(0, 5).map((c, i) => ({ rank: i + 1, ...c }));
-
-  const acs = as.reduce((t, a) => t + a.fpy.acs, 0), fp = as.reduce((t, a) => t + a.fpy.first_pass, 0), stories = as.reduce((t, a) => t + a.stories, 0), qa = as.reduce((t, a) => t + a.qa, 0);
-  return {
-    totals: { projects: as.length, projects_with_telemetry: as.filter((a) => hasTelemetry(a.tele)).length, stories, qa_findings: qa, qa_findings_per_story: rate(qa, stories),
-      acs, first_pass_acs: fp, first_pass_yield: rate(fp, acs), qa_findings_without_story: unmapped },
-    tier_role: tierRole, initial_load: initialLoad, loops, carry_forward: carryForward, bottlenecks, root_causes: rootCauses,
-  };
-}
-
-function scorecardMd(sc) {
-  const t = sc.totals, l = sc.initial_load, c = sc.carry_forward, out = ["", "## Factory Scorecard", "",
-    `_${t.projects} PROJs, ${t.projects_with_telemetry} with telemetry · first-pass yield ${pct(t.first_pass_yield)} (${t.first_pass_acs}/${t.acs} ACs) · ${t.qa_findings} QA findings over ${t.stories} stories (${fixed2(t.qa_findings_per_story)} per story)._`,
-    "", "### First-pass yield & QA findings by tier × role", ""];
-  if (sc.tier_role.length) {
-    out.push("| Tier | Role | Stories | First pass | FPY | QA findings | QA per story |", "|---|---|---|---|---|---|---|");
-    for (const g of sc.tier_role) out.push(`| ${cell(g.tier)} | ${cell(g.role)} | ${g.stories} | ${g.first_pass}/${g.stories_with_verdict} | ${pct(g.first_pass_yield)} | ${g.qa_findings} | ${fixed2(g.qa_findings_per_story)} |`);
-    if (t.qa_findings_without_story) out.push("", `_${t.qa_findings_without_story} QA findings name no story of a recorded worker._`);
-  } else out.push("n/a (no worker telemetry)");
-  out.push("", "### Initial load & context bloat", "");
-  out.push(`- Workers: ${l.workers} (${l.workers_compiled} compiled, ${l.workers_with_usage} with provider usage); average compiled load ${num(l.avg_compiled_tokens)}, with files read by path ${num(l.avg_effective_tokens)}; average T1 ${num(l.avg_turn1_context_tokens)} → post-brief ${num(l.avg_post_brief_context_tokens)}, peak ${num(l.avg_peak_context_tokens)}; overhead ratio post-brief/compiled ${l.avg_overhead_ratio ?? "–"}`);
-  if (l.sources.length) {
-    out.push("", "| Source | Workers | Avg tokens per worker | Total | Share |", "|---|---|---|---|---|");
-    for (const s of l.sources) out.push(`| ${cell(s.source)} | ${s.workers} | ${num(s.avg_tokens_per_worker)} | ${num(s.total_tokens)} | ${ratio(s.share, 1)} |`);
-  }
-  out.push("", "### Loops", "", "| Loop | Closed | Clean | Clean rate | Cap hits | Cap-hit rate | Avg iterations | Deferred | Carried forward | Blocked external | Escalated |",
-    "|---|---|---|---|---|---|---|---|---|---|---|");
-  for (const x of sc.loops) out.push(x.closed
-    ? `| ${x.kind} | ${x.closed} | ${x.clean} | ${pct(x.clean_rate)} | ${x.cap_hits} | ${pct(x.cap_hit_rate)} | ${x.avg_iterations} | ${x.deferred} | ${x.carried_forward} | ${x.blocked_external} | ${x.escalated} |`
-    : `| ${x.kind} | 0 | — | — | — | — | — | — | — | — | — |`);
-  out.push("", "### Carry-forward → QA high", "",
-    `- ${c.carried_forward} items carried forward by pre-QA loops; ${c.converted_to_qa_high} came back as a critical/high QA finding (${pct(c.conversion_rate)}); ${c.qa_high_findings} critical/high QA findings in all; ${c.projects_with_carry_forward_and_qa_high} of ${c.projects_with_carry_forward} PROJs with carry-forward had critical/high QA findings`);
-  out.push("", "### Top bottlenecks", "");
-  if (sc.bottlenecks.length) { out.push("| # | Category | Where | Time | Occurrences |", "|---|---|---|---|---|"); for (const b of sc.bottlenecks) out.push(`| ${b.rank} | ${b.category} | ${cell(b.where)} | ${dur(b.seconds * 1000)} | ${b.occurrences} |`); }
-  else out.push("none recorded");
-  out.push("", "### Top root causes", "");
-  if (sc.root_causes.length) { out.push("| # | Source | Cause | Count |", "|---|---|---|---|"); for (const r of sc.root_causes) out.push(`| ${r.rank} | ${r.source} | ${cell(r.cause)} | ${r.count} |`); }
-  else out.push("none recorded");
-  return out;
-}
-
 // Machine output: keys sorted at every level, so the same data prints the same bytes.
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : isObj(v) ? Object.fromEntries(Object.keys(v).sort(byStr).map((k) => [k, sortKeys(v[k])])) : v);
-
-// CSV: one long table (section, group, metric, value), rows sorted by section, group and metric.
-function csv(projects, sc) {
-  const rows = [];
-  const put = (section, group, obj) => { for (const [k, v] of Object.entries(obj)) if (!isObj(v) && !Array.isArray(v)) rows.push([section, group, k, v]); };
-  for (const p of projects) { const { proj, theme, ...rest } = p; put("project", `${proj} ${theme}`, rest); }
-  put("totals", "all", sc.totals);
-  for (const g of sc.tier_role) { const { tier, role, ...rest } = g; put("tier_role", `${tier}/${role}`, rest); }
-  put("initial_load", "all", sc.initial_load);
-  for (const s of sc.initial_load.sources) { const { source, ...rest } = s; put("context_source", source, rest); }
-  for (const x of sc.loops) { const { kind, ...rest } = x; put("loop", kind, rest); }
-  put("carry_forward", "all", sc.carry_forward);
-  for (const b of sc.bottlenecks) put("bottleneck", `${b.category}/${b.where}`, { rank: b.rank, seconds: b.seconds, occurrences: b.occurrences });
-  for (const r of sc.root_causes) put("root_cause", `${r.source}/${r.cause}`, { rank: r.rank, count: r.count });
-  rows.sort((x, y) => byStr(x[0], y[0]) || byStr(x[1], y[1]) || byStr(x[2], y[2]));
-  const field = (v) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
-  return ["section,group,metric,value", ...rows.map((r) => r.map(field).join(","))].join("\n");
-}
 
 // ---- main ------------------------------------------------------------------------------
 if (all) {
@@ -1003,11 +885,8 @@ if (all) {
   if (last !== null) names = names.slice(-last);
   const entries = names.map((n) => ({ name: n, a: analyze(join(specs, n)) }));
   if (legacyJson) console.log(JSON.stringify(entries.map(({ a }) => model(a)), null, 2));
-  else if (format === "md") console.log([overview(entries), ...(entries.some(({ a }) => hasTelemetry(a.tele)) ? scorecardMd(scorecard(entries)) : [])].join("\n"));
-  else {
-    const projects = entries.map(({ a }) => projectRow(a)), sc = scorecard(entries);
-    console.log(format === "json" ? JSON.stringify(sortKeys({ projects, scorecard: sc }), null, 2) : csv(projects, sc));
-  }
+  else if (format === "md") console.log(overview(entries));
+  else console.log(JSON.stringify(sortKeys({ projects: entries.map(({ a }) => projectRow(a)) }), null, 2));
 } else {
   const base = projDir(positional[0], positional[1]);
   if (!existsSync(join(base, "state.json"))) { console.error(`timeline.mjs: ${base}/state.json missing`); process.exit(2); }

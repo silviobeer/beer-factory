@@ -27,11 +27,8 @@
 #     else the current branch proj/PROJ-<X> and its single PROJ-<X>-* folder (whose recorded .pr.number, if any, must be
 #     this PR); without one nothing is logged. Each verdict (green, red, timeout) emits check.completed per finished CI
 #     run (data.check ci.<source>, name, run_id, ci_status; duration_ms = when the poll first saw it finished) and one
-#     check.completed "ci" (result, exit_code, runs, red, unfinished, head), then loop.iteration kind p8_ci (one poll =
-#     one round; blocking = red runs, plus unfinished ones on timeout). Green, timeout, or a red round at the cap
-#     (the first poll + the SKILL.md fix loop's 3 attempts = 4 rounds) also emits loop.closed kind p8_ci: rounds since
-#     the PR's last closed p8_ci loop, fixed = CI sources red earlier in the loop and green now, escalated = what is
-#     still red (or unfinished at a timeout). FACTORY_LOG_STRICT=1 turns a failed event into exit 1.
+#     check.completed "ci" (result, exit_code, runs, red, unfinished, head). FACTORY_LOG_STRICT=1 turns a failed event
+#     into exit 1.
 #
 #   delivery.sh create <source-branch> <target-branch> <title> <body-file>
 #     Open the PR with the rendered body; the source branch is kept after the merge.
@@ -48,7 +45,6 @@ if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else s
 # The event writer (log.mjs) and the factory settings sit next to this file in a synced repo, in their skills otherwise.
 LOG_MJS="$_compat_dir/log.mjs"; [ -f "$LOG_MJS" ] || LOG_MJS="$_compat_dir/../../beerfac_5_implementing/scripts/log.mjs"
 _factory_env="$_compat_dir/factory-env.sh"; [ -f "$_factory_env" ] || _factory_env="$_compat_dir/../../beerfac_factory/scripts/factory-env.sh"
-P8_CI_FIX_ATTEMPTS=3 # the bounded CI fix loop of beerfac_8_delivery SKILL.md § 4
 
 # projects_root: the projects folder (factory-env.sh), resolved in a subshell so the settings stay out of this one.
 projects_root() {
@@ -178,10 +174,10 @@ poll() (
     FIRST_DONE="$(jq -c --argjson runs "$RUNS" --argjson now "$(( $(now_ms) - POLL_START_MS ))" \
       "reduce (\$runs[] | ${UNFINISHED_NOT} | .source) as \$s (.; .[\$s] //= \$now)" <<<"$FIRST_DONE" 2>/dev/null || echo "$FIRST_DONE")"
   }
-  # ci_events <green|red|timeout> <exit-code>: check.completed per finished run + "ci", loop.iteration, loop.closed.
+  # ci_events <green|red|timeout> <exit-code>: check.completed per finished run + "ci".
   ci_events() {
     [ "$CI_LOG" = 1 ] || return 0
-    local result="$1" rc="$2" duration refs run status events plan
+    local result="$1" rc="$2" duration refs run status
     duration=$(( $(now_ms) - POLL_START_MS ))
     refs="$(jq -cn --arg pr "$MR" --arg c "$HEAD_SHA" '{pr: $pr, commit: $c}')"
     while IFS= read -r run; do
@@ -198,39 +194,6 @@ poll() (
       --data "$(jq -c --arg result "$result" --argjson rc "$rc" --arg head "$HEAD_SHA" --arg pr "$MR" --argjson timeout "$TIMEOUT" \
         "{check: \"ci\", result: \$result, exit_code: \$rc, runs: length, red: [.[] | ${UNFINISHED_NOT} | ${RED}] | length,
           unfinished: [.[] | ${UNFINISHED}] | length, head: \$head, pr: \$pr, timeout_s: \$timeout}" <<<"$RUNS")"
-    events="$(node "$LOG_MJS" query "$LOG_PROJ" "$LOG_THEME" --type loop.iteration,loop.closed,check.completed --json 2>/dev/null || echo '[]')"
-    [ -n "$events" ] || events='[]'
-    # plan[0] = this round, plan[1] = its blocking runs, plan[2…] = the loop close flags when this round ends the loop.
-    mapfile -t plan < <(jq -rn --argjson ev "$events" --argjson runs "$RUNS" --arg pr "$MR" --arg result "$result" \
-      --argjson cap "$(( P8_CI_FIX_ATTEMPTS + 1 ))" "
-      [\$ev[] | select(.refs.pr == \$pr and ((.type != \"check.completed\" and .data.kind == \"p8_ci\")
-         or (.type == \"check.completed\" and (.data.check | startswith(\"ci.\")))))] as \$mine
-      | ([\$mine | to_entries[] | select(.value.type == \"loop.closed\") | .key] | max // -1) as \$last
-      | \$mine[\$last + 1:] as \$loop
-      | ([\$loop[] | select(.type == \"loop.iteration\")] | group_by(.data.iteration) | map(last) | sort_by(.data.iteration)) as \$iters
-      | ((\$iters | map(.data.iteration) | max // 0) + 1) as \$round
-      | [\$runs[] | select((${UNFINISHED_TEST}) | not) | select(${RED_TEST})] as \$red
-      | (if \$result == \"timeout\" then \$red + [\$runs[] | select(${UNFINISHED_TEST})] else \$red end) as \$open
-      | (\$open | length) as \$blocking
-      | (\$round | tostring), (\$blocking | tostring),
-        (if \$result == \"green\" or \$result == \"timeout\" or \$round >= \$cap then
-          ([\$open[] | .source]) as \$still
-          | ([\$loop[] | select(.type == \"check.completed\" and .status == \"failed\") | .data.name] | unique
-             | map(select(. as \$n | \$still | index(\$n) | not)) | length) as \$fixed
-          | \"--kind\", \"p8_ci\", \"--cap\", (\$cap | tostring), \"--iterations\", (\$round | tostring),
-            \"--outcome\", (if \$result == \"green\" then (if \$round == 1 then \"first_pass\" else \"resolved\" end) else \"escalated\" end),
-            \"--convergence\", ([(\$iters[] | .data.blocking // 0), \$blocking] | map(tostring) | join(\",\")),
-            \"--entered-blocking\", ((\$iters[0].data.blocking // \$blocking) | tostring),
-            \"--fixed\", (\$fixed | tostring),
-            \"--leftover-json\", ([\$open[] | {bucket: \"escalated\", id: .source, summary: (\"CI run \" + (.id | tostring) + \": \" + .status),
-              reason: (if \$result == \"timeout\" then \"CI timeout\" else \"fix attempt cap reached\" end)}] | tojson)
-        else empty end)" 2>/dev/null)
-    if [ "${#plan[@]}" -lt 2 ]; then
-      [ "${FACTORY_LOG_STRICT:-}" != 1 ] || { echo "delivery.sh poll: p8_ci loop could not be derived" >&2; exit 1; }
-      return 0
-    fi
-    ci_log loop "$LOG_PROJ" "$LOG_THEME" iteration --kind p8_ci --iteration "${plan[0]}" --blocking "${plan[1]}" --refs "$refs" --actor "$CI_ACTOR"
-    [ "${#plan[@]}" -le 2 ] || ci_log loop "$LOG_PROJ" "$LOG_THEME" close "${plan[@]:2}" --refs "$refs" --actor "$CI_ACTOR"
     return 0
   }
 

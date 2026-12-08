@@ -1226,13 +1226,13 @@ One append-only telemetry stream per PROJ, written only through `factory log`
 (contract: [events.schema.json](runner/schemas/events.schema.json)). The
 scripts log what they do — phase and step changes, checks, compiled context
 load, gate rounds and friction, quality runs, reviews, finding changes and
-the closing of every bounded loop (cross-review, Outer Ralph, wave gate,
-mutation, Sonar, review/build/lint, P6 fix loop, P8 CI); the lead adds only
-what no script sees: worker start/end, Outer Ralph recovery stages and the
-Inner Ralph result. Runner lanes record the usage their provider reports
-(`.lanes[]`, `lane.completed`), and `factory log collect-usage` reads the
-workers' real token usage from the Claude subagent transcripts and Codex
-rollouts (Antigravity exports none). The log is telemetry, never gate
+the closing of the wave gate's two loops (Outer Ralph, wave gate); the lead
+adds only what no script sees: worker start/end and the Outer Ralph recovery
+stages. Runner lanes record the usage their provider reports (`.lanes[]`,
+`lane.completed`). `factory log collect-usage` is a manual diagnostic that
+reads the workers' real token usage from the Claude subagent transcripts and
+Codex rollouts (Antigravity exports none), matched to the workers
+heuristically; nothing calls it automatically. The log is telemetry, never gate
 evidence: code fingerprints and clean-worktree checks exclude `logs/`, and a
 failed write only warns. One log per PROJ in every layout: in a single-repo
 layout the PROJ worktree writes the control checkout's copy (`factory log

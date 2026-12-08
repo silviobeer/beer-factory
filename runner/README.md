@@ -142,10 +142,9 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   reports them, `tokens_in`, `tokens_out`, `cache_read_tokens`,
   `cache_creation_tokens`, `cost_usd`, `num_turns` (a value not reported is
   left out, never estimated), and the same record goes to the event log as
-  `lane.completed`. After P5 and P6 the runner calls
-  `factory log collect-usage`, which reads the workers' Claude subagent
-  transcripts and Codex rollouts into `worker.usage` events. No telemetry
-  write changes an exit code.
+  `lane.completed`. No telemetry write changes an exit code. Worker usage
+  from the agent transcripts is the manual diagnostic `factory log
+  collect-usage`; the runner never calls it.
 
 Env knobs (from your shell; the factory `.env` holds only the projects and docs folders, see [Settings](../docs/installation.md#settings-env)): `CLAUDE_WRITER_MODEL`, `CLAUDE_REVIEW_MODEL`, `CLAUDE_MODEL_RANK`, `CODEX_MODEL` (Codex lanes and reviews; default: the Codex default), `PEER_GRACE`
 (seconds a peer may outlive the writer, default 300), `FACTORY_POLL_SECONDS`
