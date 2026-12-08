@@ -30,6 +30,7 @@ Outputs:
 
 - Implemented and committed code
 - `<projects>/PROJ-<X>-<theme>/5_progress/PROJ-<X>-progress.md`
+- Telemetry in `<projects>/PROJ-<X>-<theme>/logs/events.jsonl` (through `factory log` only)
 - Optional source-local `agent.md` notes for non-obvious gotchas
 - A QA-ready PROJ handoff to Step 6
 
@@ -81,6 +82,10 @@ The most important proof blocks are the wave gate blocks:
 ```
 
 Those blocks are appended by `scripts/factory gate wave`. Manual checklist edits are not enough to prove a wave is complete.
+
+### `logs/events.jsonl`
+
+The PROJ's telemetry stream, written only by `factory log`. The scripts log their own work (gate rounds, quality runs, reviews, finding changes, loop closures, worker token usage); the lead adds worker start and end, each Outer Ralph recovery stage and each Inner Ralph result. It replaces the free-text run notes on models, recovery stages and gate rounds, and it is never gate evidence. The calls: [logging reference](../skills/beerfac_5_implementing/references/logging.md).
 
 ### `agent.md`
 

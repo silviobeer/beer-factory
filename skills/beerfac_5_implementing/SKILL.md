@@ -39,8 +39,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
 
 1. **CP1 + P0.** CP1 repeats PRD, architecture and plan structure checks before approval. Read the phase with the installed helper (the repo copy
    arrives with P0): `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state get <X> <theme> '.phase + ":" + .status'`
-   The subskills run in subagents; only
-   verdicts and the review point list enter this context.
+   The subskills run in subagents; only verdicts and the review point list enter this context.
    - No `state.json` → ask the user once: framework run (`factory state init <X> <theme>`
      with the same helper, then route below) or standalone run (the preflights
      below). Never implement past an unsealed CP1.
@@ -88,6 +87,8 @@ These are the parts that do not depend on model quality; the scripts enforce the
    below before the first dispatch; if P0 already wrote it (negative controls,
    defaulted decisions), add the missing sections and keep its content.
    `factory gate wave` and `factory quality seal` parse it; keep their headings verbatim.
+   Telemetry goes to `logs/events.jsonl` via `factory log` only: the lead's calls
+   and what the scripts already log are in `references/logging.md`.
 3. **Wave start.** Read lazily: at PROJ start only the wave shape — each
    plan's `## User Stories in this Wave` and `## Execution` sections via
    `for p in <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-wave-*-plan.md; do bash scripts/factory render slice "$p" "User Stories in this Wave"; bash scripts/factory render slice "$p" Execution; done` — and the wave 1 plan; at
@@ -104,7 +105,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
 4. **Workers own edits.** Every code, test, and fix edit is worker-owned when
    delegation is available. The lead owns decomposition, dispatch, integration,
    deterministic verification, gates, commits, and records. Editing locally is a
-   fallback that must be reported with its reason.
+   fallback reported with its reason (`factory log worker … local-fallback`).
 5. **Ownership and shared resources.** Each worker gets disjoint file
    ownership. Honor the plan's `## Execution` block: `sequential` means one
    story at a time. Every migration and every `auth_consuming` command, also
@@ -114,7 +115,8 @@ These are the parts that do not depend on model quality; the scripts enforce the
    workers report and do not commit.
    Read `references/worker-lifecycle.md` before dispatching every
    wave, sequential ones included: worker status, stopping, and replacement
-   rules apply even without shared resources.
+   rules apply even without shared resources. Log every worker's start and end
+   (`factory log worker`, Inner Ralph counts from its report).
 6. **Outer Ralph.** After all workers of a wave are integrated and committed,
    close the wave first: match every story's `Smoke Test` route/behavior to gate
    smoke or this wave's authenticated scenarios; missing scenarios go to the
@@ -126,8 +128,8 @@ These are the parts that do not depend on model quality; the scripts enforce the
    read-only diagnostic worker, one different implementer applying the
    diagnosis. Static-check failures (`complexity_cmd`, `arch_rules_cmd`) follow
    the same four stages.
-   Failure output goes to workers verbatim. Each correction is
-   committed and the same command rerun. What each stage is handed (facts and
+   Failure output goes to workers verbatim. Each correction is committed,
+   the same command rerun and the stage logged (`factory log recovery`). What each stage is handed (facts and
    diffs, never conclusions) and when cached evidence is reused follow
    `references/wave-gate.md` § Outer Ralph. Exit 76 (`blocked_external`) is a
    missing prerequisite, not a defect: park via `factory state`, no repair rounds.
@@ -148,7 +150,7 @@ These are the parts that do not depend on model quality; the scripts enforce the
    coverage, Sonar once per PROJ with at most three fix rounds,
    combined recovery rounds; triage findings before fixing
    (`quality-gate.md` § Handling findings). Zero P0/P1 review findings to
-   pass. Write the findings under `## Quality Gate — PROJ-X`, then `bash scripts/factory quality seal <X> <theme>`
+   pass; bind the review with its per-axis counts (`references/logging.md`). Write the findings under `## Quality Gate — PROJ-X`, then `bash scripts/factory quality seal <X> <theme>`
    must exit 0.
 9. **Handoff.** Framework run (state.json exists): `bash scripts/factory state transition <X> <theme> P5 done`,
    then by the answer to the handoff question. Runner: stop; it starts P6 as
@@ -266,8 +268,8 @@ and read the output (rules: references/writing-tests.md § Evidence Rules).
 After writing, read docs/review-checklist.md by path for Inner Ralph self-review
 only; never inject it into an implementer bundle. Do not re-flag Known Debt; flag
 changes that spread it. Before reporting, re-read your diff against the story once,
-fix what you find, run targeted tests once, then report in ≤300 tokens:
-files changed, tests added and their commands, anything unresolved.
+fix what you find, run targeted tests once, then report in ≤300 tokens: files
+changed, tests and their commands, self-review issues found/fixed/unresolved.
 Sequential wave: commit as feat(PROJ-<X>-PRD-<Y>): implement US-<N> <task>.
 Parallel wave: do not stage or commit; the lead integrates and commits.
 ```
@@ -303,12 +305,10 @@ Standards: <findings, worst> — vs AGENTS.md/conventions
 ### Deferred (user decision)
 
 ## Run Notes
-- Complexity column present: yes/no; worker models used per story.
-- Recovery stage reached per wave: …
-- Mutation (when `mutation_cmd` set): rounds used, survivors carried forward (`Survivors: N`, bullets under `### Carried Forward (Mutation`).
-- Static checks (when `complexity_cmd`/`arch_rules_cmd` set): first-attempt
-  failures per wave, parallel vs sequential, and the rules that fired
-  (input for deciding on per-story checks and on trimming `GUIDELINES.md`).
+- Complexity column present: yes/no; planning defects; what the event log lacks
+  (worker models, recovery stages, gate rounds and loops are logged there).
+- Static checks (when `complexity_cmd`/`arch_rules_cmd` set): the rules that
+  fired (input for per-story checks and for trimming `GUIDELINES.md`).
 
 ## Open Blockers
 ```

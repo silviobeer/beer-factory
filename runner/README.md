@@ -135,6 +135,17 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   no SubagentStart hook, no lock and no hash bookkeeping (a file's first line carries the plan hash): `compile --wave N` runs at each
   wave start, and no worker starts after a non-zero exit until a rerun
   exits 0.
+- **Usage telemetry, never a gate:** claude lanes run `--output-format json`;
+  the answer text still lands in the lane's output file, the usage in
+  `<outfile>.usage.json` (codex lanes: the `tokens used` total). Each lane in
+  `state.json` `.lanes[]` carries the reported `tokens` and, when the provider
+  reports them, `tokens_in`, `tokens_out`, `cache_read_tokens`,
+  `cache_creation_tokens`, `cost_usd`, `num_turns` (a value not reported is
+  left out, never estimated), and the same record goes to the event log as
+  `lane.completed`. After P5 and P6 the runner calls
+  `factory log collect-usage`, which reads the workers' Claude subagent
+  transcripts and Codex rollouts into `worker.usage` events. No telemetry
+  write changes an exit code.
 
 Env knobs (from your shell; the factory `.env` holds only the projects and docs folders, see [Settings](../docs/installation.md#settings-env)): `CLAUDE_WRITER_MODEL`, `CLAUDE_REVIEW_MODEL`, `CLAUDE_MODEL_RANK`, `CODEX_MODEL` (Codex lanes and reviews; default: the Codex default), `PEER_GRACE`
 (seconds a peer may outlive the writer, default 300), `FACTORY_POLL_SECONDS`
@@ -142,7 +153,7 @@ Env knobs (from your shell; the factory `.env` holds only the projects and docs 
 `FACTORY_WORKTREE_ROOT` overrides the default sibling-worktree base;
 `FACTORY_DEV_PORT` records the PROJ dev port when setup needs a non-default.
 
-The runner never edits `state.json` or `findings.json` directly — all
-writes go through `scripts/factory state` and `scripts/factory findings` (both
-serialize concurrent writes via locks and validate against the schema
-contract on every write).
+The runner never edits `state.json`, `findings.json` or `logs/events.jsonl`
+directly — all writes go through `scripts/factory state`, `scripts/factory
+findings` and `scripts/factory log` (each serializes concurrent writes via
+locks and validates against the schema contract on every write).

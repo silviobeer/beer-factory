@@ -41,7 +41,10 @@ Ownership boundary — never blur it:
    `not scriptable: <reason>`. One cluster
    (one file) per fixer; bugs in the same file run sequentially, and a
    bug spanning files goes to its primary file's cluster. Only after the fix is verified:
-   `bash scripts/factory findings set-status <X> <theme> <id> fixed <commit-sha>`.
+   `bash scripts/factory findings set-status <X> <theme> <id> fixed <commit-sha>`,
+   optionally with the attribution the fix revealed (`--root-cause
+   concept|prd|architecture|plan|implementation|tooling_env`, `--story <ID>`,
+   `--author-role <role>`, `--author-model <model>`, `--axis <axis>`).
 4. **Re-verification, scripts first:** rerun each fixer's reported
    regression test yourself; red or missing (without an accepted
    `not scriptable` reason) = failed attempt, no opposite check needed.

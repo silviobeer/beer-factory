@@ -88,6 +88,10 @@ try {
   assert.deepEqual(e.data, { event: "end", worker_id: "PROJ-1-PRD-1-US-2", role: "frontend-implementer", kind: "story", tier: "strong", mode: "parallel",
     outcome: "ok", model: "opus", files_owned: 4, files_touched: 3, inner_ralph: { found: 2, fixed: 2, unresolved: 0 } });
   assert.deepEqual(e.refs, { story_id: "PROJ-1-PRD-1-US-2" });
+  const inner = log.readEvents("1", "test", { type: "loop.closed" }).filter(l => l.data.kind === "inner_ralph");
+  assert.equal(inner.length, 1, "worker end with inner counts closes the Inner Ralph loop");
+  assert.deepEqual([inner[0].status, inner[0].wave, inner[0].refs, inner[0].data.outcome, inner[0].data.cap, inner[0].data.entered.blocking, inner[0].data.resolved.fixed, inner[0].data.carried_forward],
+    ["ok", 1, { story_id: "PROJ-1-PRD-1-US-2" }, "resolved", 1, 2, 2, 0]);
   e = emit(["worker", "1", "test", "local-fallback", "--wave", "1", "--id", "F-PROJ-1-003", "--role", "micro-fixer", "--reason", "no peer", "--echo"]);
   assert.equal(e.status, "degraded"); assert.equal(e.data.kind, "fix"); assert.deepEqual(e.refs, { finding_id: "F-PROJ-1-003" });
   assert.equal(emit(["worker", "1", "test", "end", "--wave", "1", "--id", "PROJ-1-PRD-1-US-2", "--role", "implementer", "--outcome", "escalated", "--echo"]).status, "blocked");

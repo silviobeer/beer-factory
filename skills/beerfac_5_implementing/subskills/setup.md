@@ -286,7 +286,8 @@ declared. That is a stop condition too (fix: `supabase db reset` from this
 worktree); a worktree merely having *pending* local migrations is normal and
 not flagged. `factory gate wave` re-runs the same check at the start of every
 wave, since a wave can run long after P0 in a repo another worktree has
-since advanced.
+since advanced. Both pass the PROJ (`factory check migrations <X> <theme>`),
+which records one `check.completed` event in its event log.
 
 Preflight also reports the repo's **structure state** — a missing
 `docs/components.md`, a still hand-written one, a missing or oversized

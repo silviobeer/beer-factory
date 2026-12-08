@@ -20,6 +20,8 @@ Read before dispatching a wave; apply in sequential mode as well.
   its owned child commands released resources before assigning a replacement.
   Inspect its partial diff; do not reset its work. The replacement prompt names
   the retired task ID, transferred files, inherited work and resource owner.
+  Log it: `factory log worker <X> <theme> replaced … --reason "<why>"`
+  for the retired worker, then `start` for the replacement (`logging.md`).
 - Never message a retired worker or ask a replacement to contact it. Claude
   teammate messages can resume an idle/stopped teammate; other hosts have
   separate message/resume semantics. Use host status inspection without sending

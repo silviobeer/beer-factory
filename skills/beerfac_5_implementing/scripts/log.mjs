@@ -925,7 +925,17 @@ const SUBCOMMANDS = {
       if (flags["--reason"] !== undefined) data.reason = flags["--reason"];
       const status = data.outcome === "failed" ? "failed" : data.outcome === "escalated" ? "blocked" : event === "local-fallback" ? "degraded" : "ok";
       const refs = /^F-/.test(id) ? { finding_id: id } : { story_id: id };
-      return { proj: x, theme, type: "worker.lifecycle", ...envelope(flags, { status, actor: LEAD, refs }), data, echo: flags["--echo"] };
+      const fields = { proj: x, theme, type: "worker.lifecycle", ...envelope(flags, { status, actor: LEAD, refs }), data, echo: flags["--echo"] };
+      // `end` with self-review counts also closes that worker's Inner Ralph loop (cap 1), so the lead makes one call.
+      if (event === "end" && data.inner_ralph) {
+        const { found, fixed, unresolved } = data.inner_ralph;
+        const outcome = found === 0 ? "first_pass" : unresolved === 0 ? "resolved" : "carried_forward";
+        const loop = loopClosedData({ kind: "inner_ralph", cap: 1, iterations_used: 1, outcome, convergence: [found],
+          entered: { blocking: found }, resolved: { fixed }, carried_forward: unresolved });
+        fields.also = [{ ...fields, echo: undefined, also: undefined, type: "loop.closed", duration_ms: undefined,
+          status: outcome === "carried_forward" ? "carried_forward" : "ok", data: loop }];
+      }
+      return fields;
     },
   },
   recovery: {
@@ -1056,9 +1066,10 @@ function main(argv) {
     const sub = SUBCOMMANDS[command];
     if (!sub) throw usageError(`unknown subcommand '${command}'`);
     if (disabled()) return 0;
-    const { echo, ...fields } = sub.build(args);
+    const { echo, also = [], ...fields } = sub.build(args);
     const event = writeEvent(buildEvent(fields));
     if (echo) console.log(JSON.stringify(event));
+    for (const { echo: _e, also: _a, ...extra } of also) writeEvent(buildEvent(extra));
     return 0;
   } catch (error) {
     if (strict) { console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 64 ? 64 : 1; }

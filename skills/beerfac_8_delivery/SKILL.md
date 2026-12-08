@@ -154,7 +154,9 @@ sync-back is Stage 3 — do not improvise ticket comments.
 
 ### 4. CI polling with a bounded fix loop
 
-Run `bash scripts/factory check ci <pr-number>`:
+Run `bash scripts/factory check ci <pr-number> --proj <X> --theme <theme>`
+(the PROJ flags log each poll as a `p8_ci` loop round in `logs/events.jsonl`;
+without them the PROJ comes from the branch `proj/PROJ-<X>`, else nothing is logged):
 
 Record every poll result so the run's CI cycles stay measurable:
 `bash scripts/factory state append <X> <theme> .pr.ci_rounds '{"at":"<iso>","result":"green|red|timeout","failing":["<check>"]}'`
@@ -203,7 +205,7 @@ git -C <projects> add PROJ-<X>-<theme>/state.json
 git -C <projects> commit -m "chore(PROJ-<X>): seal P8 delivery"
 git -C <projects> push # with <projects> outside the repo, the PR head stays as it was
 FINAL_CI_HEAD=$(git rev-parse HEAD)
-bash scripts/factory check ci <pr-number> 1800 "$FINAL_CI_HEAD"
+bash scripts/factory check ci <pr-number> 1800 "$FINAL_CI_HEAD" --proj <X> --theme <theme>
 [ "$(git rev-parse HEAD)" = "$FINAL_CI_HEAD" ]
 [ "$(bash scripts/factory pr view <pr-number> | jq -r .sha)" = "$FINAL_CI_HEAD" ]
 ```
@@ -232,7 +234,9 @@ all workflows finish; the two explicit comparisons above also reject a local
 or remote head change between poll and cleanup. The helper additionally
 requires `.pr.ci == "green"`, `P8:done`, authoritative `MERGED` PR state, the sealed
 `removed` intent, the expected branch/registration, an identical pushed
-upstream commit, and a clean tree. It removes only the registered worktree
+upstream commit, and a clean tree (the event log `logs/` is ignored: in a
+single-repo layout event lines written after the seal commit, such as the final
+poll's, are not committed and go with the worktree). It removes only the registered worktree
 (including its reproducible ignored dependencies and managed env symlink) and
 keeps the branch. On any failed predicate it changes the retained worktree to
 `cleanup_status: "retained"` via `factory state`, records the exact reason, moves a

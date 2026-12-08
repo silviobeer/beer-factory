@@ -40,7 +40,10 @@
         "finding_id": { "type": "string" },
         "commit": { "type": "string" },
         "log": { "type": "string", "description": "Repo- or projects-relative path of a raw log (absolute paths are scrubbed)" },
-        "transcript_id": { "type": "string" }
+        "transcript_id": { "type": "string" },
+        "inputs": { "type": "string", "description": "Input fingerprint the event was taken on (factory quality seal)" },
+        "pr": { "type": "string", "description": "PR / merge request number (factory check ci)" },
+        "review_mode": { "type": "string", "description": "Cross-review mode (factory review)" }
       }
     }
   },
@@ -53,9 +56,11 @@
       "properties": { "from": { "$ref": "#/$defs/phaseStatus" }, "to": { "$ref": "#/$defs/phaseStatus" }, "reason": { "type": "string" } } } } } },
     { "if": { "properties": { "type": { "const": "check.completed" } } }, "then": { "properties": { "data": {
       "required": ["check"],
+      "description": "One finished deterministic check: the document validators (concept, prds, architecture, plan), preflight, migrations (only with <proj-x> <theme>), caps (step 7), and factory check ci (one ci.<source> per finished CI run plus one ci per poll). Common extras: ok, errors, warnings, step; ci: result, runs, red, unfinished, head.",
       "properties": { "check": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" } } } } } },
     { "if": { "properties": { "type": { "const": "context.compiled" } } }, "then": { "properties": { "data": {
-      "properties": { "role": { "type": "string" }, "worker_id": { "type": "string" } } } } } },
+      "description": "Initial Load level 1 of one compiled wave (factory render context compile; the same entry as 5_progress/context-load.json .waves[<wave>]). Token counts are the estimate ceil(chars / 4). estimator; plan, plan_sha; roles[]: role, tier, scope, budget_tokens, total_tokens, budget_pct, agent_file_tokens, preamble_duplicated_tokens (of the Claude agent file, which repeats the role preamble), sources {source: tokens}, referenced_files_tokens; workers[]: worker_id, story_id, role, complexity, role_tokens, story_tokens, compiled_initial_tokens (the worker file), referenced_files_tokens {path: tokens}, effective_initial_load_tokens (worker file plus the files it reads by path), agent_file_tokens, preamble_duplicated_tokens. refs.log is the snapshot file.",
+      "properties": { "estimator": { "type": "string" }, "plan": { "type": "string" }, "plan_sha": { "type": "string" }, "roles": { "type": "array" }, "workers": { "type": "array" } } } } } },
     { "if": { "properties": { "type": { "const": "worker.lifecycle" } } }, "then": { "required": ["wave"], "properties": { "data": {
       "required": ["event", "worker_id", "role"],
       "properties": {
@@ -122,12 +127,15 @@
       } } } } },
     { "if": { "properties": { "type": { "const": "gate.round" } } }, "then": { "properties": { "data": {
       "required": ["round"],
+      "description": "One recorded wave-gate round (factory gate wave, --ac-only or full; the round record of ralph-wave-N.json): round, mode, outcome, exit_code, pass_id, code_fp, duration_s, red_acs, acs {total, run, reused, shared_failed, failed, deferred, blocked_external}, static_checks {run, reused, failed, skipped_reason, duration_seconds}, regressions {total, run, reused_same_code, reused_cross_wave, failed} or null, coderabbit, friction, stages (seconds per gate stage). A value the round did not measure is null.",
       "properties": { "round": { "type": "integer", "minimum": 1 } } } } } },
     { "if": { "properties": { "type": { "const": "gate.friction" } } }, "then": { "properties": { "data": {
       "required": ["kind"],
+      "description": "One friction a gate round or a lock saw: auth_pacing (sleep_s), rate_limit (retries, backoff_s), timeout_headroom (a command that used 80% or more of its timeout), lock_wait (factory worktree with-shared-lock with FACTORY_PROJ/FACTORY_THEME set: lock, mode, timeout_s, timed_out).",
       "properties": { "kind": { "$ref": "#/$defs/slug" }, "wait_ms": { "$ref": "#/$defs/count" } } } } } },
     { "if": { "properties": { "type": { "const": "recovery.stage" } } }, "then": { "required": ["wave"], "properties": { "data": {
       "required": ["stage", "trigger", "failed"],
+      "description": "One Outer Ralph recovery stage, recorded by the lead after its rerun (factory log recovery). trigger: ac_red, static_check, regression, build, smoke (any slug); root_cause preferably concept|prd|architecture|plan|implementation|tooling_env.",
       "properties": {
         "stage": { "enum": [1, 2, 3, 4] },
         "trigger": { "$ref": "#/$defs/slug" },
@@ -139,12 +147,15 @@
       } } } } },
     { "if": { "properties": { "type": { "const": "quality.run" } } }, "then": { "properties": { "data": {
       "required": ["stream"],
+      "description": "One factory quality action (run, record-build, review, skip-sonar, sonar-issues), also on failure and reuse. Extras: key, action, duration_seconds, selected (tests) or mutants/survivors (mutation), classification (infrastructure), ce_task, open_issues (sonar-issues), findings (review: per axis and severity, from --spec-p0..p3 / --standards-p0..p3), reason (skip-sonar), error. refs.log is the raw log, refs.commit the head.",
       "properties": { "stream": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" }, "attempt": { "type": "integer", "minimum": 1 }, "reused": { "type": "boolean" } } } } } },
     { "if": { "properties": { "type": { "const": "review.completed" } } }, "then": { "properties": { "data": {
       "required": ["mode"],
+      "description": "One finished factory review call (status ok or blocked) or adapter failure (failed). Extras: round, blocking, advisory, open_blocking, payload_bytes, prompt_bytes, omissions, omitted_paths, reviewer_provider/model, author_provider/model, joint, degraded_fallback, personas, persisted; refs.review_mode.",
       "properties": { "mode": { "$ref": "#/$defs/slug" }, "findings_added": { "$ref": "#/$defs/count" } } } } } },
     { "if": { "properties": { "type": { "const": "finding.lifecycle" } } }, "then": { "properties": { "data": {
       "required": ["action"],
+      "description": "One finding changed by factory findings, after the ledger write: from_status, to_status, severity, stage, source, category, plus the attribution fields (story_id, author_role, author_model, review_axis, root_cause_phase) when the finding has them.",
       "properties": { "action": { "enum": ["add", "merge", "reopen", "set-status", "record-attempt", "auto-defer", "harvest"] } } } } } },
     { "if": { "properties": { "type": { "const": "loop.iteration" } } }, "then": { "properties": { "data": {
       "required": ["kind", "iteration"],

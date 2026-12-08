@@ -455,7 +455,10 @@ Also document `### Sonar Quality Input`:
 ledger record — one JSON line per bug on stdout, starting at column 0; the
 runner or in-session driver pipes them to `factory findings add --stage qa`,
 the finder never writes the ledger itself. Each line has `source: "qa"`, the normalized severity, the file plus symbol **anchor**
-(not a line number), and the BUG-ID in the summary. The ledger is the
+(not a line number), and the BUG-ID in the summary; optionally, when known,
+`story_id`, `review_axis` (`spec|standards|security|performance|test_quality`)
+and `root_cause_phase` (`concept|prd|architecture|plan|implementation|tooling_env`)
+for the attribution report. The ledger is the
 single fix queue the P6 controller works from; markdown bug entries
 stay the human-readable evidence, never a second queue.
 

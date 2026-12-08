@@ -318,7 +318,7 @@ never run. Only a full-pipeline PROJ enters P2d/P3 below. Existing generated
 
 Cross-cutting across P0 and P3–P8: concurrent Claude/Codex lanes,
 `state.json`, `findings.json`,
-telemetry (Ralph iterations, gate failures, fix spawns), statusline
+telemetry (Ralph iterations, gate failures, fix spawns; `logs/events.jsonl`), statusline
 (`PROJ-3 · Wave 2/5 · QA pending`).
 
 ---
@@ -851,6 +851,7 @@ specs/PROJ-<X>-<theme>/        ← PROJ artifacts
 ├── api-contracts.md           ← interfaces between parallel stories
 ├── ground-file.md             ← validated assumptions
 ├── state.json                 ← state machine
+├── logs/events.jsonl          ← telemetry event log (factory log; NOT injected, never gate evidence)
 └── <stage>/findings.json      ← review history beside its phase artifacts
 
 src/**/agent.md                ← local; NEVER injected
@@ -1219,6 +1220,21 @@ this, not maintained by hand. Contract:
 [findings.schema.json](runner/schemas/findings.schema.json); the three
 machine files and their single writers in
 [how-it-works.md](docs/how-it-works.md#three-files-three-writers).
+
+### Event Log (`logs/events.jsonl`)
+One append-only telemetry stream per PROJ, written only through `factory log`
+(contract: [events.schema.json](runner/schemas/events.schema.json)). The
+scripts log what they do — phase and step changes, checks, compiled context
+load, gate rounds and friction, quality runs, reviews, finding changes and
+the closing of every bounded loop (cross-review, Outer Ralph, wave gate,
+mutation, Sonar, review/build/lint, P6 fix loop, P8 CI); the lead adds only
+what no script sees: worker start/end, Outer Ralph recovery stages and the
+Inner Ralph result. Runner lanes record the usage their provider reports
+(`.lanes[]`, `lane.completed`), and `factory log collect-usage` reads the
+workers' real token usage from the Claude subagent transcripts and Codex
+rollouts (Antigravity exports none). The log is telemetry, never gate
+evidence: code fingerprints and clean-worktree checks exclude `logs/`, and a
+failed write only warns.
 
 ---
 

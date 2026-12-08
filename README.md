@@ -84,7 +84,9 @@ mode` shows which applies. See [docs/modes.md](docs/modes.md).
 After CP1 and setup, Step 5 asks whether to run to a PR unattended
 (`runner/run-phase.sh auto`), drive it under `/goal`, or go interactively. A
 run hands off only through `state.json` and `findings.json`, has one writer per
-phase, and parks itself instead of continuing degraded.
+phase, and parks itself instead of continuing degraded. Every phase also
+appends telemetry (gate rounds, loops, worker usage) to the PROJ's
+`logs/events.jsonl` through `factory log`; it is never gate evidence.
 
 - Overview of scripts, phases and gates: [docs/how-it-works.md](docs/how-it-works.md)
 - Runner invariants and stop policy: [runner/README.md](runner/README.md)
