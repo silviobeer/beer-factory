@@ -1,0 +1,5 @@
+{"version":2,"wave":"1","commands":[{"id":"PROJ-902-PRD-1-US-1-AC-1","status":"passed","attempts":1,"duration_seconds":40,"reused":false},{"id":"PROJ-902-PRD-1-US-1-AC-2","status":"passed","attempts":2,"duration_seconds":75,"reused":false}],
+ "regressions":[{"label":"unit suite","status":"passed","duration_seconds":210,"reused":false}],
+ "rounds":[{"round":1,"mode":"ac-only","outcome":"failed","duration_seconds":300,"acs":{"total":2,"run":2,"reused":0,"shared_failed":0,"failed":["PROJ-902-PRD-1-US-1-AC-2"],"deferred":[],"runs":[{"id":"PROJ-902-PRD-1-US-1-AC-1","status":"passed"},{"id":"PROJ-902-PRD-1-US-1-AC-2","status":"failed"}]}},
+           {"round":2,"mode":"ac-only","outcome":"passed","duration_seconds":120,"acs":{"total":2,"run":1,"reused":1,"shared_failed":0,"failed":[],"deferred":[],"runs":[{"id":"PROJ-902-PRD-1-US-1-AC-2","status":"passed"}]}},
+           {"round":3,"mode":"full","outcome":"passed","duration_seconds":900,"acs":{"total":2,"run":0,"reused":2,"shared_failed":0,"failed":[],"deferred":[],"runs":[]}}]}

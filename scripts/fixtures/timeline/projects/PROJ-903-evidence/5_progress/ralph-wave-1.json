@@ -1,0 +1,11 @@
+{"version":2,"wave":"1","commands":[{"id":"PROJ-903-PRD-1-US-1-AC-1","status":"passed","attempts":1,"duration_seconds":20,"reused":false}],
+ "rounds":[{"round":1,"mode":"ac-only","outcome":"passed","duration_seconds":50,"acs":{"total":1,"run":1,"reused":0,"shared_failed":0,"failed":[],"deferred":[],"blocked_external":[],"runs":[{"id":"PROJ-903-PRD-1-US-1-AC-1","status":"passed"}]},
+   "static_checks":{"run":["lint"],"reused":[],"failed":[],"skipped_reason":null,"duration_seconds":8,"runs":[]},"regressions":null,"coderabbit":null,
+   "friction":{"auth_pacing_sleep_s":30,"rate_limit_retries":0,"rate_limit_backoff_s":0,"headroom_warnings":[]},
+   "stages":{"prechecks_s":5,"selection_s":1,"migration_drift_s":null,"acs_s":30,"static_checks_s":8,"regressions_s":null,"smoke_s":null,"dev_server_ready_s":null,"registry_s":null,"build_review_s":null,"build_s":null,"coderabbit_s":null}},
+  {"round":2,"mode":"full","outcome":"passed","duration_seconds":400,"acs":{"total":1,"run":0,"reused":1,"shared_failed":0,"failed":[],"deferred":[],"blocked_external":[],"runs":[]},
+   "static_checks":{"run":[],"reused":["lint"],"failed":[],"skipped_reason":null,"duration_seconds":1,"runs":[]},
+   "regressions":{"total":2,"run":1,"reused":1,"reused_same_code":["api suite"],"reused_cross_wave":[],"failed":[],"runs":[]},
+   "coderabbit":{"enabled":true,"mode":"full","fallback_reason":null,"files_in_scope":9,"duration_s":95,"raw_findings":2},
+   "friction":{"auth_pacing_sleep_s":0,"rate_limit_retries":0,"rate_limit_backoff_s":0,"headroom_warnings":[{"label":"web suite","seconds":170,"timeout_s":200,"pct":85}]},
+   "stages":{"prechecks_s":4,"selection_s":1,"migration_drift_s":null,"acs_s":2,"static_checks_s":1,"regressions_s":180,"smoke_s":20,"dev_server_ready_s":15,"registry_s":3,"build_review_s":180,"build_s":80,"coderabbit_s":95}}]}

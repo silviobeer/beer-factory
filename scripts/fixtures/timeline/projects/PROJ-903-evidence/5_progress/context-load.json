@@ -1,0 +1,17 @@
+{
+  "estimator": "ceil(chars / 4)",
+  "waves": {
+    "1": {
+      "plan": "3-4_plan/PROJ-903-wave-1-plan.md",
+      "plan_sha": "fedcba987654",
+      "roles": [
+        { "role": "implementer", "tier": 1, "scope": "fullstack", "budget_tokens": 7000, "total_tokens": 3000, "budget_pct": 42.9, "agent_file_tokens": 0, "preamble_duplicated_tokens": 0,
+          "sources": { "preamble": 300, "product": 500, "proj-architecture": 1700, "guidelines": 500 }, "referenced_files_tokens": {} }
+      ],
+      "workers": [
+        { "worker_id": "PROJ-903-PRD-1-US-1", "story_id": "PROJ-903-PRD-1-US-1", "role": "implementer", "complexity": "medium", "role_tokens": 3000, "story_tokens": 600,
+          "compiled_initial_tokens": 3630, "referenced_files_tokens": { "docs/review-checklist.md": 400 }, "effective_initial_load_tokens": 4030, "agent_file_tokens": 0, "preamble_duplicated_tokens": 0 }
+      ]
+    }
+  }
+}

@@ -198,6 +198,103 @@ grep -q 'event not recorded' "$TMP/warn" || fail "a failed event must warn"
 rc=0; $FACTORY state transition 3 clean P7 done >/dev/null 2>&1 || rc=$?
 [ "$rc" = 1 ] && [ "$($FACTORY state get 3 clean '.phase + ":" + .status')" = "P7:done" ] || fail "strict mode must fail after the state write (rc $rc)"
 
+# --- telemetry sections and the factory scorecard (scripts/fixtures/timeline) ------------------------------------------
+# PROJ-901-telemetry: a run with a full event log and no ralph-wave/quality evidence (events are the primary source);
+# PROJ-902-legacy: an old run without any telemetry, its expected output captured before the telemetry sections existed;
+# PROJ-903-evidence: no event log, but the new evidence fields (context-load.json, rounds[].stages, timed quality records).
+FIX="$ROOT/scripts/fixtures/timeline"
+FX="$TMP/fx"; mkdir -p "$FX"; cp -R "$FIX/projects/." "$FX/"
+LOG_MJS="$ROOT/skills/beerfac_5_implementing/scripts/log.mjs" EVENTS="$FX/PROJ-901-telemetry/logs/events.jsonl" node --input-type=module -e '
+  import { readFileSync } from "node:fs";
+  const { validateEvent } = await import(process.env.LOG_MJS);
+  const lines = readFileSync(process.env.EVENTS, "utf8").split("\n").filter(Boolean);
+  for (const [i, line] of lines.entries()) { const e = validateEvent(JSON.parse(line)); if (e.length) { console.error(`line ${i + 1}: ${e.join("; ")}`); process.exit(1); } }
+' || fail "fixture events.jsonl must be schema-valid"
+TL() { FACTORY_PROJECTS_DIR="$FX" $FACTORY timeline "$@"; }
+TNOW=2026-11-11T12:00:00Z
+out="$(TL 901 telemetry --now "$TNOW")"
+has "## Worker Initial Load & Token Usage"
+has "| 1 | PROJ-901-PRD-1-US-1 | frontend-implementer | standard | claude-sonnet-4-6 | 6,080 (proj-architecture 1,400) | 9,800 → 16,400 | 61,200 | 485,600 | 88% | 34 | \$1.84 |"
+has "| 1 | PROJ-901-PRD-1-US-2.backend | backend-implementer | strong | gpt-5.1-codex | 5,130 (proj-architecture 1,400) | 11,200 → 17,900 | 88,000 | 782,000 | 84% | 41 | – |"
+has "| 1 | PROJ-901-PRD-1-US-2.frontend | frontend-implementer | standard | gemini-3-pro | 6,230 (proj-architecture 1,400) | – | – | – | – | – | – |"
+has "## Loops & Convergence"
+has "| outer_ralph | 1 | 2/5 | 1→0 (solved) | 1 | 0 | 0 | 0 | 0 | resolved |"
+has "| wave_gate | 1 | 1/– | 0 (solved) | 0 | 0 | 0 | 0 | 0 | first_pass |"
+has "| quality_mutation | — | 2/4 | 9→3 (improving) | 6 | 0 | 3 | 0 | 0 | carried_forward |"
+has "| p6_qa_fix | — | 2/4 | 2→0 (solved) | 2 | 1 | 0 | 0 | 0 | resolved_with_deferred |"
+has "| p8_ci | — | 2/3 | 1→0 (solved) | 1 | 0 | 0 | 0 | 0 | resolved |"
+has "- Clean resolution: 9 of 13 loops closed first pass or resolved; 0 hit their cap"
+has "  - quality_sonar: carried_forward AX-issue-1 — typescript:S1234 src/api/orders.ts:42"
+has "## Gate & Quality Gate Breakdown"
+has "| 1 | 3 | full | passed | 21m50s | 11s | 2s | 7s | 4s | 5s | 10m10s | 45s | 38s | 6s | 9m20s | 3m10s | 5m40s |"
+has "| all | 6 | | | 58m05s |"
+has "- Reuse: ACs 8 run / 13 reused (62% reused); regressions 6 run / 3 reused (2 same code, 1 cross-wave); static checks 4 run / 8 reused"
+has "- CodeRabbit: 2 reviews (full, incremental), 29 files in scope, 5 raw findings, 7m40s"
+has "| mutation | 2 | 2 | 0 | 2 | 48m20s | failed, exit 1, 3/120 survivors |"
+has "| sonar-issues | 1 | 0 | 0 | 1 | 2s | ok, exit 0, 2 open issues |"
+has "- Review findings P0/P1/P2/P3: spec 0/1/2/0 · standards 0/0/3/1 → spec 0/0/2/0 · standards 0/0/3/1 (2 reviews)"
+has "- Timeout headroom warnings: 1 (worst PROJ-901-PRD-1-US-2-AC-3 4m10s of 5m00s, 83%)"
+has "- Lock waits: 1, 4s in total (longest 4s on build; 0 timed out)"
+has "- Rate limits: 1 retry, 1m00s backoff"
+has "## Root-Cause & Attribution"
+has "| root_cause_phase | implementation | 2 | 1 | 1 | 0 |"
+has "| author_model | gpt-5.1-codex | 1 | 1 | 1 | 0 |"
+has "| author_model | (not attributed) | 2 | 0 | 0 | 0 |"
+has "- Stories with the most findings: PROJ-901-PRD-1-US-2 2 (1 critical/high)"
+has "- Outer Ralph recovery root causes: missing-migration 1, stale-fixture 1"
+# Without ralph-wave evidence the counter-metrics read the gate.round events.
+has "- First-pass yield: 6/7 ACs passed in round 1 (86%)"
+has "  - wave 2: 1 ac-only round (1m00s) + 2 full rounds (15m00s, 11m40s); ACs run/reused/failed 2/0/0"
+json="$(TL 901 telemetry --now "$TNOW" --json)"
+[ "$(jq -c '.telemetry | [.events, (.workers | length), (.loops | length), (.gate.rounds | length), .gate.friction.lock_wait.count, .gate.reuse.regressions.reused_cross_wave, .attribution.dimensions[0].values[0].value]' <<<"$json")" = '[65,4,13,6,1,1,"implementation"]' ] \
+  || fail "json: telemetry $(jq -c '.telemetry | keys' <<<"$json")"
+[ "$(jq -c '.telemetry.workers[] | select(.worker_id == "PROJ-901-PRD-1-US-2.backend") | [.tier, .first_pass, .cost_usd, .cache_hit, .turns]' <<<"$json")" = '["strong",false,null,0.8421,41]' ] || fail "json: worker row"
+[ "$(TL 901 telemetry --now "$TNOW" --format json)" = "$json" ] || fail "--format json must equal --json for one PROJ"
+# The fallback sources: no event log, the same fields from the evidence files (records before the timing fields are left out).
+out="$(TL 903 evidence --now 2026-11-20T12:00:00Z)"
+has "| 1 | PROJ-903-PRD-1-US-1 | implementer | – | – | 3,630 (proj-architecture 1,700) | – | – | – | – | – | – |"
+has "| 1 | 2 | full | passed | 6m40s | 4s | 1s | 2s | 1s | 3m00s | 20s | 15s | 3s | 3m00s | 1m20s | 1m35s |"
+has "| lint | 1 | 0 | 0 | 2 | 9s | ok, exit 0 |"
+has "- Review findings P0/P1/P2/P3: spec 0/0/1/0 · standards 0/0/2/0"
+has "- Timeout headroom warnings: 1 (worst web suite 2m50s of 3m20s, 85%)"
+has "- Auth pacing: 30s slept"
+has "| root_cause_phase | plan | 1 | 1 | 0 | 1 |"
+grep -qF "| coverage |" <<<"$out" && fail "an untimed quality record must not be shown"
+grep -qF "## Loops & Convergence" <<<"$out" && fail "no loop.closed: no loops section"
+# An old PROJ reads byte for byte as before, alone or in --all; without log.mjs the log is still read.
+TL 902 legacy --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy.md" || fail "legacy md output changed"
+TL 902 legacy --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy.json" || fail "legacy json output changed"
+mkdir -p "$TMP/legacy-only" && cp -R "$FX/PROJ-902-legacy" "$TMP/legacy-only/"
+$FACTORY timeline --all "$TMP/legacy-only" --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy-all.md" || fail "legacy --all md output changed"
+$FACTORY timeline --all "$TMP/legacy-only" --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy-all.json" || fail "legacy --all --json output changed"
+mkdir -p "$TMP/nolog"; cp "$ROOT/skills/beerfac_5_implementing/scripts/"{timeline.mjs,findings-store.mjs,projects-root.mjs} "$TMP/nolog/"
+[ "$(FACTORY_PROJECTS_DIR="$FX" node "$TMP/nolog/timeline.mjs" 901 telemetry --now "$TNOW")" = "$(TL 901 telemetry --now "$TNOW")" ] || fail "without log.mjs the event log must still be read"
+
+# --all: the scorecard (md once any PROJ has telemetry), --last N, --format json|csv; stable bytes on every run.
+all="$($FACTORY timeline --all "$FX" --now "$TNOW")"
+for line in "| PROJ-901 telemetry | P8:running |" "## Factory Scorecard" "| strong | backend-implementer | 1 | 0/1 | 0% | 1 | 1 |" \
+  "| standard | frontend-implementer | 2 | 1/2 | 50% | 2 | 1 |" "| proj-architecture | 5 | 1,490 | 7,450 |" "| outer_ralph | 2 | 2 | 100% | 0 | 0% | 1.5 | 0 | 0 | 0 | 0 |" \
+  "| p8_ci | 1 | 1 | 100% |" "- 5 items carried forward by pre-QA loops; 1 came back as a critical/high QA finding (20%)" "| 1 | idle | P6 |" "| 1 | finding | implementation | 2 |"; do
+  grep -qF -- "$line" <<<"$all" || { printf '%s\n' "$all" >&2; fail "--all lacks: $line"; }
+done
+sc="$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)"
+[ "$sc" = "$($FACTORY timeline --all "$FX" --now "$TNOW" --format json)" ] || fail "--format json must be deterministic"
+[ "$(jq -S . <<<"$sc")" = "$(jq . <<<"$sc")" ] || fail "--format json keys must be sorted"
+[ "$(jq -c '[(.projects | map(.proj)), .scorecard.totals.projects_with_telemetry, (.scorecard.loops | map(.kind) | length), .scorecard.carry_forward.converted_to_qa_high, .scorecard.root_causes[0].cause, .scorecard.bottlenecks[0].rank]' <<<"$sc")" \
+  = '[["PROJ-901","PROJ-902","PROJ-903"],2,9,1,"implementation",1]' ] || fail "--format json: $(jq -c .scorecard.totals <<<"$sc")"
+[ "$($FACTORY timeline --all "$FX" --now "$TNOW" --format json --last 2 | jq -c '.projects | map(.proj)')" = '["PROJ-902","PROJ-903"]' ] || fail "--last 2"
+[ "$($FACTORY timeline --all "$FX" --now "$TNOW" --last 1 --json | jq -r 'map(.proj) | join(",")')" = PROJ-903 ] || fail "--last with --json"
+csv="$($FACTORY timeline --all "$FX" --now "$TNOW" --format csv)"
+[ "$(head -1 <<<"$csv")" = "section,group,metric,value" ] || fail "csv header"
+[ "$(tail -n +2 <<<"$csv")" = "$(tail -n +2 <<<"$csv" | LC_ALL=C sort -t, -k1,1 -k2,2 -k3,3)" ] || fail "csv rows must be sorted"
+for row in "loop,outer_ralph,clean_rate,1" "carry_forward,all,converted_to_qa_high,1" "tier_role,strong/backend-implementer,first_pass,0" \
+  "project,PROJ-902 legacy,events,0" "project,PROJ-901 telemetry,first_pass_yield,0.86" "root_cause,finding/implementation,rank,1"; do
+  grep -qxF -- "$row" <<<"$csv" || fail "csv lacks: $row"
+done
+for bad in "901 telemetry --format csv" "--all --last 0" "--all --last x" "901 telemetry --last 2" "--all --json --format json" "--all --format xml" "--all --format"; do
+  rc=0; TL $bad >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "'timeline $bad' must exit 64, got $rc"
+done
+
 rc=0; $FACTORY timeline >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "usage should exit 64, got $rc"
 rc=0; $FACTORY timeline 9 none >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "missing state should exit 2, got $rc"
 echo "test-timeline: ok"
