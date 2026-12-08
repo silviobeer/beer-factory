@@ -19,6 +19,7 @@ files on disk. No conversation history crosses a phase boundary.
 | `prompts/lane-prompt.md.tmpl` | generic lane prompt (role rules, state discipline) |
 | `prompts/p6-controller.md` | the P6 phase-controller contract (ledger triage, fix dispatch, opposite re-verification) |
 | `schemas/state.schema.json`, `schemas/findings.schema.json` | documented contracts for the two machine files (validation is embedded in `factory state` / `factory findings`) |
+| `schemas/events.schema.json` | documented contract of one line of the event log `logs/events.jsonl` (validation is embedded in `factory log`) |
 
 Report inputs include state, findings where used, and the PROJ's
 `3-4_plan/wave-gate-config.json`.

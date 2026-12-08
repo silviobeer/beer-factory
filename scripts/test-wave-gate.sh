@@ -994,11 +994,14 @@ run_suite_fp() {
   fp_counts() { printf 'ac=%s a=%s b=%s reg=%s build=%s' "$(cnt "$CASE_LOG")" "$(cnt "$FP_A")" "$(cnt "$FP_B")" "$(cnt "$FP_REG")" "$(cnt "$FP_BUILD")"; }
   fp_commit() { git -C "$CASE" add -A; git -C "$CASE" commit -qm "$1"; }
 
-  # Positive: an evidence-only commit (context file, state.json, an earlier wave's review output, a ledger) reuses everything.
+  # Positive: an evidence-only commit (context file, state.json, an earlier wave's review output, a ledger, the event log)
+  # reuses everything, and an uncommitted event-log append is not a dirty tree.
   fp_case fingerprint-evidence-only
-  mkdir -p "$CASE/specs/PROJ-1-test/context/workers"; printf 'x\n' >"$CASE/specs/PROJ-1-test/context/workers/w.md"
+  mkdir -p "$CASE/specs/PROJ-1-test/context/workers" "$CASE/specs/PROJ-1-test/logs"; printf 'x\n' >"$CASE/specs/PROJ-1-test/context/workers/w.md"
   printf '{}\n' >"$CASE/specs/PROJ-1-test/state.json"; printf '{"findings":[]}\n' >"$CASE/specs/PROJ-1-test/findings.json"
+  printf '{}\n' >"$CASE/specs/PROJ-1-test/logs/events.jsonl"
   printf 'e\n' >"$FP_P/coderabbit-wave-0-attempt-1.jsonl"; fp_commit evidence-only
+  printf '{}\n' >>"$CASE/specs/PROJ-1-test/logs/events.jsonl"
   expect_rc 0 run_gate
   [[ "$(fp_counts)" == 'ac=1 a=1 b=1 reg=1 build=1' ]] || fail "$LABEL: evidence-only commit: $(fp_counts) (AC and static checks must not rerun; regression and build must run)"
   grep -q 'AC AC-1 command already green for this code' "$GATE_OUT" || fail "$LABEL: AC reuse not reported"

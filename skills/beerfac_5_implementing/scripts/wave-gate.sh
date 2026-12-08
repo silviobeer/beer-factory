@@ -351,7 +351,7 @@ provider_rate_limited() {
 
 is_evidence_path() {
   case "$1" in
-    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/5_progress/ralph-wave-${WAVE}"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
+    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/logs/"*|"$BASE/5_progress/ralph-wave-${WAVE}"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -477,12 +477,12 @@ VERIFIED_HEAD=$(git rev-parse --verify HEAD)
 CONFIG_HASH=$(printf '%s\nnode=%s\n' "$(git hash-object "$CFG")" "$(node -v 2>/dev/null || true)" | git hash-object --stdin)
 
 # Content fingerprint of the committed code: the HEAD tree minus the PROJ's generated artifacts (progress, review output,
-# context bundles, ledgers, state). Evidence is keyed on it instead of on the commit id, so a commit that only adds
+# context bundles, ledgers, state, the event log). Evidence is keyed on it instead of on the commit id, so a commit that only adds
 # evidence, a ledger entry or a compiled context file does not invalidate green results for identical code.
 code_listing() {
   git -c core.quotepath=off ls-tree -r HEAD | awk -F'\t' -v b="${BASE}/" '
     index($2, b) == 1 { r = substr($2, length(b) + 1)
-      if (r ~ /^(5_progress|context)\// || r == "state.json" || r == ".findings.lock" || r ~ /(^|\/)findings\.json$/) next }
+      if (r ~ /^(5_progress|context|logs)\// || r == "state.json" || r == ".findings.lock" || r ~ /(^|\/)findings\.json$/) next }
     { print }'
 }
 CODE_LISTING=$(code_listing)
@@ -521,11 +521,11 @@ if [[ -f scripts/findings.mjs ]] && command -v node >/dev/null; then LEDGER_AVAI
 count_open_blocking() {
   node scripts/findings.mjs list "$PROJ" "$THEME" | jq --argjson advisory "$ADVISORY_JSON" '[.findings[] | select(.status=="open") | .severity as $s | select(($advisory | index($s) | not))] | length'
 }
-# Files of a review range that count as reviewed code: generated evidence (progress, review output, ledgers) is not.
+# Files of a review range that count as reviewed code: generated evidence (progress, review output, ledgers, event log) is not.
 count_review_files() {
   local range_base="$1" changed n=0
   while IFS= read -r changed; do
-    case "$changed" in "$BASE/5_progress/"*|"$BASE/findings.json"|"$BASE/"*/findings.json) continue ;; esac
+    case "$changed" in "$BASE/5_progress/"*|"$BASE/logs/"*|"$BASE/findings.json"|"$BASE/"*/findings.json) continue ;; esac
     n=$((n+1))
   done < <(git diff --name-only "${range_base}..HEAD")
   echo "$n"

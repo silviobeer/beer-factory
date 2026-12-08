@@ -115,7 +115,7 @@ awk -F'|' '
   END { if (active != 0 || starts != 7 || ends != 7) exit 1 }
 ' "$CASE/personas.log" || die 'first persona must finish alone, then at most 2 workers may overlap'
 
-# 6. Read-only snapshot (the runner's tree_snapshot; the driver's one-liner is the same pathspec): ledger/state
+# 6. Read-only snapshot (the runner's tree_snapshot; the driver's one-liner is the same pathspec): ledger/state/event-log
 #    writes are not a finder write, any other content change is, even in an already-dirty file.
 eval "$(sed -n '/^tree_snapshot() {/,/^}/p' "$ROOT/runner/run-phase.sh")"
 mkdir "$CASE/snap" && cd "$CASE/snap" && git init -q . && git config user.email t@example.invalid && git config user.name t
@@ -125,6 +125,8 @@ echo dirty >>specs/PROJ-1-demo/plan.md; echo dirty >>src/a.ts          # already
 before="$(tree_snapshot)"
 echo '{"x":1}' >specs/PROJ-1-demo/state.json; echo '{"x":1}' >specs/PROJ-1-demo/findings.json
 [ "$(tree_snapshot)" = "$before" ] || die 'ledger/state writes must not count as a finder write (clean tracked state)'
+mkdir -p specs/PROJ-1-demo/logs && echo '{}' >>specs/PROJ-1-demo/logs/events.jsonl # factory log appends, untracked
+[ "$(tree_snapshot)" = "$before" ] || die 'event-log writes must not count as a finder write'
 echo more >>src/a.ts;                [ "$(tree_snapshot)" != "$before" ] || die 'edit of an already-dirty source file must be caught'
 git checkout -q src/a.ts; echo dirty >>src/a.ts
 echo more >>specs/PROJ-1-demo/plan.md; [ "$(tree_snapshot)" != "$before" ] || die 'edit of an already-dirty tracked plan must be caught'

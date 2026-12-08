@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Factory event log line",
+  "description": "One line of <projects>/PROJ-<X>-<theme>/logs/events.jsonl: the append-only telemetry stream of a PROJ across Steps 0a to 8. Written ONLY via factory log (file lock, one atomic append + fsync per line, secrets and absolute paths scrubbed before the write); validation is embedded in factory log. Writing is non-blocking: a failed write warns on stderr and exits 0 unless FACTORY_LOG_STRICT=1. The file is telemetry, never gate evidence: logs/ is excluded from every code fingerprint and clean-worktree check. state.json and the findings ledgers stay the records; this stream only observes them.",
+  "type": "object",
+  "required": ["v", "id", "ts", "proj", "theme", "type", "status", "actor", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1, "description": "Envelope version" },
+    "id": { "type": "string", "pattern": "^evt_[0-9]+_[0-9a-f]{8}$", "description": "Unique event id: evt_<epoch ms>_<8 hex>" },
+    "ts": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,3})?Z$", "description": "UTC time of the write (ISO 8601)" },
+    "proj": { "type": "string", "pattern": "^PROJ-[0-9]+$" },
+    "theme": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "run_id": { "type": "string", "minLength": 1, "maxLength": 128, "description": "The run the event belongs to: --run-id, else FACTORY_RUN_ID; absent when neither is set" },
+    "step": { "type": "string", "pattern": "^[0-8][a-z]?$", "description": "Pipeline step (0a … 8). When not given: the phase's step (CP1 approved, P0 to P5 -> 5, P6 -> 6, P7 -> 7, P8 -> 8); before CP1 approval only when given" },
+    "phase": { "enum": ["CP1", "P0", "P5", "P6", "P7", "P8", "done"], "description": "Run phase. When not given: .phase of state.json" },
+    "wave": { "type": "integer", "minimum": 1, "description": "When not given and the phase is P5: .waves.current of state.json" },
+    "span_id": { "$ref": "#/$defs/spanId" },
+    "parent_span_id": { "$ref": "#/$defs/spanId" },
+    "actor": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["script", "lead", "worker", "runner", "human"] },
+        "provider": { "enum": ["claude", "codex", "gemini", "local"], "description": "gemini is Antigravity; local is a script without a model" },
+        "model": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 }
+      }
+    },
+    "type": { "enum": ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage", "lane.completed", "gate.round", "gate.friction", "recovery.stage", "quality.run", "review.completed", "finding.lifecycle", "loop.closed", "loop.iteration"] },
+    "status": { "enum": ["ok", "failed", "blocked", "skipped", "reused", "degraded", "carried_forward", "deferred"] },
+    "duration_ms": { "type": "integer", "minimum": 0 },
+    "data": { "type": "object", "description": "Type-specific payload; the per-type rules below" },
+    "refs": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "properties": {
+        "story_id": { "type": "string" },
+        "finding_id": { "type": "string" },
+        "commit": { "type": "string" },
+        "log": { "type": "string", "description": "Repo- or projects-relative path of a raw log (absolute paths are scrubbed)" },
+        "transcript_id": { "type": "string" }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "step.changed" } } }, "then": { "properties": { "data": {
+      "required": ["step", "status"],
+      "properties": { "step": { "type": "string", "pattern": "^[0-8][a-z]?$" }, "status": { "enum": ["running", "done", "blocked"] }, "reason": { "type": "string" } } } } } },
+    { "if": { "properties": { "type": { "const": "phase.changed" } } }, "then": { "properties": { "data": {
+      "required": ["from", "to"],
+      "properties": { "from": { "$ref": "#/$defs/phaseStatus" }, "to": { "$ref": "#/$defs/phaseStatus" }, "reason": { "type": "string" } } } } } },
+    { "if": { "properties": { "type": { "const": "check.completed" } } }, "then": { "properties": { "data": {
+      "required": ["check"],
+      "properties": { "check": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" } } } } } },
+    { "if": { "properties": { "type": { "const": "context.compiled" } } }, "then": { "properties": { "data": {
+      "properties": { "role": { "type": "string" }, "worker_id": { "type": "string" } } } } } },
+    { "if": { "properties": { "type": { "const": "worker.lifecycle" } } }, "then": { "required": ["wave"], "properties": { "data": {
+      "required": ["event", "worker_id", "role"],
+      "properties": {
+        "event": { "enum": ["start", "end", "replaced", "local-fallback"] },
+        "worker_id": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/slug" },
+        "kind": { "enum": ["story", "fix", "diagnosis", "review"] },
+        "tier": { "enum": ["standard", "strong"] },
+        "model": { "type": "string", "minLength": 1 },
+        "mode": { "enum": ["parallel", "sequential"] },
+        "outcome": { "enum": ["ok", "failed", "escalated"] },
+        "files_owned": { "$ref": "#/$defs/count" },
+        "files_touched": { "$ref": "#/$defs/count" },
+        "inner_ralph": { "type": "object", "required": ["found", "fixed", "unresolved"], "additionalProperties": false,
+          "properties": { "found": { "$ref": "#/$defs/count" }, "fixed": { "$ref": "#/$defs/count" }, "unresolved": { "$ref": "#/$defs/count" } } },
+        "reason": { "type": "string" }
+      } } } } },
+    { "if": { "properties": { "type": { "const": "worker.usage" } } }, "then": { "properties": { "data": {
+      "required": ["worker_id"],
+      "description": "Real API usage of one worker (factory log collect-usage). A provider without a usage export writes null, never an estimate.",
+      "properties": { "worker_id": { "type": "string", "minLength": 1 } },
+      "additionalProperties": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "number", "minimum": 0 }, { "type": "string" }, { "type": "null" }, { "type": "object" }, { "type": "boolean" }] } } } } },
+    { "if": { "properties": { "type": { "const": "lane.completed" } } }, "then": { "properties": { "data": {
+      "required": ["lane"],
+      "properties": { "lane": { "type": "string", "minLength": 1 }, "exit_code": { "type": "integer" } } } } } },
+    { "if": { "properties": { "type": { "const": "gate.round" } } }, "then": { "properties": { "data": {
+      "required": ["round"],
+      "properties": { "round": { "type": "integer", "minimum": 1 } } } } } },
+    { "if": { "properties": { "type": { "const": "gate.friction" } } }, "then": { "properties": { "data": {
+      "required": ["kind"],
+      "properties": { "kind": { "$ref": "#/$defs/slug" }, "wait_ms": { "$ref": "#/$defs/count" } } } } } },
+    { "if": { "properties": { "type": { "const": "recovery.stage" } } }, "then": { "required": ["wave"], "properties": { "data": {
+      "required": ["stage", "trigger", "failed"],
+      "properties": {
+        "stage": { "enum": [1, 2, 3, 4] },
+        "trigger": { "$ref": "#/$defs/slug" },
+        "failed": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "same_failure": { "type": "boolean" },
+        "root_cause": { "$ref": "#/$defs/slug" },
+        "resolved": { "type": "boolean" },
+        "commits": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      } } } } },
+    { "if": { "properties": { "type": { "const": "quality.run" } } }, "then": { "properties": { "data": {
+      "required": ["stream"],
+      "properties": { "stream": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" }, "attempt": { "type": "integer", "minimum": 1 }, "reused": { "type": "boolean" } } } } } },
+    { "if": { "properties": { "type": { "const": "review.completed" } } }, "then": { "properties": { "data": {
+      "required": ["mode"],
+      "properties": { "mode": { "$ref": "#/$defs/slug" }, "findings_added": { "$ref": "#/$defs/count" } } } } } },
+    { "if": { "properties": { "type": { "const": "finding.lifecycle" } } }, "then": { "properties": { "data": {
+      "required": ["action"],
+      "properties": { "action": { "enum": ["add", "merge", "reopen", "set-status", "record-attempt", "auto-defer", "harvest"] } } } } } },
+    { "if": { "properties": { "type": { "const": "loop.iteration" } } }, "then": { "properties": { "data": {
+      "required": ["kind", "iteration"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/loopKind" },
+        "iteration": { "type": "integer", "minimum": 1 },
+        "blocking": { "$ref": "#/$defs/count" },
+        "advisory": { "$ref": "#/$defs/count" }
+      } } } } },
+    { "if": { "properties": { "type": { "const": "loop.closed" } } }, "then": { "properties": { "data": {
+      "description": "One closed factory loop. first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved. convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
+      "required": ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop", "deferred", "carried_forward", "blocked_external", "escalated", "leftover_items"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/loopKind" },
+        "cap": { "$ref": "#/$defs/count" },
+        "iterations_used": { "$ref": "#/$defs/count" },
+        "outcome": { "enum": ["first_pass", "resolved", "resolved_with_deferred", "carried_forward", "blocked_external", "escalated"] },
+        "first_pass": { "type": "boolean" },
+        "cap_hit": { "type": "boolean" },
+        "convergence": { "type": "array", "items": { "$ref": "#/$defs/count" } },
+        "convergence_shape": { "enum": ["solved", "improving", "oscillation", "stagnation", "single"] },
+        "entered": { "type": "object", "required": ["blocking", "advisory"], "additionalProperties": false,
+          "properties": { "blocking": { "$ref": "#/$defs/count" }, "advisory": { "$ref": "#/$defs/count" } } },
+        "resolved": { "type": "object", "required": ["fixed", "false_positive"], "additionalProperties": false,
+          "properties": { "fixed": { "$ref": "#/$defs/count" }, "false_positive": { "$ref": "#/$defs/count" } } },
+        "reopened_in_loop": { "$ref": "#/$defs/count" },
+        "deferred": { "$ref": "#/$defs/count" },
+        "carried_forward": { "$ref": "#/$defs/count" },
+        "blocked_external": { "$ref": "#/$defs/count" },
+        "escalated": { "$ref": "#/$defs/count" },
+        "leftover_items": { "type": "array", "items": {
+          "type": "object",
+          "required": ["bucket"],
+          "properties": {
+            "bucket": { "enum": ["deferred", "carried_forward", "blocked_external", "escalated"] },
+            "id": { "type": "string" },
+            "severity": { "type": "string" },
+            "summary": { "type": "string" },
+            "reason": { "type": "string" }
+          } } }
+      } } } } }
+  ],
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+    "spanId": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$" },
+    "phaseStatus": { "type": "string", "pattern": "^(CP1|P0|P5|P6|P7|P8|done):(pending|running|approved|blocked|done)$" },
+    "loopKind": { "enum": ["cross_review", "inner_ralph", "outer_ralph", "wave_gate", "quality_mutation", "quality_sonar", "quality_review_build_lint", "p6_qa_fix", "p8_ci"] }
+  }
+}

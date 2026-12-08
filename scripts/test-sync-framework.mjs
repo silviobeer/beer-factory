@@ -26,6 +26,13 @@ try {
     bad(/refresh required/, "--check");
     assert.equal(fs.existsSync(manifest), false);
     ok(); ok("--check");
+    // The event-log writer runs from the flat synced layout: its ./projects-root.mjs import resolves next to it.
+    fs.mkdirSync(path.join(target, "specs/PROJ-1-sync"), { recursive: true });
+    const logged = spawnSync(process.execPath, [path.join(target, "scripts/log.mjs"), "emit", "1", "sync", "check.completed", "--data", '{"check":"sync"}'],
+      { cwd: target, encoding: "utf8", env: { ...process.env, FACTORY_PROJECTS_DIR: "specs", FACTORY_LOG_STRICT: "1" } });
+    assert.equal(logged.status, 0, logged.stderr);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(target, "specs/PROJ-1-sync/logs/events.jsonl"), "utf8")).data.check, "sync");
+    fs.rmSync(path.join(target, "specs"), { recursive: true });
     const permissionFile = path.join(target, "scripts/state.sh");
     const permissionSource = path.join(skills, "beerfac_5_implementing/scripts/state.sh");
     const permissionMode = fs.statSync(permissionSource).mode & 0o777;

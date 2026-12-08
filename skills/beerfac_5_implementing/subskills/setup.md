@@ -327,7 +327,7 @@ Commit the manifest and changed helpers/templates with setup. Do not manually ov
 | `beerfac_2_write-prd/scripts/validate-prds.mjs`; `beerfac_3_architecture/scripts/validate-architecture.mjs` | `scripts/` |
 | `beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs`, `document-parser.mjs`; `beerfac_3_architecture/scripts/architecture-parser.mjs` | `scripts/` |
 | `beerfac_1_concept/scripts/validate-concept.mjs`, `proj-questions.mjs` | `scripts/` |
-| `beerfac_factory/scripts/factory`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs` | `scripts/` |
+| `beerfac_factory/scripts/factory`, `render.mjs`, `compile-context.mjs`, `story-slice.mjs`, `state.sh`, `preflight.sh`, `env-local.sh`, `worktree.sh`, `migration-drift-check.sh`, `sync-framework.mjs`, `log.mjs` | `scripts/` |
 | `beerfac_5_implementing/manifests/roles/*.md` | `templates/roles/` |
 | `beerfac_5_implementing/templates/decisions.md.tmpl`, `morning-report.md.tmpl`, `stop-report.md.tmpl` | `templates/` |
 | `beerfac_cross-review/scripts/cross-review.sh`, `review-with-claude.sh`, `review-with-codex.sh` | `scripts/` |

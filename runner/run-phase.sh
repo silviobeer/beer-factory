@@ -471,9 +471,9 @@ setup_providers() {
   fi
 }
 
-tree_snapshot() { # read-only proof for the finder: status + content of everything except the ledger and state the QA scripts legitimately write
-  { git status --porcelain -- . ':(exclude)specs/*/state.json' ':(exclude)specs/*/findings.json' ':(exclude)specs/*/*/findings.json'
-    git diff HEAD -- . ':(exclude)specs/*/state.json' ':(exclude)specs/*/findings.json' ':(exclude)specs/*/*/findings.json'; } 2>/dev/null | git hash-object --stdin
+tree_snapshot() { # read-only proof for the finder: status + content of everything except the ledger, state and event log the QA scripts legitimately write
+  { git status --porcelain -- . ':(exclude)specs/*/state.json' ':(exclude)specs/*/findings.json' ':(exclude)specs/*/*/findings.json' ':(exclude)specs/*/logs/**'
+    git diff HEAD -- . ':(exclude)specs/*/state.json' ':(exclude)specs/*/findings.json' ':(exclude)specs/*/*/findings.json' ':(exclude)specs/*/logs/**'; } 2>/dev/null | git hash-object --stdin
 }
 
 run_p6() {

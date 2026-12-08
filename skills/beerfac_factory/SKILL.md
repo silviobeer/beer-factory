@@ -1,6 +1,6 @@
 ---
 name: beerfac_factory
-description: "The factory command, one entry point for the factory helper scripts (state, findings, gates, renderers, worktree, sync, settings, reviews), and the developer's factory settings. Use when a skill or the user needs to run a factory verb, list the verbs, find which script a verb runs, or print the factory settings, the projects folder, the next free PROJ number or the list of PROJs with their status. Not a pipeline step: the other skills call it."
+description: "The factory command, one entry point for the factory helper scripts (state, findings, event log, gates, renderers, worktree, sync, settings, reviews), and the developer's factory settings. Use when a skill or the user needs to run a factory verb, list the verbs, find which script a verb runs, or print the factory settings, the projects folder, the next free PROJ number or the list of PROJs with their status. Not a pipeline step: the other skills call it."
 ---
 
 # Factory

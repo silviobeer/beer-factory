@@ -168,7 +168,7 @@ for f in beerfac_factory/scripts/factory beerfac_factory/scripts/projects.sh bee
          beerfac_cross-review/scripts/review-with-codex.sh beerfac_cross-review/templates/cross-review-prompt.md.tmpl \
          beerfac_5_implementing/templates/agent-md-entry.md.tmpl \
          beerfac_5_implementing/scripts/gen-component-registry.mjs beerfac_5_implementing/scripts/quality.mjs \
-         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/risk-check.sh \
+         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/risk-check.sh beerfac_5_implementing/scripts/log.mjs \
          beerfac_8_delivery/scripts/delivery.sh beerfac_5_implementing/scripts/render.mjs \
          beerfac_5_implementing/templates/morning-report.md.tmpl beerfac_5_implementing/templates/stop-report.md.tmpl \
          beerfac_8_delivery/templates/pr-body.md.tmpl; do
@@ -179,6 +179,9 @@ check_identical "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/findings-store.mjs"
 check_identical "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" \
   "$ROOT/skills/beerfac_5_implementing/scripts/projects-root.mjs"
+# The event-log writer sits next to every helper that imports it in-process (findings.mjs lives in beerfac_6_qa).
+check_identical "$ROOT/skills/beerfac_5_implementing/scripts/log.mjs" \
+  "$ROOT/skills/beerfac_6_qa/scripts/log.mjs"
 
 # Shared pure readers must match every adjacent import copy.
 check_identical "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-parser.mjs" \
@@ -192,7 +195,7 @@ check_identical "$ROOT/skills/beerfac_3_architecture/scripts/architecture-parser
 
 # Schemas must parse; every shell script must be syntactically valid;
 # every node script must compile.
-for schema in "$ROOT/runner/schemas/state.schema.json" "$ROOT/runner/schemas/findings.schema.json" "$ROOT/runner/schemas/context-manifest.schema.json"; do
+for schema in "$ROOT/runner/schemas/state.schema.json" "$ROOT/runner/schemas/findings.schema.json" "$ROOT/runner/schemas/context-manifest.schema.json" "$ROOT/runner/schemas/events.schema.json"; do
   jq empty "$schema" 2>/dev/null || fail "schema does not parse: $schema"
 done
 jq empty "$ROOT/skills/beerfac_bugfixing/evals/evals.json" 2>/dev/null || \
@@ -289,6 +292,7 @@ harness projects               bash "$ROOT/scripts/test-projects.sh"
 harness review-with-codex      bash "$ROOT/scripts/test-review-with-codex.sh"
 harness check-rendered         bash "$ROOT/scripts/test-check-rendered-skills.sh"
 harness findings               bash "$ROOT/scripts/test-findings.sh"
+harness log                    node "$ROOT/scripts/test-log.mjs"
 harness stage-findings         node "$ROOT/scripts/test-stage-findings.mjs"
 harness render-skills          bash "$ROOT/scripts/test-render-skills.sh"
 harness delivery               bash "$ROOT/scripts/test-delivery.sh"

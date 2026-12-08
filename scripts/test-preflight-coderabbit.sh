@@ -85,7 +85,7 @@ group_c() {
 # (h) an existing .coderabbit.yaml without the evidence path filters -> WARNING only; the exit code never changes
 group_h_one() {
   local cr="$1" base_rc
-  local FULL_YAML=$'reviews:\n  path_filters:\n    - "!specs/**/5_progress/**"\n    - "!specs/**/findings.json"'
+  local FULL_YAML=$'reviews:\n  path_filters:\n    - "!specs/**/5_progress/**"\n    - "!specs/**/findings.json"\n    - "!specs/**/logs/**"'
   local HALF_YAML=$'reviews:\n  path_filters:\n    - "!specs/**/5_progress/**"'
   local OLD_YAML=$'reviews:\n  path_filters:\n    - "!**/dist/**"'
   local ENABLED='{"coderabbit":{"enabled":true}}'
@@ -93,10 +93,10 @@ group_h_one() {
   YAML_FILE=.coderabbit.yaml YAML_BODY="$FULL_YAML" run_case shared "$ENABLED" "$cr"
   ! grep -q 'WARNING: .coderabbit.yaml' <<<"$OUT" && [[ "$RC" -eq "$base_rc" ]] || fail "complete filters warned or changed the exit code ($cr): $OUT"
   YAML_FILE=.coderabbit.yaml YAML_BODY="$OLD_YAML" run_case shared "$ENABLED" "$cr"
-  grep -q 'WARNING: .coderabbit.yaml lacks the path filter(s) "!specs/\*\*/5_progress/\*\*" "!specs/\*\*/findings.json"' <<<"$OUT" && [[ "$RC" -eq "$base_rc" ]] || fail "missing filters not warned about, or exit code changed ($cr, rc=$RC vs $base_rc): $OUT"
+  grep -q 'WARNING: .coderabbit.yaml lacks the path filter(s) "!specs/\*\*/5_progress/\*\*" "!specs/\*\*/findings.json" "!specs/\*\*/logs/\*\*"' <<<"$OUT" && [[ "$RC" -eq "$base_rc" ]] || fail "missing filters not warned about, or exit code changed ($cr, rc=$RC vs $base_rc): $OUT"
   ! grep -q 'hard tools missing:.*yaml' <<<"$OUT" || fail "warning became a hard stop"
   YAML_FILE=.coderabbit.yaml YAML_BODY="$HALF_YAML" run_case shared "$ENABLED" "$cr"
-  grep -q 'WARNING: .coderabbit.yaml lacks the path filter(s) "!specs/\*\*/findings.json" under' <<<"$OUT" && ! grep -q 'lacks the path filter(s) .*5_progress' <<<"$OUT" || fail "only the missing filter should be named ($cr): $OUT"
+  grep -q 'WARNING: .coderabbit.yaml lacks the path filter(s) "!specs/\*\*/findings.json" "!specs/\*\*/logs/\*\*" under' <<<"$OUT" && ! grep -q 'lacks the path filter(s) .*5_progress' <<<"$OUT" || fail "only the missing filter should be named ($cr): $OUT"
   YAML_FILE=.coderabbit.yml YAML_BODY="$OLD_YAML" run_case shared "$ENABLED" "$cr"
   grep -q 'WARNING: .coderabbit.yml lacks' <<<"$OUT" || fail ".coderabbit.yml not checked ($cr)"
   if [[ "$cr" == yes ]]; then

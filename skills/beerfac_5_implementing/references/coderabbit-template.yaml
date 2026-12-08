@@ -44,9 +44,10 @@ reviews:
     - "!**/*.min.js"
     - "!**/*.min.css"
     - "!**/*.generated.ts"
-    # Generated gate evidence (progress, review output, ledgers) is not code to review.
+    # Generated gate evidence (progress, review output, ledgers, event logs) is not code to review.
     - "!specs/**/5_progress/**"
     - "!specs/**/findings.json"
+    - "!specs/**/logs/**"
     - "!**/*.d.ts"
 
   path_instructions:

@@ -28,6 +28,7 @@ table() {
   cat <<'EOF'
 state||state.sh|Record
 findings||findings.mjs|Record
+log||log.mjs|Record
 quality||quality.mjs|Record
 quality|seal|quality.mjs|Gate|seal
 gate|wave|wave-gate.sh|Gate
