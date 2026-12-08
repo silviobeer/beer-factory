@@ -22,7 +22,13 @@
 //   log.mjs query    <proj-x> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]
 //   envelope flags: [--step S] [--phase P] [--wave N] [--status S] [--duration-ms MS] [--span ID] [--parent ID]
 //                   [--run-id ID] [--actor JSON] [--refs JSON] [--echo]   (--echo prints the written line)
-//   collect-usage (real per-worker API usage) is not part of this version; it registers in SUBCOMMANDS below.
+//   log.mjs collect-usage <proj-x> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR]
+//                    [--worktree PATH] [--run-id ID] [--echo]
+//     Real per-worker API usage (Initial Load level 2) from the provider transcripts, no hooks: Claude subagent
+//     transcripts (<claude-dir, default ${CLAUDE_CONFIG_DIR:-~/.claude}/projects>/<encoded worktree>/**/subagents/agent-*.jsonl)
+//     and Codex rollouts (<codex-dir, default ${CODEX_HOME:-~/.codex}/sessions>/YYYY/MM/DD/rollout-*.jsonl whose cwd is the
+//     worktree). One worker.usage event per transcript matched to a worker, deduplicated on refs.transcript_id; details at
+//     collectUsage() below. Nothing to collect is a clean no-op (exit 0).
 //
 // Writing is non-blocking: any failure (bad input, missing PROJ folder, lock timeout, disk error) prints a warning on
 // stderr and exits 0, so telemetry can never stop a gate. FACTORY_LOG_STRICT=1 turns every failure into exit 1
@@ -42,9 +48,10 @@
 // In-process API for the other Node helpers (same folder in every layout: import from "./log.mjs"):
 //   emitEvent(fields, { strict }) -> event | null      buildEvent(fields) -> event (throws)      validateEvent(event) -> errors[]
 //   readEvents(projX, theme, filters) -> events[]      loopClosedData(opts) -> data      scrub(value) -> value
-import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readSync,
+//   collectUsage(projX, theme, options) -> { events, collected, unmatched, running }
+import { closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
   realpathSync, renameSync, rmdirSync, statSync, writeSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -67,6 +74,13 @@ const WORKER_KINDS = ["story", "fix", "diagnosis", "review"], TIERS = ["standard
 const WORKER_OUTCOMES = ["ok", "failed", "escalated"], STEP_STATUSES = ["running", "done", "blocked"];
 const FINDING_ACTIONS = ["add", "merge", "reopen", "set-status", "record-attempt", "auto-defer", "harvest"];
 const SHAPES = ["solved", "improving", "oscillation", "stagnation", "single"];
+export const USAGE_PROVIDERS = ["claude", "codex", "gemini"], USAGE_SOURCES = ["claude-transcript", "codex-rollout"];
+export const USAGE_MATCHES = ["worker-file", "role-file", "brief"];
+export const USAGE_TOTALS = ["input", "cache_read", "cache_creation", "output", "turns", "cost_usd"];
+const USAGE_COUNTS = ["turn1_context_tokens", "post_brief_context_tokens", "peak_context_tokens", "compiled_initial_tokens"];
+export const USAGE_REQUIRED = ["worker_id", "provider", "source", ...USAGE_COUNTS.slice(0, 2), "brief_delta_tokens", USAGE_COUNTS[2], "totals",
+  USAGE_COUNTS[3], "overhead_ratio"];
+const LANE_COUNTS = ["tokens", "tokens_in", "tokens_out", "cache_read_tokens", "cache_creation_tokens", "num_turns"];
 const ENVELOPE_KEYS = ["v", "id", "ts", "proj", "theme", "run_id", "step", "phase", "wave", "span_id", "parent_span_id", "actor",
   "type", "status", "duration_ms", "data", "refs"];
 
@@ -104,6 +118,9 @@ export const eventsPath = (x, theme) => join(projBase(x, theme), "logs", "events
 function readState(base) {
   try { return JSON.parse(readFileSync(join(base, "state.json"), "utf8")); } catch { return null; }
 }
+// state.json keeps the PROJ worktree as .worktree.path (factory worktree); a plain string is accepted as well.
+const stateWorktree = state => typeof state?.worktree === "string" ? state.worktree
+  : typeof state?.worktree?.path === "string" ? state.worktree.path : undefined;
 
 // --- scrubbing ----------------------------------------------------------------------------------------------------
 const SECRET_PATTERNS = [
@@ -198,8 +215,32 @@ function dataErrors(type, data, errors) {
         }
       }
       break;
-    case "worker.usage": need("worker_id"); str("worker_id"); break;
-    case "lane.completed": need("lane"); str("lane"); int("exit_code"); break;
+    case "worker.usage": {
+      const nullable = (key, test, what, obj = data, label = key) => {
+        if (obj[key] !== undefined && obj[key] !== null && !test(obj[key])) errors.push(`${type}: data.${label} must be ${what} or null`);
+      };
+      const ratio = v => typeof v === "number" && Number.isFinite(v) && v >= 0;
+      need(...USAGE_REQUIRED); closed([...USAGE_REQUIRED, "role", "kind", "matched_by", "model", "started_at", "ended_at"]);
+      str("worker_id"); slug("role"); oneOf("kind", WORKER_KINDS); oneOf("provider", USAGE_PROVIDERS); oneOf("source", USAGE_SOURCES);
+      oneOf("matched_by", USAGE_MATCHES); str("started_at"); str("ended_at");
+      nullable("model", v => typeof v === "string" && v, "a non-empty string");
+      for (const key of USAGE_COUNTS) nullable(key, isCount, "a whole number >= 0");
+      nullable("brief_delta_tokens", Number.isInteger, "an integer");
+      nullable("overhead_ratio", ratio, "a number >= 0");
+      if (data.totals !== undefined) {
+        if (!isObject(data.totals) || Object.keys(data.totals).some(k => !USAGE_TOTALS.includes(k))) errors.push(`${type}: data.totals must be {${USAGE_TOTALS.join(", ")}}`);
+        else for (const key of USAGE_TOTALS) {
+          if (data.totals[key] === undefined) errors.push(`${type}: data.totals.${key} is required`);
+          nullable(key, key === "cost_usd" ? ratio : isCount, key === "cost_usd" ? "a number >= 0" : "a whole number >= 0", data.totals, `totals.${key}`);
+        }
+      }
+      break;
+    }
+    case "lane.completed":
+      need("lane"); str("lane"); int("exit_code"); oneOf("provider", ["claude", "codex"]); str("role"); str("model"); str("output_file");
+      for (const key of LANE_COUNTS) count(key);
+      if (data.cost_usd !== undefined && !(typeof data.cost_usd === "number" && data.cost_usd >= 0)) errors.push(`${type}: data.cost_usd must be a number >= 0`);
+      break;
     case "gate.round": need("round"); if (data.round !== undefined && !(Number.isInteger(data.round) && data.round >= 1)) errors.push(`${type}: data.round must be an integer >= 1`); break;
     case "gate.friction": need("kind"); slug("kind"); count("wait_ms"); break;
     case "recovery.stage":
@@ -302,7 +343,7 @@ export function loopClosedData(opts) {
   const data = {
     kind: opts.kind, cap, iterations_used: used, outcome,
     first_pass: outcome === "first_pass",
-    cap_hit: isCount(cap) && cap > 0 && isCount(used) && used >= cap && !["first_pass", "resolved"].includes(outcome),
+    cap_hit: isCount(cap) && cap > 0 && isCount(used) && used >= cap && !["first_pass", "resolved", "resolved_with_deferred"].includes(outcome),
     convergence: opts.convergence ?? [],
     entered: { blocking: opts.entered?.blocking ?? 0, advisory: opts.entered?.advisory ?? 0 },
     resolved: { fixed: opts.resolved?.fixed ?? 0, false_positive: opts.resolved?.false_positive ?? 0 },
@@ -324,6 +365,7 @@ function derivedStep(state) {
 }
 
 // fields: { proj, theme, type, status?, step?, phase?, wave?, run_id?, span_id?, parent_span_id?, actor?, duration_ms?, data?, refs? }
+// wave: null means "no wave" (no auto-fill from .waves.current).
 export function buildEvent(fields) {
   if (!isObject(fields)) throw new LogError("event fields must be an object");
   const x = projX(fields.proj), theme = checkTheme(fields.theme);
@@ -341,7 +383,8 @@ export function buildEvent(fields) {
   if (step !== undefined) event.step = step;
   const phase = fields.phase ?? (PHASES.includes(state?.phase) ? state.phase : undefined);
   if (phase !== undefined) event.phase = phase;
-  const wave = fields.wave ?? (phase === "P5" && Number.isInteger(state?.waves?.current) && state.waves.current >= 1 ? state.waves.current : undefined);
+  const wave = fields.wave === null ? undefined
+    : fields.wave ?? (phase === "P5" && Number.isInteger(state?.waves?.current) && state.waves.current >= 1 ? state.waves.current : undefined);
   if (wave !== undefined) event.wave = wave;
   for (const key of ["span_id", "parent_span_id"]) if (fields[key] !== undefined) event[key] = fields[key];
   event.actor = fields.actor ?? { kind: "script", provider: "local" };
@@ -351,7 +394,7 @@ export function buildEvent(fields) {
   event.data = fields.data ?? {};
   if (fields.refs !== undefined) event.refs = fields.refs;
   for (const key of Object.keys(fields)) if (!ENVELOPE_KEYS.includes(key)) throw new LogError(`unknown envelope field '${key}'`);
-  const scrubbed = scrub(event, { worktree: typeof state?.worktree === "string" ? state.worktree : undefined, projects: projectsRoot() });
+  const scrubbed = scrub(event, { worktree: stateWorktree(state), projects: projectsRoot() });
   const errors = validateEvent(scrubbed);
   if (errors.length) throw new LogError(`invalid ${fields.type ?? "event"}: ${errors.join("; ")}`);
   return scrubbed;
@@ -398,13 +441,16 @@ function refuseSymlink(path) {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new LogError(`refusing symlink: ${path}`);
 }
 
-function appendLine(base, line) {
+// produce(file) runs under the lock and returns the lines to append (all in one write); [] writes nothing.
+function appendLines(base, produce) {
   if (!existsSync(base) || !statSync(base).isDirectory()) throw new LogError(`${base} does not exist — wrong proj/theme?`);
   const dir = join(base, "logs"), file = join(dir, "events.jsonl");
   refuseSymlink(dir);
   mkdirSync(dir, { recursive: true });
   refuseSymlink(file);
-  withLock(dir, () => {
+  return withLock(dir, () => {
+    const lines = produce(file);
+    if (!lines.length) return lines;
     const created = !existsSync(file);
     const fd = openSync(file, "a+");
     try {
@@ -415,14 +461,16 @@ function appendLine(base, line) {
         readSync(fd, last, 0, 1, size - 1);
         if (last[0] !== 0x0a) prefix = "\n"; // a writer died mid-line: close it, never glue two events together
       }
-      const bytes = Buffer.from(`${prefix}${line}\n`, "utf8");
+      const bytes = Buffer.from(`${prefix}${lines.join("\n")}\n`, "utf8");
       let written = 0;
       while (written < bytes.length) written += writeSync(fd, bytes, written, bytes.length - written);
       fsyncSync(fd);
     } finally { closeSync(fd); }
     if (created) { try { const dfd = openSync(dir, "r"); try { fsyncSync(dfd); } finally { closeSync(dfd); } } catch { /* best effort */ } }
+    return lines;
   });
 }
+const appendLine = (base, line) => appendLines(base, () => [line]);
 
 export function writeEvent(event) {
   const errors = validateEvent(event);
@@ -472,6 +520,317 @@ export function readEvents(x, theme, filters = {}) {
   }
   if (skipped) console.error(`log.mjs: warning: skipped ${skipped} unreadable line(s) in ${file}`);
   return events;
+}
+
+// --- collect-usage: real per-worker API usage (Initial Load level 2) ------------------------------------------------
+// Reads provider transcripts after the fact (no hooks) and writes one worker.usage event per transcript that belongs to
+// a factory worker of this PROJ. Matching, in this order (the ID is the worker's US-ID, fix workers their finding id):
+//   1. one of the transcript's first BRIEF_CALLS tool calls names context/workers/wave-<N>/<ID>.md of this PROJ;
+//   2. it names context/roles/wave-<N>/<role>.md and the last assistant message starts with `Brief: <ID>`;
+//   3. the last assistant message starts with `Brief: <ID>` (no wave, no post-brief turn).
+// Anything else (explore agents, the lead's own lanes) is not a worker and is skipped. Per turn, the context is everything
+// sent as input: Claude input + cache_read + cache_creation of the API message (a message split over several transcript
+// lines counts once); Codex last_token_usage.input_tokens (cached tokens are part of it). turn1 = the first turn (harness
+// overhead), post_brief = the turn right after the one that read the brief (the real initial load), brief_delta = post_brief
+// - turn1, peak = the largest turn. totals: Claude sums the turns; Codex takes the last total_token_usage and splits
+// cached_input_tokens (and cache_write_input_tokens) out of input_tokens. cost_usd is what the transcript reports (Claude
+// costUSD lines) or null — never an estimate; Codex rollouts carry no cost. compiled_initial_tokens comes from the latest
+// context.compiled event of the wave (per-worker entry, or the role entry for a role-file match), overhead_ratio =
+// post_brief / compiled_initial. A transcript still being written (Claude meta finished:false, Codex task not complete) waits
+// for the next run; a transcript once collected is never collected again (refs.transcript_id, checked under the log lock).
+const BRIEF_CALLS = 5;
+const PATH_RE = /(?:(PROJ-[0-9]+-[A-Za-z0-9._-]+)\/)?context\/(workers|roles)\/wave-([0-9]+)\/([A-Za-z0-9][A-Za-z0-9._-]*?)\.md(?![A-Za-z0-9])/g;
+const BRIEF_RE = /^[\s>*_`#-]*Brief\s*:[\s*_`]*([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])/m;
+const nonNeg = v => (Number.isFinite(v) && v >= 0 ? v : 0);
+
+function readJsonl(file) {
+  const out = [];
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try { const v = JSON.parse(line); if (isObject(v)) out.push(v); } catch { /* a torn or foreign line */ }
+  }
+  return out;
+}
+function firstLine(file, cap = 4 * 1024 * 1024) {
+  const fd = openSync(file, "r");
+  try {
+    const chunks = []; let size = 0;
+    for (;;) {
+      const buf = Buffer.alloc(65536), n = readSync(fd, buf, 0, buf.length, size);
+      if (n <= 0) break;
+      const nl = buf.subarray(0, n).indexOf(0x0a);
+      chunks.push(buf.subarray(0, nl >= 0 ? nl : n)); size += n;
+      if (nl >= 0 || size >= cap) break;
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  } finally { closeSync(fd); }
+}
+function walk(dir, depth, accept, out = []) {
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory() && depth > 0) walk(path, depth - 1, accept, out);
+    else if (entry.isFile() && accept(path, entry.name)) out.push(path);
+  }
+  return out.sort();
+}
+const realOr = path => { try { return realpathSync(path); } catch { return resolve(path); } };
+const timeSpan = stamps => {
+  const ms = stamps.map(t => Date.parse(t)).filter(Number.isFinite);
+  if (!ms.length) return {};
+  const start = Math.min(...ms), end = Math.max(...ms);
+  return { started_at: new Date(start).toISOString(), ended_at: new Date(end).toISOString(), duration_ms: end - start };
+};
+
+// The worker a transcript belongs to, or null. calls: [{ turn, text }] in order; lastText: the last assistant text.
+function matchWorker(calls, lastText, projDir) {
+  const brief = typeof lastText === "string" ? lastText.match(BRIEF_RE)?.[1] : undefined;
+  let role = null;
+  for (const call of calls.slice(0, BRIEF_CALLS)) {
+    for (const m of call.text.matchAll(PATH_RE)) {
+      if (m[1] && m[1] !== projDir) continue; // another PROJ's file
+      if (m[2] === "workers") return { worker_id: m[4], wave: Number(m[3]), matched_by: "worker-file", brief_turn: call.turn };
+      role ??= { role: m[4], wave: Number(m[3]), brief_turn: call.turn };
+    }
+  }
+  if (role && brief) return { worker_id: brief, ...role, matched_by: "role-file" };
+  if (brief) return { worker_id: brief, matched_by: "brief" };
+  return null;
+}
+
+// turns: [{ ctx, usage? }]; the shared shape of both parsers.
+function contextStats(turns, briefTurn) {
+  const ctx = turns.map(t => t.ctx).filter(v => v !== null);
+  const turn1 = turns.length && turns[0].ctx !== null ? turns[0].ctx : null;
+  const post = briefTurn !== undefined && briefTurn !== null && turns[briefTurn + 1] && turns[briefTurn + 1].ctx !== null ? turns[briefTurn + 1].ctx : null;
+  return {
+    turn1_context_tokens: turn1, post_brief_context_tokens: post,
+    brief_delta_tokens: turn1 !== null && post !== null ? post - turn1 : null,
+    peak_context_tokens: ctx.length ? Math.max(...ctx) : null,
+  };
+}
+
+function parseClaude(file) {
+  const id = basename(file).replace(/^agent-/, "").replace(/\.jsonl$/, "");
+  let meta = null;
+  try { meta = JSON.parse(readFileSync(file.replace(/\.jsonl$/, ".meta.json"), "utf8")); } catch { /* older Claude Code: no meta file */ }
+  const turns = [], byId = new Map(), calls = [], seenCalls = new Set(), stamps = [];
+  for (const line of readJsonl(file)) {
+    if (typeof line.timestamp === "string") stamps.push(line.timestamp);
+    const msg = line.message;
+    if (line.type !== "assistant" || !isObject(msg) || msg.model === "<synthetic>") continue;
+    const key = msg.id ?? line.requestId ?? line.uuid ?? `line-${stamps.length}`;
+    let turn = byId.get(key);
+    if (!turn) { turn = { index: turns.length, usage: null, model: msg.model, cost: null, text: "" }; byId.set(key, turn); turns.push(turn); }
+    if (isObject(msg.usage)) turn.usage = msg.usage; // the last line of a split message carries the final usage
+    if (typeof line.costUSD === "number") turn.cost = line.costUSD;
+    for (const block of Array.isArray(msg.content) ? msg.content : []) {
+      if (block?.type === "tool_use") {
+        if (block.id && seenCalls.has(block.id)) continue;
+        if (block.id) seenCalls.add(block.id);
+        calls.push({ turn: turn.index, text: JSON.stringify(block.input ?? {}) });
+      } else if (block?.type === "text" && typeof block.text === "string" && !turn.text.includes(block.text)) turn.text += block.text;
+    }
+  }
+  for (const turn of turns) {
+    const u = turn.usage;
+    turn.ctx = u ? nonNeg(u.input_tokens) + nonNeg(u.cache_read_input_tokens) + nonNeg(u.cache_creation_input_tokens) : null;
+  }
+  const used = turns.filter(t => t.usage);
+  const sum = key => used.reduce((n, t) => n + nonNeg(t.usage[key]), 0);
+  const costs = turns.filter(t => t.cost !== null);
+  return {
+    transcript_id: `claude:${id}`, provider: "claude", source: "claude-transcript",
+    running: meta?.finished === false,
+    role: typeof meta?.agentType === "string" && /^factory-[a-z0-9]/.test(meta.agentType) ? meta.agentType.slice("factory-".length) : undefined,
+    model: turns.find(t => typeof t.model === "string" && t.model)?.model ?? null,
+    turns: turns.map(t => ({ ctx: t.ctx })), calls,
+    lastText: [...turns].reverse().find(t => t.text.trim())?.text,
+    totals: {
+      input: used.length ? sum("input_tokens") : null, cache_read: used.length ? sum("cache_read_input_tokens") : null,
+      cache_creation: used.length ? sum("cache_creation_input_tokens") : null, output: used.length ? sum("output_tokens") : null,
+      turns: turns.length, cost_usd: costs.length ? Number(costs.reduce((n, t) => n + nonNeg(t.cost), 0).toFixed(6)) : null,
+    },
+    ...timeSpan(stamps),
+  };
+}
+
+function parseCodex(file, lines) {
+  let meta = null, model = null, total = null, prevTotal, lastText, running = false;
+  const turns = [], calls = [], stamps = [];
+  for (const line of lines) {
+    if (typeof line.timestamp === "string") stamps.push(line.timestamp);
+    const p = line.payload;
+    if (!isObject(p)) continue;
+    if (line.type === "session_meta") meta ??= p;
+    else if (line.type === "turn_context") model ??= typeof p.model === "string" && p.model ? p.model : null;
+    else if (line.type === "event_msg" && p.type === "token_count") {
+      const info = p.info;
+      if (!isObject(info)) continue;
+      const key = JSON.stringify(info.total_token_usage ?? null);
+      if (key === prevTotal) continue; // a repeated count (rate-limit refresh) is no new turn
+      prevTotal = key;
+      if (isObject(info.last_token_usage)) turns.push({ ctx: nonNeg(info.last_token_usage.input_tokens) });
+      if (isObject(info.total_token_usage)) total = info.total_token_usage;
+    } else if (line.type === "event_msg" && p.type === "task_started") running = true;
+    else if (line.type === "event_msg" && p.type === "task_complete") running = false;
+    else if (line.type === "response_item" && ["function_call", "custom_tool_call", "local_shell_call"].includes(p.type)) {
+      const input = p.arguments ?? p.input ?? p.action ?? {};
+      calls.push({ turn: turns.length, text: typeof input === "string" ? input : JSON.stringify(input) });
+    } else if (line.type === "response_item" && p.type === "message" && p.role === "assistant") {
+      const text = (Array.isArray(p.content) ? p.content : []).map(c => (typeof c?.text === "string" ? c.text : "")).join("");
+      if (text.trim()) lastText = text;
+    }
+  }
+  const id = meta?.id ?? meta?.session_id ?? basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "");
+  const cached = total ? nonNeg(total.cached_input_tokens) : 0, written = total ? nonNeg(total.cache_write_input_tokens) : 0;
+  return {
+    transcript_id: `codex:${id}`, provider: "codex", source: "codex-rollout", running, model,
+    turns, calls, lastText,
+    totals: {
+      input: total ? Math.max(0, nonNeg(total.input_tokens) - cached - written) : null, cache_read: total ? cached : null,
+      cache_creation: total ? written : null, output: total ? nonNeg(total.output_tokens) : null, turns: turns.length, cost_usd: null,
+    },
+    ...timeSpan(stamps),
+  };
+}
+
+// Claude Code names a project folder after the working directory with every non-alphanumeric character as "-"
+// (older versions: only "/"); all spellings are tried.
+function claudeProjectDirs(claudeDir, worktree) {
+  const names = new Set();
+  for (const path of new Set([resolve(worktree), realOr(worktree)])) {
+    names.add(path.replace(/[^A-Za-z0-9]/g, "-")); names.add(path.replace(/\//g, "-")); names.add(path.replace(/[/.]/g, "-"));
+  }
+  return [...names].map(name => join(claudeDir, name)).filter(dir => existsSync(dir));
+}
+
+function claudeTranscripts(claudeDir, worktree, skip) {
+  const out = [];
+  for (const dir of claudeProjectDirs(claudeDir, worktree)) {
+    for (const file of walk(dir, 4, (path, name) => /^agent-.+\.jsonl$/.test(name) && basename(dirname(path)) === "subagents")) {
+      const id = `claude:${basename(file).replace(/^agent-/, "").replace(/\.jsonl$/, "")}`;
+      if (skip.has(id)) { out.push({ transcript_id: id, collected: true }); continue; }
+      try { out.push(parseClaude(file)); } catch (error) { console.error(`log.mjs: warning: unreadable transcript ${basename(file)}: ${error.message}`); }
+    }
+  }
+  return out;
+}
+
+function codexTranscripts(codexDir, worktree, skip) {
+  const out = [], want = new Set([resolve(worktree), realOr(worktree)]);
+  for (const file of walk(codexDir, 4, (_, name) => /^rollout-.+\.jsonl$/.test(name))) {
+    try {
+      let head;
+      try { head = JSON.parse(firstLine(file)); } catch { continue; }
+      const cwd = head?.type === "session_meta" ? head.payload?.cwd : undefined;
+      if (typeof cwd !== "string" || !(want.has(resolve(cwd)) || want.has(realOr(cwd)))) continue;
+      const id = `codex:${head.payload.id ?? head.payload.session_id ?? basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "")}`;
+      if (skip.has(id)) { out.push({ transcript_id: id, collected: true }); continue; }
+      out.push(parseCodex(file, readJsonl(file)));
+    } catch (error) { console.error(`log.mjs: warning: unreadable rollout ${basename(file)}: ${error.message}`); }
+  }
+  return out;
+}
+
+// The compiled initial load (Initial Load level 1) of a worker: the latest context.compiled event of its wave with a
+// per-worker entry ({worker_id, compiled_initial_tokens}, data.workers as a map or a list); for a role-file match the
+// role entry (data.roles[role] / {role, …}: compiled_initial_tokens, else total_tokens). Read defensively; null if none.
+export function compiledInitialTokens(events, { wave, worker_id: workerId, role, matched_by: matchedBy }) {
+  const ids = [workerId, workerId?.replace(/\.(backend|frontend)$/, "")].filter(Boolean);
+  const pick = (entry, keys) => { for (const key of keys) if (isObject(entry) && isCount(entry[key])) return entry[key]; return null; };
+  const entries = (collection, key, wanted) => Array.isArray(collection)
+    ? collection.filter(e => isObject(e) && wanted.includes(e[key] ?? e.id))
+    : isObject(collection) ? wanted.map(w => collection[w]).filter(isObject) : [];
+  const recent = events.filter(e => e.type === "context.compiled" && (wave === undefined || e.wave === undefined || e.wave === wave)).reverse();
+  for (const e of recent) {
+    const d = isObject(e.data) ? e.data : {};
+    for (const entry of [...(ids.includes(d.worker_id) ? [d] : []), ...entries(d.workers, "worker_id", ids)]) {
+      const v = pick(entry, ["compiled_initial_tokens"]);
+      if (v !== null) return v;
+    }
+  }
+  if (matchedBy !== "role-file" || !role) return null;
+  for (const e of recent) {
+    const d = isObject(e.data) ? e.data : {};
+    for (const entry of [...(d.role === role && !d.worker_id ? [d] : []), ...entries(d.roles, "role", [role])]) {
+      const v = pick(entry, ["compiled_initial_tokens", "total_tokens"]);
+      if (v !== null) return v;
+    }
+  }
+  return null;
+}
+
+function collectedIds(file) {
+  const ids = new Set();
+  if (!existsSync(file)) return ids;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line.includes("worker.usage")) continue;
+    try { const e = JSON.parse(line); if (e?.type === "worker.usage" && typeof e.refs?.transcript_id === "string") ids.add(e.refs.transcript_id); } catch { /* torn */ }
+  }
+  return ids;
+}
+
+// options: { wave, provider: auto|claude|codex, claudeDir, codexDir, worktree, run_id }
+// -> { events (written), collected (already in the log), unmatched, running }
+export function collectUsage(x, theme, options = {}) {
+  const base = projBase(x, theme), projDir = `PROJ-${projX(x)}-${theme}`;
+  if (!existsSync(base)) throw new LogError(`${base} does not exist — wrong proj/theme?`);
+  const state = readState(base);
+  const worktree = options.worktree ?? stateWorktree(state) ?? process.cwd();
+  const provider = options.provider ?? "auto";
+  const claudeDir = options.claudeDir ?? join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "projects");
+  const codexDir = options.codexDir ?? join(process.env.CODEX_HOME || join(homedir(), ".codex"), "sessions");
+  const events = readEvents(x, theme);
+  const known = new Set(events.filter(e => e.type === "worker.usage" && typeof e.refs?.transcript_id === "string").map(e => e.refs.transcript_id));
+  const transcripts = [
+    ...(provider === "auto" || provider === "claude" ? claudeTranscripts(claudeDir, worktree, known) : []),
+    ...(provider === "auto" || provider === "codex" ? codexTranscripts(codexDir, worktree, known) : []),
+  ];
+  const result = { events: [], collected: 0, unmatched: 0, running: 0 };
+  const built = [];
+  for (const t of transcripts) {
+    if (t.collected) { result.collected++; continue; }
+    if (t.running) { result.running++; continue; }
+    const hit = matchWorker(t.calls, t.lastText, projDir);
+    if (!hit) { result.unmatched++; continue; }
+    if (options.wave !== undefined && hit.wave !== options.wave) continue;
+    const role = hit.role ?? t.role;
+    const kind = /^F-/.test(hit.worker_id) ? "fix" : hit.matched_by === "worker-file" || /(^|-)US-[0-9]/.test(hit.worker_id) ? "story" : undefined;
+    const compiled = compiledInitialTokens(events, { wave: hit.wave, worker_id: hit.worker_id, role, matched_by: hit.matched_by });
+    const stats = contextStats(t.turns, hit.brief_turn);
+    const data = {
+      worker_id: hit.worker_id, ...(role && RE.slug.test(role) ? { role } : {}), ...(kind ? { kind } : {}),
+      provider: t.provider, source: t.source, matched_by: hit.matched_by, model: t.model ?? null,
+      ...stats, totals: t.totals, compiled_initial_tokens: compiled,
+      overhead_ratio: compiled && stats.post_brief_context_tokens !== null ? Number((stats.post_brief_context_tokens / compiled).toFixed(3)) : null,
+      ...(t.started_at ? { started_at: t.started_at, ended_at: t.ended_at } : {}),
+    };
+    const story = hit.worker_id.replace(/\.(backend|frontend)$/, "");
+    built.push(buildEvent({
+      proj: x, theme, type: "worker.usage", status: t.turns.length ? "ok" : "degraded",
+      ...(hit.matched_by === "worker-file" ? { phase: "P5" } : {}), wave: hit.wave ?? null,
+      ...(options.run_id ? { run_id: options.run_id } : {}),
+      actor: { kind: "worker", provider: t.provider, ...(t.model ? { model: t.model } : {}), ...(role ? { role } : {}) },
+      ...(t.duration_ms !== undefined ? { duration_ms: t.duration_ms } : {}),
+      data, refs: { transcript_id: t.transcript_id, ...(kind === "fix" ? { finding_id: hit.worker_id } : { story_id: story }) },
+    }));
+  }
+  if (!built.length) return result;
+  // Dedupe again under the lock: a concurrent collect-usage may have written the same transcripts meanwhile.
+  appendLines(base, file => {
+    const done = collectedIds(file);
+    const fresh = built.filter(e => !done.has(e.refs.transcript_id));
+    result.collected += built.length - fresh.length;
+    result.events = fresh;
+    return fresh.map(e => {
+      const line = JSON.stringify(e);
+      if (Buffer.byteLength(line) > MAX_LINE) throw new LogError(`event of ${Buffer.byteLength(line)} bytes exceeds ${MAX_LINE}`);
+      return line;
+    });
+  });
+  return result;
 }
 
 // --- CLI ------------------------------------------------------------------------------------------------------------
@@ -629,7 +988,7 @@ const SUBCOMMANDS = {
 
 function usage() {
   return [
-    "Usage: factory log <emit|worker|recovery|loop|query> <proj-x> <theme> …",
+    "Usage: factory log <emit|worker|recovery|loop|collect-usage|query> <proj-x> <theme> …",
     "  emit     <X> <theme> <type> [--data JSON]",
     "  worker   <X> <theme> <start|end|replaced|local-fallback> --wave N --id <US|Finding> --role <role> [--kind K] [--tier T] [--model M]",
     "           [--mode parallel|sequential] [--outcome ok|failed|escalated] [--files-owned N] [--files-touched N]",
@@ -640,6 +999,8 @@ function usage() {
     "           [--entered-blocking N] [--entered-advisory N] [--fixed N] [--false-positive N] [--deferred N] [--carried-forward N]",
     "           [--blocked-external N] [--escalated N] [--reopened N] [--leftover-json JSON]",
     "  loop     <X> <theme> iteration --kind <loop_kind> --iteration N [--blocking N] [--advisory N]",
+    "  collect-usage <X> <theme> [--wave N] [--provider auto|claude|codex] [--claude-dir DIR] [--codex-dir DIR] [--worktree PATH]",
+    "           [--run-id ID] [--echo]   (worker.usage from Claude subagent transcripts and Codex rollouts; nothing found: no-op)",
     "  query    <X> <theme> [--type T[,T…]] [--wave N] [--phase P] [--step S] [--status S] [--since ISO] [--json]",
     "  writer flags: [--step S] [--phase P] [--wave N] [--status S] [--duration-ms MS] [--span ID] [--parent ID] [--run-id ID]",
     "                [--actor JSON] [--refs JSON] [--echo]",
@@ -668,6 +1029,20 @@ function query(args) {
   }
 }
 
+function collectUsageCli(args) {
+  const { flags, positional } = parseFlags(args, ["--wave", "--provider", "--claude-dir", "--codex-dir", "--worktree", "--run-id", "--echo"]);
+  const [x, theme, ...extra] = positional;
+  if (!x || !theme || extra.length) throw usageError("collect-usage needs <proj-x> <theme>");
+  const provider = oneOfFlag(flags, "--provider", ["auto", "claude", "codex"]);
+  const result = collectUsage(x, theme, {
+    wave: int(flags, "--wave", { min: 1 }), provider, claudeDir: flags["--claude-dir"], codexDir: flags["--codex-dir"],
+    worktree: flags["--worktree"], run_id: flags["--run-id"],
+  });
+  if (flags["--echo"]) for (const event of result.events) console.log(JSON.stringify(event));
+  else console.log(`collect-usage: ${result.events.length} worker.usage event(s) written; ${result.collected} already collected, `
+    + `${result.unmatched} transcript(s) of no worker, ${result.running} still running`);
+}
+
 function main(argv) {
   const [command, ...args] = argv;
   if (!command || command === "-h" || command === "--help") { console.error(usage()); return command ? 0 : 64; }
@@ -677,6 +1052,7 @@ function main(argv) {
   }
   const strict = strictEnv();
   try {
+    if (command === "collect-usage") { if (!disabled()) collectUsageCli(args); return 0; }
     const sub = SUBCOMMANDS[command];
     if (!sub) throw usageError(`unknown subcommand '${command}'`);
     if (disabled()) return 0;

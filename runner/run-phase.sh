@@ -22,6 +22,12 @@
 # state -> blocked with the exact cause, rendered stop report. SIGINT/
 # SIGTERM on the runner kill both lane process groups (no orphans).
 #
+# Usage telemetry: claude lanes run with --output-format json (answer text
+# still lands in the lane's .out, usage in .out.usage.json); every recorded
+# lane carries its reported tokens/cost in state.json .lanes[] and a
+# lane.completed event; after P5 and P6 `factory log collect-usage` records
+# the workers' real usage. Logging never changes an exit code.
+#
 # Usage:
 #   run-phase.sh <P0|P5|P6|P7|P8> <proj-x> <theme> [--timeout S] [--writer claude|codex]
 #   run-phase.sh auto <proj-x> <theme> [--timeout S]
@@ -190,19 +196,78 @@ on_signal() {
 }
 trap on_signal INT TERM
 
-# Best-effort token count from a lane's output: `codex exec` prints a "tokens used" footer;
-# `claude -p` text output carries no usage, so those lanes record none (never an estimate).
+# Best-effort token count from a codex lane's output: `codex exec` prints a "tokens used" footer (never an estimate).
 lane_tokens() { # outfile -> integer or empty
   [ -f "$1" ] || return 0
   tail -n 40 "$1" | tr -d '\r' | awk 'tolower($0) ~ /^tokens used/ { v=$0; sub(/^[^0-9]*/, "", v); if (v == "") { getline v } gsub(/[^0-9]/, "", v); if (v != "") n=v } END { if (n != "") print n }'
 }
 
+# Claude lanes run `claude -p --output-format json`: stdout is ONE result object (the Agent SDK's SDKResultMessage:
+# result, subtype, num_turns, total_cost_usd, usage.{input_tokens, output_tokens, cache_read_input_tokens,
+# cache_creation_input_tokens}) in <outfile>.json, stderr goes to <outfile>. This splits it once the lane ended: the
+# answer text is appended to <outfile>, so every parser (ingest_findings, the P6 finder checks, store_finder_report,
+# stop reports) reads plain text as before, and the usage goes to <outfile>.usage.json. Output that is not one such
+# object (a crash, a stub) is appended verbatim. Codex lanes keep plain `codex exec` output; their usage file holds the
+# footer total only. A field the provider did not report is null — never an estimate. Idempotent.
+finalize_lane_output() { # provider outfile
+  local provider="$1" out="$2" raw="$2.json" usage="$2.usage.json" tokens
+  [ -n "$out" ] && [ ! -f "$usage" ] || return 0
+  case "$provider" in
+    claude)
+      [ -f "$raw" ] || return 0
+      if jq -s -e 'length == 1 and (.[0] | type == "object" and .type == "result")' "$raw" >/dev/null 2>&1; then
+        jq -r 'if (.result | type) == "string" then .result else "claude -p ended without a result (subtype \(.subtype // "unknown"))" end' "$raw" >>"$out" 2>/dev/null || true
+        jq -c '{provider: "claude", input_tokens: (.usage.input_tokens // null), output_tokens: (.usage.output_tokens // null),
+                cache_read_input_tokens: (.usage.cache_read_input_tokens // null), cache_creation_input_tokens: (.usage.cache_creation_input_tokens // null),
+                total_cost_usd: (.total_cost_usd // null), num_turns: (.num_turns // null), duration_ms: (.duration_ms // null),
+                is_error: (.is_error // null), subtype: (.subtype // null), session_id: (.session_id // null)}' "$raw" >"$usage" 2>/dev/null || rm -f "$usage"
+      else
+        cat "$raw" >>"$out" 2>/dev/null || true
+      fi
+      [ -f "$usage" ] || jq -nc '{provider: "claude", input_tokens: null, output_tokens: null, cache_read_input_tokens: null,
+        cache_creation_input_tokens: null, total_cost_usd: null, num_turns: null}' >"$usage" 2>/dev/null || true
+      ;;
+    codex)
+      tokens="$(lane_tokens "$out")"
+      jq -nc --arg t "${tokens:-}" '{provider: "codex", total_tokens: (if $t == "" then null else ($t | tonumber) end), input_tokens: null,
+        output_tokens: null, cache_read_input_tokens: null, cache_creation_input_tokens: null, total_cost_usd: null, num_turns: null}' >"$usage" 2>/dev/null || true
+      ;;
+  esac
+}
+
+# Telemetry only (factory log, logs/events.jsonl): never fails the runner, never changes an exit code.
+log_event() { # <type> [factory log emit flags…]
+  factory_has log || return 0
+  factory log emit "$PROJ" "$THEME" "$@" --run-id "${FACTORY_RUN_ID:-$RUN_ID}" >/dev/null || true
+}
+
 record_lane() { # provider role model started ended exit outfile
-  local tokens
-  tokens="$(lane_tokens "$7")"
-  factory state append "$PROJ" "$THEME" .lanes "$(jq -cn --arg p "$1" --arg r "$2" --arg m "$3" --arg ph "$PHASE" --arg s "$4" --arg e "$5" \
-              --argjson x "$6" --arg o "$7" --arg t "${tokens:-}" \
-              '{provider:$p, role:$r, model:$m, phase:$ph, started_at:$s, ended_at:$e, exit_code:$x, output_file:$o} + (if $t != "" then {tokens: ($t | tonumber)} else {} end)')" >/dev/null
+  local usage entry
+  finalize_lane_output "$1" "$7"
+  usage="$(jq -c 'if type == "object" then . else {} end' "$7.usage.json" 2>/dev/null || true)"
+  entry="$(jq -cn --arg p "$1" --arg r "$2" --arg m "$3" --arg ph "$PHASE" --arg s "$4" --arg e "$5" \
+              --argjson x "$6" --arg o "$7" --argjson u "${usage:-"{}"}" '
+    ({tokens_in: $u.input_tokens, tokens_out: $u.output_tokens, cache_read_tokens: $u.cache_read_input_tokens,
+      cache_creation_tokens: $u.cache_creation_input_tokens, cost_usd: $u.total_cost_usd, num_turns: $u.num_turns}
+     | with_entries(select(.value | type == "number"))) as $usage
+    | {provider:$p, role:$r, model:$m, phase:$ph, started_at:$s, ended_at:$e, exit_code:$x, output_file:$o}
+    + (if ($u.total_tokens | type) == "number" then {tokens: $u.total_tokens}
+       elif ($usage.tokens_in // $usage.tokens_out) != null
+       then {tokens: (($usage.tokens_in // 0) + ($usage.tokens_out // 0) + ($usage.cache_read_tokens // 0) + ($usage.cache_creation_tokens // 0))}
+       else {} end)
+    + $usage')"
+  factory state append "$PROJ" "$THEME" .lanes "$entry" >/dev/null
+  # lane.completed: the same record in the event stream (duration from the two now_iso stamps, offset-aware).
+  local data duration actor
+  data="$(jq -c '{lane: (.provider + ":" + .role), provider, role, model, exit_code, output_file, tokens, tokens_in, tokens_out,
+      cache_read_tokens, cache_creation_tokens, cost_usd, num_turns} | with_entries(select(.value != null and .value != ""))' <<<"$entry")"
+  duration="$(jq -rn --arg s "$4" --arg e "$5" '
+    def epoch: (.[0:19] + "Z" | fromdateiso8601)
+      - (if (.[19:20] == "+" or .[19:20] == "-") then ((if .[19:20] == "+" then 1 else -1 end) * (((.[20:22] | tonumber) * 3600) + ((.[23:25] | tonumber) * 60))) else 0 end);
+    try ((($e | epoch) - ($s | epoch)) * 1000 | if . >= 0 then floor else empty end) catch empty' 2>/dev/null || true)"
+  actor="$(jq -cn --arg p "$1" --arg m "$3" '{kind: "runner", provider: $p} + (if $m != "" then {model: $m} else {} end)')"
+  log_event lane.completed --phase "$PHASE" --status "$([ "$6" -eq 0 ] && echo ok || echo failed)" \
+    ${duration:+--duration-ms "$duration"} --actor "$actor" --data "$data"
 }
 
 render_prompt() { # role task_text out_var — writes prompt file, sets $out_var to its path
@@ -288,14 +353,14 @@ launch_lane() { # provider role promptfile outfile — sets LANE_PID/LANE_MODEL 
       local perm=()
       [ "${FACTORY_SKIP_PERMISSIONS:-}" = 1 ] && perm=(--dangerously-skip-permissions)
       "${SETSID_BIN[@]}" bash "$RUNNER_DIR/launch-lane.sh" "$JOURNAL_DIR" "$RUN_ID" "$receipt" claude -p "$(cat "$prompt")" --model "$WRITER_MODEL" \
-        ${perm[@]+"${perm[@]}"} </dev/null >"$out" 2>&1 18>&- &
+        --output-format json ${perm[@]+"${perm[@]}"} </dev/null >"$out.json" 2>"$out" 18>&- &
       ;;
     claude:peer)
       local tools="Read,Grep,Glob"
       [ "$PHASE" = "P6" ] && tools="Read,Grep,Glob,Bash"   # the QA finder must run tests/browser
       LANE_MODEL="$REVIEW_MODEL"    # pinned explicitly — never the writer's model (review fix #4)
       "${SETSID_BIN[@]}" bash "$RUNNER_DIR/launch-lane.sh" "$JOURNAL_DIR" "$RUN_ID" "$receipt" claude -p "$(cat "$prompt")" --model "$LANE_MODEL" \
-        --allowedTools "$tools" </dev/null >"$out" 2>&1 18>&- &
+        --allowedTools "$tools" --output-format json </dev/null >"$out.json" 2>"$out" 18>&- &
       ;;
     codex:writer)
       LANE_MODEL="${CODEX_MODEL:-codex-default}"
@@ -603,6 +668,9 @@ run_generic() {
   fi
 
   wait_lanes "$writer_pid" ${peer_pid:+"$peer_pid"}
+  # Text into the .out files now: the P0/P8 branches below stop on them without a lane record.
+  finalize_lane_output "$WRITER" "$writer_out"
+  [ -z "$peer_pid" ] || finalize_lane_output "$PEER" "$peer_out"
 
   # P0 creates the persistent PROJ worktree. Do not append lane evidence to
   # the stale control-checkout state: after a successful sealed P0, re-exec
@@ -729,6 +797,10 @@ run_one_phase() {
   setup_providers
   if [ "$PHASE" = "P6" ]; then run_p6; else run_generic; fi
   journal settle accepted
+  # Real per-worker API usage (Initial Load level 2) from the provider transcripts; telemetry only, never blocks.
+  if { [ "$PHASE" = P5 ] || [ "$PHASE" = P6 ]; } && factory_has log; then
+    factory log collect-usage "$PROJ" "$THEME" --worktree "$PWD" || true
+  fi
   step "$PHASE done"
 }
 

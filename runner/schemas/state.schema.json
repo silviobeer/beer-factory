@@ -129,7 +129,13 @@
           "ended_at": { "type": "string" },
           "exit_code": { "type": "integer" },
           "output_file": { "type": "string" },
-          "tokens": { "type": "integer", "description": "Total tokens the provider reported for the lane; absent when it reports none (claude -p text output)" }
+          "tokens": { "type": "integer", "description": "Total tokens the provider reported for the lane (codex: the `tokens used` footer; claude: input + output + cache read + cache creation of the --output-format json result); absent when it reports none" },
+          "tokens_in": { "type": "integer", "minimum": 0, "description": "Uncached input tokens (claude result usage.input_tokens); absent when not reported" },
+          "tokens_out": { "type": "integer", "minimum": 0, "description": "Output tokens (claude result usage.output_tokens); absent when not reported" },
+          "cache_read_tokens": { "type": "integer", "minimum": 0, "description": "Prompt-cache read tokens (usage.cache_read_input_tokens); absent when not reported" },
+          "cache_creation_tokens": { "type": "integer", "minimum": 0, "description": "Prompt-cache write tokens (usage.cache_creation_input_tokens); absent when not reported" },
+          "cost_usd": { "type": "number", "minimum": 0, "description": "Cost the provider reported (claude result total_cost_usd); absent when not reported, never estimated" },
+          "num_turns": { "type": "integer", "minimum": 0, "description": "Agent turns the provider reported (claude result num_turns); absent when not reported" }
         }
       }
     },

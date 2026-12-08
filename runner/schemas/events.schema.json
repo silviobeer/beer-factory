@@ -74,13 +74,52 @@
         "reason": { "type": "string" }
       } } } } },
     { "if": { "properties": { "type": { "const": "worker.usage" } } }, "then": { "properties": { "data": {
-      "required": ["worker_id"],
-      "description": "Real API usage of one worker (factory log collect-usage). A provider without a usage export writes null, never an estimate.",
-      "properties": { "worker_id": { "type": "string", "minLength": 1 } },
-      "additionalProperties": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "number", "minimum": 0 }, { "type": "string" }, { "type": "null" }, { "type": "object" }, { "type": "boolean" }] } } } } },
+      "description": "Real API usage of one worker transcript (factory log collect-usage: Claude subagent transcripts, Codex rollouts; refs.transcript_id is provider:id and is collected once). Per turn the context is the whole input sent (Claude input + cache_read + cache_creation; Codex input_tokens incl. cached). turn1 = first turn (harness overhead), post_brief = the turn right after the read of the worker or role file (the real initial load), brief_delta = post_brief - turn1, peak = largest turn. A value the provider does not export is null, never an estimate.",
+      "required": ["worker_id", "provider", "source", "turn1_context_tokens", "post_brief_context_tokens", "brief_delta_tokens", "peak_context_tokens", "totals", "compiled_initial_tokens", "overhead_ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "worker_id": { "type": "string", "minLength": 1, "description": "US-ID (story worker, .backend/.frontend part kept) or finding id (fix worker)" },
+        "role": { "$ref": "#/$defs/slug" },
+        "kind": { "enum": ["story", "fix", "diagnosis", "review"] },
+        "provider": { "enum": ["claude", "codex", "gemini"] },
+        "source": { "enum": ["claude-transcript", "codex-rollout"] },
+        "matched_by": { "enum": ["worker-file", "role-file", "brief"], "description": "worker-file: read context/workers/wave-<N>/<ID>.md; role-file: read context/roles/wave-<N>/<role>.md and reported Brief: <ID>; brief: only the Brief: <ID> report" },
+        "model": { "type": ["string", "null"] },
+        "turn1_context_tokens": { "$ref": "#/$defs/countOrNull" },
+        "post_brief_context_tokens": { "$ref": "#/$defs/countOrNull" },
+        "brief_delta_tokens": { "type": ["integer", "null"] },
+        "peak_context_tokens": { "$ref": "#/$defs/countOrNull" },
+        "totals": { "type": "object", "required": ["input", "cache_read", "cache_creation", "output", "turns", "cost_usd"], "additionalProperties": false,
+          "properties": {
+            "input": { "$ref": "#/$defs/countOrNull", "description": "Uncached input tokens (Codex: input_tokens minus the cached and cache-write parts)" },
+            "cache_read": { "$ref": "#/$defs/countOrNull" },
+            "cache_creation": { "$ref": "#/$defs/countOrNull" },
+            "output": { "$ref": "#/$defs/countOrNull" },
+            "turns": { "$ref": "#/$defs/countOrNull" },
+            "cost_usd": { "type": ["number", "null"], "minimum": 0, "description": "Only what the transcript reports; Codex rollouts report none (null)" } } },
+        "compiled_initial_tokens": { "$ref": "#/$defs/countOrNull", "description": "Initial Load level 1: the latest context.compiled entry of the worker (role entry for a role-file match)" },
+        "overhead_ratio": { "type": ["number", "null"], "minimum": 0, "description": "post_brief_context_tokens / compiled_initial_tokens" },
+        "started_at": { "type": "string" },
+        "ended_at": { "type": "string" }
+      } } } } },
     { "if": { "properties": { "type": { "const": "lane.completed" } } }, "then": { "properties": { "data": {
       "required": ["lane"],
-      "properties": { "lane": { "type": "string", "minLength": 1 }, "exit_code": { "type": "integer" } } } } } },
+      "description": "One finished runner lane (run-phase.sh record_lane), the same record as state.json .lanes[]. Token fields are present only when the provider reported them.",
+      "properties": {
+        "lane": { "type": "string", "minLength": 1, "description": "<provider>:<role>" },
+        "provider": { "enum": ["claude", "codex"] },
+        "role": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "exit_code": { "type": "integer" },
+        "output_file": { "type": "string", "minLength": 1 },
+        "tokens": { "$ref": "#/$defs/count" },
+        "tokens_in": { "$ref": "#/$defs/count" },
+        "tokens_out": { "$ref": "#/$defs/count" },
+        "cache_read_tokens": { "$ref": "#/$defs/count" },
+        "cache_creation_tokens": { "$ref": "#/$defs/count" },
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "num_turns": { "$ref": "#/$defs/count" }
+      } } } } },
     { "if": { "properties": { "type": { "const": "gate.round" } } }, "then": { "properties": { "data": {
       "required": ["round"],
       "properties": { "round": { "type": "integer", "minimum": 1 } } } } } },
@@ -117,7 +156,7 @@
         "advisory": { "$ref": "#/$defs/count" }
       } } } } },
     { "if": { "properties": { "type": { "const": "loop.closed" } } }, "then": { "properties": { "data": {
-      "description": "One closed factory loop. first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved. convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
+      "description": "One closed factory loop. first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved/resolved_with_deferred (blocking items cleared on the last allowed round). convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
       "required": ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop", "deferred", "carried_forward", "blocked_external", "escalated", "leftover_items"],
       "additionalProperties": false,
       "properties": {
@@ -152,6 +191,7 @@
   ],
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
+    "countOrNull": { "type": ["integer", "null"], "minimum": 0 },
     "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
     "spanId": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$" },
     "phaseStatus": { "type": "string", "pattern": "^(CP1|P0|P5|P6|P7|P8|done):(pending|running|approved|blocked|done)$" },

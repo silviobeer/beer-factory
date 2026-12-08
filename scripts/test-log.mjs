@@ -117,6 +117,7 @@ try {
   assert.equal(log.convergenceShape([3, 3, 3]), "stagnation"); assert.equal(log.convergenceShape([3, 1, 2]), "oscillation");
   assert.equal(log.convergenceShape([2]), "single"); assert.equal(log.convergenceShape([]), undefined);
   assert.equal(log.loopClosedData({ kind: "wave_gate", cap: 3, iterations_used: 3, outcome: "resolved" }).cap_hit, false, "resolved on the last allowed round is no cap hit");
+  assert.equal(log.loopClosedData({ kind: "cross_review", cap: 3, iterations_used: 3, outcome: "resolved_with_deferred" }).cap_hit, false, "resolved with deferred on the last allowed round is no cap hit");
   assert.equal(log.loopClosedData({ kind: "wave_gate", cap: 0, iterations_used: 9, outcome: "escalated" }).cap_hit, false, "cap 0: no cap");
 
   // 3. Scrubbing: tokens, secret-named environment values, the worktree, the working directory, $HOME.
@@ -141,6 +142,12 @@ try {
   e = emit(["emit", "1", "test", "check.completed", "--data", JSON.stringify({ check: "x", k: `${work}2/other` }), "--echo"]);
   assert.equal(e.data.k, `${work}2/other`, "a sibling folder is not cut as if it were the working directory");
   assert.equal(log.scrub("/etc/not-a-secret"), "/etc/not-a-secret", "a path in a secret-named variable is not redacted");
+  // factory worktree records the worktree as .worktree.path: scrubbed the same way.
+  const stateFile = path.join(base, "state.json"), plain = fs.readFileSync(stateFile, "utf8");
+  fs.writeFileSync(stateFile, JSON.stringify({ ...JSON.parse(plain), worktree: { path: path.join(temp, "wt"), control_path: work, branch: "proj/PROJ-1" } }));
+  e = emit(["emit", "1", "test", "check.completed", "--data", JSON.stringify({ check: "x", j: `${path.join(temp, "wt")}/src/b.ts` }), "--echo"]);
+  assert.equal(e.data.j, "<worktree>/src/b.ts");
+  fs.writeFileSync(stateFile, plain);
 
   // 4. Rejections: non-blocking by default, failing with FACTORY_LOG_STRICT=1, nothing written either way.
   rejected(["emit", "1", "test", "bogus.type"], /unknown event type 'bogus.type'/);
@@ -173,7 +180,7 @@ try {
   rejected(["recovery", "1", "test", "--wave", "1", "--stage", "5", "--trigger", "x", "--failed", "AC-1"], /--stage must be one of/);
   rejected(["recovery", "1", "test", "--wave", "1", "--stage", "1", "--trigger", "x"], /--failed is required/, 64);
   rejected(["emit", "1", "test", "check.completed", "--bogus", "1"], /unknown flag --bogus/, 64);
-  rejected(["collect-usage", "1", "test"], /unknown subcommand 'collect-usage'/, 64);
+  rejected(["collect", "1", "test"], /unknown subcommand 'collect'/, 64);
   rejected(["emit", "1", "Bad/Theme", "check.completed", "--data", '{"check":"x"}'], /invalid theme/);
   rejected(["emit", "x", "test", "check.completed", "--data", '{"check":"x"}'], /invalid PROJ number/);
   rejected(["emit", "2", "missing", "check.completed", "--data", '{"check":"x"}'], /does not exist — wrong proj\/theme/);

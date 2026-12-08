@@ -49,6 +49,11 @@ CUR="$(bash scripts/factory state get 96 stage2 '.cross_review // []')"
 UPD="$(printf '%s' "$CUR" | jq -c --arg at "$(date -Iseconds)" '. + [{mode:"docs",round:1,reviewer_provider:"codex",reviewer_model:"codex-default",degraded_fallback:false,findings_added:0,at:$at}]')"
 bash scripts/factory state set 96 stage2 .cross_review "$UPD" >/dev/null 2>&1
 bash scripts/factory state transition 96 stage2 P7 done >/dev/null 2>&1
+# claude -p --output-format json: one result object (the runner splits text and usage)
+case " $* " in
+  *" --output-format json "*) printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"duration_ms":1200,"num_turns":7,"result":"P7 sealed by the stub writer","total_cost_usd":0.42,"usage":{"input_tokens":11,"output_tokens":222,"cache_read_input_tokens":3333,"cache_creation_input_tokens":444},"session_id":"stub"}' ;;
+  *) echo "stub writer: --output-format json missing" ;;
+esac
 exit 0
 EOF
   else
@@ -66,6 +71,7 @@ cat >bin/codex <<'EOF'
 #!/bin/sh
 case "$1" in login) exit 0 ;; esac
 echo '{"source":"review","severity":"low","category":"note","summary":"stub peer note"}'
+printf 'tokens used\n1,234\n'
 EOF
 chmod +x bin/codex
 run_p7() { # <out-file>; prints the runner's exit code
@@ -111,4 +117,22 @@ done
 factory state transition 96 stage2 P7 running >/dev/null
 rc="$(run_p7 "$CASE/d.out")"
 [ "$rc" -eq 0 ] && [ "$(state)" = "P7:done" ] || die "green path: rc=$rc state=$(state)"
+
+# Lane usage: the claude writer's JSON result is split into answer text (.out) and usage (.out.usage.json), recorded
+# in state.json .lanes[] and as a lane.completed event; the codex peer keeps plain output and its "tokens used" footer.
+writer_lane="$(factory state get 96 stage2 '[.lanes[] | select(.provider == "claude" and .role == "writer")] | last')"
+jq -e '.tokens_in == 11 and .tokens_out == 222 and .cache_read_tokens == 3333 and .cache_creation_tokens == 444
+  and .cost_usd == 0.42 and .num_turns == 7 and .tokens == 4010' <<<"$writer_lane" >/dev/null || die "claude lane usage not recorded: $writer_lane"
+writer_out="$(jq -r .output_file <<<"$writer_lane")"
+grep -qx 'P7 sealed by the stub writer' "$writer_out" || die "claude answer text not extracted into $writer_out"
+if grep -q '"type":"result"' "$writer_out"; then die "raw JSON result leaked into the text output $writer_out"; fi
+jq -e '.input_tokens == 11 and .total_cost_usd == 0.42 and .num_turns == 7' "$writer_out.usage.json" >/dev/null || die "usage file missing"
+peer_lane="$(factory state get 96 stage2 '[.lanes[] | select(.provider == "codex")] | last')"
+jq -e '.tokens == 1234 and (has("tokens_in") | not) and (has("cost_usd") | not)' <<<"$peer_lane" >/dev/null || die "codex lane usage: $peer_lane"
+events="specs/PROJ-96-stage2/logs/events.jsonl"
+jq -s -e 'any(.[]; .type == "lane.completed" and .phase == "P7" and .status == "ok" and .actor.kind == "runner"
+  and .data.lane == "claude:writer" and .data.tokens_in == 11 and .data.cost_usd == 0.42 and (.duration_ms | type) == "number")' "$events" >/dev/null \
+  || die "lane.completed (claude) missing in $events"
+jq -s -e 'any(.[]; .type == "lane.completed" and .data.lane == "codex:peer" and .data.tokens == 1234)' "$events" >/dev/null \
+  || die "lane.completed (codex) missing in $events"
 echo "p7-runner-gate: ok"

@@ -55,6 +55,30 @@
           },
           "fixed_at": { "type": "string", "description": "When the finding last became fixed (set-status fixed); basis of time-to-fix in factory timeline" },
           "reopen_count": { "type": "integer", "description": "How often a fixed finding was re-reported open (the repair did not survive)" },
+          "story_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "description": "Attribution: the user story whose code holds the defect (factory findings --story)"
+          },
+          "author_role": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+            "description": "Attribution: the worker role that wrote the defective code, e.g. frontend-implementer (--author-role)"
+          },
+          "author_model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Attribution: the model that wrote the defective code (--author-model)"
+          },
+          "review_axis": {
+            "enum": ["spec", "standards", "security", "performance", "test_quality"],
+            "description": "Attribution: the review axis that found the finding (--axis)"
+          },
+          "root_cause_phase": {
+            "enum": ["concept", "prd", "architecture", "plan", "implementation", "tooling_env"],
+            "description": "Attribution: the phase whose output caused the defect (--root-cause); may be set later via set-status"
+          },
           "created_at": { "type": "string" },
           "updated_at": { "type": "string" }
         }
