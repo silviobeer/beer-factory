@@ -118,27 +118,37 @@ report is rendered from
 and the cross-PROJ morning report on demand with
 `bash ~/.claude/skills/beerfac_factory/scripts/factory render report morning`.
 `factory timeline <X> <theme>` (`--json` for machine output) reports where a run
-spent its time: per phase running, blocked and idle time, cross-review rounds
+spent its time: per phase running, blocked and idle time (closing terminal phases
+for `done`, `P8:done`, and `lifecycle: shipped|dropped`), cross-review rounds
 with `findings_added` per round, commits, lanes and tokens, plus the
 counter-metrics that keep speed honest: QA findings, finding lifecycle (time to
-fix, reopens), rework commits after CP1, first-pass yield per wave, CI cycles,
-human attention events and every stop with its reason. When the PROJ has an event log,
-four more sections follow: worker initial load and token usage (every token and cost
-total states how many workers reported it; Codex cost reads unavailable), the
-outer_ralph and wave_gate loops, the gate and Quality Gate breakdown
-(stage timings, reuse, quality streams, friction) and root cause and
+fix, reopens), rework commits after CP1, first-pass yield per wave (exact from
+`acs.passed` when present), CI cycles, human attention events and every stop
+with its reason. When the PROJ has an event log, four more sections follow:
+worker initial load and token usage (every token and cost total states how many
+workers reported it, with per-provider `matched`/`partial`/`missing` coverage,
+Codex cost shown as unavailable, duplicated Claude preamble tokens when present,
+explicit story first-pass verdicts `yes`/`no`/`blocked`/`untested` from script
+evidence, and separate-scope reconciliation between runner lanes and worker
+transcripts without summing them), the `outer_ralph` and `wave_gate` loops
+(outcomes `first_pass | resolved | blocked_external | escalated`, with
+`end_reason`), the gate and Quality Gate breakdown (top-level sequential stage
+timings separate from nested work — Dev server, Build, CodeRabbit — and
+non-additive waits, plus reuse, quality streams, friction) and root cause and
 attribution, listed finding by finding. Records read from evidence files
 instead of events are labelled so. `factory timeline --all [projects-dir] [--last N] [--format md|json]`
 gives one row per PROJ for comparing runs. Stop reasons come from
 `factory state transition … blocked --reason`, CI cycles from `factory state append
 … .pr.ci_rounds`; whatever a run never recorded reads "not recorded" or "n/a".
 Lane tokens are what the provider reports, never an estimate: Claude lanes
-(`--output-format json`) report input, output, cache and cost, Codex lanes
-their `tokens used` total. Every phase also appends telemetry to the PROJ's
-event log `logs/events.jsonl` through `factory log` (never gate evidence).
-`factory log collect-usage` is a manual diagnostic: run by hand, it records
-each worker's real token usage from the Claude subagent transcripts and Codex
-rollouts, matched to the workers heuristically.
+(`--output-format json`) report input, output, cache, cost and `session_id`,
+Codex lanes their `tokens used` total (and `session_id` when reported). Every
+phase also appends telemetry to the PROJ's event log `logs/events.jsonl` through
+`factory log` (never gate evidence). `factory log collect-usage` is a manual
+diagnostic: run by hand, it records each worker's real token usage from the
+Claude subagent transcripts and Codex rollouts, binding via `session_id` or
+`attempt_id` (`Attempt: <id>`) first and falling back to verified brief-read /
+`Brief: <ID>` heuristics (rejecting errored brief reads).
 
 **Worktree and shared resources.** P0 creates or resumes a persistent sibling
 worktree for `proj/PROJ-X` that the runner re-enters for every later phase;

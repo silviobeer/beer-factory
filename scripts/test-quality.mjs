@@ -112,8 +112,8 @@ try {
     fs.rmSync(path.join(cwd, '.env.local')); // re-verify all commands with one environment
     ok('run', 'build'); ok('run', 'coverage'); scan(); ok('run', 'lint'); ok('run', 'test:integration'); ok('review', `${progress}/review.md`);
     assert.equal(proof().status, 0, proof().stderr);
-    // Telemetry settings never invalidate evidence: logging off or another run id seals the same green result.
-    const telemetry = spawnSync(process.execPath, [qualityScript, 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: { ...qualityEnv, FACTORY_LOG: 'off', FACTORY_LOG_LOCK_TIMEOUT_MS: '50', FACTORY_RUN_ID: 'another-run' } });
+    // Telemetry settings never invalidate evidence: logging off, another run id, or a gate round id seals the same green result.
+    const telemetry = spawnSync(process.execPath, [qualityScript, 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: { ...qualityEnv, FACTORY_LOG: 'off', FACTORY_LOG_LOCK_TIMEOUT_MS: '50', FACTORY_RUN_ID: 'another-run', FACTORY_GATE_ROUND_ID: 'rnd_1700000000000-99' } });
     assert.equal(telemetry.status, 0, telemetry.stderr);
     // A sealable seal logs nothing: no quality_mutation, quality_sonar or quality_review_build_lint loop.closed, and the scan
     // history carries no per-scan open count.
@@ -124,6 +124,16 @@ try {
     commit(); ok('check'); // committing operational evidence preserves code proof
     fs.mkdirSync(path.join(cwd, `${base}/logs`), { recursive: true }); write(`${base}/logs/events.jsonl`, '{}\n');
     ok('check'); commit(); ok('check'); // the event log (factory log) is telemetry, never code: neither dirty nor a code change
+    // .findings.lock/owner and .findings.lock.stale-* are transient lock artifacts, never code or dirty tree.
+    fs.mkdirSync(path.join(cwd, `${base}/.findings.lock`), { recursive: true });
+    fs.mkdirSync(path.join(cwd, `${base}/.findings.lock.stale-123-abcd`), { recursive: true });
+    write(`${base}/.findings.lock/owner`, '{"pid":1,"host":"test","token":"t"}\n');
+    write(`${base}/.findings.lock.stale-123-abcd/owner`, '{"pid":2,"host":"test","token":"old"}\n');
+    ok('check'); assert.equal(proof().status, 0, proof().stderr);
+    commit(); ok('check'); assert.equal(proof().status, 0, proof().stderr);
+    fs.rmSync(path.join(cwd, `${base}/.findings.lock`), { recursive: true, force: true });
+    fs.rmSync(path.join(cwd, `${base}/.findings.lock.stale-123-abcd`), { recursive: true, force: true });
+    commit(); ok('check');
     write('source.txt', 'two'); bad('check'); assert.notEqual(proof().status, 0, 'stale evidence must fail the seal'); bad('run', 'build'); commit(); bad('check');
     assert.doesNotMatch(ok('run', 'build'), /reused/);
     config.phase_commands[0].command = 'echo no-tests'; saveConfig(); commit(); bad('run', 'test:integration');

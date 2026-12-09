@@ -135,16 +135,20 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   no SubagentStart hook, no lock and no hash bookkeeping (a file's first line carries the plan hash): `compile --wave N` runs at each
   wave start, and no worker starts after a non-zero exit until a rerun
   exits 0.
-- **Usage telemetry, never a gate:** claude lanes run `--output-format json`;
-  the answer text still lands in the lane's output file, the usage in
-  `<outfile>.usage.json` (codex lanes: the `tokens used` total). Each lane in
-  `state.json` `.lanes[]` carries the reported `tokens` and, when the provider
-  reports them, `tokens_in`, `tokens_out`, `cache_read_tokens`,
-  `cache_creation_tokens`, `cost_usd`, `num_turns` (a value not reported is
-  left out, never estimated), and the same record goes to the event log as
-  `lane.completed`. No telemetry write changes an exit code. Worker usage
-  from the agent transcripts is the manual diagnostic `factory log
-  collect-usage`; the runner never calls it.
+- **Usage telemetry, never a gate:** `run-phase.sh` exports `FACTORY_RUN_ID` to
+  all child lanes and scripts so every event of a run carries the same `run_id`.
+  Claude lanes run `--output-format json`; the answer text still lands in the
+  lane's output file, the usage in `<outfile>.usage.json` (codex lanes: the
+  `tokens used` total). Each lane in `state.json` `.lanes[]` carries the
+  reported `tokens` and, when the provider reports them, `session_id`,
+  `tokens_in`, `tokens_out`, `cache_read_tokens`, `cache_creation_tokens`,
+  `cost_usd`, `num_turns` (a value not reported is left out, never estimated),
+  and the same record goes to the event log as `lane.completed`. No telemetry
+  write changes an exit code. Worker usage from the agent transcripts is the
+  manual diagnostic `factory log collect-usage` (binding via `session_id` /
+  `attempt_id` first, then verified brief-read heuristics); the runner never
+  calls it, and `factory timeline` reports runner lanes and worker transcripts
+  as separate scopes without summing them.
 
 Env knobs (from your shell; the factory `.env` holds only the projects and docs folders, see [Settings](../docs/installation.md#settings-env)): `CLAUDE_WRITER_MODEL`, `CLAUDE_REVIEW_MODEL`, `CLAUDE_MODEL_RANK`, `CODEX_MODEL` (Codex lanes and reviews; default: the Codex default), `PEER_GRACE`
 (seconds a peer may outlive the writer, default 300), `FACTORY_POLL_SECONDS`
@@ -155,4 +159,6 @@ Env knobs (from your shell; the factory `.env` holds only the projects and docs 
 The runner never edits `state.json`, `findings.json` or `logs/events.jsonl`
 directly — all writes go through `scripts/factory state`, `scripts/factory
 findings` and `scripts/factory log` (each serializes concurrent writes via
-locks and validates against the schema contract on every write).
+locks — owner-checked `.findings.lock` / `.events.lock` never evict a live
+writer and use atomic takeover only for a dead local PID or a 2-minute orphan
+fallback — and validates against the schema contract on every write).

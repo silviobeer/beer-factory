@@ -29,7 +29,7 @@ const progress = `${base}/5_progress`;
 const configPath = `${base}/3-4_plan/wave-gate-config.json`;
 const progressFile = `${progress}/PROJ-${proj}-progress.md`;
 const evidencePath = key => `${progress}/quality-${encodeURIComponent(key)}.json`;
-const operational = name => (name.startsWith(`${base}/`) && name.endsWith("/findings.json")) || name.startsWith(`${progress}/`) || name.startsWith(`${base}/logs/`) || [`${base}/state.json`, `${base}/findings.json`, `${base}/.findings.lock`].includes(name);
+const operational = name => (name.startsWith(`${base}/`) && name.endsWith("/findings.json")) || name.startsWith(`${progress}/`) || name.startsWith(`${base}/logs/`) || name.startsWith(`${base}/.findings.lock/`) || name.startsWith(`${base}/.findings.lock.stale-`) || [`${base}/state.json`, `${base}/findings.json`, `${base}/.findings.lock`].includes(name);
 function snapshotFile(name) {
   const stat = fs.lstatSync(name);
   if (stat.isSymbolicLink()) throw new Error(`artifact/input symlink unsupported: ${name}`);
@@ -45,7 +45,7 @@ function inputs() {
   const local = fs.readdirSync('.').filter(name => name === '.env' || name.startsWith('.env.'));
   for (const name of ['node_modules/.package-lock.json', 'node_modules/.modules.yaml']) if (fs.existsSync(name)) local.push(name);
   const installEpoch = fs.existsSync('node_modules') ? fs.statSync('node_modules').mtimeMs : null;
-  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE', 'FACTORY_RUN_ID'].includes(name) && !/^FACTORY_LOG(_|$)/.test(name)).sort(), process.version, process.platform, process.arch]));
+  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE', 'FACTORY_RUN_ID', 'FACTORY_GATE_ROUND_ID'].includes(name) && !/^FACTORY_LOG(_|$)/.test(name)).sort(), process.version, process.platform, process.arch]));
 }
 function artifacts(names) {
   if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !name.trim())) throw new Error('artifact paths must be non-empty strings');

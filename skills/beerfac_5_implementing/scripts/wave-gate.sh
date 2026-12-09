@@ -40,8 +40,9 @@ CR_PID=""
 BROWSER_SESSION=""
 DEV_PROCESS_GROUP=false
 OWNS_RALPH=false
-# Round bookkeeping (see write_round): a round is one invocation that reached step 1, --ac-only or full.
+# Round bookkeeping (see write_round): a round is one invocation past config validation and lock claim, --ac-only or full.
 ROUND_OPEN=false; ROUND_STARTED_AT=""; ROUND_START=0; INFRA_FAILED=false
+WAVE_ID=""; PASS_ID=""; ROUND_ID=""; CONFIGURED_AC_IDS='[]'
 AC_VISITED=(); PREVIOUSLY_FAILED_JSON='[]'
 STATIC_RUN=(); STATIC_REUSED=(); STATIC_FAILED_KINDS=(); STATIC_SKIPPED_REASON=""; STATIC_RUNS=()
 # Round telemetry (rounds[].regressions/coderabbit/friction/stages and the event log); only what this invocation measured, null otherwise.
@@ -69,7 +70,8 @@ infra_fail() {
   exit "$code"
 }
 # Stage timings: step() closes the previous stage with bash's $SECONDS; the label is the step text before its first " (".
-GATE_START=$SECONDS; STAGE_LABEL=""; STAGE_START=$SECONDS; STAGE_TIMINGS=""; STAGE_SECS=()
+GATE_START=$SECONDS; ROUND_START=$GATE_START; ROUND_STARTED_AT=$(now_iso)
+STAGE_LABEL=""; STAGE_START=$SECONDS; STAGE_TIMINGS=""; STAGE_SECS=()
 fmt_duration() {
   local t="$1"
   if [[ "$t" -lt 60 ]]; then printf '%ss' "$t"; else printf '%sm%02ds' $((t / 60)) $((t % 60)); fi
@@ -164,9 +166,10 @@ write_round() {
   static_failed=$(jq -nc '$ARGS.positional' --args ${STATIC_FAILED_KINDS[@]+"${STATIC_FAILED_KINDS[@]}"})
   ended=$(now_iso)
   tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 0
-  jq --arg mode "$mode" --arg pass "${PASS_ID:-}" --arg started "$ROUND_STARTED_AT" --arg ended "$ended" --argjson duration "$((SECONDS - ROUND_START))" \
+  jq --arg mode "$mode" --arg pass "${PASS_ID:-}" --arg round_id "${ROUND_ID:-}" --arg wave_id "${WAVE_ID:-}" \
+    --arg started "$ROUND_STARTED_AT" --arg ended "$ended" --argjson duration "$((SECONDS - ROUND_START))" \
     --arg head "${VERIFIED_HEAD:-}" --arg fp "${CODE_FP:-}" --arg config "${CONFIG_HASH:-}" --arg outcome "$outcome" --argjson rc "$rc" \
-    --argjson order "$order" --argjson prev "$PREVIOUSLY_FAILED_JSON" --argjson total "${AC_COUNT:-0}" \
+    --argjson order "$order" --argjson prev "$PREVIOUSLY_FAILED_JSON" --argjson total "${AC_COUNT:-0}" --argjson configured "${CONFIGURED_AC_IDS:-[]}" \
     --argjson static_run "$static_run" --argjson static_reused "$static_reused" --argjson static_failed "$static_failed" --arg skipped "$STATIC_SKIPPED_REASON" \
     --argjson static_runs "$static_runs" --argjson static_dur "$static_dur" --argjson stages "$stages" --argjson regressions "$regressions" \
     --argjson coderabbit "$coderabbit" --argjson friction "$friction" '
@@ -174,18 +177,24 @@ write_round() {
       def executed: ((.reused // false) | not) and (.status | IN("passed","failed","failed_empty_selection","stalled","rate_limited"));
       def pos: (. as $id | ($order | index($id)) // 1000000);
       ([(.commands // [])[] | select(.pass_id==$pass)] | sort_by(.index)) as $mine
+      | ([$mine[] | select(.status=="passed") | .id] | sort_by(pos)) as $passed
+      | ([$mine[] | select(red) | .id] | sort_by(pos)) as $failed
+      | ([$mine[] | select(.status=="blocked_external") | .id] | sort_by(pos)) as $blocked
+      | ([$configured[] | select(. as $id | (($passed + $failed + $blocked) | index($id)) == null)]) as $untested
       | (.rounds // []) as $rounds
       | .updated_at=$ended
       | .rounds=($rounds + [{
-          round:(($rounds | length) + 1), mode:$mode, pass_id:$pass, started_at:$started, ended_at:$ended, duration_seconds:$duration,
+          round:(($rounds | length) + 1), round_id:$round_id, wave_id:$wave_id, mode:$mode, pass_id:$pass, started_at:$started, ended_at:$ended, duration_seconds:$duration,
           head:$head, code_fp:$fp, config_hash:$config, outcome:$outcome, exit_code:$rc, order:$order, previously_failed:$prev,
           acs:{total:$total,
             run:([$mine[] | select(executed)] | length),
             reused:([$mine[] | select((.reused // false) and .status=="passed")] | length),
             shared_failed:([$mine[] | select((.reused // false) and red)] | length),
-            failed:([$mine[] | select(red) | .id] | sort_by(pos)),
+            passed:$passed,
+            failed:$failed,
             deferred:([$mine[] | select(.status=="deferred") | .id] | sort_by(pos)),
-            blocked_external:([$mine[] | select(.status=="blocked_external") | .id] | sort_by(pos)),
+            blocked_external:$blocked,
+            untested:$untested,
             runs:([$mine[] | select(executed) | {id,status,duration_seconds}] | sort_by(.id | pos))},
           static_checks:{run:$static_run,reused:$static_reused,failed:$static_failed,skipped_reason:(if $skipped=="" then null else $skipped end),
             duration_seconds:$static_dur,runs:$static_runs},
@@ -203,29 +212,41 @@ LOG_WAVE=(); [[ ! "$WAVE" =~ ^[1-9][0-9]*$ ]] || LOG_WAVE=(--wave "$WAVE")
 
 # gate.round for the round just recorded, plus one gate.friction per friction it saw (pacing, rate limit, timeout headroom).
 emit_round_events() {
-  local round data status duration line
+  local round data status duration line round_id span_args=() parent_args=() refs_args=()
   round=$(jq -c '.rounds[-1] // empty' "$RALPH_STATE" 2>/dev/null) || return 0
   [[ -n "$round" ]] || return 0
-  data=$(jq -c '{round, mode, outcome, exit_code, pass_id, code_fp, duration_s:.duration_seconds,
+  round_id=$(jq -r '.round_id // empty' <<<"$round" 2>/dev/null) || round_id=""
+  if [[ -n "$round_id" ]]; then
+    span_args=(--span "$round_id")
+    parent_args=(--parent "$round_id")
+    refs_args=(--refs "$(jq -nc --arg r "$round_id" '{round_id:$r}')")
+  fi
+  data=$(jq -c '{round, round_id, wave_id, mode, outcome, exit_code, pass_id, code_fp, duration_s:.duration_seconds,
       red_acs:((.acs.failed // []) | length),
-      acs:{total:.acs.total, run:.acs.run, reused:.acs.reused, shared_failed:.acs.shared_failed, failed:.acs.failed,
-        deferred:((.acs.deferred // []) | length), blocked_external:.acs.blocked_external},
+      acs:{total:.acs.total, run:.acs.run, reused:.acs.reused, shared_failed:.acs.shared_failed,
+        passed:(.acs.passed // []), failed:.acs.failed,
+        deferred:((.acs.deferred // []) | length), blocked_external:.acs.blocked_external,
+        untested:(.acs.untested // [])},
       static_checks:(.static_checks | {run, reused, failed, skipped_reason, duration_seconds}),
       regressions:(.regressions | if . == null then null else {total, run, reused_same_code:(.reused_same_code | length),
         reused_cross_wave:(.reused_cross_wave | length), failed} end),
-      coderabbit, friction, stages}' <<<"$round") || return 0
+      coderabbit, friction, stages}
+      | if (.round_id // "") == "" then del(.round_id) else . end
+      | if (.wave_id // "") == "" then del(.wave_id) else . end' <<<"$round") || return 0
   case "$(jq -r '.outcome' <<<"$round")" in
     passed) status=ok ;; failed) status=failed ;; interrupted) status=skipped ;; *) status=blocked ;;
   esac
   duration=$(jq -r '(.duration_seconds // 0) * 1000 | floor' <<<"$round")
-  factory_log emit "$PROJ" "$THEME" gate.round ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status "$status" --duration-ms "$duration" --actor "$SCRIPT_ACTOR" --data "$data"
+  factory_log emit "$PROJ" "$THEME" gate.round ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status "$status" --duration-ms "$duration" \
+    ${span_args[@]+"${span_args[@]}"} ${refs_args[@]+"${refs_args[@]}"} --actor "$SCRIPT_ACTOR" --data "$data"
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
-    factory_log emit "$PROJ" "$THEME" gate.friction ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status degraded --actor "$SCRIPT_ACTOR" --data "$line"
-  done < <(jq -c '.round as $r | .friction // {} |
-      (select((.auth_pacing_sleep_s // 0) > 0) | {kind:"auth_pacing", round:$r, wait_ms:(.auth_pacing_sleep_s * 1000), sleep_s:.auth_pacing_sleep_s}),
-      (select((.rate_limit_retries // 0) > 0) | {kind:"rate_limit", round:$r, wait_ms:(.rate_limit_backoff_s * 1000), retries:.rate_limit_retries, backoff_s:.rate_limit_backoff_s}),
-      ((.headroom_warnings // [])[] | {kind:"timeout_headroom", round:$r} + .)' <<<"$round" 2>/dev/null)
+    factory_log emit "$PROJ" "$THEME" gate.friction ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --status degraded \
+      ${parent_args[@]+"${parent_args[@]}"} ${refs_args[@]+"${refs_args[@]}"} --actor "$SCRIPT_ACTOR" --data "$line"
+  done < <(jq -c '.round as $r | (.round_id // "") as $rid | (if $rid != "" then {round_id:$rid} else {} end) as $extra | .friction // {} |
+      (select((.auth_pacing_sleep_s // 0) > 0) | ({kind:"auth_pacing", round:$r, wait_ms:(.auth_pacing_sleep_s * 1000), sleep_s:.auth_pacing_sleep_s} + $extra)),
+      (select((.rate_limit_retries // 0) > 0) | ({kind:"rate_limit", round:$r, wait_ms:(.rate_limit_backoff_s * 1000), retries:.rate_limit_retries, backoff_s:.rate_limit_backoff_s} + $extra)),
+      ((.headroom_warnings // [])[] | ({kind:"timeout_headroom", round:$r} + . + $extra))' <<<"$round" 2>/dev/null)
 }
 
 # loop.closed for outer_ralph (the --ac-only rounds) and wave_gate (the full rounds) once the round just recorded ends that loop.
@@ -266,19 +287,34 @@ close_loops() {
        elif $outcome == "blocked_external" then [($end.acs.blocked_external // [])[] | {bucket:"blocked_external", id:., reason:"awaits its declared external prerequisite"}]
          + [($end.acs.failed // [])[] | {bucket:"carried_forward", id:., reason:"red when the run stopped on the external prerequisite"}]
        else [] end) as $leftover
+    | (if $loop.kind == "outer_ralph" then "ac_verification_started" else "full_wave_gate_started" end) as $start_reason
+    | (if $outcome == "first_pass" then "passed_first_round"
+       elif $outcome == "resolved" and $last.mode == $loop.mode then "all_checks_passed"
+       elif $outcome == "resolved" and $last.mode != $loop.mode then "resolved_by_full_gate"
+       elif $outcome == "blocked_external" then "blocked_external_prerequisite"
+       else "outer_ralph_cap_reached" end) as $end_reason
+    | ([$mine[] | (.round_id // .pass_id // empty) | select(length > 0)] | join(",")) as $round_ids
     | {kind:$loop.kind, cap:$loop.cap, iterations:$n, outcome:$outcome, convergence:($conv | map(tostring) | join(",")),
-       entered:$entered, fixed:([$entered - $conv[-1], 0] | max), reopened:$reopened, leftover:$leftover, round:$last.round}
+       entered:$entered, fixed:([$entered - $conv[-1], 0] | max), reopened:$reopened, leftover:$leftover, round:$last.round,
+       start_reason:$start_reason, end_reason:$end_reason, round_ids:$round_ids}
   ' "$RALPH_STATE" 2>/dev/null) || return 0
   [[ -n "$closures" ]] || return 0
   # Mark the loops closed first: a lost event never makes the next round close the same loop again.
   tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 0
   jq --argjson c "$(jq -sc . <<<"$closures")" '.loop_closures = ((.loop_closures // {}) + ($c | map({key:.kind, value:.round}) | from_entries))' "$RALPH_STATE" >"$tmp" \
     && mv "$tmp" "$RALPH_STATE" || { rm -f "$tmp"; return 0; }
+  local start_reason end_reason round_ids
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
+    start_reason=$(jq -r '.start_reason // empty' <<<"$line")
+    end_reason=$(jq -r '.end_reason // empty' <<<"$line")
+    round_ids=$(jq -r '.round_ids // empty' <<<"$line")
     args=(--kind "$(jq -r .kind <<<"$line")" --cap "$(jq -r .cap <<<"$line")" --iterations "$(jq -r .iterations <<<"$line")"
       --outcome "$(jq -r .outcome <<<"$line")" --convergence "$(jq -r .convergence <<<"$line")" --entered-blocking "$(jq -r .entered <<<"$line")"
       --fixed "$(jq -r .fixed <<<"$line")" --reopened "$(jq -r .reopened <<<"$line")" --leftover-json "$(jq -c .leftover <<<"$line")")
+    [[ -z "$start_reason" ]] || args+=(--start-reason "$start_reason")
+    [[ -z "$end_reason" ]] || args+=(--end-reason "$end_reason")
+    [[ -z "$round_ids" ]] || args+=(--round-ids "$round_ids")
     factory_log loop "$PROJ" "$THEME" close "${args[@]}" ${LOG_WAVE[@]+"${LOG_WAVE[@]}"} --actor "$SCRIPT_ACTOR"
   done <<<"$closures"
 }
@@ -502,7 +538,7 @@ provider_rate_limited() {
 
 is_evidence_path() {
   case "$1" in
-    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/logs/"*|"$BASE/5_progress/ralph-wave-${WAVE}"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
+    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/.findings.lock/"*|"$BASE/.findings.lock.stale-"*|"$BASE/logs/"*|"$BASE/5_progress/ralph-wave-${WAVE}"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -633,7 +669,7 @@ CONFIG_HASH=$(printf '%s\nnode=%s\n' "$(git hash-object "$CFG")" "$(node -v 2>/d
 code_listing() {
   git -c core.quotepath=off ls-tree -r HEAD | awk -F'\t' -v b="${BASE}/" '
     index($2, b) == 1 { r = substr($2, length(b) + 1)
-      if (r ~ /^(5_progress|context|logs)\// || r == "state.json" || r == ".findings.lock" || r ~ /(^|\/)findings\.json$/) next }
+      if (r ~ /^(5_progress|context|logs)\// || r == "state.json" || r ~ /^\.findings\.lock(\/|$|\.stale-)/ || r ~ /(^|\/)findings\.json$/) next }
     { print }'
 }
 CODE_LISTING=$(code_listing)
@@ -737,6 +773,26 @@ decide_review_range() {
   REVIEW_LABEL="fix diff ${last:0:12}..${VERIFIED_HEAD:0:12}"
   echo "   ✓ CodeRabbit range: FIX DIFF ${last:0:12}..${VERIFIED_HEAD:0:12} (retry; the previous review of ${last:0:12} completed and was ingested; its findings stay in the ledger and still block)"
 }
+# Open the round once config is validated, the tree is clean, and the Ralph lock is claimed — before Pre-checks,
+# Selection, and Migration drift — so every stage shares one wall-clock boundary and early exits still record a round.
+AC_COUNT=$(jq -r "${WAVE_KEY}.ac_commands | length" "$CFG")
+[[ "$AC_COUNT" -gt 0 ]] || fail "no ac_commands defined"
+CONFIGURED_AC_IDS=$(jq -c "${WAVE_KEY}.ac_commands | to_entries | map(if (.value | type) == \"object\" and ((.value.id // \"\") != \"\") then .value.id else \"legacy-\(.key + 1)\" end)" "$CFG")
+if [[ -f "$RALPH_PID" ]]; then
+  previous_pid=$(tr -cd '0-9' <"$RALPH_PID")
+  if [[ -n "$previous_pid" ]] && kill -0 "$previous_pid" 2>/dev/null; then ralph_status; fail "Ralph already running"; fi
+  rm -f "$RALPH_PID"
+fi
+init_ralph_state
+printf '%s\n' "$$" >"$RALPH_PID"; OWNS_RALPH=true; heartbeat
+LAST_AUTH="${BASE}/5_progress/ralph-wave-${WAVE}.auth-last"
+WAVE_ID="PROJ-${PROJ}-w${WAVE}"
+# Failed results live only for this invocation; never suppress a recovery retry.
+PASS_ID="$(now_ms)-$$"
+ROUND_ID="rnd_${PASS_ID}"
+export FACTORY_GATE_ROUND_ID="$ROUND_ID"
+ROUND_OPEN=true
+
 if [[ "$AC_ONLY" != true ]]; then
   step "Pre-checks: ledger and review scope (seconds; before any test stage)"
   if [[ "$LEDGER_AVAILABLE" == true ]]; then
@@ -793,19 +849,6 @@ if [[ -d supabase/migrations ]]; then
 fi
 
 step "1/6 Ralph: current AC verification"
-AC_COUNT=$(jq -r "${WAVE_KEY}.ac_commands | length" "$CFG")
-[[ "$AC_COUNT" -gt 0 ]] || fail "no ac_commands defined"
-init_ralph_state
-if [[ -f "$RALPH_PID" ]]; then
-  previous_pid=$(tr -cd '0-9' <"$RALPH_PID")
-  if [[ -n "$previous_pid" ]] && kill -0 "$previous_pid" 2>/dev/null; then ralph_status; fail "Ralph already running"; fi
-  rm -f "$RALPH_PID"
-fi
-printf '%s\n' "$$" >"$RALPH_PID"; OWNS_RALPH=true; heartbeat
-LAST_AUTH="${BASE}/5_progress/ralph-wave-${WAVE}.auth-last"
-# Failed results live only for this invocation; never suppress a recovery retry.
-PASS_ID="$(now_ms)-$$"
-ROUND_OPEN=true; ROUND_STARTED_AT=$(now_iso); ROUND_START=$SECONDS
 
 # What earlier rounds left for each configured AC, matched on id AND command (never on the index alone, so an edited or
 # reordered config cannot mix records up): failed | passed | none. A record that is missing or of another status counts as none.

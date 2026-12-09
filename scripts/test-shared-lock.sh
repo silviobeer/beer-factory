@@ -73,13 +73,15 @@ rc=0; (cd "$TEST_DIR/repo" && bash "$HELPER" with-shared-lock --timeout 0 -- tru
 release_lock
 [ "$rc" -eq 73 ] && [ "$(friction_count)" -eq 0 ] || fail "lock wait without FACTORY_PROJ must time out (73) and write no event (rc=$rc, events=$(friction_count))"
 # 2. Named, a wait above the threshold: one event with the measured wait; the command still runs and keeps its exit code.
+#    When FACTORY_GATE_ROUND_ID is set, lock_wait links to the gate round via parent_span_id, refs.round_id, and data.round_id.
 hold_lock
 ( sleep .4; touch "$TEST_DIR/release" ) &
-rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test WAVE=2 FACTORY_LOG_LOCK_WAIT_MS=100 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 5') >/dev/null 2>&1 || rc=$?
+rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test WAVE=2 FACTORY_GATE_ROUND_ID=rnd_1700000000000-42 FACTORY_LOG_LOCK_WAIT_MS=100 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 5') >/dev/null 2>&1 || rc=$?
 wait "$!" 2>/dev/null || true; release_lock
 [ "$rc" -eq 5 ] || fail "lock-wait telemetry changed the command's exit code (rc=$rc)"
 [ "$(friction_count)" -eq 1 ] || fail "expected one lock_wait event, got $(friction_count)"
 jq -s -e 'map(select(.type=="gate.friction")) | .[0] | .proj=="PROJ-1" and .theme=="test" and .wave==2 and .status=="degraded"
+  and .parent_span_id=="rnd_1700000000000-42" and .refs.round_id=="rnd_1700000000000-42" and .data.round_id=="rnd_1700000000000-42"
   and .data.kind=="lock_wait" and .data.wait_ms>=100 and .data.mode=="exclusive" and .data.timeout_s==5 and .data.timed_out==false
   and (.data.lock|endswith("factory-shared-resources.lock")) and .actor.kind=="script"' "$EVENTS" >/dev/null \
   || fail "lock_wait event wrong: $(cat "$EVENTS")"
@@ -94,7 +96,7 @@ hold_lock
 rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test bash "$HELPER" with-shared-lock --timeout 0 -- true) >/dev/null 2>&1 || rc=$?
 release_lock
 [ "$rc" -eq 73 ] || fail "lock timeout exit code changed by telemetry (rc=$rc)"
-jq -s -e 'map(select(.type=="gate.friction")) | length==2 and (.[1] | .status=="failed" and .data.timed_out==true and (has("wave")|not))' "$EVENTS" >/dev/null \
+jq -s -e 'map(select(.type=="gate.friction")) | length==2 and (.[1] | .status=="failed" and .data.timed_out==true and (has("wave")|not) and (has("parent_span_id")|not) and ((.data | has("round_id"))|not))' "$EVENTS" >/dev/null \
   || fail "lock timeout not reported: $(cat "$EVENTS")"
 # 5. An unwritable log (a symlinked events file) only loses the event, never the command.
 rm -f "$EVENTS"; ln -s "$TEST_DIR/nowhere" "$EVENTS"

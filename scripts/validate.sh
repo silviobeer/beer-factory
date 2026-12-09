@@ -295,6 +295,7 @@ harness check-rendered         bash "$ROOT/scripts/test-check-rendered-skills.sh
 harness findings               bash "$ROOT/scripts/test-findings.sh"
 harness log                    node "$ROOT/scripts/test-log.mjs"
 harness log-collect-usage      node "$ROOT/scripts/test-log-collect-usage.mjs"
+harness telemetry-replay       node "$ROOT/scripts/test-telemetry-replay.mjs"
 harness stage-findings         node "$ROOT/scripts/test-stage-findings.mjs"
 harness render-skills          bash "$ROOT/scripts/test-render-skills.sh"
 harness delivery               bash "$ROOT/scripts/test-delivery.sh"

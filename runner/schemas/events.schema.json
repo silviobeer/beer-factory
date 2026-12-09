@@ -41,6 +41,9 @@
         "commit": { "type": "string" },
         "log": { "type": "string", "description": "Repo- or projects-relative path of a raw log (absolute paths are scrubbed)" },
         "transcript_id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "round_id": { "type": "string" },
+        "attempt_id": { "type": "string" },
         "inputs": { "type": "string", "description": "Input fingerprint the event was taken on (factory quality seal)" },
         "pr": { "type": "string", "description": "PR / merge request number (factory check ci)" },
         "review_mode": { "type": "string", "description": "Cross-review mode (factory review)" }
@@ -60,7 +63,7 @@
       "properties": { "check": { "$ref": "#/$defs/slug" }, "exit_code": { "type": "integer" } } } } } },
     { "if": { "properties": { "type": { "const": "context.compiled" } } }, "then": { "properties": { "data": {
       "description": "Initial Load level 1 of one compiled wave (factory render context compile; the same entry as 5_progress/context-load.json .waves[<wave>]). Token counts are the estimate ceil(chars / 4). estimator; plan, plan_sha; roles[]: role, tier, scope, budget_tokens, total_tokens, budget_pct, agent_file_tokens, preamble_duplicated_tokens (of the Claude agent file, which repeats the role preamble), sources {source: tokens}, referenced_files_tokens; workers[]: worker_id, story_id, role, complexity, role_tokens, story_tokens, compiled_initial_tokens (the worker file), referenced_files_tokens {path: tokens}, effective_initial_load_tokens (worker file plus the files it reads by path), agent_file_tokens, preamble_duplicated_tokens. refs.log is the snapshot file.",
-      "properties": { "estimator": { "type": "string" }, "plan": { "type": "string" }, "plan_sha": { "type": "string" }, "roles": { "type": "array" }, "workers": { "type": "array" } } } } } },
+      "properties": { "compile_id": { "$ref": "#/$defs/spanId" }, "wave_id": { "type": "string", "minLength": 1 }, "estimator": { "type": "string" }, "plan": { "type": "string" }, "plan_sha": { "type": "string" }, "roles": { "type": "array" }, "workers": { "type": "array" } } } } } },
     { "if": { "properties": { "type": { "const": "worker.lifecycle" } } }, "then": { "required": ["wave"], "properties": { "data": {
       "required": ["event", "worker_id", "role"],
       "properties": {
@@ -69,15 +72,18 @@
         "role": { "$ref": "#/$defs/slug" },
         "kind": { "enum": ["story", "fix", "diagnosis", "review"] },
         "tier": { "enum": ["standard", "strong"] },
+        "provider": { "enum": ["claude", "codex", "gemini"] },
         "model": { "type": "string", "minLength": 1 },
         "mode": { "enum": ["parallel", "sequential"] },
         "outcome": { "enum": ["ok", "failed", "escalated"] },
+        "attempt_id": { "$ref": "#/$defs/spanId" },
+        "session_id": { "type": "string", "minLength": 1 },
         "files_owned": { "$ref": "#/$defs/count" },
         "files_touched": { "$ref": "#/$defs/count" },
         "reason": { "type": "string" }
       } } } } },
     { "if": { "properties": { "type": { "const": "worker.usage" } } }, "then": { "properties": { "data": {
-      "description": "Real API usage of one worker transcript, written only by the manual diagnostic factory log collect-usage (Claude subagent transcripts, Codex rollouts; refs.transcript_id is provider:id and is collected once). A transcript is matched to a worker of this PROJ heuristically (its ID must start with PROJ-<X>- or F-PROJ-<X>-). Per turn the context is the whole input sent (Claude input + cache_read + cache_creation; Codex input_tokens incl. cached). turn1 = first turn (harness overhead), post_brief = the turn right after the read of the worker or role file (the real initial load), brief_delta = post_brief - turn1, peak = largest turn. A value the provider does not export is null, never an estimate.",
+      "description": "Real API usage of one worker transcript, written only by the manual diagnostic factory log collect-usage (Claude subagent transcripts, Codex rollouts; refs.transcript_id is provider:id and is collected once). A transcript is bound to a worker of this PROJ by session_id or attempt_id from worker.lifecycle when available, or heuristically (its ID must start with PROJ-<X>- or F-PROJ-<X>-). Per turn the context is the whole input sent (Claude input + cache_read + cache_creation; Codex input_tokens incl. cached). turn1 = first turn (harness overhead), post_brief = the turn right after the read of the worker or role file (the real initial load), brief_delta = post_brief - turn1, peak = largest turn. A value the provider does not export is null, never an estimate.",
       "required": ["worker_id", "provider", "source", "turn1_context_tokens", "post_brief_context_tokens", "brief_delta_tokens", "peak_context_tokens", "totals", "compiled_initial_tokens", "overhead_ratio"],
       "additionalProperties": false,
       "properties": {
@@ -86,7 +92,9 @@
         "kind": { "enum": ["story", "fix", "diagnosis", "review"] },
         "provider": { "enum": ["claude", "codex", "gemini"] },
         "source": { "enum": ["claude-transcript", "codex-rollout"] },
-        "matched_by": { "enum": ["worker-file", "role-file", "brief"], "description": "worker-file: read context/workers/wave-<N>/<ID>.md; role-file: read context/roles/wave-<N>/<role>.md and reported Brief: <ID>; brief: only the Brief: <ID> report" },
+        "matched_by": { "enum": ["session-id", "attempt-id", "worker-file", "role-file", "brief"], "description": "session-id: bound via worker.lifecycle session_id/transcript_id; attempt-id: bound via Attempt: <id> matching worker.lifecycle attempt_id; worker-file: read context/workers/wave-<N>/<ID>.md; role-file: read context/roles/wave-<N>/<role>.md and reported Brief: <ID>; brief: only the Brief: <ID> report" },
+        "attempt_id": { "$ref": "#/$defs/spanId" },
+        "session_id": { "type": "string", "minLength": 1 },
         "model": { "type": ["string", "null"] },
         "turn1_context_tokens": { "$ref": "#/$defs/countOrNull" },
         "post_brief_context_tokens": { "$ref": "#/$defs/countOrNull" },
@@ -115,6 +123,7 @@
         "model": { "type": "string", "minLength": 1 },
         "exit_code": { "type": "integer" },
         "output_file": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
         "tokens": { "$ref": "#/$defs/count" },
         "tokens_in": { "$ref": "#/$defs/count" },
         "tokens_out": { "$ref": "#/$defs/count" },
@@ -126,7 +135,7 @@
     { "if": { "properties": { "type": { "const": "gate.round" } } }, "then": { "properties": { "data": {
       "required": ["round"],
       "description": "One recorded wave-gate round (factory gate wave, --ac-only or full; the round record of ralph-wave-N.json): round, mode, outcome, exit_code, pass_id, code_fp, duration_s, red_acs, acs {total, run, reused, shared_failed, failed, deferred, blocked_external}, static_checks {run, reused, failed, skipped_reason, duration_seconds}, regressions {total, run, reused_same_code, reused_cross_wave, failed} or null, coderabbit, friction, stages (seconds per gate stage). A value the round did not measure is null.",
-      "properties": { "round": { "type": "integer", "minimum": 1 } } } } } },
+      "properties": { "round": { "type": "integer", "minimum": 1 }, "round_id": { "$ref": "#/$defs/spanId" }, "wave_id": { "type": "string", "minLength": 1 } } } } } },
     { "if": { "properties": { "type": { "const": "gate.friction" } } }, "then": { "properties": { "data": {
       "required": ["kind"],
       "description": "One friction a gate round or a lock saw: auth_pacing (sleep_s), rate_limit (retries, backoff_s), timeout_headroom (a command that used 80% or more of its timeout), lock_wait (factory worktree with-shared-lock with FACTORY_PROJ/FACTORY_THEME set: lock, mode, timeout_s, timed_out).",
@@ -156,16 +165,19 @@
       "description": "One finding changed by factory findings, after the ledger write: from_status, to_status, severity, stage, source, category, plus the attribution fields (story_id, author_role, author_model, review_axis, root_cause_phase) when the finding has them.",
       "properties": { "action": { "enum": ["add", "merge", "reopen", "set-status", "record-attempt", "auto-defer", "harvest"] } } } } } },
     { "if": { "properties": { "type": { "const": "loop.closed" } } }, "then": { "properties": { "data": {
-      "description": "One closed factory loop, written by the wave gate (factory gate wave): outer_ralph (its --ac-only rounds) and wave_gate (its full rounds). first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved/resolved_with_deferred (blocking items cleared on the last allowed round). convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
+      "description": "One closed factory loop, written by the wave gate (factory gate wave): outer_ralph (its --ac-only rounds) and wave_gate (its full rounds). first_pass = (outcome == first_pass). cap_hit = cap > 0 and iterations_used >= cap and the outcome is not first_pass/resolved (blocking items cleared on the last allowed round). convergence lists the blocking items open per round; convergence_shape reads it: solved (last round 0), improving (fewer than at the start, never rising again), oscillation (rose again after falling), stagnation (never fewer), single (one non-zero round). The four leftover buckets stay separate: deferred (triaged as debt), carried_forward (handed to a later gate or phase), blocked_external (waits on an approved external prerequisite), escalated (needs a human); a bucket count not given is counted from leftover_items.",
       "required": ["kind", "cap", "iterations_used", "outcome", "first_pass", "cap_hit", "convergence", "entered", "resolved", "reopened_in_loop", "deferred", "carried_forward", "blocked_external", "escalated", "leftover_items"],
       "additionalProperties": false,
       "properties": {
         "kind": { "$ref": "#/$defs/loopKind" },
         "cap": { "$ref": "#/$defs/count" },
         "iterations_used": { "$ref": "#/$defs/count" },
-        "outcome": { "enum": ["first_pass", "resolved", "resolved_with_deferred", "carried_forward", "blocked_external", "escalated"] },
+        "outcome": { "enum": ["first_pass", "resolved", "blocked_external", "escalated"] },
         "first_pass": { "type": "boolean" },
         "cap_hit": { "type": "boolean" },
+        "start_reason": { "type": "string", "minLength": 1 },
+        "end_reason": { "type": "string", "minLength": 1 },
+        "round_ids": { "type": "array", "items": { "$ref": "#/$defs/spanId" } },
         "convergence": { "type": "array", "items": { "$ref": "#/$defs/count" } },
         "convergence_shape": { "enum": ["solved", "improving", "oscillation", "stagnation", "single"] },
         "entered": { "type": "object", "required": ["blocking", "advisory"], "additionalProperties": false,

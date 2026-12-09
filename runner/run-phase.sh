@@ -168,6 +168,7 @@ kill_group() { # kill a lane's whole process group, TERM then KILL
 ACTIVE_PIDS=()
 declare -a RECEIPT_PIDS=() RECEIPT_IDS=()
 RUN_ID="$(node -e 'console.log(require("node:crypto").randomUUID())')"
+export FACTORY_RUN_ID="${FACTORY_RUN_ID:-$RUN_ID}"
 JOURNAL_DIR="$(abspath "$(git rev-parse --git-common-dir)")/factory-runs/PROJ-${PROJ}-${THEME}"
 journal() { node "$RUNNER_DIR/lane-journal.mjs" "$1" "$JOURNAL_DIR" "$RUN_ID" "${@:2}"; }
 (umask 077; mkdir -p "$JOURNAL_DIR")
@@ -250,6 +251,7 @@ record_lane() { # provider role model started ended exit outfile
       cache_creation_tokens: $u.cache_creation_input_tokens, cost_usd: $u.total_cost_usd, num_turns: $u.num_turns}
      | with_entries(select(.value | type == "number"))) as $usage
     | {provider:$p, role:$r, model:$m, phase:$ph, started_at:$s, ended_at:$e, exit_code:$x, output_file:$o}
+    + (if ($u.session_id | type) == "string" and ($u.session_id | length) > 0 then {session_id: $u.session_id} else {} end)
     + (if ($u.total_tokens | type) == "number" then {tokens: $u.total_tokens}
        elif ($usage.tokens_in // $usage.tokens_out) != null
        then {tokens: (($usage.tokens_in // 0) + ($usage.tokens_out // 0) + ($usage.cache_read_tokens // 0) + ($usage.cache_creation_tokens // 0))}
@@ -257,16 +259,18 @@ record_lane() { # provider role model started ended exit outfile
     + $usage')"
   factory state append "$PROJ" "$THEME" .lanes "$entry" >/dev/null
   # lane.completed: the same record in the event stream (duration from the two now_iso stamps, offset-aware).
-  local data duration actor
-  data="$(jq -c '{lane: (.provider + ":" + .role), provider, role, model, exit_code, output_file, tokens, tokens_in, tokens_out,
+  local data duration actor sid refs_args=()
+  data="$(jq -c '{lane: (.provider + ":" + .role), provider, role, model, exit_code, output_file, session_id, tokens, tokens_in, tokens_out,
       cache_read_tokens, cache_creation_tokens, cost_usd, num_turns} | with_entries(select(.value != null and .value != ""))' <<<"$entry")"
+  sid="$(jq -r '.session_id // empty' <<<"$entry")"
+  [ -z "$sid" ] || refs_args=(--refs "$(jq -cn --arg s "$sid" '{session_id:$s}')")
   duration="$(jq -rn --arg s "$4" --arg e "$5" '
     def epoch: (.[0:19] + "Z" | fromdateiso8601)
       - (if (.[19:20] == "+" or .[19:20] == "-") then ((if .[19:20] == "+" then 1 else -1 end) * (((.[20:22] | tonumber) * 3600) + ((.[23:25] | tonumber) * 60))) else 0 end);
     try ((($e | epoch) - ($s | epoch)) * 1000 | if . >= 0 then floor else empty end) catch empty' 2>/dev/null || true)"
   actor="$(jq -cn --arg p "$1" --arg m "$3" '{kind: "runner", provider: $p} + (if $m != "" then {model: $m} else {} end)')"
   log_event lane.completed --phase "$PHASE" --status "$([ "$6" -eq 0 ] && echo ok || echo failed)" \
-    ${duration:+--duration-ms "$duration"} --actor "$actor" --data "$data"
+    ${duration:+--duration-ms "$duration"} ${refs_args[@]+"${refs_args[@]}"} --actor "$actor" --data "$data"
 }
 
 render_prompt() { # role task_text out_var — writes prompt file, sets $out_var to its path

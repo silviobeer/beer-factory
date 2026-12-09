@@ -88,12 +88,26 @@ try {
   assert.equal(emit(["emit", "1", "test", "check.completed", "--data", '{"check":"cp1"}', "--echo"]).step, "5", "CP1 approved: Step 5");
   fs.writeFileSync(path.join(base, "state.json"), JSON.stringify({ proj: "PROJ-1", theme: "test", phase: "P5", status: "running", waves: { current: 1 }, worktree: path.join(temp, "wt") }));
 
+  e = emit(["worker", "1", "test", "start", "--wave", "1", "--id", "PROJ-1-PRD-1-US-2", "--role", "frontend-implementer", "--echo"]);
+  assert.match(e.data.attempt_id, /^att_\d+_[0-9a-f]{8}$/, "worker start auto-generates a stable attempt_id");
+  assert.equal(e.span_id, e.data.attempt_id, "worker start uses attempt_id as default span_id");
+  assert.deepEqual(e.refs, { story_id: "PROJ-1-PRD-1-US-2", attempt_id: e.data.attempt_id });
+  e = emit(["worker", "1", "test", "start", "--wave", "1", "--id", "PROJ-1-PRD-1-US-2", "--role", "frontend-implementer",
+    "--attempt", "att_custom_1", "--provider", "claude", "--session-id", "sess_abc123", "--span", "sp_override", "--echo"]);
+  assert.equal(e.data.attempt_id, "att_custom_1"); assert.equal(e.data.provider, "claude"); assert.equal(e.data.session_id, "sess_abc123");
+  assert.equal(e.span_id, "sp_override", "explicit --span overrides attempt_id default");
+  assert.deepEqual(e.refs, { story_id: "PROJ-1-PRD-1-US-2", attempt_id: "att_custom_1", session_id: "sess_abc123" });
   e = emit(["worker", "1", "test", "end", "--wave", "1", "--id", "PROJ-1-PRD-1-US-2", "--role", "frontend-implementer", "--tier", "strong",
     "--model", "opus", "--mode", "parallel", "--outcome", "ok", "--duration-ms", "60000", "--files-owned", "4", "--files-touched", "3", "--echo"]);
   assert.equal(e.type, "worker.lifecycle"); assert.equal(e.actor.kind, "lead"); assert.equal(e.duration_ms, 60000);
   assert.deepEqual(e.data, { event: "end", worker_id: "PROJ-1-PRD-1-US-2", role: "frontend-implementer", kind: "story", tier: "strong", mode: "parallel",
     outcome: "ok", model: "opus", files_owned: 4, files_touched: 3 });
   assert.deepEqual(e.refs, { story_id: "PROJ-1-PRD-1-US-2" });
+  e = emit(["worker", "1", "test", "end", "--wave", "1", "--id", "PROJ-1-PRD-1-US-2", "--role", "frontend-implementer",
+    "--attempt", "att_custom_1", "--provider", "codex", "--session-id", "sess_xyz789", "--outcome", "ok", "--echo"]);
+  assert.equal(e.span_id, "att_custom_1", "explicit --attempt sets span_id when --span omitted");
+  assert.equal(e.data.provider, "codex"); assert.equal(e.data.session_id, "sess_xyz789");
+  assert.deepEqual(e.refs, { story_id: "PROJ-1-PRD-1-US-2", attempt_id: "att_custom_1", session_id: "sess_xyz789" });
   assert.deepEqual(log.readEvents("1", "test", { type: "loop.closed" }), [], "a worker end closes no loop (no Inner Ralph loop is logged)");
   e = emit(["worker", "1", "test", "local-fallback", "--wave", "1", "--id", "F-PROJ-1-003", "--role", "micro-fixer", "--reason", "no peer", "--echo"]);
   assert.equal(e.status, "degraded"); assert.equal(e.data.kind, "fix"); assert.deepEqual(e.refs, { finding_id: "F-PROJ-1-003" });
@@ -105,24 +119,26 @@ try {
   assert.equal(e.status, "ok");
   assert.equal(emit(["recovery", "1", "test", "--wave", "1", "--stage", "1", "--trigger", "ac_red", "--failed", "AC-1", "--resolved", "false", "--echo"]).status, "failed");
 
-  e = emit(["loop", "1", "test", "close", "--kind", "outer_ralph", "--cap", "3", "--iterations", "3", "--outcome", "carried_forward",
+  e = emit(["loop", "1", "test", "close", "--kind", "outer_ralph", "--cap", "3", "--iterations", "3", "--outcome", "escalated",
+    "--start-reason", "wave_ac_red", "--end-reason", "cap_exhausted", "--round-ids", "rnd_1,rnd_2,rnd_3",
     "--convergence", "5,3,4", "--entered-blocking", "5", "--entered-advisory", "2", "--fixed", "3", "--false-positive", "1", "--reopened", "1",
     "--leftover-json", '[{"bucket":"carried_forward","id":"AC-3"},{"bucket":"deferred","id":"F-PROJ-1-009","severity":"medium"}]', "--echo"]);
-  assert.equal(e.type, "loop.closed"); assert.equal(e.status, "carried_forward");
-  assert.deepEqual(e.data, { kind: "outer_ralph", cap: 3, iterations_used: 3, outcome: "carried_forward", first_pass: false, cap_hit: true,
+  assert.equal(e.type, "loop.closed"); assert.equal(e.status, "failed");
+  assert.deepEqual(e.data, { kind: "outer_ralph", cap: 3, iterations_used: 3, outcome: "escalated", first_pass: false, cap_hit: true,
+    start_reason: "wave_ac_red", end_reason: "cap_exhausted", round_ids: ["rnd_1", "rnd_2", "rnd_3"],
     convergence: [5, 3, 4], entered: { blocking: 5, advisory: 2 }, resolved: { fixed: 3, false_positive: 1 }, reopened_in_loop: 1,
     deferred: 1, carried_forward: 1, blocked_external: 0, escalated: 0,
     leftover_items: [{ bucket: "carried_forward", id: "AC-3" }, { bucket: "deferred", id: "F-PROJ-1-009", severity: "medium" }], convergence_shape: "oscillation" });
   e = emit(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "2", "--iterations", "1", "--outcome", "first_pass", "--deferred", "2", "--echo"]);
   assert.equal(e.data.first_pass, true); assert.equal(e.data.cap_hit, false); assert.equal(e.data.deferred, 2, "a given count wins"); assert.equal(e.data.convergence_shape, undefined);
-  for (const [outcome, status] of [["resolved", "ok"], ["resolved_with_deferred", "deferred"], ["blocked_external", "blocked"], ["escalated", "failed"]]) {
+  for (const [outcome, status] of [["resolved", "ok"], ["blocked_external", "blocked"], ["escalated", "failed"]]) {
     assert.equal(emit(["loop", "1", "test", "close", "--kind", "outer_ralph", "--cap", "3", "--iterations", "2", "--outcome", outcome, "--echo"]).status, status);
   }
   assert.equal(log.convergenceShape([4, 2, 0]), "solved"); assert.equal(log.convergenceShape([4, 2, 1]), "improving");
   assert.equal(log.convergenceShape([3, 3, 3]), "stagnation"); assert.equal(log.convergenceShape([3, 1, 2]), "oscillation");
   assert.equal(log.convergenceShape([2]), "single"); assert.equal(log.convergenceShape([]), undefined);
   assert.equal(log.loopClosedData({ kind: "wave_gate", cap: 3, iterations_used: 3, outcome: "resolved" }).cap_hit, false, "resolved on the last allowed round is no cap hit");
-  assert.equal(log.loopClosedData({ kind: "outer_ralph", cap: 3, iterations_used: 3, outcome: "resolved_with_deferred" }).cap_hit, false, "resolved with deferred on the last allowed round is no cap hit");
+  assert.equal(log.loopClosedData({ kind: "outer_ralph", cap: 3, iterations_used: 3, outcome: "blocked_external" }).cap_hit, true, "blocked_external on the last allowed round is a cap hit");
   assert.equal(log.loopClosedData({ kind: "wave_gate", cap: 0, iterations_used: 9, outcome: "escalated" }).cap_hit, false, "cap 0: no cap");
 
   // 3. Scrubbing: tokens, secret-named environment values, the worktree, the working directory, $HOME.
@@ -192,11 +208,17 @@ try {
     entered: { blocking: 1, advisory: 0, other: 2 } })], /unknown data field 'entered.other'/);
   rejected(["emit", "1", "test", "recovery.stage", "--wave", "1", "--data", '{"stage":1,"trigger":"ac_red","failed":[]}'], /data.failed must hold at least 1 item/);
   rejected(["emit", "1", "test", "worker.lifecycle", "--wave", "1", "--data", '{"event":"start","worker_id":"","role":"implementer"}'], /data.worker_id must be a non-empty string/);
-  assert.equal(emit(["emit", "1", "test", "context.compiled", "--data", JSON.stringify({ estimator: "ceil(chars / 4)", plan: "4_plan/wave-1.md", plan_sha: "abc",
+  assert.equal(emit(["emit", "1", "test", "context.compiled", "--data", JSON.stringify({ compile_id: "cmp_1", wave_id: "wave-1", estimator: "ceil(chars / 4)", plan: "4_plan/wave-1.md", plan_sha: "abc",
     roles: [{ role: "implementer", total_tokens: 10 }], workers: [{ worker_id: "US-1", compiled_initial_tokens: 12 }] }), "--echo"]).data.plan, "4_plan/wave-1.md",
     "a context.compiled event as compile-context.mjs writes it");
+  assert.equal(emit(["emit", "1", "test", "gate.round", "--data", '{"round":1,"round_id":"rnd_1","wave_id":"wave-1"}', "--refs", '{"round_id":"rnd_1"}', "--echo"]).data.round_id, "rnd_1");
+  assert.equal(emit(["emit", "1", "test", "lane.completed", "--data", '{"lane":"claude:writer","session_id":"sess_lane_1"}', "--refs", '{"session_id":"sess_lane_1"}', "--echo"]).data.session_id, "sess_lane_1");
   rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--iterations", "1", "--outcome", "resolved"], /--cap is required/, 64);
-  rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "3", "--iterations", "1", "--outcome", "won"], /--outcome must be one of/);
+  for (const dropped of ["won", "resolved_with_deferred", "carried_forward"]) {
+    rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "3", "--iterations", "1", "--outcome", dropped], /--outcome must be one of/);
+    rejected(["emit", "1", "test", "loop.closed", "--data", JSON.stringify(log.loopClosedData({ kind: "wave_gate", cap: 3, iterations_used: 1, outcome: dropped }))], /data.outcome must be one of/);
+  }
+  rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "3", "--iterations", "1", "--outcome", "resolved", "--round-ids", "bad id!"], /data.round_ids\[0\] must be a span id/);
   rejected(["loop", "1", "test", "close", "--kind", "lunch", "--cap", "3", "--iterations", "1", "--outcome", "resolved"], /--kind must be one of/);
   rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "-1", "--iterations", "1", "--outcome", "resolved"], /--cap must be a whole number/);
   rejected(["loop", "1", "test", "close", "--kind", "wave_gate", "--cap", "3", "--iterations", "3", "--outcome", "first_pass"], /first_pass with 3 iterations/);
@@ -209,6 +231,7 @@ try {
   rejected(["worker", "1", "test", "begin", "--wave", "1", "--id", "US-1", "--role", "implementer"], /worker event must be one of/, 64);
   rejected(["worker", "1", "test", "start", "--id", "US-1", "--role", "implementer"], /--wave is required/, 64);
   rejected(["worker", "1", "test", "start", "--wave", "1", "--id", "US-1", "--role", "Implementer!"], /data.role must be a lower-case slug/);
+  rejected(["worker", "1", "test", "start", "--wave", "1", "--id", "US-1", "--role", "implementer", "--provider", "openai"], /--provider must be one of claude\|codex\|gemini/);
   rejected(["recovery", "1", "test", "--wave", "1", "--stage", "5", "--trigger", "x", "--failed", "AC-1"], /--stage must be one of/);
   rejected(["recovery", "1", "test", "--wave", "1", "--stage", "1", "--trigger", "x"], /--failed is required/, 64);
   rejected(["emit", "1", "test", "check.completed", "--bogus", "1"], /unknown flag --bogus/, 64);

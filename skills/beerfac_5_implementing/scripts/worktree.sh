@@ -529,6 +529,7 @@ cleanup() {
     case "$entry" in
       node_modules/*|*/node_modules/*) : ;;
       "${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.state.lock") : ;;
+      "${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock"|"${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock/"*|"${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock.stale-"*) : ;;
       .env.local)
         [ "$(jq -r '.worktree.env_link_status' "$state")" = linked ] \
           && [ -L "$worktree/.env.local" ] \
@@ -585,7 +586,7 @@ lock_snapshot() {
 # FACTORY_PROJ / FACTORY_THEME (the wave gate does; WAVE adds the wave): a wait above FACTORY_LOG_LOCK_WAIT_MS (default
 # 1000) and every timeout. Best-effort through `factory log`: it never changes the exit code or the command's output.
 report_lock_wait() { # <lock> <mode> <timeout-seconds> <wait-ms> <timed-out true|false>
-  local threshold="${FACTORY_LOG_LOCK_WAIT_MS:-1000}" self_dir factory wave=() status=degraded wait_ms="$4"
+  local threshold="${FACTORY_LOG_LOCK_WAIT_MS:-1000}" self_dir factory wave=() status=degraded wait_ms="$4" round_args=()
   [ -n "${FACTORY_PROJ:-}" ] && [ -n "${FACTORY_THEME:-}" ] || return 0
   case "$threshold" in ''|*[!0-9]*) threshold=1000 ;; esac
   case "$wait_ms" in ''|*[!0-9]*) wait_ms=0 ;; esac # a clock step backwards is no wait
@@ -595,10 +596,14 @@ report_lock_wait() { # <lock> <mode> <timeout-seconds> <wait-ms> <timed-out true
   [ -f "$factory" ] || return 0
   case "${WAVE:-}" in ''|0*|*[!0-9]*) : ;; *) wave=(--wave "$WAVE") ;; esac
   [ "$5" != true ] || status=failed
+  if [ -n "${FACTORY_GATE_ROUND_ID:-}" ]; then
+    round_args=(--parent "$FACTORY_GATE_ROUND_ID" --refs "$(jq -cn --arg r "$FACTORY_GATE_ROUND_ID" '{round_id:$r}')")
+  fi
   bash "$factory" log emit "$FACTORY_PROJ" "$FACTORY_THEME" gate.friction ${wave[@]+"${wave[@]}"} --status "$status" \
+    ${round_args[@]+"${round_args[@]}"} \
     --actor '{"kind":"script","provider":"local"}' \
-    --data "$(jq -cn --arg lock "$1" --arg mode "$2" --argjson timeout "$3" --argjson wait "$wait_ms" --argjson timed_out "$5" \
-      '{kind:"lock_wait",wait_ms:$wait,lock:$lock,mode:$mode,timeout_s:$timeout,timed_out:$timed_out}')" >/dev/null </dev/null || true
+    --data "$(jq -cn --arg lock "$1" --arg mode "$2" --argjson timeout "$3" --argjson wait "$wait_ms" --argjson timed_out "$5" --arg round_id "${FACTORY_GATE_ROUND_ID:-}" \
+      '{kind:"lock_wait",wait_ms:$wait,lock:$lock,mode:$mode,timeout_s:$timeout,timed_out:$timed_out} + (if $round_id != "" then {round_id:$round_id} else {} end)')" >/dev/null </dev/null || true
 }
 
 with_shared_lock() {

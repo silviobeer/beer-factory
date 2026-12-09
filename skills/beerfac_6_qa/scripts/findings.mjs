@@ -46,15 +46,20 @@
 // re-reports. fix_attempts counts dispatched ATTEMPTS (record-attempt), not
 // successes, so the §8 three-attempt stop rule is enforceable.
 //
-// Concurrency: every mutation takes a lock directory next to findings.json
-// (atomic mkdir; stale locks older than 30s are stolen), so parallel
-// collection streams cannot lose each other's writes.
+// Concurrency: every mutation takes the project lock directory .findings.lock
+// (atomic mkdir + owner file {pid, host, token}), so parallel collection
+// streams cannot lose each other's writes. A live owner on this host is never
+// stolen regardless of lock age; a lock is taken over via atomic rename only
+// when its owner PID is provably gone (ESRCH) or, if liveness cannot be checked
+// (missing/unreadable owner or another host), after 2 minutes (LOCK_ORPHAN_MS).
+// A writer releases only a lock carrying its own token.
 //
 // Exit codes: 0 ok · 1 invalid input / unknown severity / lock timeout (nothing written) · 2 findings.json missing · 64 usage
-import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, rmdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join, dirname, isAbsolute, basename } from "node:path";
+import { hostname } from "node:os";
 import { stageDirectory, readFindingLedgers } from "./findings-store.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { projectsRoot, projDir } from "./projects-root.mjs";
 import { execFileSync } from "node:child_process";
 import { STAGE_DIRS } from "./findings-store.mjs";
@@ -132,33 +137,90 @@ const now = new Date().toISOString();
 function fail(msg) { console.error(`findings.mjs: ${msg}`); process.exit(1); }
 
 const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// Mutations run under a lock directory: mkdir is atomic, so concurrent
-// writers serialize instead of overwriting each other's read-modify-write.
-// process.exit() inside fn() (e.g. via fail()) skips finally blocks below the
-// exit call, but 'exit' handlers still run — release the lock there too so a
-// validation failure mid-mutation can't leak the lock directory.
-let heldLock = null;
-process.on("exit", () => {
-  if (heldLock) { try { rmdirSync(heldLock); } catch { /* already released */ } }
-});
+// Mutations run under the project lock directory .findings.lock (atomic mkdir)
+// with its owner in .findings.lock/owner ({pid, host, token}), written right
+// after mkdir (tmp file + rename, so a reader never sees half of it). A waiter
+// takes the lock over only from a writer that is provably gone: an owner on
+// this host whose pid no longer exists (kill 0: ESRCH). A live owner is never
+// taken over, however long it holds the lock. Only where liveness cannot be
+// checked (no readable owner or another host) does lock age decide
+// (LOCK_ORPHAN_MS). Takeover uses atomic rename (one waiter wins); a writer
+// releases only a lock carrying its own token.
+const LOCK_ORPHAN_MS = 120000, LOCK_OWNER = "owner";
+const heldLocks = new Map(); // lock dir -> token
+let exitHookInstalled = false;
+function installExitHook() {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  // process.exit() inside fn() (e.g. via fail()) skips finally blocks; release any lock this process still holds.
+  process.on("exit", () => { for (const [lock, token] of heldLocks) releaseLock(lock, token); });
+}
+
+function readOwner(lock) {
+  try {
+    const owner = JSON.parse(readFileSync(join(lock, LOCK_OWNER), "utf8"));
+    return isObject(owner) && Number.isInteger(owner.pid) && owner.pid > 0 && typeof owner.host === "string" && typeof owner.token === "string" ? owner : null;
+  } catch { return null; }
+}
+function ownerGone(owner, mtimeMs) {
+  if (!owner || owner.host !== hostname()) return Date.now() - mtimeMs > LOCK_ORPHAN_MS;
+  try { process.kill(owner.pid, 0); return false; } catch (error) { return error.code === "ESRCH"; } // EPERM: alive, not ours
+}
+// true: the lock is gone or was taken over (retry the mkdir at once); false: a live writer holds it (wait).
+function takeOverOrphan(lock) {
+  let before;
+  try { before = statSync(lock); } catch { return true; }
+  const owner = readOwner(lock);
+  if (!ownerGone(owner, before.mtimeMs)) return false;
+  const stale = `${lock}.stale-${process.pid}-${randomBytes(3).toString("hex")}`;
+  try { renameSync(lock, stale); } catch { return true; } // another waiter was first
+  // Between the check and the rename another waiter may have taken the orphan over and a new writer the lock: then the
+  // renamed directory is that live lock, handed back (should the path be taken again meanwhile, that writer's lock is
+  // lost, and its release, finding another token, leaves the new lock alone).
+  let after;
+  try { after = statSync(stale); } catch { return true; }
+  if (after.ino !== before.ino || readOwner(stale)?.token !== owner?.token) {
+    try { renameSync(stale, lock); return false; } catch { /* taken again */ }
+  }
+  try { rmSync(stale, { recursive: true, force: true }); } catch { /* someone else's leftovers */ }
+  return true;
+}
+function releaseLock(lock, token) {
+  heldLocks.delete(lock);
+  if (readOwner(lock)?.token !== token) return; // no longer ours: never remove another writer's lock
+  try { rmSync(lock, { recursive: true, force: true }); } catch { /* already released */ }
+}
 
 function withLock(fn) {
   const lock = join(base, ".findings.lock");
-  const deadline = Date.now() + 15000;
+  const rawTimeout = process.env.FACTORY_FINDINGS_LOCK_TIMEOUT_MS;
+  const configured = rawTimeout === undefined || rawTimeout === "" ? 15000 : Number(rawTimeout);
+  const waitMs = Number.isFinite(configured) && configured >= 0 ? configured : 15000;
+  const deadline = Date.now() + waitMs;
+  installExitHook();
   for (;;) {
     try { mkdirSync(lock); break; }
     catch (e) {
       if (e.code === "ENOENT") fail(`${base} does not exist — wrong proj/theme?`);
-      try {
-        if (Date.now() - statSync(lock).mtimeMs > 30000) { rmdirSync(lock); continue; }
-      } catch { /* lock vanished between check and stat — retry */ }
-      if (Date.now() > deadline) fail("could not acquire ledger lock within 15s (stale run?)");
-      sleepMs(25);
+      if (e.code !== "EEXIST") fail(`could not create ledger lock ${lock}: ${e.message}`);
+      if (takeOverOrphan(lock)) continue;
+      if (Date.now() > deadline) fail(`could not acquire ledger lock within ${waitMs}ms (held by a live writer?)`);
+      sleepMs(5 + Math.floor(Math.random() * 20));
     }
   }
-  heldLock = lock;
-  try { return fn(); } finally { try { rmdirSync(lock); } catch { /* already released */ } heldLock = null; }
+  const token = randomBytes(8).toString("hex");
+  try {
+    const tmp = join(lock, `${LOCK_OWNER}.tmp`);
+    writeFileSync(tmp, JSON.stringify({ pid: process.pid, host: hostname(), token }));
+    renameSync(tmp, join(lock, LOCK_OWNER));
+  } catch (error) {
+    try { rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ }
+    fail(`could not write lock owner in ${lock}: ${error.message}`);
+  }
+  heldLocks.set(lock, token);
+  try { return fn(); } finally { releaseLock(lock, token); }
 }
 
 function load({ mustExist = false } = {}) {

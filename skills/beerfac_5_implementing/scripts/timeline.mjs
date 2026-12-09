@@ -101,10 +101,11 @@ function analyze(base) {
 
   // ---- phase intervals from history ---------------------------------------
   // Each history entry opens a (phase,status) segment that lasts until the next entry; the last
-  // one lasts until NOW, except a terminal one (done:done, or P8:done: the run is delivered) which
+  // one lasts until NOW, except a terminal one (done:done, P8:done, or lifecycle shipped/dropped) which
   // closes at its own timestamp.
   const history = [...(state.history ?? [])].sort((a, b) => ms(a.at) - ms(b.at));
-  const terminal = (phase, status) => phase === "done" || (phase === "P8" && status === "done");
+  const closedLifecycle = ["shipped", "dropped"].includes(state.lifecycle);
+  const terminal = (phase, status) => closedLifecycle || phase === "done" || (phase === "P8" && status === "done");
   const seg = history.map((h, i) => {
     const [phase, status] = h.to.split(":");
     const last = i + 1 === history.length;
@@ -156,7 +157,8 @@ function analyze(base) {
     if (!reason && i === blockedAt.length - 1 && state.status === "blocked" && state.stop?.reason) reason = state.stop.reason;
     const phase = h.to.split(":")[0];
     const next = history.slice(hi + 1).find((n) => n.from.endsWith(":blocked"));
-    return { phase, at: h.at, reason, parked_ms: (next ? ms(next.at) : NOW) - ms(h.at) };
+    const closedAt = closedLifecycle && history.length ? ms(history.at(-1).at) : NOW;
+    return { phase, at: h.at, reason, parked_ms: (next ? ms(next.at) : closedAt) - ms(h.at) };
   });
   for (const s of stops) { const row = rows.find((r) => r.phase === s.phase); if (row) row.stops++; }
 
@@ -223,9 +225,11 @@ function analyze(base) {
       const passed = cmds.filter((c) => c.status === "passed");
       const rounds = Array.isArray(evidence.rounds) ? evidence.rounds.filter((r) => r && typeof r === "object") : [];
       if (rounds.length) outerRalph.push({ wave: Number(m[1]), rounds });
-      const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number" && Array.isArray(r.acs?.runs));
+      const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number" && (Array.isArray(r.acs?.passed) || Array.isArray(r.acs?.runs)));
       if (verdict) {
-        const inRound = verdict.acs.runs.filter((x) => x.status === "passed").length + (typeof verdict.acs.reused === "number" ? verdict.acs.reused : 0);
+        const inRound = Array.isArray(verdict.acs.passed)
+          ? verdict.acs.passed.length
+          : verdict.acs.runs.filter((x) => x.status === "passed").length + (typeof verdict.acs.reused === "number" ? verdict.acs.reused : 0);
         return [{ wave: Number(m[1]), acs: verdict.acs.total, passed: passed.length, first_pass: inRound, basis: "round", round: verdict.round ?? null }];
       }
       const first = passed.filter((c) => (c.attempts ?? 1) <= 1).length;
@@ -248,8 +252,10 @@ function analyze(base) {
     outerRalph.push({ wave, rounds });
     const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number");
     if (!verdict) continue;
-    const executedRed = Math.max(0, countOf(verdict.acs.failed) - countOf(verdict.acs.shared_failed));
-    waves.push({ wave, acs: verdict.acs.total, passed: null, first_pass: Math.max(0, countOf(verdict.acs.run) - executedRed) + countOf(verdict.acs.reused), basis: "round", round: verdict.round });
+    const firstPass = Array.isArray(verdict.acs?.passed)
+      ? verdict.acs.passed.length
+      : Math.max(0, countOf(verdict.acs.run) - Math.max(0, countOf(verdict.acs.failed) - countOf(verdict.acs.shared_failed))) + countOf(verdict.acs.reused);
+    waves.push({ wave, acs: verdict.acs.total, passed: null, first_pass: firstPass, basis: "round", round: verdict.round });
   }
   waves.sort((a, b) => a.wave - b.wave);
   const fpy = {
@@ -291,7 +297,7 @@ function analyze(base) {
     state, rows, totals, reviews, stops, commits, cp1, rework, bySource, lifecycle, stories, qa, fpy, gateCommands, outerRalph: orl, ci, attention,
     degraded: reviews.filter((r) => r.degraded_fallback).length,
     laneTotal: (state.lanes ?? []).length, laneWithTokens: (state.lanes ?? []).filter((l) => typeof l.tokens === "number").length,
-    findings, tele: telemetry(base, events, findings, orl.waves.filter((w) => !eventRounds.has(w.wave))),
+    findings, tele: telemetry(base, state, events, findings, orl.waves.filter((w) => !eventRounds.has(w.wave))),
   };
 }
 
@@ -300,9 +306,9 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 // The loops the wave gate closes; loop.closed of any other kind (older logs) is not shown.
 const LOOP_KINDS = ["outer_ralph", "wave_gate"];
-const STAGES = [["prechecks_s", "Prechecks"], ["selection_s", "Selection"], ["migration_drift_s", "Migration drift"], ["acs_s", "ACs"],
-  ["static_checks_s", "Static checks"], ["regressions_s", "Regressions"], ["smoke_s", "Smoke"], ["dev_server_ready_s", "Dev server ¹"],
-  ["registry_s", "Registry"], ["build_review_s", "Build + review"], ["build_s", "Build ¹"], ["coderabbit_s", "CodeRabbit ¹"]];
+const TOP_STAGES = [["prechecks_s", "Prechecks"], ["selection_s", "Selection"], ["migration_drift_s", "Migration drift"], ["acs_s", "ACs"],
+  ["static_checks_s", "Static checks"], ["regressions_s", "Regressions"], ["smoke_s", "Smoke"], ["registry_s", "Registry"], ["build_review_s", "Build + review"]];
+const NESTED_STAGES = [["dev_server_ready_s", "Dev server", "Smoke"], ["build_s", "Build", "Build + review"], ["coderabbit_s", "CodeRabbit", "Build + review"]];
 const ATTRIBUTION = ["root_cause_phase", "review_axis", "author_role", "author_model"];
 const storyOf = (id) => String(id ?? "").replace(/\.(backend|frontend)$/, "");
 const byStr = (x, y) => (x < y ? -1 : x > y ? 1 : 0); // code-unit order: locale-independent
@@ -344,7 +350,8 @@ function workerRows(base, events) {
   const row = (wave, id) => {
     const key = `${wave ?? ""}\u0000${id}`;
     if (!rows.has(key)) rows.set(key, { wave, worker_id: id, story_id: storyOf(id), role: null, tier: null, model: null, kind: null, complexity: null, outcome: null,
-      started: false, replaced: false, compiled_tokens: null, effective_tokens: null, top_source: null, top_source_tokens: null, provider: null, transcripts: 0,
+      started: false, replaced: false, attempt_id: null, session_id: null, _attempts: new Set(),
+      compiled_tokens: null, effective_tokens: null, preamble_duplicated_tokens: null, top_source: null, top_source_tokens: null, provider: null, transcripts: 0,
       turn1_context_tokens: null, post_brief_context_tokens: null, peak_context_tokens: null,
       totals: { input: null, cache_read: null, cache_creation: null, output: null, turns: null, cost_usd: null }, sources: null });
     return rows.get(key);
@@ -358,6 +365,7 @@ function workerRows(base, events) {
       if (typeof w.story_id === "string") r.story_id = w.story_id;
       r.compiled_tokens = isNum(w.compiled_initial_tokens) ? w.compiled_initial_tokens : null;
       r.effective_tokens = isNum(w.effective_initial_load_tokens) ? w.effective_initial_load_tokens : null;
+      r.preamble_duplicated_tokens = isNum(w.preamble_duplicated_tokens) ? w.preamble_duplicated_tokens : null;
       // Every part of this worker's initial load, by source: role sources, the story, files read by path, the agent file.
       const sources = {};
       for (const [k, t] of Object.entries(isObj(role?.sources) ? role.sources : {})) if (isNum(t)) sources[k] = t;
@@ -369,10 +377,17 @@ function workerRows(base, events) {
       r.sources = sources;
     }
   }
+  const strId = (...xs) => xs.find((x) => typeof x === "string" && x) ?? null;
   for (const e of events) {
     if (e.type !== "worker.lifecycle" || !isObj(e.data) || typeof e.data.worker_id !== "string") continue;
     const d = e.data, r = row(Number.isInteger(e.wave) ? e.wave : null, d.worker_id);
     for (const k of ["role", "tier", "model", "kind"]) if (typeof d[k] === "string") r[k] = d[k];
+    if (typeof d.provider === "string") r.provider = d.provider;
+    else if (!r.provider && typeof e.actor?.provider === "string" && e.actor.provider !== "local") r.provider = e.actor.provider;
+    const aid = strId(d.attempt_id, e.refs?.attempt_id);
+    if (aid) { r.attempt_id = aid; r._attempts.add(aid); }
+    const sid = strId(d.session_id, e.refs?.session_id);
+    if (sid) r.session_id = sid;
     if (d.event === "start") r.started = true;
     if (d.event === "end" && typeof d.outcome === "string") r.outcome = d.outcome;
     if (d.event === "replaced") r.replaced = true;
@@ -384,7 +399,12 @@ function workerRows(base, events) {
     if (wave === null) wave = [...rows.values()].filter((r) => r.worker_id === d.worker_id).at(-1)?.wave ?? null;
     const r = row(wave, d.worker_id);
     r.transcripts++;
-    r.role ??= d.role ?? null; r.kind ??= d.kind ?? null; r.provider ??= d.provider ?? null;
+    r.role ??= d.role ?? null; r.kind ??= d.kind ?? null;
+    if (typeof d.provider === "string") r.provider = d.provider;
+    const aid = strId(d.attempt_id, e.refs?.attempt_id);
+    if (aid) { r.attempt_id ??= aid; r._attempts.add(aid); }
+    const sid = strId(d.session_id, e.refs?.session_id);
+    if (sid) r.session_id ??= sid;
     if (!r.model && typeof d.model === "string") r.model = d.model;
     r.turn1_context_tokens ??= isNum(d.turn1_context_tokens) ? d.turn1_context_tokens : null;
     r.post_brief_context_tokens ??= isNum(d.post_brief_context_tokens) ? d.post_brief_context_tokens : null;
@@ -392,12 +412,12 @@ function workerRows(base, events) {
     for (const k of Object.keys(r.totals)) r.totals[k] = add(r.totals[k], d.totals?.[k]);
     if (r.compiled_tokens === null && isNum(d.compiled_initial_tokens)) r.compiled_tokens = d.compiled_initial_tokens;
   }
-  const list = [...rows.values()].map((r) => {
+  const list = [...rows.values()].map(({ _attempts, ...r }) => {
     const t = r.totals, parts = [t.input, t.cache_read, t.cache_creation, t.output].filter(isNum);
     const context = [t.input, t.cache_read, t.cache_creation];
     const total = parts.length ? parts.reduce((s, x) => s + x, 0) : null;
     const denominator = context.every(isNum) ? context.reduce((s, x) => s + x, 0) : 0;
-    return { ...r, total_tokens: total, cache_hit: denominator ? Number((t.cache_read / denominator).toFixed(4)) : null,
+    return { ...r, attempts: _attempts.size, total_tokens: total, cache_hit: denominator ? Number((t.cache_read / denominator).toFixed(4)) : null,
       cost_usd: isNum(t.cost_usd) ? Number(t.cost_usd.toFixed(4)) : null };
   }).sort((x, y) => (x.wave ?? Infinity) - (y.wave ?? Infinity) || byStr(x.worker_id, y.worker_id));
   return { rows: list, compiledSource };
@@ -407,11 +427,83 @@ function workerRows(base, events) {
 // never shown as the PROJ total. Codex rollouts report no cost: such a worker's cost is unavailable, never 0.
 function workerTotals(workers) {
   const withTokens = workers.filter((w) => isNum(w.total_tokens)), withCost = workers.filter((w) => isNum(w.cost_usd));
+  const groups = new Map();
+  for (const w of workers) {
+    const p = w.provider ?? "unknown";
+    if (!groups.has(p)) groups.set(p, []);
+    groups.get(p).push(w);
+  }
+  const by_provider = {};
+  for (const p of [...groups.keys()].sort(byStr)) {
+    const list = groups.get(p);
+    const wt = list.filter((w) => isNum(w.total_tokens)), wc = list.filter((w) => isNum(w.cost_usd));
+    by_provider[p] = {
+      workers: list.length,
+      matched: list.filter((w) => isNum(w.total_tokens) && isNum(w.cost_usd)).length,
+      partial: list.filter((w) => isNum(w.total_tokens) && !isNum(w.cost_usd)).length,
+      missing: list.filter((w) => !isNum(w.total_tokens)).length,
+      tokens: wt.length ? wt.reduce((t, w) => t + w.total_tokens, 0) : null,
+      cost_usd: wc.length ? Number(wc.reduce((t, w) => t + w.cost_usd, 0).toFixed(4)) : null,
+    };
+  }
+  const dup = workers.filter((w) => isNum(w.preamble_duplicated_tokens) && w.preamble_duplicated_tokens > 0);
   return {
     workers: workers.length,
     tokens: { total: withTokens.length ? withTokens.reduce((t, w) => t + w.total_tokens, 0) : null, workers_reporting: withTokens.length },
     cost_usd: { total: withCost.length ? Number(withCost.reduce((t, w) => t + w.cost_usd, 0).toFixed(4)) : null, workers_reporting: withCost.length,
       codex_unavailable: workers.filter((w) => w.provider === "codex" && !isNum(w.cost_usd)).length },
+    by_provider,
+    duplicated_preamble: {
+      workers_with_agent_file: dup.length,
+      tokens_per_worker_max: dup.length ? Math.max(...dup.map((w) => w.preamble_duplicated_tokens)) : 0,
+      total_tokens: dup.reduce((t, w) => t + w.preamble_duplicated_tokens, 0),
+    },
+  };
+}
+
+// Reconcile runner lane usage and worker transcript usage as separate scopes (never summed together).
+function usageScope(state, events, wt) {
+  const stateLanes = Array.isArray(state.lanes) ? state.lanes.filter(isObj) : [];
+  const lanes = stateLanes.length
+    ? stateLanes
+    : events.filter((e) => e.type === "lane.completed" && isObj(e.data)).map((e) => {
+        const d = e.data;
+        const provider = d.provider ?? (typeof d.lane === "string" && d.lane.includes(":") ? d.lane.split(":")[0] : null)
+          ?? (typeof e.actor?.provider === "string" && e.actor.provider !== "local" ? e.actor.provider : null);
+        return { ...d, provider };
+      });
+  const laneGroups = new Map();
+  for (const l of lanes) {
+    const p = typeof l.provider === "string" && l.provider ? l.provider : "unknown";
+    if (!laneGroups.has(p)) laneGroups.set(p, []);
+    laneGroups.get(p).push(l);
+  }
+  const by_provider = {};
+  for (const p of [...laneGroups.keys()].sort(byStr)) {
+    const list = laneGroups.get(p);
+    const lt = list.filter((l) => isNum(l.tokens)), lc = list.filter((l) => isNum(l.cost_usd));
+    by_provider[p] = {
+      lanes: list.length,
+      matched: list.filter((l) => isNum(l.tokens) && isNum(l.cost_usd)).length,
+      partial: list.filter((l) => isNum(l.tokens) && !isNum(l.cost_usd)).length,
+      missing: list.filter((l) => !isNum(l.tokens)).length,
+      tokens: lt.length ? lt.reduce((t, l) => t + l.tokens, 0) : null,
+      cost_usd: lc.length ? Number(lc.reduce((t, l) => t + l.cost_usd, 0).toFixed(4)) : null,
+    };
+  }
+  const lt = lanes.filter((l) => isNum(l.tokens)), lc = lanes.filter((l) => isNum(l.cost_usd));
+  return {
+    reconciliation: "separate_scopes_not_summed",
+    lanes: {
+      total: lanes.length, tokens_reporting: lt.length, cost_reporting: lc.length,
+      tokens: lt.length ? lt.reduce((t, l) => t + l.tokens, 0) : null,
+      cost_usd: lc.length ? Number(lc.reduce((t, l) => t + l.cost_usd, 0).toFixed(4)) : null,
+      by_provider,
+    },
+    workers: {
+      total: wt.workers, tokens_reporting: wt.tokens.workers_reporting, cost_reporting: wt.cost_usd.workers_reporting,
+      tokens: wt.tokens.total, cost_usd: wt.cost_usd.total, by_provider: wt.by_provider,
+    },
   };
 }
 
@@ -419,6 +511,9 @@ function loopRows(events) {
   return events.filter((e) => e.type === "loop.closed" && isObj(e.data) && LOOP_KINDS.includes(e.data.kind)).map((e, i) => {
     const d = e.data, n = (k) => (isNum(d[k]) ? d[k] : 0);
     return { kind: d.kind, wave: Number.isInteger(e.wave) ? e.wave : null, phase: e.phase ?? null, cap: n("cap"), iterations_used: n("iterations_used"),
+      start_reason: typeof d.start_reason === "string" ? d.start_reason : null,
+      end_reason: typeof d.end_reason === "string" ? d.end_reason : null,
+      round_ids: Array.isArray(d.round_ids) ? d.round_ids.filter((x) => typeof x === "string") : [],
       convergence: Array.isArray(d.convergence) ? d.convergence.filter(isNum) : [], convergence_shape: d.convergence_shape ?? null,
       fixed: isNum(d.resolved?.fixed) ? d.resolved.fixed : 0, false_positive: isNum(d.resolved?.false_positive) ? d.resolved.false_positive : 0,
       deferred: n("deferred"), carried_forward: n("carried_forward"), blocked_external: n("blocked_external"), escalated: n("escalated"),
@@ -431,20 +526,42 @@ function loopRows(events) {
 // Gate rounds: gate.round events; a round without one (a missed emit, or a run older than the event log) falls back to
 // the ralph-wave-N.json round of the same wave and number when that carries `stages`.
 function gateRounds(events, fileWaves) {
+  const lockWaits = events.filter((e) => e.type === "gate.friction" && isObj(e.data) && e.data.kind === "lock_wait");
   const fromEvents = events.filter((e) => e.type === "gate.round" && isObj(e.data) && Number.isInteger(e.data.round))
-    .map((e) => ({ wave: Number.isInteger(e.wave) ? e.wave : null, ...e.data, duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : null, source: "event" }));
+    .map((e) => ({
+      wave: Number.isInteger(e.wave) ? e.wave : null, ...e.data,
+      round_id: typeof e.data.round_id === "string" ? e.data.round_id : (typeof e.refs?.round_id === "string" ? e.refs.round_id : null),
+      _span_id: typeof e.span_id === "string" ? e.span_id : null,
+      duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : null, source: "event",
+    }));
   const covered = new Set(fromEvents.map((r) => `${r.wave}:${r.round}`));
   const fromFiles = fileWaves.flatMap((w) => w.rounds.filter((r) => isObj(r.stages) && !covered.has(`${w.wave}:${r.round ?? null}`))
-    .map((r) => ({ wave: w.wave, ...r, duration_seconds: isNum(r.duration_seconds) ? r.duration_seconds : null, source: "file" })));
-  return [...fromEvents, ...fromFiles].map((r) => ({
-    wave: r.wave, round: r.round ?? null, mode: r.mode ?? null, outcome: r.outcome ?? null, duration_seconds: r.duration_seconds, source: r.source,
-    stages: Object.fromEntries(STAGES.map(([k]) => [k, isNum(r.stages?.[k]) ? r.stages[k] : null])),
-    acs: { run: countOf(r.acs?.run), reused: countOf(r.acs?.reused), red: [...(Array.isArray(r.acs?.failed) ? r.acs.failed : []), ...(Array.isArray(r.acs?.blocked_external) ? r.acs.blocked_external : [])] },
-    static_checks: { run: countOf(r.static_checks?.run), reused: countOf(r.static_checks?.reused) },
-    regressions: isObj(r.regressions) ? { run: countOf(r.regressions.run), same: countOf(r.regressions.reused_same_code), cross: countOf(r.regressions.reused_cross_wave) } : null,
-    coderabbit: isObj(r.coderabbit) && r.coderabbit.enabled === true ? r.coderabbit : null,
-    friction: isObj(r.friction) ? r.friction : null,
-  })).sort((x, y) => (x.wave ?? 0) - (y.wave ?? 0) || (x.round ?? 0) - (y.round ?? 0));
+    .map((r) => ({ wave: w.wave, ...r, round_id: typeof r.round_id === "string" ? r.round_id : null, _span_id: null, duration_seconds: isNum(r.duration_seconds) ? r.duration_seconds : null, source: "file" })));
+  return [...fromEvents, ...fromFiles].map((r) => {
+    const failed = Array.isArray(r.acs?.failed) ? r.acs.failed : [];
+    const blocked = Array.isArray(r.acs?.blocked_external) ? r.acs.blocked_external : [];
+    const passed = Array.isArray(r.acs?.passed) ? r.acs.passed : null;
+    const untested = Array.isArray(r.acs?.untested) ? r.acs.untested : null;
+    const matchIds = new Set([r.round_id, r._span_id].filter((x) => typeof x === "string" && x));
+    const linkedLockMs = matchIds.size
+      ? lockWaits.filter((e) => matchIds.has(e.data.round_id) || matchIds.has(e.refs?.round_id) || matchIds.has(e.parent_span_id))
+          .reduce((t, e) => t + (isNum(e.data.wait_ms) ? e.data.wait_ms : 0), 0)
+      : 0;
+    const waits_s = (isNum(r.friction?.auth_pacing_sleep_s) ? r.friction.auth_pacing_sleep_s : 0)
+      + (isNum(r.friction?.rate_limit_backoff_s) ? r.friction.rate_limit_backoff_s : 0)
+      + Math.round(linkedLockMs / 1000);
+    return {
+      wave: r.wave, round: r.round ?? null, round_id: r.round_id ?? null, mode: r.mode ?? null, outcome: r.outcome ?? null, duration_seconds: r.duration_seconds, source: r.source,
+      stages: Object.fromEntries(TOP_STAGES.map(([k]) => [k, isNum(r.stages?.[k]) ? r.stages[k] : null])),
+      nested_stages: Object.fromEntries(NESTED_STAGES.map(([k]) => [k, isNum(r.stages?.[k]) ? r.stages[k] : null])),
+      waits_s,
+      acs: { run: countOf(r.acs?.run), reused: countOf(r.acs?.reused), red: [...failed, ...blocked], failed, blocked_external: blocked, passed, untested },
+      static_checks: { run: countOf(r.static_checks?.run), reused: countOf(r.static_checks?.reused) },
+      regressions: isObj(r.regressions) ? { run: countOf(r.regressions.run), same: countOf(r.regressions.reused_same_code), cross: countOf(r.regressions.reused_cross_wave) } : null,
+      coderabbit: isObj(r.coderabbit) && r.coderabbit.enabled === true ? r.coderabbit : null,
+      friction: isObj(r.friction) ? r.friction : null,
+    };
+  }).sort((x, y) => (x.wave ?? 0) - (y.wave ?? 0) || (x.round ?? 0) - (y.round ?? 0));
 }
 
 // Quality Gate streams: quality.run events; without any, the timed quality-<key>.json records (one run each).
@@ -548,24 +665,32 @@ function attributionCases(list, events) {
   };
 }
 
-// The first gate round of a wave that reached a verdict: its red ACs decide a story's first pass; `results` are the ACs it
-// recorded a result for (a gate.round event names only its red ones, a ralph-wave round also the ones it ran).
+// The first gate round of a wave that reached a verdict: explicit passed/failed/blocked/untested AC lists decide a
+// story's first pass when present; older rounds without acs.passed/acs.untested fall back to red + results.
 function firstVerdicts(rounds, fileWaves) {
   const verdict = (list) => list.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome));
+  const build = (acs, runs = []) => {
+    const passed = Array.isArray(acs?.passed) ? acs.passed : null;
+    const failed = Array.isArray(acs?.failed) ? acs.failed : [];
+    const blocked = Array.isArray(acs?.blocked_external) ? acs.blocked_external : [];
+    const untested = Array.isArray(acs?.untested) ? acs.untested : null;
+    const red = [...failed, ...blocked];
+    return { passed, failed, blocked, untested, red, results: [...runs, ...(passed ?? []), ...red], explicit: passed !== null || untested !== null };
+  };
   const out = new Map();
   const eventWaves = new Set(rounds.filter((r) => r.source === "event").map((r) => r.wave));
-  for (const w of eventWaves) { const v = verdict(rounds.filter((r) => r.wave === w && r.source === "event")); if (v) out.set(w, { red: v.acs.red, results: v.acs.red }); }
+  for (const w of eventWaves) { const v = verdict(rounds.filter((r) => r.wave === w && r.source === "event")); if (v) out.set(w, build(v.acs)); }
   for (const w of fileWaves) {
     if (out.has(w.wave) || eventWaves.has(w.wave)) continue;
     const v = verdict(w.rounds);
     if (!v) continue;
-    const red = [...(Array.isArray(v.acs?.failed) ? v.acs.failed : []), ...(Array.isArray(v.acs?.blocked_external) ? v.acs.blocked_external : [])];
-    out.set(w.wave, { red, results: [...(Array.isArray(v.acs?.runs) ? v.acs.runs.filter(isObj).map((x) => x.id) : []), ...red] });
+    const runs = Array.isArray(v.acs?.runs) ? v.acs.runs.filter(isObj).map((x) => x.id) : [];
+    out.set(w.wave, build(v.acs, runs));
   }
   return out;
 }
 
-function telemetry(base, events, findings, fileWaves) {
+function telemetry(base, state, events, findings, fileWaves) {
   const { rows: workers, compiledSource } = workerRows(base, events);
   const loops = loopRows(events);
   const rounds = gateRounds(events, fileWaves);
@@ -575,26 +700,30 @@ function telemetry(base, events, findings, fileWaves) {
   const cases = attributionCases(attributed, events);
   const hasAttribution = cases.findings.length > 0 || cases.recoveries.length > 0;
   const recoveries = events.filter((e) => e.type === "recovery.stage" && isObj(e.data));
-  // A story's first-pass verdict (story_verdict): "pass" when its wave's first verdict had none of its ACs red, no recovery
-  // stage named it, and its worker was neither replaced nor ended failed/escalated; "fail" otherwise; "untested" when
-  // nothing recorded it as tested (no worker start, no AC result in that round), never a pass; null without round
-  // evidence for the wave. first_pass is the same verdict as true/false/null.
+  // A story's first-pass verdict (story_verdict): "blocked" on blocked_external/escalated, "fail" on failed/recovery/replaced,
+  // "pass" when explicit script evidence proves pass (or legacy wave verdict had it green), "untested" otherwise; null without
+  // round evidence for the wave. first_pass is true for pass, false for fail/blocked, null otherwise.
   const verdicts = firstVerdicts(rounds, fileWaves);
   const recoveryIds = recoveries.flatMap((e) => (Array.isArray(e.data.failed) ? e.data.failed : []));
   const names = (story, ids) => ids.some((id) => id === story || String(id).startsWith(`${story}-AC-`));
   for (const w of workers) {
     const v = verdicts.get(w.wave);
-    w.story_verdict = v === undefined ? null : !w.started && !names(w.story_id, v.results) ? "untested"
-      : !names(w.story_id, v.red) && !names(w.story_id, recoveryIds) && !w.replaced && !["failed", "escalated"].includes(w.outcome) ? "pass" : "fail";
-    w.first_pass = w.story_verdict === "pass" ? true : w.story_verdict === "fail" ? false : null;
+    if (v === undefined) w.story_verdict = null;
+    else if (names(w.story_id, v.blocked) || w.outcome === "escalated") w.story_verdict = "blocked";
+    else if (names(w.story_id, v.failed) || names(w.story_id, recoveryIds) || w.replaced || w.outcome === "failed") w.story_verdict = "fail";
+    else if (v.explicit) w.story_verdict = names(w.story_id, v.passed ?? []) && !names(w.story_id, v.untested ?? []) ? "pass" : "untested";
+    else w.story_verdict = !w.started && !names(w.story_id, v.results) ? "untested" : "pass";
+    w.first_pass = w.story_verdict === "pass" ? true : ["fail", "blocked"].includes(w.story_verdict) ? false : null;
   }
+  const wt = workerTotals(workers);
   return {
     events: events.length,
     workers, loops, rounds, runs, friction, attributed, recoveries,
     has: { workers: workers.length > 0, loops: loops.length > 0, gate: rounds.length > 0 || runs.length > 0 || friction.length > 0, attribution: hasAttribution },
     // Where each section's records came from: the event log, or the evidence files when the log has none.
     record_sources: { workers: compiledSource, quality: runs.length ? (runs[0].source === "file" ? "evidence_files" : "events") : null },
-    worker_totals: workerTotals(workers),
+    worker_totals: wt,
+    usage_scope: usageScope(state, events, wt),
     quality: qualityStreams(runs),
     frictionSummary: frictionSummary(friction),
     attribution: hasAttribution ? cases : null,
@@ -664,6 +793,7 @@ function telemetryModel(t) {
     record_sources: t.record_sources,
     workers: t.has.workers ? t.workers.map(({ totals, sources, ...w }) => ({ ...w, ...totals, cost_usd: w.cost_usd, sources })) : null,
     worker_totals: t.has.workers ? t.worker_totals : null,
+    usage_scope: t.has.workers || t.usage_scope.lanes.total > 0 ? t.usage_scope : null,
     loops: t.has.loops ? t.loops : null,
     gate: t.has.gate ? {
       rounds: t.rounds.map(({ friction, ...r }) => r),
@@ -699,7 +829,7 @@ const ratio = (x, digits = 0) => (isNum(x) ? `${(x * 100).toFixed(digits)}%` : "
 const usd = (x) => (isNum(x) ? `$${x.toFixed(2)}` : "–");
 const secsOr = (x) => (isNum(x) ? secs(x) : "–");
 
-const VERDICT = { pass: "yes", fail: "no", untested: "untested" };
+const VERDICT = { pass: "yes", fail: "no", blocked: "blocked", untested: "untested" };
 const costCell = (w) => (isNum(w.cost_usd) ? usd(w.cost_usd) : w.provider === "codex" ? "unavailable (Codex)" : "–");
 
 function workerSection(t) {
@@ -713,8 +843,20 @@ function workerSection(t) {
   }
   const wt = t.worker_totals, of = (n) => `${n} of ${wt.workers} worker${wt.workers === 1 ? "" : "s"}`;
   out.push("", `- Totals (only the workers that reported them): tokens ${num(wt.tokens.total)} (${of(wt.tokens.workers_reporting)} with usage); cost ${usd(wt.cost_usd.total)} (${of(wt.cost_usd.workers_reporting)} with a cost${wt.cost_usd.codex_unavailable ? `; unavailable for ${wt.cost_usd.codex_unavailable} Codex worker${wt.cost_usd.codex_unavailable === 1 ? "" : "s"}, Codex reports no cost` : ""})`);
+  const cov = Object.entries(wt.by_provider).map(([p, s]) => `${p}: ${s.matched} matched, ${s.partial} partial${p === "codex" && s.partial ? " (cost unavailable)" : ""}, ${s.missing} missing`);
+  if (cov.length) out.push(`- Coverage by provider: ${cov.join("; ")}`);
+  if (wt.duplicated_preamble.workers_with_agent_file > 0) {
+    const dp = wt.duplicated_preamble;
+    out.push(`- Duplicated Claude preamble: ${dp.workers_with_agent_file} worker${dp.workers_with_agent_file === 1 ? "" : "s"} with agent file (${num(dp.total_tokens)} tokens repeated across compiled briefs; Claude only)`);
+  }
+  if (t.usage_scope.lanes.total > 0) {
+    const ls = t.usage_scope.lanes, ws = t.usage_scope.workers;
+    const lanesSummary = `${ls.total} lane${ls.total === 1 ? "" : "s"}, ${num(ls.tokens)} tokens (${ls.tokens_reporting}/${ls.total}), ${usd(ls.cost_usd)} (${ls.cost_reporting}/${ls.total})`;
+    const workersSummary = `${ws.total} worker${ws.total === 1 ? "" : "s"}, ${num(ws.tokens)} tokens (${ws.tokens_reporting}/${ws.total}), ${usd(ws.cost_usd)} (${ws.cost_reporting}/${ws.total})`;
+    out.push(`- Scope reconciliation: runner lanes (${lanesSummary}) and worker transcripts (${workersSummary}) measure separate scopes and are not summed together.`);
+  }
   if (t.record_sources.workers === "evidence_files") out.push("", "_Compiled load from evidence files (5_progress/context-load.json, latest records per wave): no context.compiled events._");
-  out.push("", "_Compiled = the worker file (role context + story, ~4 chars/token); T1 = the first turn (harness overhead), post-brief = the turn after the brief was read (the real initial load); First pass = the story's ACs green in its wave's first gate verdict, untested = no worker start and no AC result recorded; – = not reported._");
+  out.push("", "_Compiled = the worker file (role context + story, ~4 chars/token); T1 = the first turn (harness overhead), post-brief = the turn after the brief was read (the real initial load); First pass = yes when the story's ACs passed in its wave's first gate verdict, no on failed/recovery/replaced, blocked on blocked_external/escalated, untested when script evidence did not prove pass; – = not reported._");
   return out;
 }
 
@@ -727,7 +869,8 @@ function loopSection(t) {
     if (!mine.length) { out.push(`| ${kind} | — | not recorded | — | — | — | — | — | — | — |`); continue; }
     for (const l of mine) {
       const conv = l.convergence.length ? `${l.convergence.join("→")}${l.convergence_shape ? ` (${l.convergence_shape})` : ""}` : "–";
-      out.push(`| ${kind} | ${l.wave ?? "—"} | ${l.iterations_used}/${l.cap || "–"} | ${conv} | ${l.fixed}${l.false_positive ? ` (+${l.false_positive} false-positive)` : ""} | ${l.deferred} | ${l.carried_forward} | ${l.blocked_external} | ${l.escalated} | ${l.outcome ?? "?"}${l.cap_hit ? ", cap hit" : ""} |`);
+      const outcome = `${l.outcome ?? "?"}${l.end_reason ? ` (${cell(l.end_reason)})` : ""}${l.cap_hit ? ", cap hit" : ""}`;
+      out.push(`| ${kind} | ${l.wave ?? "—"} | ${l.iterations_used}/${l.cap || "–"} | ${conv} | ${l.fixed}${l.false_positive ? ` (+${l.false_positive} false-positive)` : ""} | ${l.deferred} | ${l.carried_forward} | ${l.blocked_external} | ${l.escalated} | ${outcome} |`);
     }
   }
   const clean = t.loops.filter((l) => ["first_pass", "resolved"].includes(l.outcome)).length;
@@ -740,12 +883,23 @@ function loopSection(t) {
 function gateSection(t) {
   const out = ["", "## Gate & Quality Gate Breakdown"];
   if (t.rounds.length) {
-    const cols = STAGES.filter(([k]) => t.rounds.some((r) => r.stages[k] !== null));
+    const cols = TOP_STAGES.filter(([k]) => t.rounds.some((r) => r.stages[k] !== null));
     out.push("", "| Wave | Round | Mode | Outcome | Total | " + cols.map(([, l]) => l).join(" | ") + " |", "|---|---|---|---|---|" + cols.map(() => "---|").join(""));
     for (const r of t.rounds) out.push(`| ${r.wave ?? "–"} | ${r.round ?? "–"} | ${r.mode ?? "–"} | ${r.outcome ?? "–"} | ${secsOr(r.duration_seconds)} | ${cols.map(([k]) => secsOr(r.stages[k])).join(" | ")} |`);
     const total = (k) => t.rounds.reduce((s, r) => s + (r.stages[k] ?? 0), 0);
     out.push(`| all | ${t.rounds.length} | | | ${secs(t.rounds.reduce((s, r) => s + (r.duration_seconds ?? 0), 0))} | ${cols.map(([k]) => secs(total(k))).join(" | ")} |`);
-    if (cols.some(([, l]) => l.endsWith("¹"))) out.push("", "_¹ measured inside another stage (dev server in Smoke, build and CodeRabbit in Build + review), not added on top._");
+    const nestedLines = t.rounds.flatMap((r) => {
+      const byParent = new Map();
+      for (const [k, label, parent] of NESTED_STAGES) {
+        if (r.nested_stages[k] === null) continue;
+        if (!byParent.has(parent)) byParent.set(parent, []);
+        byParent.get(parent).push(`${label} ${secs(r.nested_stages[k])}`);
+      }
+      if (!byParent.size) return [];
+      const parts = [...byParent.entries()].map(([parent, items]) => `${items.join(" + ")} (in ${parent})`);
+      return [`  - wave ${r.wave ?? "–"} round ${r.round ?? "–"}: ${parts.join(", ")}`];
+    });
+    if (nestedLines.length) out.push("", "- Nested work (measured inside a stage above, not additive):", ...nestedLines);
     const fileRounds = t.rounds.filter((r) => r.source === "file");
     if (fileRounds.length) {
       const waves = [...new Set(fileRounds.map((r) => r.wave))];
@@ -765,12 +919,13 @@ function gateSection(t) {
     }
     if (t.record_sources.quality === "evidence_files") out.push("", "_Quality streams from evidence files (5_progress/quality-*.json, latest records: one run per stream, earlier runs not kept): no quality.run events._");
   }
-  const f = t.frictionSummary, lines = [];
+  const f = t.frictionSummary, lines = [], waits = [];
   if (f.timeout_headroom.count) { const w = f.timeout_headroom.worst; lines.push(`- Timeout headroom warnings: ${f.timeout_headroom.count} (worst ${cell(w.label ?? "?")} ${secsOr(w.seconds)} of ${secsOr(w.timeout_s)}, ${w.pct ?? "?"}%)`); }
-  if (f.lock_wait.count) lines.push(`- Lock waits: ${f.lock_wait.count}, ${secs(f.lock_wait.wait_s)} in total (longest ${secs(f.lock_wait.max_wait_s)} on ${cell(f.lock_wait.max_lock ?? "?")}; ${f.lock_wait.timed_out} timed out)`);
-  if (f.rate_limit.count) lines.push(`- Rate limits: ${f.rate_limit.retries} ${f.rate_limit.retries === 1 ? "retry" : "retries"}, ${secs(f.rate_limit.backoff_s)} backoff`);
-  if (f.auth_pacing.count) lines.push(`- Auth pacing: ${secs(f.auth_pacing.sleep_s)} slept`);
-  for (const o of f.other) lines.push(`- ${o.kind}: ${o.count}, ${secs(o.wait_s)} waited`);
+  if (f.lock_wait.count) waits.push(`  - Lock waits: ${f.lock_wait.count}, ${secs(f.lock_wait.wait_s)} in total (longest ${secs(f.lock_wait.max_wait_s)} on ${cell(f.lock_wait.max_lock ?? "?")}; ${f.lock_wait.timed_out} timed out)`);
+  if (f.rate_limit.count) waits.push(`  - Rate limits: ${f.rate_limit.retries} ${f.rate_limit.retries === 1 ? "retry" : "retries"}, ${secs(f.rate_limit.backoff_s)} backoff`);
+  if (f.auth_pacing.count) waits.push(`  - Auth pacing: ${secs(f.auth_pacing.sleep_s)} slept`);
+  for (const o of f.other) waits.push(`  - ${o.kind}: ${o.count}, ${secs(o.wait_s)} waited`);
+  if (waits.length) lines.push("- Waits (included inside stage wall time, not additive):", ...waits);
   out.push("", ...(lines.length ? lines : ["- Friction: none recorded"]));
   return out;
 }

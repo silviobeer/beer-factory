@@ -215,6 +215,8 @@ has "| 1 | PROJ-901-PRD-1-US-2.backend | backend-implementer | strong | gpt-5.1-
 has "| 1 | PROJ-901-PRD-1-US-2.frontend | frontend-implementer | standard | gemini-3-pro | 6,230 (proj-architecture 1,400) | – | – | – | – | – | – | no |"
 # Every total states its coverage; a Codex worker's cost is unavailable, never 0.
 has "- Totals (only the workers that reported them): tokens 1,537,800 (3 of 4 workers with usage); cost \$2.76 (2 of 4 workers with a cost; unavailable for 1 Codex worker, Codex reports no cost)"
+has "- Coverage by provider: claude: 2 matched, 0 partial, 1 missing; codex: 0 matched, 1 partial (cost unavailable), 0 missing"
+has "- Duplicated Claude preamble: 4 workers with agent file (1,360 tokens repeated across compiled briefs; Claude only)"
 has "## Loops & Convergence"
 has "| outer_ralph | 1 | 2/5 | 1→0 (solved) | 1 | 0 | 0 | 0 | 0 | resolved |"
 has "| wave_gate | 1 | 1/– | 0 (solved) | 0 | 0 | 0 | 0 | 0 | first_pass |"
@@ -223,15 +225,18 @@ for gone in inner_ralph cross_review quality_mutation quality_sonar p6_qa_fix p8
   grep -qF -- "$gone" <<<"$out" && { printf '%s\n' "$out" >&2; fail "901 must not show: $gone"; }
 done
 has "## Gate & Quality Gate Breakdown"
-has "| 1 | 3 | full | passed | 21m50s | 11s | 2s | 7s | 4s | 5s | 10m10s | 45s | 38s | 6s | 9m20s | 3m10s | 5m40s |"
+has "| 1 | 3 | full | passed | 21m50s | 11s | 2s | 7s | 4s | 5s | 10m10s | 45s | 6s | 9m20s |"
 has "| all | 6 | | | 58m05s |"
+has "- Nested work (measured inside a stage above, not additive):"
+has "  - wave 1 round 3: Dev server 38s (in Smoke), Build 3m10s + CodeRabbit 5m40s (in Build + review)"
 has "- Reuse: ACs 8 run / 13 reused (62% reused); regressions 6 run / 3 reused (2 same code, 1 cross-wave); static checks 4 run / 8 reused"
 has "- CodeRabbit: 2 reviews (full, incremental), 29 files in scope, 5 raw findings, 7m40s"
 has "| mutation | 2 | 2 | 0 | 2 | 48m20s | failed, exit 1, 3/120 survivors |"
 has "| sonar-issues | 1 | 0 | 0 | 1 | 2s | ok, exit 0, 2 open issues |"
 has "- Timeout headroom warnings: 1 (worst PROJ-901-PRD-1-US-2-AC-3 4m10s of 5m00s, 83%)"
-has "- Lock waits: 1, 4s in total (longest 4s on build; 0 timed out)"
-has "- Rate limits: 1 retry, 1m00s backoff"
+has "- Waits (included inside stage wall time, not additive):"
+has "  - Lock waits: 1, 4s in total (longest 4s on build; 0 timed out)"
+has "  - Rate limits: 1 retry, 1m00s backoff"
 # Root causes case by case, no counts or rankings.
 has "## Root-Cause & Attribution"
 has "| F-PROJ-901-001 | high | qa | fixed | PROJ-901-PRD-1-US-2 | implementation | spec | backend-implementer · gpt-5.1-codex |"
@@ -247,7 +252,7 @@ json="$(TL 901 telemetry --now "$TNOW" --json)"
   = '[54,4,["outer_ralph","wave_gate"],6,1,1,["F-PROJ-901-004","F-PROJ-901-001","F-PROJ-901-002","F-PROJ-901-003"],["missing-migration","stale-fixture"],{"workers":"events","quality":"events"},false]' ] \
   || fail "json: telemetry $(jq -c '.telemetry | keys' <<<"$json")"
 [ "$(jq -c '.telemetry.workers[] | select(.worker_id == "PROJ-901-PRD-1-US-2.backend") | [.tier, .story_verdict, .first_pass, .cost_usd, .cache_hit, .turns]' <<<"$json")" = '["strong","fail",false,null,0.8421,41]' ] || fail "json: worker row"
-[ "$(jq -c '.telemetry.worker_totals' <<<"$json")" = '{"workers":4,"tokens":{"total":1537800,"workers_reporting":3},"cost_usd":{"total":2.76,"workers_reporting":2,"codex_unavailable":1}}' ] || fail "json: worker_totals"
+[ "$(jq -c '.telemetry.worker_totals' <<<"$json")" = '{"workers":4,"tokens":{"total":1537800,"workers_reporting":3},"cost_usd":{"total":2.76,"workers_reporting":2,"codex_unavailable":1},"by_provider":{"claude":{"workers":3,"matched":2,"partial":0,"missing":1,"tokens":755800,"cost_usd":2.76},"codex":{"workers":1,"matched":0,"partial":1,"missing":0,"tokens":782000,"cost_usd":null}},"duplicated_preamble":{"workers_with_agent_file":4,"tokens_per_worker_max":350,"total_tokens":1360}}' ] || fail "json: worker_totals $(jq -c '.telemetry.worker_totals' <<<"$json")"
 [ "$(TL 901 telemetry --now "$TNOW" --format json)" = "$json" ] || fail "--format json must equal --json for one PROJ"
 # The fallback sources: no event log, the same fields from the evidence files (records before the timing fields are left out).
 out="$(TL 903 evidence --now 2026-11-20T12:00:00Z)"
@@ -255,14 +260,18 @@ out="$(TL 903 evidence --now 2026-11-20T12:00:00Z)"
 has "| 1 | PROJ-903-PRD-1-US-1 | implementer | – | – | 3,630 (proj-architecture 1,700) | – | – | – | – | – | – | yes |"
 has "| 1 | PROJ-903-PRD-1-US-2 | implementer | – | – | 3,430 (proj-architecture 1,700) | – | – | – | – | – | – | untested |"
 has "- Totals (only the workers that reported them): tokens – (0 of 2 workers with usage); cost – (0 of 2 workers with a cost)"
+has "- Coverage by provider: unknown: 0 matched, 0 partial, 2 missing"
+grep -qF "Duplicated Claude preamble" <<<"$out" && fail "903 must not show duplicated Claude preamble when 0"
 # Every fallback record is labelled as coming from the evidence files.
 has "_Compiled load from evidence files (5_progress/context-load.json, latest records per wave): no context.compiled events._"
 has "_From evidence files (ralph-wave-N.json .rounds), no gate.round event: wave 1 rounds 1, 2 (with their friction)._"
 has "_Quality streams from evidence files (5_progress/quality-*.json, latest records: one run per stream, earlier runs not kept): no quality.run events._"
-has "| 1 | 2 | full | passed | 6m40s | 4s | 1s | 2s | 1s | 3m00s | 20s | 15s | 3s | 3m00s | 1m20s | 1m35s |"
+has "| 1 | 2 | full | passed | 6m40s | 4s | 1s | 2s | 1s | 3m00s | 20s | 3s | 3m00s |"
+has "  - wave 1 round 2: Dev server 15s (in Smoke), Build 1m20s + CodeRabbit 1m35s (in Build + review)"
 has "| lint | 1 | 0 | 0 | 2 | 9s | ok, exit 0 |"
 has "- Timeout headroom warnings: 1 (worst web suite 2m50s of 3m20s, 85%)"
-has "- Auth pacing: 30s slept"
+has "- Waits (included inside stage wall time, not additive):"
+has "  - Auth pacing: 30s slept"
 has "| F-PROJ-903-001 | high | review | open | PROJ-903-PRD-1-US-1 | plan | spec | implementer |"
 grep -qF "Review findings" <<<"$out" && fail "the review-axis counts are gone"
 [ "$(TL 903 evidence --now 2026-11-20T12:00:00Z --json | jq -c '.telemetry | [.record_sources, [.workers[] | [.story_verdict, .first_pass]]]')" \
@@ -288,6 +297,99 @@ p8() { FACTORY_PROJECTS_DIR="$TMP/delivered" $FACTORY timeline 901 telemetry --n
 [ "$(p8 2026-11-11T12:00:00Z)" = "$(p8 2027-12-01T00:00:00Z)" ] && [ "$(p8 2027-12-01T00:00:00Z)" = '[[5400000,0,false],97200000,50700000]' ] \
   || fail "P8:done must close at its own timestamp: $(p8 2026-11-11T12:00:00Z) vs $(p8 2027-12-01T00:00:00Z)"
 FACTORY_PROJECTS_DIR="$TMP/delivered" $FACTORY timeline 901 telemetry --now 2027-12-01T00:00:00Z | grep -qF "| P8 | 2026-11-11 09:30 | 1h 30m | 1h 30m | 0m | 0m |" || fail "P8:done md row"
+# --- upgraded telemetry: provider coverage, scope reconciliation, explicit verdicts, separated stages/waits, loop reasons, dropped lifecycle ---
+UPG="$TMP/upg"; mkdir -p "$UPG/PROJ-904-upgraded"
+U() { FACTORY_PROJECTS_DIR="$UPG" $FACTORY "$@"; }
+U state init 904 upgraded >/dev/null
+U state set 904 upgraded .history '[{"from":"CP1:pending","to":"CP1:running","at":"2026-12-01T08:00:00+00:00"},{"from":"CP1:running","to":"CP1:approved","at":"2026-12-01T08:30:00+00:00"},{"from":"CP1:approved","to":"P5:running","at":"2026-12-01T09:00:00+00:00"}]' >/dev/null
+U state set 904 upgraded .lanes '[{"provider":"claude","role":"writer","phase":"P5","started_at":"2026-12-01T09:00:00+00:00","ended_at":"2026-12-01T10:00:00+00:00","exit_code":0,"tokens":100000,"cost_usd":1.5},{"provider":"codex","role":"peer","phase":"P5","started_at":"2026-12-01T09:00:00+00:00","ended_at":"2026-12-01T09:30:00+00:00","exit_code":0,"tokens":50000},{"provider":"claude","role":"review","phase":"P5","started_at":"2026-12-01T09:30:00+00:00","ended_at":"2026-12-01T09:45:00+00:00","exit_code":0}]' >/dev/null
+U log emit 904 upgraded context.compiled --phase P5 --wave 1 --status ok --data '{
+  "compile_id":"cmp_1","wave_id":"wave-1","roles":[{"role":"impl","sources":{"proj-architecture":1000}}],
+  "workers":[
+    {"worker_id":"PROJ-904-PRD-1-US-1","story_id":"PROJ-904-PRD-1-US-1","role":"impl","compiled_initial_tokens":2000,"effective_initial_load_tokens":2200,"preamble_duplicated_tokens":400},
+    {"worker_id":"PROJ-904-PRD-1-US-2","story_id":"PROJ-904-PRD-1-US-2","role":"impl","compiled_initial_tokens":2000,"effective_initial_load_tokens":2200,"preamble_duplicated_tokens":350},
+    {"worker_id":"PROJ-904-PRD-1-US-3","story_id":"PROJ-904-PRD-1-US-3","role":"impl","compiled_initial_tokens":2000,"effective_initial_load_tokens":2200,"preamble_duplicated_tokens":0},
+    {"worker_id":"PROJ-904-PRD-1-US-4","story_id":"PROJ-904-PRD-1-US-4","role":"impl","compiled_initial_tokens":2000,"effective_initial_load_tokens":2200,"preamble_duplicated_tokens":0},
+    {"worker_id":"PROJ-904-PRD-1-US-5","story_id":"PROJ-904-PRD-1-US-5","role":"impl","compiled_initial_tokens":2000,"effective_initial_load_tokens":2200}
+  ]}' >/dev/null
+# US-1: claude matched (two attempts), US-2: claude partial (no cost), US-3: codex partial, US-4: gemini missing, US-5: unknown missing.
+U log worker 904 upgraded start --wave 1 --id PROJ-904-PRD-1-US-1 --role impl --provider claude --model claude-sonnet-4-6 --attempt att_1 --session-id sess_1 >/dev/null
+U log worker 904 upgraded start --wave 1 --id PROJ-904-PRD-1-US-1 --role impl --provider claude --model claude-sonnet-4-6 --attempt att_2 --session-id sess_2 >/dev/null
+U log worker 904 upgraded end --wave 1 --id PROJ-904-PRD-1-US-1 --role impl --provider claude --model claude-sonnet-4-6 --attempt att_2 --outcome ok >/dev/null
+U log worker 904 upgraded start --wave 1 --id PROJ-904-PRD-1-US-2 --role impl --provider claude --model claude-sonnet-4-6 --attempt att_3 >/dev/null
+U log worker 904 upgraded end --wave 1 --id PROJ-904-PRD-1-US-2 --role impl --provider claude --model claude-sonnet-4-6 --attempt att_3 --outcome ok >/dev/null
+U log worker 904 upgraded start --wave 1 --id PROJ-904-PRD-1-US-3 --role impl --provider codex --model gpt-5.1-codex --attempt att_4 >/dev/null
+U log worker 904 upgraded end --wave 1 --id PROJ-904-PRD-1-US-3 --role impl --provider codex --model gpt-5.1-codex --attempt att_4 --outcome ok >/dev/null
+U log worker 904 upgraded start --wave 1 --id PROJ-904-PRD-1-US-4 --role impl --provider gemini --model gemini-3-pro --attempt att_5 >/dev/null
+U log worker 904 upgraded end --wave 1 --id PROJ-904-PRD-1-US-4 --role impl --provider gemini --model gemini-3-pro --attempt att_5 --outcome ok >/dev/null
+U log emit 904 upgraded worker.usage --phase P5 --wave 1 --status ok --refs '{"transcript_id":"claude:s2","session_id":"sess_2"}' \
+  --data '{"worker_id":"PROJ-904-PRD-1-US-1","role":"impl","kind":"story","provider":"claude","source":"claude-transcript","matched_by":"session-id","attempt_id":"att_2","session_id":"sess_2","model":"claude-sonnet-4-6","turn1_context_tokens":5000,"post_brief_context_tokens":8000,"brief_delta_tokens":3000,"peak_context_tokens":20000,"totals":{"input":1000,"cache_read":8000,"cache_creation":1000,"output":500,"turns":10,"cost_usd":0.75},"compiled_initial_tokens":2000,"overhead_ratio":4}' >/dev/null
+U log emit 904 upgraded worker.usage --phase P5 --wave 1 --status ok --refs '{"transcript_id":"claude:s3"}' \
+  --data '{"worker_id":"PROJ-904-PRD-1-US-2","role":"impl","kind":"story","provider":"claude","source":"claude-transcript","matched_by":"attempt-id","attempt_id":"att_3","model":"claude-sonnet-4-6","turn1_context_tokens":5000,"post_brief_context_tokens":8000,"brief_delta_tokens":3000,"peak_context_tokens":20000,"totals":{"input":1000,"cache_read":7000,"cache_creation":500,"output":500,"turns":8,"cost_usd":null},"compiled_initial_tokens":2000,"overhead_ratio":4}' >/dev/null
+U log emit 904 upgraded worker.usage --phase P5 --wave 1 --status ok --refs '{"transcript_id":"codex:s4"}' \
+  --data '{"worker_id":"PROJ-904-PRD-1-US-3","role":"impl","kind":"story","provider":"codex","source":"codex-rollout","matched_by":"attempt-id","attempt_id":"att_4","model":"gpt-5.1-codex","turn1_context_tokens":6000,"post_brief_context_tokens":9000,"brief_delta_tokens":3000,"peak_context_tokens":25000,"totals":{"input":2000,"cache_read":10000,"cache_creation":0,"output":1000,"turns":12,"cost_usd":null},"compiled_initial_tokens":2000,"overhead_ratio":4.5}' >/dev/null
+# Explicit verdicts (pass, fail, blocked, untested), nested stages, and round-linked vs unlinked lock_wait.
+U log emit 904 upgraded gate.friction --phase P5 --wave 1 --status degraded --parent rnd_w1_r1 --refs '{"round_id":"rnd_w1_r1"}' \
+  --data '{"kind":"lock_wait","wait_ms":5200,"lock":"build","mode":"exclusive","timeout_s":600,"timed_out":false}' >/dev/null
+U log emit 904 upgraded gate.friction --phase P5 --wave 1 --status degraded \
+  --data '{"kind":"lock_wait","wait_ms":9000,"lock":"other","mode":"exclusive","timeout_s":600,"timed_out":false}' >/dev/null
+U log emit 904 upgraded gate.round --phase P5 --wave 1 --status failed --span rnd_w1_r1 --refs '{"round_id":"rnd_w1_r1"}' --data '{
+  "round":1,"round_id":"rnd_w1_r1","wave_id":"wave-1","mode":"full","outcome":"failed","duration_s":300,
+  "acs":{"total":6,"run":5,"reused":0,"shared_failed":0,"passed":["PROJ-904-PRD-1-US-1-AC-1","PROJ-904-PRD-1-US-1-AC-2"],"failed":["PROJ-904-PRD-1-US-2-AC-1"],"blocked_external":["PROJ-904-PRD-1-US-3-AC-1"],"untested":["PROJ-904-PRD-1-US-4-AC-1"],"deferred":[]},
+  "friction":{"auth_pacing_sleep_s":15,"rate_limit_retries":1,"rate_limit_backoff_s":30,"headroom_warnings":[]},
+  "stages":{"prechecks_s":5,"acs_s":100,"smoke_s":40,"dev_server_ready_s":25,"build_review_s":155,"build_s":70,"coderabbit_s":80}
+}' >/dev/null
+U log loop 904 upgraded close --phase P5 --wave 1 --kind outer_ralph --cap 3 --iterations 3 --outcome escalated --convergence 2,2,1 \
+  --entered-blocking 2 --fixed 1 --escalated 1 --start-reason wave_ac_red --end-reason cap_exhausted --round-ids rnd_w1_r1,rnd_w1_r2 >/dev/null
+
+out="$(U timeline 904 upgraded --now 2026-12-01T11:00:00Z)"
+json="$(U timeline 904 upgraded --now 2026-12-01T11:00:00Z --json)"
+# 1. Provider coverage (claude matched+partial, codex partial, gemini missing, unknown missing) & preamble duplication
+has "- Coverage by provider: claude: 1 matched, 1 partial, 0 missing; codex: 0 matched, 1 partial (cost unavailable), 0 missing; gemini: 0 matched, 0 partial, 1 missing; unknown: 0 matched, 0 partial, 1 missing"
+has "- Duplicated Claude preamble: 2 workers with agent file (750 tokens repeated across compiled briefs; Claude only)"
+[ "$(jq -c '.telemetry.worker_totals | [.by_provider, .duplicated_preamble]' <<<"$json")" \
+  = '[{"claude":{"workers":2,"matched":1,"partial":1,"missing":0,"tokens":19500,"cost_usd":0.75},"codex":{"workers":1,"matched":0,"partial":1,"missing":0,"tokens":13000,"cost_usd":null},"gemini":{"workers":1,"matched":0,"partial":0,"missing":1,"tokens":null,"cost_usd":null},"unknown":{"workers":1,"matched":0,"partial":0,"missing":1,"tokens":null,"cost_usd":null}},{"workers_with_agent_file":2,"tokens_per_worker_max":400,"total_tokens":750}]' ] \
+  || fail "904: by_provider/duplicated_preamble mismatch $(jq -c '.telemetry.worker_totals' <<<"$json")"
+[ "$(jq -c '.telemetry.workers[] | select(.worker_id == "PROJ-904-PRD-1-US-1") | [.attempt_id, .attempts, .session_id, .preamble_duplicated_tokens]' <<<"$json")" = '["att_2",2,"sess_2",400]' ] \
+  || fail "904: worker attempt/session tracking"
+# 2. Scope reconciliation: lanes and workers kept separate (never summed)
+has "- Scope reconciliation: runner lanes (3 lanes, 150,000 tokens (2/3), \$1.50 (1/3)) and worker transcripts (5 workers, 32,500 tokens (3/5), \$0.75 (1/5)) measure separate scopes and are not summed together."
+[ "$(jq -c '.telemetry.usage_scope | [.reconciliation, .lanes.total, .lanes.tokens, .lanes.cost_usd, .lanes.by_provider.claude.matched, .lanes.by_provider.claude.missing, .lanes.by_provider.codex.partial, .workers.tokens, .workers.cost_usd]' <<<"$json")" \
+  = '["separate_scopes_not_summed",3,150000,1.5,1,1,1,32500,0.75]' ] || fail "904: usage_scope json"
+# 3. Explicit verdicts & exact event-only first-pass yield from acs.passed
+has "| 1 | PROJ-904-PRD-1-US-1 | impl | – | claude-sonnet-4-6 | 2,000 (proj-architecture 1,000) | 5,000 → 8,000 | 20,000 | 10,500 | 80% | 10 | \$0.75 | yes |"
+has "| 1 | PROJ-904-PRD-1-US-2 | impl | – | claude-sonnet-4-6 | 2,000 (proj-architecture 1,000) | 5,000 → 8,000 | 20,000 | 9,000 | 82% | 8 | – | no |"
+has "| 1 | PROJ-904-PRD-1-US-3 | impl | – | gpt-5.1-codex | 2,000 (proj-architecture 1,000) | 6,000 → 9,000 | 25,000 | 13,000 | 83% | 12 | unavailable (Codex) | blocked |"
+has "| 1 | PROJ-904-PRD-1-US-4 | impl | – | gemini-3-pro | 2,000 (proj-architecture 1,000) | – | – | – | – | – | – | untested |"
+has "| 1 | PROJ-904-PRD-1-US-5 | impl | – | – | 2,000 (proj-architecture 1,000) | – | – | – | – | – | – | untested |"
+[ "$(jq -c '[.telemetry.workers[] | [.worker_id, .story_verdict, .first_pass]]' <<<"$json")" \
+  = '[["PROJ-904-PRD-1-US-1","pass",true],["PROJ-904-PRD-1-US-2","fail",false],["PROJ-904-PRD-1-US-3","blocked",false],["PROJ-904-PRD-1-US-4","untested",null],["PROJ-904-PRD-1-US-5","untested",null]]' ] \
+  || fail "904: explicit story verdicts"
+[ "$(jq -c '.counter_metrics.first_pass_yield | [.first_pass, .acs]' <<<"$json")" = '[2,6]' ] \
+  || fail "904: event-only first-pass yield must use explicit acs.passed"
+# 4. Separated top-level vs nested gate stages and round-linked waits (15 auth + 30 rate + 5 linked lock = 50; unlinked 9s excluded)
+has "| 1 | 1 | full | failed | 5m00s | 5s | 1m40s | 40s | 2m35s |"
+has "  - wave 1 round 1: Dev server 25s (in Smoke), Build 1m10s + CodeRabbit 1m20s (in Build + review)"
+[ "$(jq -c '.telemetry.gate.rounds[0] | [.round_id, .waits_s, (.stages | has("dev_server_ready_s")), (.stages | has("build_s")), .nested_stages]' <<<"$json")" \
+  = '["rnd_w1_r1",50,false,false,{"dev_server_ready_s":25,"build_s":70,"coderabbit_s":80}]' ] \
+  || fail "904: separated stages & round waits $(jq -c '.telemetry.gate.rounds[0]' <<<"$json")"
+# 5. loop.closed start_reason, end_reason, round_ids
+has "| outer_ralph | 1 | 3/3 | 2→2→1 (improving) | 1 | 0 | 0 | 0 | 1 | escalated (cap_exhausted), cap hit |"
+[ "$(jq -c '.telemetry.loops[0] | [.start_reason, .end_reason, .round_ids]' <<<"$json")" = '["wave_ac_red","cap_exhausted",["rnd_w1_r1","rnd_w1_r2"]]' ] \
+  || fail "904: loop reasons & round_ids"
+# 6. usage_scope falls back to lane.completed events when state.lanes is empty
+U state set 904 upgraded .lanes '[]' >/dev/null
+U log emit 904 upgraded lane.completed --phase P5 --status ok --actor '{"kind":"runner","provider":"claude"}' \
+  --data '{"lane":"claude:writer","provider":"claude","tokens":42000,"cost_usd":0.88}' >/dev/null
+[ "$(U timeline 904 upgraded --now 2026-12-01T11:00:00Z --json | jq -c '.telemetry.usage_scope.lanes | [.total, .tokens, .cost_usd, .by_provider.claude.matched]')" = '[1,42000,0.88,1]' ] \
+  || fail "904: lane.completed fallback in usage_scope"
+# 7. lifecycle: dropped closes the last phase so a later --now adds no idle/running time
+U state set 904 upgraded .lifecycle '"dropped"' >/dev/null
+drop_snap() { U timeline 904 upgraded --now "$1" --json | jq -c '[(.phases[] | select(.phase == "P5") | [.wall_ms, .running_ms, .open]), .wall, .idle]'; }
+[ "$(drop_snap 2026-12-01T11:00:00Z)" = "$(drop_snap 2027-12-01T00:00:00Z)" ] && [ "$(drop_snap 2027-12-01T00:00:00Z)" = '[[0,0,false],3600000,1800000]' ] \
+  || fail "dropped lifecycle must close the last phase: $(drop_snap 2026-12-01T11:00:00Z) vs $(drop_snap 2027-12-01T00:00:00Z)"
+U timeline 904 upgraded --now 2027-12-01T00:00:00Z | grep -qF "| P5 (open) |" && fail "dropped PROJ must not show an open phase"
+
 # An old PROJ reads byte for byte as before, alone or in --all; without log.mjs the log is still read.
 TL 902 legacy --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy.md" || fail "legacy md output changed"
 TL 902 legacy --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy.json" || fail "legacy json output changed"

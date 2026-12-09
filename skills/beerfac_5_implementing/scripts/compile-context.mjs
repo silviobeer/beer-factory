@@ -7,7 +7,7 @@
 // exit 1 after the context files are written), and neither is read back by any gate.
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync, rmSync, realpathSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { projectsRoot, projDir } from "./projects-root.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -351,8 +351,10 @@ function renderWave(wave, manifests) {
       preamble_duplicated_tokens: role.preamble_duplicated_tokens });
     storyReport.push(`${target.name} (${target.role}, story ${tokens(storyText)} tokens)`);
   }
+  const compile_id = `cmp_${Date.now()}_${randomBytes(4).toString("hex")}`;
+  const wave_id = `PROJ-${projX}-w${wave}`;
   return { wave, files, breaches, stories,
-    load: { plan: path, plan_sha: sha256(text).slice(0, 12), roles: [...roleLoad.values()], workers: workerLoad },
+    load: { compile_id, wave_id, plan: path, plan_sha: sha256(text).slice(0, 12), roles: [...roleLoad.values()], workers: workerLoad },
     report: `wave ${wave}: roles ${report.join(", ")} · workers ${storyReport.join(", ")}` };
 }
 
@@ -392,8 +394,8 @@ async function recordLoad(rendered) {
   try { log = await import("./log.mjs"); } catch (error) { warn("context.compiled", error); return; }
   try {
     for (const r of rendered)
-      log.emitEvent({ proj: projX, theme, type: "context.compiled", wave: r.wave, data: { estimator: "ceil(chars / 4)", ...r.load },
-        refs: { log: snapshot } });
+      log.emitEvent({ proj: projX, theme, type: "context.compiled", wave: r.wave, span_id: r.load.compile_id,
+        data: { estimator: "ceil(chars / 4)", ...r.load }, refs: { log: snapshot } });
   } catch (error) { warn("context.compiled", error); }
 }
 

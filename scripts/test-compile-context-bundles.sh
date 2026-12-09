@@ -233,6 +233,11 @@ const events = readFileSync(`${base}/logs/events.jsonl`, "utf8").trim().split("\
 assert.equal(events.length, eventCount, "one context.compiled event per compiled wave");
 for (const [w, load] of Object.entries(snapshot.waves)) {
   const event = events.filter((e) => e.wave === Number(w)).at(-1);
+  assert.match(load.compile_id, /^cmp_\d+_[0-9a-f]{8}$/, `wave ${w}: compile_id format`);
+  assert.equal(load.wave_id, `PROJ-1-w${w}`, `wave ${w}: wave_id`);
+  assert.equal(event.span_id, load.compile_id, `wave ${w}: event span_id matches compile_id`);
+  assert.equal(event.data.compile_id, load.compile_id, `wave ${w}: event data.compile_id`);
+  assert.equal(event.data.wave_id, load.wave_id, `wave ${w}: event data.wave_id`);
   assert.deepEqual({ ...event.data, estimator: undefined }, { ...load, estimator: undefined }, `wave ${w}: event and snapshot agree`);
   assert.equal(event.refs.log, `${base}/5_progress/context-load.json`);
   assert.equal(load.plan, `${base}/3-4_plan/PROJ-1-wave-${w}-plan.md`);
