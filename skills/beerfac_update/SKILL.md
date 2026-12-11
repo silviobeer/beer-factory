@@ -10,7 +10,7 @@ Optional input: a branch or tag (default `main`).
 
 This copy was rendered for @AGENT@, so it installs to `@SKILLS_HOME@`.
 
-The checkout is found through the `factory.env` link that its installer put next
+The checkout is found through the `beerfac.env` link that its installer put next
 to the skills folder; it points at the checkout's `.env`, which stays untouched.
 Only the installed skill folders are replaced.
 
@@ -23,9 +23,9 @@ DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${
 <!-- only:antigravity -->
 DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
 <!-- /only -->
-TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
+TARGET="$(readlink "$(dirname "$DEST")/beerfac.env" || true)"
 CHECKOUT="$(dirname "${TARGET:-/nonexistent/.env}")"
-[ -d "$CHECKOUT/.git" ] || { echo "update: no factory checkout linked from $(dirname "$DEST")/factory.env" >&2; exit 1; }
+[ -d "$CHECKOUT/.git" ] || { echo "update: no factory checkout linked from $(dirname "$DEST")/beerfac.env" >&2; exit 1; }
 [ -z "$(git -C "$CHECKOUT" status --porcelain --untracked-files=no)" ] || { echo "update: $CHECKOUT has uncommitted changes" >&2; exit 1; }
 git -C "$CHECKOUT" fetch --quiet --tags origin
 git -C "$CHECKOUT" switch --quiet "$REF" 2>/dev/null || git -C "$CHECKOUT" switch --quiet --detach "$REF"

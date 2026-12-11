@@ -67,10 +67,12 @@ overwrites an existing `.env`. The per-provider installers do not create it.
 | `FACTORY_FORGE`: the repository host delivery and the preflight talk to, `github` (`gh`) or `gitlab` (`glab`). Unset: taken from the host of `origin` (`github` in the installer and the setup check) | unset in `.env.example` |
 | `FACTORY_DOCS_DIR`: the `docs` checkout (current state of the product); `beerfac_intake`, `beerfac_concept` and `beerfac_architecture` read it; `beerfac_intake` also writes each code repo's entry in its repository map | `docs` in `.env.example` |
 
-A global install links the checkout's `.env` as `~/.claude/factory.env`,
-`~/.agents/factory.env` and, with Antigravity, `~/.gemini/config/factory.env` (or under
+A global install links the checkout's `.env` as `~/.claude/beerfac.env`,
+`~/.agents/beerfac.env` and, with Antigravity, `~/.gemini/config/beerfac.env` (or under
 `CLAUDE_HOME`/`AGENTS_HOME`/`ANTIGRAVITY_HOME`), so edits apply
-without a reinstall and the scripts find it from any project. Only these keys
+without a reinstall and the scripts find it from any project. The `beerfac` name keeps it apart
+from the `factory.env` link another skill factory may place there; a reinstall drops the
+`factory.env` link of older installs where it points at this checkout's `.env`. Only these keys
 are read, a variable already set in your shell wins, and `~/` is expanded. A
 relative folder is resolved against the workspace folder (`FACTORY_WORKSPACE_DIR`,
 else the folder that holds the factory checkout), so the `.env.example` values
@@ -360,7 +362,7 @@ the installers to obtain new releases. Sync compares with those installed files,
 not a remote branch, and never silently discards project-specific adaptations.
 
 - Existing skill folders with the same names are overwritten.
-- The `beerfac_update` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `factory.env` link and stops when the checkout has uncommitted changes.
+- The `beerfac_update` skill does this from inside a session: it checks out `main` (or a given branch or tag) in your factory checkout, pulls it, shows which installed skills change, and runs that checkout's installer for the current provider. It finds the checkout through the `beerfac.env` link and stops when the checkout has uncommitted changes.
 - The installed folders are copies, not Git repositories. To update another
   machine, pull this factory repository there and run the installers
   again; do not try to push from `~/.claude/skills/`, `~/.agents/skills/` or `~/.gemini/config/skills/`.

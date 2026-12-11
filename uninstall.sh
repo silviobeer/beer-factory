@@ -61,11 +61,14 @@ if [ -n "$project_dir" ]; then
   done
 fi
 skills="${skills#"$NL"}" markers="${markers#"$NL"}"
-# The factory.env links a global install made to the checkout's .env (the .env itself stays).
+# The beerfac.env links a global install made to the checkout's .env (the .env itself stays), and the
+# factory.env link of older installs, but only where it points at this checkout's .env: another skill
+# factory uses that name too.
 links=""
 if [ -z "$project_dir" ]; then
-  for link in "$(dirname "$claude_dest")/factory.env" "$(dirname "$codex_dest")/factory.env" "$(dirname "$antigravity_dest")/factory.env"; do
-    if [ -L "$link" ]; then links="$links$NL$link"; fi
+  for home in "$(dirname "$claude_dest")" "$(dirname "$codex_dest")" "$(dirname "$antigravity_dest")"; do
+    if [ -L "$home/beerfac.env" ]; then links="$links$NL$home/beerfac.env"; fi
+    if [ -L "$home/factory.env" ] && [ "$(readlink "$home/factory.env")" = "$ROOT/.env" ]; then links="$links$NL$home/factory.env"; fi
   done
 fi
 links="${links#"$NL"}"

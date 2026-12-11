@@ -19,8 +19,13 @@ value() { local key="$1"; shift; config "$@" | sed -n "s/^$key=//p"; }
 # No .env anywhere: empty values and a hint where the file goes.
 grep -q '^# file: none' <<<"$(config)" || fail "missing .env not reported: $(config)"
 [ -z "$(value FACTORY_DOCS_DIR)" ] || fail "FACTORY_DOCS_DIR set without a .env"
+# Another skill factory's factory.env link is never read: only beerfac.env is this factory's.
+printf 'FACTORY_DOCS_DIR=/foreign\n' >"$TMP/foreign.env"
+ln -s "$TMP/foreign.env" "$H/.claude/factory.env"
+[ -z "$(value FACTORY_DOCS_DIR)" ] || fail "another factory's factory.env link was read: $(value FACTORY_DOCS_DIR)"
+rm -f "$H/.claude/factory.env"
 
-# Found through ~/.claude/factory.env; only the two folders are read (a model or any other key
+# Found through ~/.claude/beerfac.env; only the two folders are read (a model or any other key
 # is ignored); quotes stripped; ~/ expanded; a relative folder resolved against the checkout's parent.
 cat >"$TMP/dev.env" <<'ENV'
 # a comment
@@ -29,7 +34,7 @@ FACTORY_PROJECTS_DIR='factory-projects'
 CODEX_MODEL=gpt-test
 PATH=/hijacked
 ENV
-ln -s "$TMP/dev.env" "$H/.claude/factory.env"
+ln -s "$TMP/dev.env" "$H/.claude/beerfac.env"
 [ "$(value FACTORY_DOCS_DIR)" = "$H/Product/docs" ] || fail "quotes not stripped or ~/ not expanded: $(value FACTORY_DOCS_DIR)"
 [ "$(value FACTORY_PROJECTS_DIR)" = "$(cd "$TMP/.." && pwd)/factory-projects" ] \
   || fail "relative folder not resolved against the checkout's parent: $(value FACTORY_PROJECTS_DIR)"
@@ -40,14 +45,14 @@ ln -s "$TMP/dev.env" "$H/.claude/factory.env"
 rc=0; env HOME="$H" CLAUDE_HOME="$H/.claude" bash "$FACTORY" config CODEX_MODEL >/dev/null 2>&1 || rc=$?
 [ "$rc" = 64 ] || fail "a model is no .env setting and should exit 64, got $rc"
 
-# Skills run from Antigravity's home find the link next to its skills/: ${ANTIGRAVITY_HOME:-~/.gemini/config}/factory.env.
+# Skills run from Antigravity's home find the link next to its skills/: ${ANTIGRAVITY_HOME:-~/.gemini/config}/beerfac.env.
 ag="$TMP/ag-home"; mkdir -p "$ag/.gemini/config" "$TMP/ag-custom"; printf 'FACTORY_DOCS_DIR=/from-antigravity\n' >"$TMP/ag.env"
 agc() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR -u CLAUDE_HOME -u AGENTS_HOME -u ANTIGRAVITY_HOME HOME="$ag" "$@" bash "$FACTORY" config FACTORY_DOCS_DIR; }
 [ -z "$(agc)" ] || fail "an empty Antigravity home must give no settings"
-ln -s "$TMP/ag.env" "$ag/.gemini/config/factory.env"
-[ "$(agc)" = /from-antigravity ] || fail "~/.gemini/config/factory.env not found: $(agc)"
-rm "$ag/.gemini/config/factory.env"; ln -s "$TMP/ag.env" "$TMP/ag-custom/factory.env"
-[ "$(agc ANTIGRAVITY_HOME="$TMP/ag-custom")" = /from-antigravity ] || fail "ANTIGRAVITY_HOME/factory.env not found: $(agc ANTIGRAVITY_HOME="$TMP/ag-custom")"
+ln -s "$TMP/ag.env" "$ag/.gemini/config/beerfac.env"
+[ "$(agc)" = /from-antigravity ] || fail "~/.gemini/config/beerfac.env not found: $(agc)"
+rm "$ag/.gemini/config/beerfac.env"; ln -s "$TMP/ag.env" "$TMP/ag-custom/beerfac.env"
+[ "$(agc ANTIGRAVITY_HOME="$TMP/ag-custom")" = /from-antigravity ] || fail "ANTIGRAVITY_HOME/beerfac.env not found: $(agc ANTIGRAVITY_HOME="$TMP/ag-custom")"
 
 # FACTORY_ENV is exclusive: another file wins, /dev/null means no settings at all.
 printf 'FACTORY_DOCS_DIR=/other\n' >"$TMP/other.env"
@@ -140,12 +145,12 @@ W2ARGS=(workspace init); if w2c >/dev/null 2>&1; then fail "workspace init must 
 # set replaces the active line, else fills a commented-out one, else appends; unset comments it out.
 ch="$TMP/cfg-home"; mkdir -p "$ch/.claude" "$TMP/cfg-factory"
 printf '# keep me\nFACTORY_PROJECTS_DIR=factory-projects\n# FACTORY_FORGE=github\nFACTORY_DOCS_DIR=docs\nFACTORY_DOCS_DIR=dup\n' >"$TMP/cfg-factory/.env"
-ln -s "$TMP/cfg-factory/.env" "$ch/.claude/factory.env"
+ln -s "$TMP/cfg-factory/.env" "$ch/.claude/beerfac.env"
 cset() { env -u FACTORY_ENV -u FACTORY_PROJECTS_DIR -u FACTORY_DOCS_DIR -u FACTORY_FORGE \
   HOME="$ch" CLAUDE_HOME="$ch/.claude" AGENTS_HOME="$ch/.agents" bash "$FACTORY" config "$@"; }
 cset set FACTORY_FORGE gitlab >/dev/null && cset set FACTORY_DOCS_DIR "/my docs" >/dev/null && cset unset FACTORY_PROJECTS_DIR >/dev/null \
   || fail "config set/unset failed"
-[ -L "$ch/.claude/factory.env" ] || fail "config set replaced the link instead of the file behind it"
+[ -L "$ch/.claude/beerfac.env" ] || fail "config set replaced the link instead of the file behind it"
 [ "$(cat "$TMP/cfg-factory/.env")" = "$(printf '# keep me\n# FACTORY_PROJECTS_DIR=factory-projects\nFACTORY_FORGE=gitlab\nFACTORY_DOCS_DIR=/my docs')" ] \
   || fail "config set/unset wrote the wrong .env: $(cat "$TMP/cfg-factory/.env")"
 [ "$(cset FACTORY_DOCS_DIR)" = "/my docs" ] && [ -z "$(cset FACTORY_PROJECTS_DIR)" ] || fail "the edited settings are not in effect"
@@ -158,20 +163,25 @@ rc=0; env FACTORY_ENV=/dev/null bash "$FACTORY" config set FACTORY_FORGE github 
 [ "$rc" = 1 ] || fail "config set without a .env must fail, got $rc"
 
 # Global install links this checkout's .env; a project install does not; uninstall removes the link only.
+# An older install's factory.env link to this checkout is dropped; another factory's link stays.
 inst="$TMP/inst"; mkdir -p "$inst/.claude" "$inst/.agents" "$TMP/project"
+ln -s "$ROOT/.env" "$inst/.claude/factory.env"
+ln -s "$TMP/foreign.env" "$inst/.agents/factory.env"
 CLAUDE_HOME="$inst/.claude" bash "$ROOT/scripts/install-claude.sh" >/dev/null 2>"$TMP/err"
-[ "$(readlink "$inst/.claude/factory.env")" = "$ROOT/.env" ] || fail "global install did not link $ROOT/.env"
+[ ! -L "$inst/.claude/factory.env" ] || fail "install left the older factory.env link to this checkout"
+[ "$(readlink "$inst/.claude/beerfac.env")" = "$ROOT/.env" ] || fail "global install did not link $ROOT/.env"
 if [ ! -f "$ROOT/.env" ]; then grep -q 'copy .env.example to .env' "$TMP/err" || fail "missing .env not hinted"; fi
 bash "$ROOT/scripts/install-claude.sh" --project "$TMP/project" >/dev/null 2>&1
-[ ! -e "$TMP/project/.claude/factory.env" ] && [ ! -L "$TMP/project/.claude/factory.env" ] || fail "project install must not link the .env"
-printf 'mine\n' >"$inst/.agents/factory.env"
+[ ! -e "$TMP/project/.claude/beerfac.env" ] && [ ! -L "$TMP/project/.claude/beerfac.env" ] || fail "project install must not link the .env"
+printf 'mine\n' >"$inst/.agents/beerfac.env"
 AGENTS_HOME="$inst/.agents" bash "$ROOT/scripts/install-codex.sh" >/dev/null 2>"$TMP/err"
-[ "$(cat "$inst/.agents/factory.env")" = mine ] || fail "a real file at the link path was overwritten"
+[ "$(cat "$inst/.agents/beerfac.env")" = mine ] || fail "a real file at the link path was overwritten"
 grep -q 'is a file, not this checkout' "$TMP/err" || fail "a real file at the link path was not reported"
 echo y | env HOME="$H" CLAUDE_HOME="$inst/.claude" AGENTS_HOME="$inst/.agents" CODEX_HOME="$TMP/none" \
   bash "$ROOT/uninstall.sh" >"$TMP/out" 2>"$TMP/err" || fail "uninstall failed: $(cat "$TMP/err")"
-[ ! -L "$inst/.claude/factory.env" ] || fail "uninstall left the factory.env link"
-[ -f "$inst/.agents/factory.env" ] || fail "uninstall removed a file that is not its link"
+[ ! -L "$inst/.claude/beerfac.env" ] || fail "uninstall left the beerfac.env link"
+[ -f "$inst/.agents/beerfac.env" ] || fail "uninstall removed a file that is not its link"
+[ "$(readlink "$inst/.agents/factory.env")" = "$TMP/foreign.env" ] || fail "install or uninstall touched another factory's factory.env link"
 grep -q 'removed the factory .env links' "$TMP/out" || fail "link removal not reported: $(cat "$TMP/out")"
 
 echo "test-factory-env: ok"

@@ -12,8 +12,8 @@
 #
 # The settings live in the gitignored `.env` of the developer's factory checkout
 # (template: `.env.example`). A global install links it as
-# ${CLAUDE_HOME:-~/.claude}/factory.env, ${AGENTS_HOME:-~/.agents}/factory.env and
-# ${ANTIGRAVITY_HOME:-~/.gemini/config}/factory.env (next to Antigravity's skills/),
+# ${CLAUDE_HOME:-~/.claude}/beerfac.env, ${AGENTS_HOME:-~/.agents}/beerfac.env and
+# ${ANTIGRAVITY_HOME:-~/.gemini/config}/beerfac.env (next to Antigravity's skills/),
 # so the installed skills and synced project copies find it on any machine;
 # FACTORY_ENV=<file> uses that file only (/dev/null: no settings, as the tests do). Only the keys below are read, and a
 # variable already set in the environment wins over the file. A leading ~/ is
@@ -30,7 +30,7 @@ factory_env_file() {
     if [ -f "$FACTORY_ENV" ]; then echo "$FACTORY_ENV"; return 0; fi
     return 1
   fi
-  for file in "${CLAUDE_HOME:-$HOME/.claude}/factory.env" "${AGENTS_HOME:-$HOME/.agents}/factory.env" "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/factory.env"; do
+  for file in "${CLAUDE_HOME:-$HOME/.claude}/beerfac.env" "${AGENTS_HOME:-$HOME/.agents}/beerfac.env" "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/beerfac.env"; do
     if [ -f "$file" ]; then echo "$file"; return 0; fi
   done
   return 1
