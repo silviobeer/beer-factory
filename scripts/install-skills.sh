@@ -12,7 +12,7 @@
 #
 # The skills' own commands are rendered with the folder they were installed into, so a
 # custom CLAUDE_HOME/AGENTS_HOME/ANTIGRAVITY_HOME or a project install runs its own copy. A global
-# install also links this checkout's .env as <home>/factory.env (see factory-env.sh).
+# install also links this checkout's .env as <home>/beerfac.env (see factory-env.sh).
 # A project install writes <dest>/.factory-provider naming the provider. Codex and Antigravity share
 # <dir>/.agents/skills, so a project holding the other one's copy is refused (exit 2): a marker naming
 # it, or beerfac_* folders without a marker (an install from before the marker: Codex, the only
@@ -105,12 +105,16 @@ echo "Installed $LABEL skills to $DEST"
 # install links it next to the skills folder, where factory-env.sh and beerfac_update find the checkout
 # (not check-setup's reference copy, which only renders for comparison).
 if [ -z "$PROJECT" ] && [ -z "${FACTORY_SKILLS_HOME:-}" ]; then
-  LINK="$(dirname "$DEST")/factory.env"
+  LINK="$(dirname "$DEST")/beerfac.env"
   if [ -e "$LINK" ] && [ ! -L "$LINK" ]; then
     echo "install: $LINK is a file, not this checkout's link; left as is" >&2
   else
     ln -sfn "$ROOT/.env" "$LINK"
   fi
+  # Older installs linked it as factory.env, a name another skill factory uses too: drop that link
+  # only where it points at this checkout's .env, never another factory's.
+  OLD_LINK="$(dirname "$DEST")/factory.env"
+  if [ -L "$OLD_LINK" ] && [ "$(readlink "$OLD_LINK")" = "$ROOT/.env" ]; then rm -f "$OLD_LINK"; fi
   [ -f "$ROOT/.env" ] || echo "install: no .env in $ROOT yet; run ./install.sh or copy .env.example to .env to set the projects and docs folders (defaults apply until then)" >&2
 fi
 

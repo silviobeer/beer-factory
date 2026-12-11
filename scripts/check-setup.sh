@@ -29,9 +29,9 @@ for provider in claude codex antigravity; do
     codex) dest="${AGENTS_HOME:-$HOME/.agents}/skills" default_dest="$HOME/.agents/skills" tilde='~/.agents/skills' home_var=AGENTS_HOME ;;
     antigravity) dest="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills" default_dest="$HOME/.gemini/config/skills" tilde='~/.gemini/config/skills' home_var=ANTIGRAVITY_HOME
       # Antigravity is optional: compared only when the factory is installed there (any factory/retired
-      # skill folder or the factory.env link; foreign Antigravity skills alone do not count).
+      # skill folder or the beerfac.env link; foreign Antigravity skills alone do not count).
       ag_present=""
-      if [ -L "$(dirname "$dest")/factory.env" ]; then ag_present=1
+      if [ -L "$(dirname "$dest")/beerfac.env" ]; then ag_present=1
       elif [ -d "$dest" ]; then
         for _s in "$dest"/beerfac_*; do [ -d "$_s" ] && { ag_present=1; break; }; done
         if [ -z "$ag_present" ]; then

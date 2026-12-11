@@ -30,7 +30,7 @@ run bash "$ROOT/scripts/install-antigravity.sh" >/dev/null
 grep -rqF '~/.claude/skills/' "$H/.claude/skills/beerfac_cross-review/SKILL.md" || fail "default claude text lost ~/.claude/skills"
 grep -rqF '~/.agents/skills/' "$H/.agents/skills/beerfac_cross-review/SKILL.md" || fail "default codex text lost ~/.agents/skills"
 grep -rqF '~/.gemini/config/skills/' "$H/.gemini/config/skills/beerfac_cross-review/SKILL.md" || fail "default antigravity text lost ~/.gemini/config/skills"
-[ -L "$H/.gemini/config/factory.env" ] || fail "global antigravity install did not link factory.env next to its skills"
+[ -L "$H/.gemini/config/beerfac.env" ] || fail "global antigravity install did not link beerfac.env next to its skills"
 for d in .claude/skills .agents/skills .gemini/config/skills; do
   [ ! -e "$H/$d/.factory-provider" ] || fail "a global install wrote the project marker into $d"
 done

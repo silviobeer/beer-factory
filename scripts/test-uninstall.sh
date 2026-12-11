@@ -53,7 +53,7 @@ for answers in "" "n"; do
   [ "$rc" = 0 ] || fail "declining should exit 0, got $rc: $(cat "$TMP/err")"
   for p in claude codex antigravity; do [ "$(skill_count "$(sdir "$p")")" = "$total" ] || fail "declined '$answers': $p skills removed"; done
   grep -q "^    $H/.claude/skills/4a_checkpoint$" "$TMP/err" || fail "retired folder not listed: $(cat "$TMP/err")"
-  grep -q "^    $H/.gemini/config/factory.env$" "$TMP/err" || fail "antigravity factory.env link not listed: $(cat "$TMP/err")"
+  grep -q "^    $H/.gemini/config/beerfac.env$" "$TMP/err" || fail "antigravity beerfac.env link not listed: $(cat "$TMP/err")"
   ! grep -q '/synced$\|/mine$\|/own$' "$TMP/err" || fail "foreign skills listed for removal"
   [ ! -s "$LOG" ] || fail "declined '$answers': a provider CLI ran: $(cat "$LOG")"
   grep -q 'skill folders kept' "$TMP/out" || fail "kept folders not reported"
@@ -65,7 +65,7 @@ farm; setup; run y
 for p in claude codex antigravity; do [ "$(skill_count "$(sdir "$p")")" = 0 ] || fail "$p factory skills left"; done
 [ ! -e "$H/.claude/skills/4a_checkpoint" ] || fail "retired folder left"
 [ -d "$H/.claude/skills/synced" ] && [ -d "$H/.agents/skills/mine" ] && [ -d "$H/.gemini/config/skills/own" ] || fail "foreign skills removed"
-[ ! -L "$H/.gemini/config/factory.env" ] || fail "antigravity factory.env link left"
+[ ! -L "$H/.gemini/config/beerfac.env" ] || fail "antigravity beerfac.env link left"
 grep -q "removed $((total * 3 + 1)) skill folders" "$TMP/out" || fail "removal count wrong: $(cat "$TMP/out")"
 [ ! -s "$LOG" ] || fail "a provider CLI ran: $(cat "$LOG")"
 

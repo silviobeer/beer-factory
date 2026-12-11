@@ -101,7 +101,7 @@ rm -rf "$H"; mkdir -p "$H"; run
 [ "$rc" = 1 ] || fail "no install should exit 1, got $rc"
 has_line "  ✗ claude: not installed in $H/.claude/skills"; has_line "  ✗ codex: not installed in $H/.agents/skills"
 
-# Foreign Antigravity skills alone (no factory install, no factory.env) must not be flagged.
+# Foreign Antigravity skills alone (no factory install, no beerfac.env) must not be flagged.
 install_all; mkdir -p "$H/.gemini/config/skills/my-own-skill"; run
 [ "$rc" = 0 ] || fail "foreign antigravity skills alone must exit 0, got $rc: $(cat "$TMP/out")"
 ! grep -q 'antigravity' "$TMP/out" || fail "foreign antigravity skills should not trigger comparison: $(cat "$TMP/out")"

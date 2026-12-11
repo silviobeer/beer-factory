@@ -50,7 +50,7 @@ DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${
 <!-- only:antigravity -->
 DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
 <!-- /only -->
-TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
+TARGET="$(readlink "$(dirname "$DEST")/beerfac.env" || true)"
 FACTORY="$(dirname "${TARGET:-/nonexistent/.env}")"
 BASE="$(bash "$FACTORY" config FACTORY_WORKSPACE_DIR)"; BASE="${BASE:-$(dirname "$FACTORY")}"   # the workspace
 [ -d "$FACTORY/.git" ] && bash "$FACTORY/scripts/check-setup.sh"
