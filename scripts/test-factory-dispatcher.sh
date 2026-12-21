@@ -17,10 +17,10 @@ for provider in claude codex; do
 
   # 1. source tree and installed tree (what install-*.sh produces): every row resolves to a file
   inst="$TMP/$provider-installed"; mkdir -p "$inst"
-  cp -R "$ROOT/skills" "$inst/skills"; cp -R "$ROOT/runner" "$inst/skills/beerfac_5_implementing/runner"
+  cp -R "$ROOT/skills" "$inst/skills"; cp -R "$ROOT/runner" "$inst/skills/beerfac_4-dev/runner"
   # 2. synchronized repo: everything the sync inventory copies sits flat next to factory
   repo="$TMP/$provider-repo"; mkdir -p "$repo"; git init -q "$repo"
-  node "$inst/skills/beerfac_5_implementing/scripts/sync-framework.mjs" --target "$repo" >/dev/null || fail "$provider sync failed"
+  node "$inst/skills/beerfac_4-dev/scripts/sync-framework.mjs" --target "$repo" >/dev/null || fail "$provider sync failed"
   [ -x "$repo/scripts/factory" ] || fail "$provider sync did not install an executable scripts/factory"
 
   for row in "${rows[@]}"; do
@@ -63,7 +63,7 @@ proj="$TMP/project"; mkdir -p "$proj/scripts"; printf 'echo custom-ledger "$@"\n
 rc=0; got="$(cd "$proj" && FACTORY_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beerfac_factory/scripts/factory" --where findings)"
 [ "$got" = "$proj/scripts/findings.mjs" ] || fail "FACTORY_SCRIPTS_DIR copy not preferred: $got"
 got="$(cd "$proj" && FACTORY_SCRIPTS_DIR="$proj/scripts" bash "$ROOT/skills/beerfac_factory/scripts/factory" --where state)"
-case "$got" in */beerfac_5_implementing/scripts/state.sh) ;; *) fail "helper missing in FACTORY_SCRIPTS_DIR must fall back to the tree: $got" ;; esac
+case "$got" in */beerfac_4-dev/scripts/state.sh) ;; *) fail "helper missing in FACTORY_SCRIPTS_DIR must fall back to the tree: $got" ;; esac
 # the phase runner passes its project's scripts/ dir: a customized helper in a repo WITHOUT scripts/factory stays selected
 (
   cd "$proj"; printf 'echo custom-worktree "$@"\n' >scripts/worktree.sh

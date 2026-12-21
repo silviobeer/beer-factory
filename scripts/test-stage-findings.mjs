@@ -15,7 +15,7 @@ try {
   for (const provider of ["shared"]) {
     const work = path.join(temp, provider); fs.mkdirSync(work);
     const base = path.join(work, "specs/PROJ-1-test"); fs.mkdirSync(base, { recursive: true });
-    const script = path.join(root, "skills/beerfac_6_qa/scripts/findings.mjs");
+    const script = path.join(root, "skills/beerfac_4-dev/scripts/findings.mjs");
     const run = (args, input, env) => spawnSync(process.execPath, [script, ...args], { cwd: work, input, encoding: "utf8", env: env ? { ...process.env, ...env } : process.env });
     const ok = (args, input) => { const result = run(args, input); assert.equal(result.status, 0, result.stderr); return result.stdout; };
     const record = JSON.stringify({ source: "cross-review", severity: "high", summary: "Check contract", file: "spec.md", anchor: "contract" });

@@ -10,7 +10,7 @@ export FACTORY_POLL_SECONDS=0.02 # stubs return instantly; production default st
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS="$ROOT/skills"
-source "$SKILLS/beerfac_5_implementing/scripts/compat.sh"
+source "$SKILLS/beerfac_4-dev/scripts/compat.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "p7-runner-gate: $*" >&2; exit 1; }
@@ -22,8 +22,8 @@ git init -q -b main; git config user.email t@local; git config user.name t
 for d in PRODUCT ARCHITECTURE GUIDELINES DESIGN-SYSTEM security-baseline test-conventions; do printf '# %s\n- one line\n' "$d" >"docs/$d.md"; done
 printf '# Components\n- Button\n' >docs/components.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/log.mjs beerfac_5_implementing/scripts/compat.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
-         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_factory/scripts/factory-env.sh beerfac_7_documentation/scripts/curation.sh; do
+for s in beerfac_factory/scripts/factory beerfac_4-dev/scripts/render.mjs beerfac_4-dev/scripts/state.sh beerfac_4-dev/scripts/log.mjs beerfac_4-dev/scripts/compat.sh beerfac_4-dev/scripts/compile-context.mjs beerfac_4-dev/scripts/document-parser.mjs beerfac_4-dev/scripts/architecture-parser.mjs \
+         beerfac_4-dev/scripts/findings.mjs beerfac_4-dev/scripts/findings-store.mjs beerfac_4-dev/scripts/projects-root.mjs beerfac_factory/scripts/factory-env.sh beerfac_4-dev/scripts/curation.sh; do
   cp "$SKILLS/$s" scripts/
 done
 chmod +x scripts/*.sh scripts/factory
@@ -39,7 +39,7 @@ for t in "CP1 running" "CP1 approved" "P0 running" "P0 done" "P5 running" "P5 do
 done
 
 # Two writer stubs: one seals WITHOUT any cross-review evidence, one records a
-# docs cross-review round (as the real beerfac_documentation skill would) first.
+# docs cross-review round (as the real beerfac_4-dev skill would) first.
 write_stub_writer() { # <with-evidence: 0|1>
   if [ "$1" -eq 1 ]; then
     cat >bin/claude <<'EOF'

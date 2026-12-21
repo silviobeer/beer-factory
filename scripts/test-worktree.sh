@@ -7,9 +7,9 @@ export FACTORY_ENV=/dev/null # the developer's factory .env must not change the 
 export FACTORY_POLL_SECONDS=0.02 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
-HELPER="$ROOT/skills/beerfac_5_implementing/scripts/worktree.sh"
-STATE_SOURCE="$ROOT/skills/beerfac_5_implementing/scripts/state.sh"
+source "$ROOT/skills/beerfac_4-dev/scripts/compat.sh"
+HELPER="$ROOT/skills/beerfac_4-dev/scripts/worktree.sh"
+STATE_SOURCE="$ROOT/skills/beerfac_4-dev/scripts/state.sh"
 FACTORY_SOURCE="$ROOT/skills/beerfac_factory/scripts/factory"
 PLAN_FIXTURES="$ROOT/scripts/fixtures/wave-plan-validator"
 TMP_ROOT="$(cd -P "$(mktemp -d)" && pwd)" # physical path: macOS /var -> /private/var
@@ -553,7 +553,7 @@ runner_out="$TMP_ROOT/runner.out"
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$runner_out" 2>&1) || { cat "$runner_out" >&2; fail "runner P0 exited non-zero"; }
 [ "$(grep -c 're-entering persistent PROJ worktree exactly once' "$runner_out")" -eq 1 ] || { cat "$runner_out" >&2; fail "runner did not re-exec exactly once"; }
 wt="$TMP_ROOT/runner/control-proj12"
@@ -569,7 +569,7 @@ restart_out="$TMP_ROOT/runner-restart.out"
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$restart_out" 2>&1)
 grep -F "registered PROJ worktree is already P0:done before runner restart" "$restart_out" >/dev/null || { cat "$restart_out" >&2; fail "P0 crash-window restart launched another writer"; }
 ok "runner restart discovers an already sealed P0 target before spawning"
@@ -587,7 +587,7 @@ set +e
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-auto.out" 2>&1)
 auto_rc=$?
@@ -603,7 +603,7 @@ set +e
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-advanced-restart.out" 2>&1)
 advanced_rc=$?
@@ -635,19 +635,19 @@ routing_rc=0
 ok "stale-receipt restart routes to registered worktree before parking state"
 
 
-PREFLIGHT="$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh"
+PREFLIGHT="$ROOT/skills/beerfac_4-dev/scripts/preflight.sh"
 grep -F 'git "$FORGE_CLI" claude node jq coderabbit unlink' "$PREFLIGHT" >/dev/null || fail "preflight hard-tool list lacks worktree lifecycle tools"
 jq -e '[.frontend.routes[]?] | length > 0' "$PLAN_FIXTURES/config-protected-e2e-valid.json" >/dev/null || fail "frontend routes were not detected"
 grep -F '[.frontend.routes[]?] | length > 0' "$PREFLIGHT" >/dev/null || fail "preflight does not use frontend route detection"
 ok "preflight hard-checks worktree tools and detects frontend routes"
 
-grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
-if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
+grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_4-dev/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
+if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_4-dev/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
 ok "reports render a target-cwd P8 resume through the actual runner path"
 }
 
 shard_delivery_pressure() {
-CI_POLL="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
+CI_POLL="$ROOT/skills/beerfac_4-dev/scripts/delivery.sh"
 ci_bin="$TMP_ROOT/ci-bin"
 mkdir -p "$ci_bin"
 # glab stub: `mr view` answers the head GL_HEAD_FIRST on its first call and GL_HEAD_SECOND afterwards, with
@@ -772,8 +772,8 @@ shard_eventlog() {
 # P0..P8 and after cleanup (a worktree-local copy is absorbed, never deleted); a failed absorb retains the worktree.
 # Multi-repo: the shared projects folder holds the one log of every checkout.
 export FACTORY_LOG_STRICT=1
-LOG_SOURCE="$ROOT/skills/beerfac_5_implementing/scripts/log.mjs"
-TIMELINE="$ROOT/skills/beerfac_5_implementing/scripts/timeline.mjs"
+LOG_SOURCE="$ROOT/skills/beerfac_4-dev/scripts/log.mjs"
+TIMELINE="$ROOT/skills/beerfac_4-dev/scripts/timeline.mjs"
 merged_pr_bin="$TMP_ROOT/eventlog-merged/bin"
 mkdir -p "$merged_pr_bin"
 printf '#!/usr/bin/env bash\n[ "$1 $2" = "mr view" ] || exit 9\nprintf "{\\"state\\":\\"merged\\"}\\n"\n' >"$merged_pr_bin/glab"

@@ -16,8 +16,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FACTORY = path.join(ROOT, "skills/beerfac_factory/scripts/factory");
-const LOG_MJS = path.join(ROOT, "skills/beerfac_5_implementing/scripts/log.mjs");
-const QA_SCRIPTS = path.join(ROOT, "skills/beerfac_6_qa/scripts");
+const LOG_MJS = path.join(ROOT, "skills/beerfac_4-dev/scripts/log.mjs");
+const QA_SCRIPTS = path.join(ROOT, "skills/beerfac_4-dev/scripts");
 
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "factory-telemetry-replay-")));
 const repo = path.join(temp, "repo");

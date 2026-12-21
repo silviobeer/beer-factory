@@ -16,7 +16,7 @@ for provider in claude codex; do
   FIX="$CASE/$provider"; mkdir -p "$FIX/scripts" "$FIX/specs/PROJ-95-fixture"/{1_concept,2_PRDs} "$FIX/src" "$FIX/tests"
   cd "$FIX"
   git init -q -b main; git config user.email t@local; git config user.name t
-  for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_6_qa/scripts/risk-check.sh; do cp "$SKILLS/$s" scripts/; done
+  for s in beerfac_factory/scripts/factory beerfac_4-dev/scripts/state.sh beerfac_4-dev/scripts/compat.sh beerfac_4-dev/scripts/risk-check.sh; do cp "$SKILLS/$s" scripts/; done
   chmod +x scripts/*.sh scripts/factory
   printf '# Concept\n\n## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: concept compact track\n' >specs/PROJ-95-fixture/1_concept/PROJ-95-concept.md
   printf '# PRD 1\n\n### US-1: As a user, I want a greeting so that I am welcomed\n' >specs/PROJ-95-fixture/2_PRDs/PROJ-95-PRD-1-greeting.md

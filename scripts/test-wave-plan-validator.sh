@@ -5,7 +5,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
 FIXTURES="$ROOT/scripts/fixtures/wave-plan-validator"
-VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs"
+VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 
@@ -441,7 +441,7 @@ run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "list citat
 
 prepare_repeat_case 3
 run_validator >"$CASE/output" 2>&1 || { cat "$CASE/output" >&2; echo "3-wave repeat fixture failed validation" >&2; exit 1; }
-grep -F "$REPEAT_NOTE 1, 2, 3 without reuse_passed — consider reuse_passed plus inputs (beerfac_4_plan-implementation/references/wave-gate-config.md)" "$CASE/output" >/dev/null \
+grep -F "$REPEAT_NOTE 1, 2, 3 without reuse_passed — consider reuse_passed plus inputs (beerfac_4-dev/references/wave-gate-config.md)" "$CASE/output" >/dev/null \
   || { cat "$CASE/output" >&2; echo "missing repeat note for a 3-wave regression" >&2; exit 1; }
 
 prepare_repeat_case 2
@@ -494,7 +494,7 @@ logged_run 2 "$VALIDATOR"
 # plan outside the projects folder, or no log.mjs next to (or reachable from) the validator: nothing, silently
 prepare_case plan-valid.md config-valid.json; place_in_proj
 logged_run 0 "$VALIDATOR" "$CASE/plan" "$CASE"
-mkdir -p "$CASE/lone"; cp "$VALIDATOR" "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-parser.mjs" "$CASE/lone/"
+mkdir -p "$CASE/lone"; cp "$VALIDATOR" "$ROOT/skills/beerfac_4-dev/scripts/document-parser.mjs" "$CASE/lone/"
 logged_run 0 "$CASE/lone/validate-wave-plan.mjs" "$PROJ_DIR/3-4_plan" "$PROJ_DIR"
 [ ! -e "$EVENTS" ] || { cat "$EVENTS" >&2; echo "check.completed: logged without a reachable log.mjs or outside the projects folder" >&2; exit 1; }
 echo "wave-plan validator check.completed tests passed"

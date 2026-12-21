@@ -69,7 +69,7 @@ HEAD_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 runs() { jq -cn --arg sha "$HEAD_SHA" --arg a "$1" --arg b "$2" '[{id:11,sha:$sha,status:$a,source:"push"},{id:12,sha:$sha,status:$b,source:"external"}]' >"$TMP/pipelines.json"; }
 ci() { # <expected-rc> [poll args…]
   local want="$1" rc=0; shift
-  (cd "$REPO" && PATH="$ci_bin:$PATH" GL_HEAD="$HEAD_SHA" GL_PIPELINES_FILE="$TMP/pipelines.json" bash "$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh" poll 7 0 "$@") >"$TMP/ci.out" 2>&1 || rc=$?
+  (cd "$REPO" && PATH="$ci_bin:$PATH" GL_HEAD="$HEAD_SHA" GL_PIPELINES_FILE="$TMP/pipelines.json" bash "$ROOT/skills/beerfac_4-dev/scripts/delivery.sh" poll 7 0 "$@") >"$TMP/ci.out" 2>&1 || rc=$?
   [ "$rc" = "$want" ] || { cat "$TMP/ci.out" >&2; fail "poll $* should exit $want, got $rc"; }
 }
 ev() { jq -se "$1" "$EV" >/dev/null || { cat "$EV" >&2; fail "telemetry: $2"; }; }
@@ -99,6 +99,6 @@ ci 0
 [ "$(wc -l <"$EV")" = "$lines" ] && [ ! -e "$REPO/specs/PROJ-5-other/logs" ] || fail "a poll outside a PROJ branch must not log"
 ci 0 --proj 5 --theme other
 [ "$(jq -s '[.[] | select(.type == "check.completed" and .data.check == "ci")] | length' "$REPO/specs/PROJ-5-other/logs/events.jsonl")" = 1 ] || fail "--proj/--theme must name the PROJ"
-rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh" poll 7 0 --proj x) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--proj needs a number ($rc)"
-rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh" poll 7 0 --theme) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--theme needs a value ($rc)"
+rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_4-dev/scripts/delivery.sh" poll 7 0 --proj x) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--proj needs a number ($rc)"
+rc=0; (cd "$REPO" && bash "$ROOT/skills/beerfac_4-dev/scripts/delivery.sh" poll 7 0 --theme) >/dev/null 2>&1 || rc=$?; [ "$rc" = 64 ] || fail "--theme needs a value ($rc)"
 echo "test-delivery: ok"

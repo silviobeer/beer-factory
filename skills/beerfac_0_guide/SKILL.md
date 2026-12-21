@@ -1,54 +1,24 @@
 ---
 name: beerfac_guide
-description: "Context-aware guide through the 0-to-8 skill pipeline. Use when: (1) the user asks where they are or what to do next, (2) the user is unsure which skill to use, (3) starting a new feature, task or project, (4) the user says /beerfac_guide or /help. Detects current progress by checking existing files and recommends the next step."
+description: "Choose the next skill from the task, saved artifacts and project dependencies. Explain blockers and give a new-session prompt."
 ---
 
-# 0-to-8 Pipeline Guide
+# Choose the next step
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code. The factory runs **single repo** (`<projects>` is `specs/` in the code repo) or **multi-repo** (`<projects>` is the `factory-projects` checkout, system docs in a separate `docs` repo); `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode` prints which applies and why. Tell the user when it is not what they expect (docs/modes.md).
+Use `beerfac_status` for a read-only progress report. Use this guide to recommend a route. Never start the recommended skill here.
+
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code. The factory runs **single repo** (`<projects>` is `specs/` in the code repo) or **multi-repo** (`<projects>` is the `factory-projects` checkout, system docs in a separate `docs` repo); `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode` prints which applies and why. Tell the user when it is not what they expect.
 
 ## Session Boundary
 
 Recommend the next skill from the saved artifacts, then stop: do not start it in this session (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. When the track is complete, say so instead of inventing a next step.
 
-
-Detect where the user is in the 0-to-8 skill pipeline and tell them what to do next.
-
-## The Pipeline
-
-| Step | Skill | Output / what it does |
-|---|---|---|
-| 0a | beerfac_product-vision (once per product) | New build: `docs/PRODUCT.md` + one `planned` PROJ folder per PROJ of the cut (`0_context/seed.md`, `state.json` with the project status and `Depends on`) |
-| 0b | beerfac_intake (once per repo) | Existing codebase (brownfield): the curated `docs/` baseline, extracted from a code scan + developer interview, sealed as a baseline commit (no state.json) |
-| 0c | beerfac_bootstrap (once per new repo) | New repo, no code: stack decided into `docs/ARCHITECTURE.md` § Stack, real scaffold with build + test green, baseline seeded (root `AGENTS.md`, `CLAUDE.md` pointer, GUIDELINES, review-checklist, test-conventions, security-baseline), one bootstrap commit |
-| 1a | beerfac_clarification (opt) | PM and stakeholder clarify the problem live → `<projects>/_clarification/<slug>-stakeholder_brief.md` |
-| 1 | beerfac_concept | Root-cause interview, open the solution space, grill the direction, allocate PROJ-X → `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` (pitch, experience per UI with sketches) + `PROJ-<X>-direction-log.md`; compact track also writes `2_PRDs/` and `3-4_plan/PROJ-<X>-architecture.md` → 4 |
-| 1b | beerfac_wireframing (UI required) | Interactive layout exploration + project mode → `1b_visual-companion/layout-*.*` |
-| 1c | beerfac_frontend-design (opt) | Visual design language, greenfield or hybrid gaps → `1c_design/design-language.md` |
-| 1d | beerfac_prototyping (UI required) | Sitemap + mockups + `implementation-handoff.md` + `iteration-log.md` in `1d_prototypes/` |
-| 1e | beerfac_concept-sync (opt) | Reconcile iterated mockups and the chosen candidate back into the concept (`Concept Sync Log`, `Handoff Readiness`) |
-| 2 | beerfac_write-prd | PRDs `2_PRDs/PROJ-<X>-PRD-<Y>-<desc>.md`: stories, ACs, edge cases; Linear handoff mode for the discovery track |
-| 2b | beerfac_handoff-package (opt) | Standalone zippable package for external UI/UX experts and developers → `2b_handoff/YYYY-MM-DD-handoff*/` |
-| 2c | beerfac_review-reconcile (opt) | Resolve PRD review gaps point by point → `2_PRDs/<prd>-review-decisions.md` + `review-changelog.md` |
-| 3 | beerfac_architecture | How the PROJ is built on the current system (system docs, fit against the code, in place or as a decoupled module or service, repositories touched, quality lenses, tech decisions) → `3-4_plan/PROJ-<X>-architecture.md` |
-| 4 | beerfac_plan-implementation | Wave plans → `3-4_plan/PROJ-<X>-wave-<N>-plan.md`; propagates the UI handoff into frontend tasks |
-| 5 | beerfac_implementing | CP1 + P0 subskills (`decisions.md`, `state.json` `CP1:approved` → `P0:done`, `proj/PROJ-<X>` worktree + `scripts/`), then waves → code, tests, `5_progress/PROJ-<X>-progress.md`; hosts the subskills and scripts |
-| 6 | beerfac_qa | E2E, security, simplicity, opposite-provider persona review; QA Test Results per PRD (interactive) or `5_progress/qa-finder-<ts>.md` (framework run, read-only finder); ledger records in `findings.json` |
-| 7 | beerfac_documentation | Conditionally `README.md`, `docs/PROJECT.md`, `docs/TECHNICAL.md`; merges approved `AGENTS.md` candidates |
-| 8 | beerfac_delivery (P8) | Conflict probe, PR (a GitHub pull request or GitLab merge request, via `gh` or `glab`) with rendered body, CI fix loop (max 3), Checkpoint 2 comment reconcile |
-
-**Reading the numbers.** A bare number is a main-line step; a letter suffix is a variant at the same stage. `0a`/`0b`/`0c` are entry paths (0a defines a new product; 0c stands up a new repo without code and seeds its baseline; 0b extracts the baseline from an existing codebase — a bootstrapped repo never needs it); `1b`–`1e` run in sequence in the UI branch; `2b`/`2c` are optional product-side forks after requirements (`2b` packages PRDs for external experts on either track; `2c` reconciles returned review gaps into PRDs, concept and mockups); beerfac_concept's compact track writes the artifacts of 1, 2 and 3 in one session and hands off to 4. Checkpoint 1 and P0 are subskills of Step 5, not steps. A skill without a number is not a step: `beerfac_cross-review` is a mechanism invoked by producing skills (after concept, requirements, architecture, plans, P6 QA, P7 docs) and never routed to directly; `beerfac_bugfixing` (reported defect, regression, "why did tests miss this"), `beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, `beerfac_debt-collector_security`, `beerfac_setup`, `beerfac_sonar-cli`, `beerfac_vibecoder`, `beerfac_supabase-local-dev`, `beerfac_update` run outside the numbered pipeline and create no PROJ (`beerfac_debt-collector_code`, `beerfac_debt-collector_tests`, and `beerfac_debt-collector_security` create no PROJ during Discover or Execute; only their approval-gated Promote mode scaffolds a PROJ and refactor/hardening PRD for `beerfac_architecture`).
-
-Each PROJ has its folder `<projects>/PROJ-<X>-<theme>/`; each subfolder carries the number of the skill that writes it (architecture and plans share `3-4_plan/`). Progress is one file, `5_progress/PROJ-<X>-progress.md`. Framework runs add machine state `state.json` (only via `scripts/factory state`) and stage-local findings ledgers (`<stage>/findings.json`, aggregated by `scripts/factory findings list`) (only via `scripts/factory findings`), plus the telemetry event log `logs/events.jsonl` (only via `scripts/factory log`; never gate evidence).
-
-**Unattended runs:** once Step 5 has sealed `P0:done`, it asks once (`beerfac_5_implementing/references/unattended-handoff.md`): run P5 to a PR unattended (`runner/run-phase.sh auto <X> <theme>`, detached; morning report `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render report morning`), drive it to the PR in this session under `/goal`, or continue interactively.
-
-## Two Tracks
+## Choose the track
 
 Detect which delivery track applies before recommending a next step.
 
-- **Full pipeline (in-repo build):** (new product: product-vision → bootstrap; existing codebase: intake, once) → (clarification) → concept → (UI prep 1b–1e) → requirements → architecture → plans → implementing → QA → docs → delivery. This repo holds the implementation.
-- **Product discovery (Linear handoff):** (beerfac_clarification) → beerfac_concept → beerfac_wireframing → beerfac_prototyping (iterate) → beerfac_concept-sync → beerfac_write-prd → optional beerfac_handoff-package, then stop. The user only does product management and hands a PRD to a developer via Linear and/or an external UI/UX expert. **No code is written here and there is no codebase.** Do not recommend Steps 3–7. When a reviewer returns PRD gaps, recommend `beerfac_review-reconcile` (2c).
+- **Full pipeline (in-repo build):** (new product: product-vision → bootstrap; existing codebase: intake, once) → (clarification) → concept → (UI prep 1b–1e) → requirements → architecture → `beerfac_4-dev`. This repo holds the implementation.
+- **Product discovery (Linear handoff):** (beerfac_clarification) → beerfac_concept → beerfac_wireframing → beerfac_prototyping (iterate) → beerfac_concept-sync → beerfac_write-prd → optional beerfac_handoff-package, then stop. The user only does product management and hands a PRD to a developer via Linear and/or an external UI/UX expert. **No code is written here and there is no codebase.** Do not recommend Steps 3 and 4. When a reviewer returns PRD gaps, recommend `beerfac_review-reconcile` (2c).
 
 A requested external `beerfac_handoff-package` is also available in the full pipeline; it does not switch tracks.
 
@@ -56,7 +26,7 @@ Discovery track when any holds: the concept's `Handoff Readiness` sets `Delivery
 
 Notes: the folder structure is identical to the full pipeline (`beerfac_concept` creates it); git is optional (skip commit recommendations without a repo); brownfield discovery captures the existing product into `0_context/existing-state.md` during concept; `2b_handoff/` runs are immutable generated snapshots — after source artifacts change, recommend a new `beerfac_handoff-package` run, never edit a prior one.
 
-## Detect Current State
+## Check prerequisites
 
 **Rule 0 (baseline):** the curated baseline comes before any other pipeline step (framework runs need it for the P0 context bundles). `docs/PRODUCT.md` missing and code exists → **beerfac_intake** (0b). `docs/PRODUCT.md` missing and no code → **beerfac_product-vision** (0a). `docs/PRODUCT.md` present, but no application code and no `docs/ARCHITECTURE.md` § Stack → **beerfac_bootstrap** (0c), which scaffolds the repo and seeds the rest of the baseline; never intake on an empty repo. The discovery track skips bootstrap and intake (no codebase). Discovery for a single feature in an existing product → **beerfac_concept**, which captures the existing state into `0_context/`.
 
@@ -74,8 +44,7 @@ number of a new PROJ is what `factory projects next` prints.
 
 **New tasks:** when the user names a task, apply [New-Task Triage](#new-task-triage) first; otherwise continue with the scan below.
 
-Scan `<projects>/PROJ-*/` folders to find the latest PROJ. For each PROJ, check:
-
+Scan only the selected project. Stop if its identity is ambiguous.
 1. `1_concept/PROJ-<X>-concept.md` — concept written with Status `Approved concept`? → step 1 done. Status `Draft` → step 1 in progress: recommend resuming `beerfac_concept` on this PROJ (it continues from the draft).
 2. `1b_visual-companion/layout-decision.md` + `layout-exploration.html` — wireframing present? → step 1b done
    - `layout-decision.md` lists `Carried Forward` → several candidates are still live; step 1d is not done whatever exists in `1d_prototypes/`; recommend `beerfac_prototyping` (1d) until one remains.
@@ -85,31 +54,26 @@ Scan `<projects>/PROJ-*/` folders to find the latest PROJ. For each PROJ, check:
    - `1d_prototypes/iteration-log.md` with any entry marked `Affects concept: yes` **and** the concept has no `Concept Sync Log` entry covering that iteration → concept drifted, recommend `beerfac_concept-sync` (1e) before requirements.
    - The concept still lists `Candidate Directions` and `layout-decision.md` has a `Selected Direction` → recommend `beerfac_concept-sync` (1e) before requirements.
    - Concept contains a `Concept Sync Log` → step 1e done (`Handoff Readiness` alone does not count: `beerfac_concept` writes it at approval).
-6. `2_PRDs/PROJ-<X>-PRD-*.md` — at least one PRD? → step 2 done. If `Handoff Readiness` is `discovery (Linear handoff)`, this PROJ is on the discovery track and is **complete at step 2** — do not recommend architecture. Optionally suggest `beerfac_handoff-package` (2b) for an external standalone deliverable.
+6. `2_PRDs/PROJ-<X>-PRD-*.md` — all expected PRDs validated and reviewed? → step 2 done. If `Handoff Readiness` is `discovery (Linear handoff)`, this PROJ is on the discovery track and is **complete at step 2** — do not recommend architecture. Optionally suggest `beerfac_handoff-package` (2b) for an external standalone deliverable.
    - `2b_handoff/*/README.md` exists → step 2b done; the latest dated handoff package is assembled.
-7. `3-4_plan/PROJ-<X>-architecture.md` exists → step 3 done
-8. `3-4_plan/PROJ-<X>-wave-*-plan.md` files exist → step 4 done (count waves by file glob)
-8b. `state.json` exists → framework run; read `.phase` + `.status` via `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state get <X> <theme> '.phase + ":" + .status'`: `CP1:pending`/`CP1:running` → step 5 at Checkpoint 1 only once wave plans exist; otherwise recommend the next missing producing step from the artifact scan above (architecture present but no wave plans → `beerfac_plan-implementation`); `CP1:approved`/`P0:running` → step 5 at P0 setup; `P0:done` → P0 complete; `P5:*`–`P8:*` → that phase is running/done; `*:blocked` → run parked, point to `5_progress/stop-report.md`
-9. `5_progress/PROJ-<X>-progress.md` exists → step 5 running or done. Do not read the file: `grep -c "Gate — PASSED" <progress.md>` against the number of wave plans.
-   - Count equals the number of wave plans? → step 5 done
-   - Any `2_PRDs/PROJ-<X>-PRD-*.md` has a `## QA Test Results` section, or `state.json` is at `P6:done` or later? → step 6 done
-10. Check `docs/PROJECT.md` for the current PROJ **and** that the latest `docs(PROJ-<X>): Update project documentation` commit is newer than the latest `feat(PROJ-<X>-PRD-<Y>)`/`test(PROJ-<X>)` commit → step 7 done. Skill 7 may additionally update `README.md`, `docs/TECHNICAL.md`, approved `AGENTS.md` entries, and pointer-only `CLAUDE.md`, but only `docs/PROJECT.md` is guaranteed to exist.
+7. Reviewed architecture and approved inputs ready for checkpoint → recommend `beerfac_4-dev PROJ-<X>-<theme>`. Checkpoint approval precedes planning. Independent plan review precedes execution.
+8. For development in progress, consult `beerfac_status` and report the recorded action and blockers. Resume through the same Step 4 command. Never infer success from file counts. An incompatible active legacy run must finish with its original version. Keep its records intact.
 
 ## New-Task Triage
 
 When the user names a new task (as the skill argument, or in answer to "What do you want to do?"), advise which flow fits before routing by state. It applies after Rule 0: a missing baseline comes first. A bare call in a repo with no PROJ asks that question once; a bare call where PROJs exist reports state as usual and does not ask. "Where am I?" is not a new task.
 
-Advisory only: name the recommendation with a one-line reason (and the runner-up when it is close), and let the user overrule it. Infer from the description; ask only what it leaves open, one question at a time. End with the copyable start prompt from Session Boundary. If PROJs are in progress, list them after the recommendation (see Multiple PROJs); the user chooses.
+Advisory only: name the recommendation with a one-line reason (and the runner-up when it is close), and let the user overrule it. Infer from the description; ask only what it leaves open, one question at a time. End with the copyable start prompt above. If PROJs are in progress, list them after the recommendation; the user chooses.
 
 | The task is | Recommend |
 |---|---|
 | A reported defect, regression, wrong behavior, or "why did the tests miss this" | **beerfac_bugfixing** (`/beerfac_bugfixing`): outside the pipeline, creates no PROJ |
-| Free-form exploration of an idea in code before committing to a concept | **beerfac_vibecoder** (`/beerfac_vibecoder`) |
-| Code debt, architecture drift, or production-code refactoring (survey, small safe refactor, or promoting a larger refactor into architecture) | **beerfac_debt-collector_code**: **Discover** (read-only 2-wave scan, no PROJ), **Execute** (approval-gated small low-risk pure refactors on an isolated worktree branch, no PROJ), or **Promote** (scaffolds PROJ + validated refactor PRD straight into `beerfac_architecture`; behavior changes route to `beerfac_concept`) |
-| A slow, flaky, redundant, or poorly protecting test suite; test cleanup, coverage gaps, or test-infrastructure debt | **beerfac_debt-collector_tests**: **Discover** (baseline + read-only 2-wave scan, no PROJ), **Execute** (approval-gated or pre-approved bounded test-only packages on an isolated worktree branch with second-opinion review and 3–5x flake stress runs, no PROJ), or **Promote** (PROJ + validated PRD straight into `beerfac_architecture`; product bugs → `beerfac_bugfixing`, code testability → `beerfac_debt-collector_code`, behavior/AC changes → `beerfac_concept`) |
-| Security audits, hardening reviews, or auth, tenancy, RLS, secret, dependency, or CI/CD security debt | **beerfac_debt-collector_security**: **Discover** (threat surface + read-only 2-wave deep security scan, no PROJ), **Execute** (strictly approval-gated small low-risk behavior-preserving hardening on an isolated worktree branch with positive/negative tests and mandatory second-opinion review, no PROJ), or **Promote** (PROJ + validated hardening PRD straight into `beerfac_architecture`; urgent Critical/High flaws → `beerfac_bugfixing`, behavior/UX/RBAC/API changes → `beerfac_concept`) |
-| A small, well-bounded, non-bug change: one PRD and a handful of stories, no new screen or layout, no open product decision, no stack or baseline change, and not a discovery-track task (the PRD goes to an external developer in Linear: use **beerfac_concept**, steps 3 to 7 do not apply) | **beerfac_concept** (`/beerfac_1_concept`) on its compact track: concept, PRD and architecture in one session, then beerfac_plan-implementation. Concept's fit gate keeps the full track if the task proves bigger |
-| A new feature or product change (anything else) | The pipeline: **beerfac_concept** (`/beerfac_1_concept`). A `planned` PROJ that matches becomes that PROJ |
+| Exploratory coding before concept approval | **beerfac_vibecoder** for a disposable experiment |
+| Questions a stakeholder will answer later | **beerfac_stakeholder-questions** for asynchronous collection and reconciliation |
+| An agreed technical change that preserves behavior | **beerfac_tech-concept** for scope, prerequisites and reviewed artifacts. Return any new product decision to **beerfac_concept**. |
+| A code, test or security debt survey | **beerfac_debt-collector_code**, **beerfac_debt-collector_tests** or **beerfac_debt-collector_security**. Discovery is read-only. Require approval for execution or promotion. |
+| Small non-bug change in existing modules | **beerfac_concept** compact only for a full build, one PRD and at most three stories. Apply every fit exclusion and switch to full discovery if scope grows. |
+| A new feature or product change (anything else) | The pipeline: **beerfac_concept** (`/beerfac_concept`). A `planned` PROJ that matches becomes that PROJ |
 
 ## Respond to the User
 
@@ -118,34 +82,21 @@ Tell the user the detected state (artifact path) and the next step, in one or tw
 | Detected state | Next step |
 |---|---|
 | The folder is not set up: no factory `.env` (`factory config` prints `# file: none`), or `factory mode` names a projects or docs folder that does not exist, or the top folder of several repos has no `WORKSPACE.md` | **beerfac_setup** (`/beerfac_setup`): mode, checkouts, settings; it hands each code repo to its entry skill |
-| `docs/PRODUCT.md` + planned PROJs, repo still without code | **beerfac_bootstrap** (`/beerfac_0c_bootstrap`) — stack, scaffold, baseline; then **beerfac_concept** on the first planned PROJ |
-| No PROJ folder | A task was named: [New-Task Triage](#new-task-triage). Otherwise **beerfac_concept** (`/beerfac_1_concept`) — it allocates PROJ-X and the folder. If a stakeholder must still explain the problem, **beerfac_clarification** (`/beerfac_1a_clarification`) first; a `<projects>/_clarification/*-stakeholder_brief.md` no concept cites → `/beerfac_1_concept <brief path>` when confirmed, else list its blocking open questions |
+| `docs/PRODUCT.md` + planned PROJs, repo still without code | **beerfac_bootstrap** (`/beerfac_bootstrap`) — stack, scaffold, baseline; then **beerfac_concept** on the first planned PROJ |
+| No PROJ folder | A task was named: [New-Task Triage](#new-task-triage). Otherwise **beerfac_concept** (`/beerfac_concept`) — it allocates PROJ-X and the folder. If a stakeholder must still explain the problem, **beerfac_clarification** (`/beerfac_clarification`) first; a `<projects>/_clarification/*-stakeholder_brief.md` no concept cites → `/beerfac_concept <brief path>` when confirmed, else list its blocking open questions |
 | Concept, UI feature, nothing further | **beerfac_wireframing** (1b) before design, mockups and PRDs |
 | Concept, backend/API feature | **beerfac_write-prd** (2) |
 | Wireframing exists, no design language/mockups/PRDs | Follow a `## Design System State` decision in `layout-decision.md` ("skip knowingly" → **beerfac_prototyping** with greyscale wireframes). Else greenfield: **beerfac_frontend-design** (1c) → **beerfac_prototyping** (1d) → **beerfac_write-prd** (2); hybrid with gaps: 1c lightly, then 1d, 2; brownfield: 1d, then 2 |
 | Design language exists, no mockups | **beerfac_prototyping** (1d) — consumes the Wireframing decision and design language |
 | Mockups iterated, concept not synced | **beerfac_concept-sync** (1e) before requirements |
 | Mockups, concept in sync (or no concept-affecting iterations), no PRDs | **beerfac_write-prd** (2); mockups and handoff are required input. Discovery track: Linear handoff mode, the pipeline ends there |
-| Discovery track, PRDs exist | The PRDs go to a developer in Linear; optionally **beerfac_handoff-package** (2b) for external UI/UX or devs. Steps 3–7 do not apply |
-| Discovery track, package assembled | Zip the latest dated run under `2b_handoff/` and share it. Pipeline complete |
+| Discovery track, PRDs exist | The PRDs go to a developer in Linear; optionally **beerfac_handoff-package** (2b) for external UI/UX or devs. Steps 3 and 4 do not apply |
+| Discovery track, package assembled | Point to the approved ZIP in the latest dated run under `2b_handoff/`. Pipeline complete |
 | PRDs, no architecture | **beerfac_architecture** (3) |
-| Architecture, no wave plans | **beerfac_plan-implementation** (4) |
-| Wave plans, no state.json | **beerfac_implementing** (5): Checkpoint 1 (subskill, decision log, `CP1:approved`), P0 setup, then the waves; standalone preflights without the framework |
-| `CP1:approved`, no P0 | **beerfac_implementing** (5) runs P0, then asks once: unattended (`runner/run-phase.sh auto <X> <theme>`) or interactive |
-| `P0:done`, no implementation | **beerfac_implementing** (5): asks once, unattended (`runner/run-phase.sh auto <X> <theme>`, dual-lane, ends with an open PR) or interactive |
-| `*:blocked` | Run parked: read `5_progress/stop-report.md` (what happened, rescue branch, cleanup list); after the fix `bash scripts/factory state transition <X> <theme> <phase> running`, re-run the phase |
-| Some waves passed | **beerfac_implementing** (5) resumes at wave `<N>` |
-| All waves passed, no QA | **beerfac_qa** (6) |
-| QA passed, no docs | **beerfac_documentation** (7) — conditional README/PROJECT/TECHNICAL, approval of `AGENTS.md` candidates, `CLAUDE.md` pointer-only |
-| Docs committed, no PR (framework run) | **beerfac_delivery** (8): conflict probe, PR from state.json + findings.json, CI polling, Checkpoint 2 |
-| `P8:done` | PR open, waiting on Checkpoint 2: review and merge; **beerfac_delivery** (8) reconciles review comments (fix now / debt / reject) |
-| Docs complete (standalone run, no state.json) | Ready for release |
-| QA found bugs | Fix Critical/High, then re-run **beerfac_qa** |
+| Reviewed architecture or interrupted development | **beerfac_4-dev** (4) covers checkpoint, planning, setup, implementation, integration, independent QA, documentation and delivery. Merge stays human. |
 
-## Multiple PROJs
+For multiple projects, list each identifier, recorded phase and unmet dependencies. Recommend the most advanced unblocked project and let the user select it.
 
-List each PROJ with its current step (`PROJ-1-auth: Step 5 (implementing) — wave 2 of 3`) and recommend the most advanced one first (finish what's started).
+Example prompt for a new session (replace every placeholder):
 
-## Reference Skills
-
-Not process steps. Root-cause debugging and verify-before-claiming-done discipline are written into `beerfac_5_implementing/SKILL.md` (`references/debugging.md`). Stack skills, recommended when the project uses them: `tailwind-css` (1d, 3, 5) for class patterns, dark mode and design tokens; `nextjs-app-router-patterns` (3, 4, 5) for Server vs. Client Components, routing, data fetching. Step 5 subagents receive them automatically when their story touches UI (Tailwind) or the Next.js App Router.
+> Run beerfac_4-dev PROJ-<X>-<theme> in <workspace>. Read <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md and its reviewed PRDs. Check prerequisites and approval before planning.

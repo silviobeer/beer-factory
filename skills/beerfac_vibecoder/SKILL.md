@@ -1,23 +1,13 @@
 ---
 name: beerfac_vibecoder
-description: "Run a freeform exploratory coding session (a spike) on a scratch branch, keep a live journal of what gets tried and why direction changes as it happens, then distill that journal plus the resulting diff into a pipeline-ready concept seed at wrap-up. Use when the user wants to vibe-code, prototype freely, or explore an idea in code before committing to a concept: going back and forth, trying dead ends, changing direction mid-session. Has three entry points: start a spike (scratch branch + live journal), resume a spike (re-load the journal and pick live documentation back up after a session break), and wrap up a spike (distill journal + diff into the projects folder's _vibecoder/.../pipeline-input.md, then ask what to do with the branch). Not part of the 0-8 pipeline; its pipeline-input.md feeds beerfac_1_concept as raw input, not a replacement for it. Not for planned feature work, TDD implementation, or bug fixes — use beerfac_plan-implementation/beerfac_implementing or beerfac_bugfixing instead."
+description: "Start, resume or wrap up an exploratory coding spike with a scratch branch, live journal and discovery seed."
 ---
 
 # Vibe Spike
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Explore an idea on a scratch branch. Capture evidence in a live journal and hand off a concise seed to `beerfac_concept`. For reviewed work use `beerfac_4-dev`. Route confirmed defects to `beerfac_bugfixing`.
 
-Bridge freeform exploratory coding back into the pipeline. A spike is allowed to
-be messy — dead ends, pivots, half-finished experiments — because its code is
-never meant to ship. What must survive the session is the *essence*: what was
-learned, what worked, what didn't, and what question is now sharper than
-before. This skill captures that essence live, while it happens, so nothing
-gets lost when the spike branch is eventually thrown away.
-
-This is an optional workflow outside the numbered 0-to-8 feature pipeline. It
-does not create a PROJ, PRD, architecture document, or wave plan. Its output
-is raw input for `beerfac_1_concept`, not a replacement for the concept work
-beerfac_concept does.
+**Projects folder.** Use the folder printed by `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` (`FACTORY_PROJECTS_DIR`, otherwise local `specs/`). Store only spike records under `<projects>/_vibecoder/`. This optional exploration creates no PROJ.
 
 ## Mandatory Delegation Contract
 
@@ -114,12 +104,12 @@ want to distill the spike into something usable.
    alone; a vibe-coding diff without the journal's reasoning is misleading.
 3. Ask clarifying questions only where the journal leaves the essence
    ambiguous. Do not re-interview what is already documented.
-4. Write `pipeline-input.md` (template below) into the same run folder.
+4. Write `pipeline-input.md` using the [spike templates](references/spike-templates.md) into the same run folder.
 5. Ask explicitly what should happen to the branch: keep it as reference,
    delete it now, or decide after concept. Do not assume or act without
    an answer — the branch may hold context worth returning to.
 6. Report: the run folder path, a one-line essence, the recommended next
-   skill (`beerfac_1_concept`), and the recorded branch decision.
+   skill (`beerfac_concept`), and the recorded branch decision.
 
 ## Output Location
 
@@ -129,63 +119,7 @@ want to distill the spike into something usable.
 └── pipeline-input.md    # written at wrap-up
 ```
 
-## journal.md Shape
-
-```markdown
-# Spike Journal — VIBE-YYYYMMDD-HHMM-<slug>
-
-**Question:** <what we're exploring>
-**Base branch:** <branch>
-**Start commit:** <sha>
-**Started:** <timestamp>
-
-## Entries
-
-### <timestamp> — <short label>
-- Tried: <what>
-- Outcome: <worked | didn't | partial>
-- Kept/discarded because: <why>
-- Follow-up question: <if any>
-```
-
-## pipeline-input.md Template
-
-Keep this short enough to paste directly into beerfac_concept's feature-seed
-intake.
-
-```markdown
-# Pipeline Input — VIBE-YYYYMMDD-HHMM-<slug>
-
-## Recommended Next Action
-Feed this into `beerfac_1_concept` as the feature seed. This is raw input, not
-an approved concept — concept still owns scope, alternatives, and
-assumption playback.
-
-## What Was Explored
-<the original question or hypothesis>
-
-## Essence
-<2-5 sentences: what actually matters, distilled from the back-and-forth>
-
-## What Worked
-- <finding, with a journal entry or file pointer as evidence>
-
-## What Didn't (and why it's worth knowing)
-- <dead end, with the reason it was dropped — often as valuable as a hit>
-
-## Open Questions For Concept
-- <question the spike raised but did not answer>
-
-## Rough Story Seeds (tentative, unvalidated)
-- <possible user-story direction, explicitly flagged as not yet validated>
-
-## Evidence
-- `journal.md`
-- `git diff <base>...<spike-branch>` (<N> files changed)
-
-## Branch Disposition
-<kept as reference at <branch> | deleted | pending concept outcome>
-```
+Use the [spike templates](references/spike-templates.md) when starting the journal and when writing the seed.
 
 ## Hard Rules
 
@@ -207,5 +141,9 @@ Keep it short:
 
 - Run folder path.
 - One-line essence.
-- Recommended next skill: `beerfac_1_concept`.
+- Recommended next skill: `beerfac_concept`.
 - Branch decision recorded.
+
+End with a copyable prompt for a new session. Substitute the actual path.
+
+> Use beerfac_concept in <workspace> with <run folder>/pipeline-input.md as exploratory evidence. Recheck scope and assumptions before proposing a solution.

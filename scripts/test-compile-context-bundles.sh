@@ -10,7 +10,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 export FACTORY_LOG_STRICT=1 # a telemetry write that fails must fail the compile here (in production it only warns)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/skills/beerfac_5_implementing"
+SKILL="$ROOT/skills/beerfac_4-dev"
 . "$ROOT/scripts/lib-rendered.sh"
 . "$ROOT/scripts/lib-portable.sh"
 COMPILE="$SKILL/scripts/compile-context.mjs"
@@ -26,11 +26,11 @@ const root = process.argv[2];
 for (const provider of ["codex", "claude"]) {
   const base = `${root}/${provider}/skills`;
   const home = provider === "codex" ? "~/.agents/skills" : "~/.claude/skills"; // the provider's default skills folder
-  const installed = `bash ${home}/beerfac_factory/scripts/factory render context check <X> <theme> --roles-dir ${home}/beerfac_5_implementing/manifests/roles`;
-  for (const file of ["beerfac_4_plan-implementation/SKILL.md", "beerfac_5_implementing/subskills/checkpoint.md"]) {
+  const installed = `bash ${home}/beerfac_factory/scripts/factory render context check <X> <theme> --roles-dir ${home}/beerfac_4-dev/manifests/roles`;
+  for (const file of ["beerfac_4-dev/references/planning.md", "beerfac_4-dev/subskills/plan.md"]) {
     assert.ok(readFileSync(`${base}/${file}`, "utf8").includes(installed), `${provider}/${file}: pre-P0 check must explicitly use installed roles`);
   }
-  const setup = readFileSync(`${base}/beerfac_5_implementing/subskills/setup.md`, "utf8");
+  const setup = readFileSync(`${base}/beerfac_4-dev/subskills/setup.md`, "utf8");
   const sync = setup.indexOf(`bash ${home}/beerfac_factory/scripts/factory sync`);
   const localCheck = setup.indexOf("bash scripts/factory render context check <X> <theme>\n");
   const compile = setup.indexOf("bash scripts/factory render context compile <X> <theme>");

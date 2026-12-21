@@ -1,13 +1,13 @@
 ---
 name: beerfac_debt-collector_code
-description: "Collect code debt: run a read-only 2-wave architecture drift and refactor discovery pass over production code, optionally execute a small low-risk pure refactor on an isolated branch, or promote a larger pure refactor straight into the pipeline. In Discover mode (default), model-tiered scouts analyze module boundaries, flows, history, simplification, safety, and delivery impact to produce 3-5 evidence-backed opportunities. In Execute mode, runs an approval-gated small, low-risk, reversible pure refactor on an isolated branch with model-tiered workers and second-opinion review. In Promote mode, scaffolds a PROJ with a seed and validated refactor PRD straight into beerfac_architecture. Use for code debt, architecture drift, refactor ideas, 'Code-Schulden', 'Architektur-Drift', 'Refactoring-Ideen', or executing/promoting a finding. Not for test-suite debt (beerfac_debt-collector_tests), security audits/hardening (beerfac_debt-collector_security), or single bug fixes (beerfac_bugfixing)."
+description: "Find architecture drift and prioritize behavior-preserving refactors. Execute approved small changes or promote larger work."
 ---
 
 # Debt collector: code
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Discovery creates no PROJ: its run folder is `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/` (the *run folder* below). Only **Promote** creates `<projects>/PROJ-<X>-<theme>/` after the user selects an opportunity. **Execute** writes its `packages.md` and `execution-report.md` into the existing run folder (never into the code worktree). Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Role & Goal
+## Scope
 
 You are a strategic architecture scout working **outside the 0–8 feature pipeline**. Look beyond the current feature and evaluate whether the production codebase still fits the product that exists today.
 
@@ -17,7 +17,7 @@ Find 3–5 high-value, evidence-backed production-code refactor opportunities �
 - **Medium/large or architectural pure refactors** → **Promote** straight into `beerfac_architecture` (skipping `beerfac_concept`).
 - **Behavior-changing product work** → **`beerfac_concept`**.
 
-## Hard Rules
+## Boundaries
 
 - **Discover** and **Promote** never edit production code, tests, schemas, package files, or app behavior. **Execute** edits code only in an isolated git worktree on a new branch, only after explicit user approval, and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
 - Do **not** propose test-suite work as an opportunity. Refactoring, consolidating, speeding up, or expanding tests belongs to `beerfac_debt-collector_tests`; record any noticed test-suite issues in the report's **Test-debt hand-off** section only.
@@ -66,55 +66,9 @@ Read repo instructions and system context before launching scouts:
 
 Create the run folder `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/` and write the **Run Frame** (scope, assumptions, protected constraints, evidence sources, explicit non-goals) at the top of `debt-collector-report.md`.
 
-### Phase 2: Wave 1 — Parallel Discovery Scouts & Local Evidence Pass
+### Phases 2–4. Gather evidence and challenge the ranking
 
-<!-- only:claude -->
-Delegation is the default. Spawn the four Wave 1 scouts in parallel as independent read-only subagents (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:codex -->
-Delegation is the default when active Codex instructions allow subagents. Spawn the four Wave 1 scouts in parallel via `spawn_agent` (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:antigravity -->
-Delegation is the default when active Antigravity instructions allow subagents. Launch the four Wave 1 scouts in parallel via `invoke_subagent` (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-
-If subagents are unavailable, execute the same scout streams locally and record that limitation in the report.
-
-Launch the four **Wave 1 Discovery Scouts** from [references/scouts.md](references/scouts.md) in parallel using the **standard** model tier defined there:
-
-1. **Codebase Cartographer** — module map, boundary smells, coupling, ownership, high-fan-in files.
-2. **Feature Flow Tracer** — end-to-end user/data flows, redundant layers, duplicated validation, hard-to-reason paths.
-3. **Architecture Historian** — docs, specs, ADRs, and git history; strained past decisions and ADR candidates.
-4. **Simplicity Refactorer** — unnecessary abstractions, single-caller wrappers, parallel sources of truth, dead scaffolding.
-
-While Wave 1 runs, execute a concise **local evidence pass**:
-
-- File tree and major directories: `rg --files`
-- Manifests, scripts, lockfiles, and framework configs
-- Repeated names or duplicated domain concepts via focused `rg`
-- Debt markers: `rg -n "TODO|FIXME|HACK|deprecated|legacy|temporary|workaround"`
-- Oversized files (line counts or language tooling)
-- Git churn hotspots (`git log`, `git diff --stat`, `git ls-files`)
-- Existing test coverage of candidate production areas (strictly for refactor risk, not test-suite quality)
-
-### Phase 3: Synthesize Candidate Opportunities
-
-Merge Wave 1 findings and local evidence into **3–5 buildable candidate opportunities** using the research baseline in [references/scouts.md](references/scouts.md):
-
-- Cluster overlapping smells into coherent structural themes rather than isolated nitpicks.
-- Drop speculative, taste-only, or unverifiable ideas.
-- Classify every candidate explicitly as:
-  - **pure refactor** — preserves observable user-facing behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_architecture`.
-  - **behavior-changing** — changes UX, product behavior, or external contracts → must route to `beerfac_concept`.
-
-### Phase 4: Wave 2 — Parallel Evaluation Scouts
-
-Pass the synthesized Phase 3 candidate list (with evidence and initial classification) to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](references/scouts.md) in parallel using the **strong** model tier defined there:
-
-5. **Refactor Safety Reviewer** — characterization tests, rollback risks, fitness functions, validation commands, and optional one-line `beerfac_debt-collector_tests` and `beerfac_debt-collector_security` hand-off notes.
-6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_architecture (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_plan-implementation`, `beerfac_documentation`, `beerfac_debt-collector_security`, or `none`), and what to postpone.
-
-Score every surviving opportunity 1–5 across the 7 criteria defined in [references/artifacts.md](references/artifacts.md) and finalize rankings.
+Follow [discovery and evaluation](references/discovery.md) for delegation, local evidence and synthesis. Run the read-only first wave, verify each claim against the repository and consolidate overlaps. Give the second wave the consolidated candidates to challenge impact, safety and reversibility. Record unavailable evidence and dissent. Stop before edits. Report weak or missing evidence instead of padding the ranking.
 
 ### Phase 5: Write Artifacts, Commit & Report
 
@@ -137,6 +91,9 @@ Keep the final chat response concise (do not paste the full report):
 - Optional one-line hand-off recommending `beerfac_debt-collector_tests` if scouts observed test-suite debt, and/or `beerfac_debt-collector_security` if scouts observed security issues
 
 ## Promote Workflow
+
+If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
+
 
 When the user selects an opportunity to promote, follow the full procedure and templates in [references/promote.md](references/promote.md):
 

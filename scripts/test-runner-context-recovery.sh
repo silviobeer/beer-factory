@@ -6,7 +6,7 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL="$ROOT/skills/beerfac_5_implementing"
+SKILL="$ROOT/skills/beerfac_4-dev"
 . "$ROOT/scripts/lib-portable.sh"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT

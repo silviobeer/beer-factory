@@ -1,12 +1,14 @@
 ---
 name: beerfac_update
-description: "Update the installed factory from the developer's local factory checkout: check out main (or a given branch/tag) there, pull it, show which installed skills change, and run the checkout's own installer. Use when the user asks to update, upgrade, refresh, or pull the latest factory or skills. Not part of the 0-8 pipeline. Not for: editing skills in this repo (edit the repo, then run its install script), updating a project's helper copies (Step 5 runs factory sync on every start or resume)."
+description: "Preview and reinstall factory skills from a linked local checkout at a selected branch or tag."
 ---
 
 # Update the Factory
 
 Update the developer's factory checkout and reinstall the skills from it.
-Optional input: a branch or tag (default `main`).
+Use the requested branch or tag, defaulting to `main`. Check the status of active projects first. Finish incompatible active runs with the original install before upgrading.
+
+## 1. Check the installation
 
 This copy was rendered for @AGENT@, so it installs to `@SKILLS_HOME@`.
 
@@ -14,7 +16,12 @@ The checkout is found through the `factory.env` link that its installer put next
 to the skills folder; it points at the checkout's `.env`, which stays untouched.
 Only the installed skill folders are replaced.
 
+## 2. Preview changes and install
+
+Run in a dedicated shell. Review the diff before installation and preserve any local edits first. A failed checkout, fetch, render or fast-forward blocks installation.
+
 ```bash
+set -e
 PROVIDER=@PROVIDER@
 REF="${REF:-main}"
 <!-- only:claude,codex -->
@@ -45,6 +52,11 @@ RENDERED="$(mktemp -d)"
 node "$CHECKOUT/scripts/render-skills.mjs" "$PROVIDER" "$RENDERED" ${HOME_ARG[@]+"${HOME_ARG[@]}"}
 for d in "$RENDERED"/*/; do diff -rq "$d" "$DEST/$(basename "$d")" || true; done
 rm -rf "$RENDERED"
+```
+
+After reviewing the preview, install in the same shell.
+
+```bash
 bash "$CHECKOUT/scripts/install-$PROVIDER.sh"
 ```
 
@@ -57,11 +69,9 @@ Codex and Antigravity share `<project>/.agents/skills`, so a project holds the
 copy of only one of them; the installer refuses to overwrite the other's copy.
 <!-- /only -->
 
-Report the installed commit and the changed skills from the diff. Then add one
-line: project helper copies (`scripts/factory state`, `factory gate wave`, …) are not
-touched; Step 5 refreshes them on its next start or resume, or preview now with
-`bash <installed>/beerfac_factory/scripts/factory sync --check` inside a
-project.
+## 3. Verify and report
+
+Report the installed commit and changed or retired skills. Project helper copies are separate. Preview their drift from each code repository with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory sync --check`. Resolve local edits before running the installed synchronizer.
 
 Stop and report the error, installing nothing, when:
 

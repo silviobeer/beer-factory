@@ -1,16 +1,15 @@
 ---
 name: beerfac_wireframing
-description: "Explore interactive UI structure before requirements. Use when a concept exists and the team needs to discuss and decide the rough shape of the interface: sidepanel vs modal vs drawer vs split view vs wizard vs dedicated page, navigation model, screen flow, and interaction container. Starts with conversational discovery questions, then produces multiple clickable low-fidelity HTML approaches grounded in the existing app, then returns to conversation for selection and iteration. Not for polished visual design, final mockups, colors/typography, or detailed acceptance criteria."
+description: "Compare clickable layouts for an approved UI concept and record the user’s choice or surviving candidates before mockups."
 ---
 
 # Wireframing — Interactive Layout Exploration
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Session Boundary
+## Boundary and handoff
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
-
+Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
 
 Turn a UI concept into **multiple rough, clickable layout approaches** so the team can decide what the interface should broadly feel like before requirements are written.
 
@@ -107,7 +106,7 @@ decision here rather than assuming:
 
 > "This factory expects `docs/DESIGN-SYSTEM.md` (design rules, ≤80 lines) plus a
 > generated component registry — this repo has neither. Build the design system
-> in `beerfac_1c_frontend-design`, or skip and let `beerfac_prototyping` use greyscale wireframes?"
+> in `beerfac_frontend-design`, or skip and let `beerfac_prototyping` use greyscale wireframes?"
 
 Skipping is a valid answer for a repo that predates the design system or hands
 the visual design to someone else. Record the answer under `## Design System
@@ -202,66 +201,7 @@ Create:
 
 Use this structure:
 
-```markdown
-# PROJ-<X> Wireframing — <theme>
-
-## Existing UI Patterns
-- ...
-
-## Project Mode
-- Mode: greenfield | brownfield | hybrid
-- Evidence:
-- Design/component gaps:
-
-## Design System State
-- `docs/DESIGN-SYSTEM.md`: present | missing | over cap (<N>/80 lines)
-- `docs/components.md`: generated | hand-written (migration pending) | absent
-- Decision: build it in `beerfac_1c_frontend-design` | skip knowingly (<one-line reason>) | already exists
-- Decided with the user on: <date>
-
-## Decision Question
-- <the question(s) this exploration answers>
-
-## Layout Decision To Make
-- ...
-
-## Approaches
-### A. <name>
-- Flow:
-- Pros:
-- Cons:
-- Existing-fit:
-- Mobile:
-
-### B. <name>
-...
-
-## Trade-off Matrix
-| Approach | Speed | Clarity | Complexity | Mobile fit | Existing fit | Risk |
-|---|---:|---:|---:|---:|---:|---|
-
-## Recommendation
-<one clear recommendation with rationale>
-
-## Shape Brief
-- Primary job:
-- User context:
-- Information shape:
-- Interaction container:
-- Existing components to preserve:
-- New component candidates:
-- Design constraints:
-- Anti-goals:
-
-## Finding
-<filled after the user chooses: the answer to the Decision Question, the deciding reason, and the variants rejected and why>
-
-## Open Decisions For User
-- ...
-
-## Open Questions
-<`- [ ] Q-<X>-<nn> · ask: <role> · <question>` items, or the line `None.`>
-```
+Use [Layout decision template](references/decision.md) for the summary. Capture trade-offs, the design system decision and open questions before asking the user to choose.
 
 **Open Questions.** Unresolved decisions that other people must answer (not the user's own choice in this session) are written into this block, also those from `Open Decisions For User` that stay open after the session. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`, separator the middle dot U+00B7 with one space on each side, `<nn>` at least two digits from `01`, `<role>` exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. An optional `· via: <research | prototype | grill | task> ·` field after the role says how the question gets resolved. IDs are unique within the PROJ (the concept and other documents carry questions too: continue after the highest number there), never reused, never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block.
 ### 7. Return To Conversation
@@ -314,4 +254,4 @@ Do not transition until the user has explicitly selected or approved a direction
 | Detailed component-based or standalone HTML mockups | `beerfac_prototyping` |
 | User stories and acceptance criteria | `beerfac_write-prd` |
 | Technical architecture | `beerfac_architecture` |
-| Production implementation | `beerfac_implementing` |
+| Production implementation | `beerfac_4-dev` |

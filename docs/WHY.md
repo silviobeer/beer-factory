@@ -20,25 +20,14 @@ actually has to sign off on, and a lot of automatic quality control in
 between:
 
 ```
-  idea  →  plan  →  ✋ human approves the plan  →  build  →  check  →  ✋ human approves the result  →  shipped
+  idea → reviewed inputs → human approval → plan → build → check → human review
 ```
 
-1. **Idea → plan.** The idea gets turned into a concept, then detailed
-   requirements, then a technical plan — broken into small, ordered
-   chunks of work.
-2. **A person approves the plan.** Before any code is written, a human
-   reviews the plan and either approves it or sends it back with
-   feedback. This is the first of only two moments a human is asked to
-   decide something.
-3. **Build.** The AI writes the code, chunk by chunk, following the
-   approved plan.
-4. **Check.** Every chunk is tested and reviewed — by other AI models,
-   by automated tools, and against a fixed checklist — before it's
-   allowed to count as "done."
-5. **A person approves the result.** The finished work becomes a pull
-   request (a proposed change, ready to read and merge). A human reviews
-   it and merges it. That's the second and last moment a human has to
-   decide something.
+1. Agree on the problem, requirements and technical boundaries.
+2. Approve the reviewed inputs before planning.
+3. Validate the plan and get independent review before building in small waves.
+4. Verify each change, then review integration, QA and documentation.
+5. Read the local report or hosted request and decide whether to merge.
 
 Everything between those two human moments runs on its own — including
 overnight. That's only possible because of the safeguards below.
@@ -63,13 +52,7 @@ unfocused one is expensive and error-prone.
 
 ### Nobody grades their own exam
 
-If the same AI that wrote some code is also the only one who checks it,
-it tends to approve its own work — the same blind spots that caused the
-mistake also stop it from noticing the mistake. So this project always
-uses a *second, different* AI model to review anything a *first* AI
-model produced, and vice versa. Neither one ever reviews its own
-output. It's the same reason a second doctor's opinion is worth having
-even when the first one seems confident.
+The author can miss the same issue twice. A fresh reviewer reads the actual changes, checks the evidence and reports defects independently. A missing required reviewer stops the run.
 
 ### Automated tools do the boring, tireless checking
 
@@ -130,7 +113,7 @@ answer for — a check keeps failing, a tool isn't available, the plan
 turns out to be contradictory — the run stops itself and leaves a clear
 record of exactly what happened and where, instead of pushing forward
 on a guess. A human then decides what to do. The only two things a human
-is *routinely* asked to decide are the plan and the final result; being
+is *routinely* asked to decide are the reviewed inputs and the final result; being
 asked anything outside of those two moments is the signal that
 something needs real judgment, not more automation.
 

@@ -6,7 +6,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
-PREFLIGHT="$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh"
+PREFLIGHT="$ROOT/skills/beerfac_4-dev/scripts/preflight.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -131,19 +131,19 @@ rm "$FAKE_BIN/sonar"
 rm "$sonar/specs/PROJ-1-sonar/state.json"
 
 # A lone project preflight can resolve the new compiler from an installed tree.
-installed="$TMP/installed/beerfac_5_implementing"
+installed="$TMP/installed/beerfac_4-dev"
 mkdir -p "$installed/scripts" "$sonar/scripts"
-cp "$ROOT/skills/beerfac_5_implementing/scripts/env-local.sh" "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$sonar/scripts/"
-cp "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/compile-context.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/projects-root.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/document-parser.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/architecture-parser.mjs" "$installed/scripts/"
-cp -R "$ROOT/skills/beerfac_5_implementing/manifests" "$installed/"
+cp "$ROOT/skills/beerfac_4-dev/scripts/env-local.sh" "$ROOT/skills/beerfac_4-dev/scripts/compat.sh" "$sonar/scripts/"
+cp "$ROOT/skills/beerfac_4-dev/scripts/compat.sh" \
+  "$ROOT/skills/beerfac_4-dev/scripts/compile-context.mjs" \
+  "$ROOT/skills/beerfac_4-dev/scripts/projects-root.mjs" \
+  "$ROOT/skills/beerfac_4-dev/scripts/document-parser.mjs" \
+  "$ROOT/skills/beerfac_4-dev/scripts/architecture-parser.mjs" "$installed/scripts/"
+cp -R "$ROOT/skills/beerfac_4-dev/manifests" "$installed/"
 node - "$PREFLIGHT" "$sonar/scripts/preflight.sh" "$installed" <<'NODE'
 const fs = require("node:fs");
 let text = fs.readFileSync(process.argv[2], "utf8");
-text = text.replaceAll('$HOME/.claude/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.agents/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.codex/skills/beerfac_5_implementing', process.argv[4]);
+text = text.replaceAll('$HOME/.claude/skills/beerfac_4-dev', process.argv[4]).replaceAll('$HOME/.agents/skills/beerfac_4-dev', process.argv[4]).replaceAll('$HOME/.codex/skills/beerfac_4-dev', process.argv[4]);
 fs.writeFileSync(process.argv[3], text);
 NODE
 fallback_output="$(cd "$sonar" && PATH="$sonar_path" \
@@ -151,11 +151,11 @@ fallback_output="$(cd "$sonar" && PATH="$sonar_path" \
   bash scripts/preflight.sh 1 sonar)"
 grep -q '✓ worker context check' <<<"$fallback_output" || fail "installed compiler fallback failed"
 # The same fallback through Antigravity's global skills home (${ANTIGRAVITY_HOME:-~/.gemini/config}/skills).
-mkdir -p "$TMP/antigravity/skills"; ln -s "$installed" "$TMP/antigravity/skills/beerfac_5_implementing"
-node - "$PREFLIGHT" "$sonar/scripts/preflight.sh" "$TMP/no-such-home/beerfac_5_implementing" <<'NODE'
+mkdir -p "$TMP/antigravity/skills"; ln -s "$installed" "$TMP/antigravity/skills/beerfac_4-dev"
+node - "$PREFLIGHT" "$sonar/scripts/preflight.sh" "$TMP/no-such-home/beerfac_4-dev" <<'NODE'
 const fs = require("node:fs");
 let text = fs.readFileSync(process.argv[2], "utf8");
-text = text.replaceAll('$HOME/.claude/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.agents/skills/beerfac_5_implementing', process.argv[4]).replaceAll('$HOME/.codex/skills/beerfac_5_implementing', process.argv[4]);
+text = text.replaceAll('$HOME/.claude/skills/beerfac_4-dev', process.argv[4]).replaceAll('$HOME/.agents/skills/beerfac_4-dev', process.argv[4]).replaceAll('$HOME/.codex/skills/beerfac_4-dev', process.argv[4]);
 fs.writeFileSync(process.argv[3], text);
 NODE
 fallback_output="$(cd "$sonar" && PATH="$sonar_path" ANTIGRAVITY_HOME="$TMP/antigravity" \
@@ -203,7 +203,7 @@ rc=0
 printf '{"resources":{"test_workers":0,"wait_seconds":0}}\n' >"$pressure/specs/PROJ-1-biome/3-4_plan/wave-gate-config.json"
 printf '{"resources":{"min_available_mb":0,"max_memory_psi_full_avg10":100,"wait_seconds":0}}\n' >"$TMP/outer-resources.json"
 rc=0
-(cd "$pressure" && PATH="$FAKE_BIN:$PATH" FACTORY_MEMINFO_FILE="$TMP/meminfo" FACTORY_CGROUP_DIR="$TMP/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP/resources" PREFLIGHT_PROBE_TIMEOUT=1 bash -c 'source "$1"; resource_run "$2" outer-preflight bash "$3" 1 biome' _ "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$TMP/outer-resources.json" "$PREFLIGHT" >"$TMP/outer.log" 2>&1) || rc=$?
+(cd "$pressure" && PATH="$FAKE_BIN:$PATH" FACTORY_MEMINFO_FILE="$TMP/meminfo" FACTORY_CGROUP_DIR="$TMP/no-cgroup" FACTORY_RESOURCE_LOCK_DIR="$TMP/resources" PREFLIGHT_PROBE_TIMEOUT=1 bash -c 'source "$1"; resource_run "$2" outer-preflight bash "$3" 1 biome' _ "$ROOT/skills/beerfac_4-dev/scripts/compat.sh" "$TMP/outer-resources.json" "$PREFLIGHT" >"$TMP/outer.log" 2>&1) || rc=$?
 [ "$rc" -eq 64 ] || fail "outer lease bypassed project policy, got $rc: $(cat "$TMP/outer.log")"
 [ ! -e "$RESOURCE_PROBE_MARKER" ] || fail "outer lease launched provider despite invalid project policy"
 jq -e '.preflight.ok == false and .preflight.resource_exit == 64' "$pressure/specs/PROJ-1-biome/state.json" >/dev/null || fail "invalid nested policy retained green evidence"
@@ -227,6 +227,6 @@ rc=0
   export -f command bash
   source "$1"
   "${TIMEOUT_BIN[@]}" --foreground 10 "$REAL_BASH" -c '\''source "$1"; resource_run "$2" portable-preflight "$REAL_BASH" "$PREFLIGHT_SCRIPT" 1 portable'\'' _ "$1" "$2"
-' _ "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$TMP/portable-config.json" >"$TMP/portable.log" 2>&1) || rc=$?
+' _ "$ROOT/skills/beerfac_4-dev/scripts/compat.sh" "$TMP/portable-config.json" >"$TMP/portable.log" 2>&1) || rc=$?
 [ "$rc" -eq 0 ] || fail "portable lease preflight recursed or failed, got $rc: $(cat "$TMP/portable.log")"
 [ "$(grep -c '→ P0 preflight' "$TMP/portable.log")" -eq 1 ] || fail "portable preflight body did not run exactly once"

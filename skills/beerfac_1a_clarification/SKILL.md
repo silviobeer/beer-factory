@@ -1,24 +1,22 @@
 ---
 name: beerfac_clarification
-description: "Facilitate a live clarification session between a PM and a stakeholder and write a standalone stakeholder brief: job to be done, stakeholder-confirmed use cases grounded in concrete examples, problem owner and deputy, outcome/adoption/guardrail success factors with baselines and targets, non-goals, constraints, and open questions. Use when: (1) a stakeholder brings a new feature request or problem and the PM wants it clarified before concept work, (2) the problem owner will not be present when the concept is written. Produces a stakeholder brief in the projects folder's _clarification/, which beerfac_1_concept consumes later. Not for: choosing scope, solution direction, PROJ split, UI, or technology (use beerfac_concept); product-level vision (use beerfac_product-vision); defining measurement instrumentation."
+description: "Run a live stakeholder interview and capture a confirmed problem brief before concept work."
 ---
 
 # Clarification: Clarify The Problem With The Stakeholder
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Use its shared `_clarification/` folder without allocating a project. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Session Boundary
+## Boundary
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
+If the stakeholder is unavailable, hand unresolved questions to `beerfac_stakeholder-questions`. Reconcile returned evidence before the read-back. Finish the review here and stop after the handoff.
 
 
-## Purpose
-
-Capture what a stakeholder needs, in their terms, so a PM can later run `beerfac_1_concept` without them in the room.
+Capture what a stakeholder needs, in their terms, so a PM can later run `beerfac_concept` without them in the room.
 
 The usual setting: the PM and the stakeholder sit together, the PM drives this skill, the stakeholder answers. Later the PM picks up the stakeholder brief alone and runs `beerfac_concept`. The stakeholder brief must therefore stand on its own: anything not written down is lost.
 
-This is an optional step before `beerfac_1_concept`. It does not allocate a PROJ number, decide scope, compare solutions, or split work into PROJs. Those belong to `beerfac_concept`, which may turn one stakeholder brief into several PROJs.
+This is an optional step before `beerfac_concept`. It does not allocate a PROJ number, decide scope, compare solutions, or split work into PROJs. Those belong to `beerfac_concept`, which may turn one stakeholder brief into several PROJs.
 
 <HARD-GATE>
 Do NOT propose solutions, scope, UI, or technology, and do NOT define how success will be measured technically. If the stakeholder offers a solution, record the need behind it ("so that …") and note the idea under Open Questions as a suggestion for concept.
@@ -33,13 +31,13 @@ Do NOT propose solutions, scope, UI, or technology, and do NOT define how succes
 - A question the stakeholder cannot answer in the session (unknown baseline, someone else decides) does not stall the session: record it under Open Questions with an owner and due date and move on.
 - Inspect `docs/PRODUCT.md` if it exists and the PROJs already opened (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`) before the session, so questions fit the product and contradictions surface live.
 
-## Checklist
+## Workflow
 
 1. **Seed** - one or two sentences: what prompted this request?
 2. **Problem owner and deputy** - who owns the problem and decides on trade-offs; who stands in when they are absent.
 3. **Concrete example** - ask the stakeholder to describe at least one actual situation: what triggered it, who was involved, what happened, where it became difficult, and how it ended. Follow up on missing facts.
 4. **Job to be done** - derive the recurring goal and benefit from the example and other answers: when <situation>, <who> wants <goal>, so that <benefit>. One or more jobs.
-5. **Current pain** - what happens today, where it breaks down, how often, what it costs.
+5. **Current pain** - what happens today, where it breaks down, how often, what it costs. Confirm frequency and impact with the owner. Record any preference for immediate relief or a thorough solution as context for concept work.
 6. **Success factors** - in business terms, each with a known baseline and target or `unknown`:
    - *Outcome:* the business or user result that should change.
    - *Adoption:* who must use it, how much, by when.
@@ -109,7 +107,7 @@ Set `confirmed` only after the read-back. Commit with `docs(clarification): add 
 
 The stakeholder brief is ready for concept when it is confirmed and no open question marked `Blocks concept? yes` remains. Tell the PM:
 
-> "Stakeholder brief written to `<projects>/_clarification/<slug>-stakeholder_brief.md`. Next: run `/beerfac_1_concept <projects>/_clarification/<slug>-stakeholder_brief.md` once the blocking questions are answered."
+> "Stakeholder brief written to `<projects>/_clarification/<slug>-stakeholder_brief.md`. Next: run `/beerfac_concept <projects>/_clarification/<slug>-stakeholder_brief.md` once the blocking questions are answered."
 
 If blocking questions remain, list them with their owners instead of recommending concept.
 

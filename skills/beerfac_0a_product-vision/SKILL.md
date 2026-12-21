@@ -1,15 +1,15 @@
 ---
 name: beerfac_product-vision
-description: "Establish what a product IS before any feature is designed: interview the product owner into docs/PRODUCT.md (purpose, audience, non-goals, success) and cut the product into numbered PROJs, each opened as a planned PROJ folder (seed and state.json) in the projects folder. Use when: (1) a new product/project starts and no docs/PRODUCT.md exists, (2) the product direction changed and the cut into PROJs needs a revision round. Not for: a single feature in an existing product (use beerfac_concept), extracting the baseline from an existing codebase (use beerfac_intake), stack or scaffold decisions, feature detail."
+description: "Interview the product owner about a new product or changed direction. Record the vision and sequence planned PROJs."
 ---
 
 # Product Vision — What Are We Building, And In What Order
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Session Boundary
+## Boundary and handoff
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
+Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
 
 ## Why This Skill
 
@@ -25,7 +25,7 @@ This skill fills that slot. It is the greenfield counterpart of `beerfac_intake`
 | Path | Skill | Method |
 |---|---|---|
 | New product, no code | **this skill** | interview → decide |
-| Existing codebase | `beerfac_0b_intake` | scan → provenance-marked drafts → interview |
+| Existing codebase | `beerfac_intake` | scan → provenance-marked drafts → interview |
 
 Both fill `docs/PRODUCT.md`. Neither overwrites the other: if the file
 exists, this is a **revision round** — every existing statement stays unless
@@ -120,62 +120,7 @@ not in `beerfac_concept`.
 
 ### 3. Write the artifacts
 
-**`docs/PRODUCT.md`** — the curated baseline slot. Injected into every
-context bundle, therefore **capped at 30 non-blank lines**
-(`factory check caps`). It answers what/who/not, nothing else:
-
-```markdown
-# <Product>
-
-<One sentence: what this is.>
-
-## Users
-- <role> — <what they come here to do>
-- <role> — <…>
-
-## Problem
-<How it is solved today, and why that is not good enough.>
-
-## Non-Goals
-- <what this product deliberately does not do>
-- <…>
-
-## Success
-<The observable outcome that means this worked.>
-
-## Constraints
-- <hard constraint, or "none">
-```
-
-**One `planned` PROJ folder per PROJ of the cut** — `<projects>/PROJ-<X>-<theme>/`
-with a seed and a `state.json`. Not injected into context bundles, so it costs
-no token budget. There is no map file: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list` prints the map
-(number, theme, project status, `Depends on`, `Waits for`) from the folders.
-
-`0_context/seed.md`:
-
-```markdown
-# PROJ-<X> Seed — <theme>
-
-Status: seed only (no concept yet). Opened YYYY-MM-DD by product vision. Next step: `beerfac_concept`.
-
-## User Outcome
-<One sentence: when this PROJ is done.>
-
-## Boundaries
-Only the edges where scope would otherwise bleed between siblings.
-- Owns sessions and password reset. Roles/permissions are PROJ-4.
-
-## Open Questions
-None.
-```
-
-`state.json`, written only through `factory state`:
-
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> planned
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-1"]'   # only when it waits for another PROJ
-```
+Use [Vision and seed templates](references/vision-templates.md) to write `docs/PRODUCT.md`, allocate each number via `factory projects next`, initialize planned state and write each seed. Record dependencies through the state writer.
 
 Rules for the cut:
 
@@ -189,7 +134,7 @@ Rules for the cut:
   time anyone does.
 - **Project status** (`.lifecycle`): `planned | concept | building | shipped | dropped`.
   Set to `concept` by `beerfac_concept` when it opens the PROJ, to `building` by
-  the Checkpoint 1 seal (`beerfac_implementing`, 5), to `shipped` by `beerfac_delivery` (8)
+  the Checkpoint 1 seal (`beerfac_4-dev`, 4), to `shipped` by `beerfac_4-dev` (post-merge)
   on merge. `dropped` is a manual product decision:
   `factory state set <X> <theme> .lifecycle dropped`, with the reason in the seed.
 - **Deferred scope** ("not now") is a non-goal: one line under `## Non-Goals`

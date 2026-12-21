@@ -96,7 +96,7 @@ Every promoted PRD **must** pass `factory check prds` strictly:
 - **Status section:** `## Status: Draft` — inline text directly after `Status:` is required by the validator. Update to `## Status: Approved` only after explicit user sign-off in Step 5.
 - **User Stories (`## User Stories`):** 1 to 5 focused stories using exact `### US-<N>: <Title>` headings (`US-1`, `US-2`, …). Every story must contain:
   - Non-empty `**Given**`, `**When**`, and `**Then**` lines (plus optional `**And**`).
-  - Its own unique `- [ ] AC-<N>: <testable criterion>` list (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
+  - Its own uniquely numbered `- [ ] AC-<N>: Positive — ...` and `- [ ] AC-<N>: Negative — ...` criteria (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
   - Typical test-architecture story breakdown:
     - `US-1`: Preserve baseline protection, AC proofs, and critical-module coverage throughout the migration
     - `US-2`: Establish the target test architecture, runner/harness, or isolation model
@@ -121,8 +121,8 @@ Compliant PRD template:
 **Then** observable product behaviour remains untouched and existing protection on critical code paths and acceptance criteria is preserved
 
 **Acceptance Criteria:**
-- [ ] AC-1: All existing distinct test cases and mapped acceptance-criteria proofs remain verified after migration with zero weakened assertions
-- [ ] AC-2: Critical-module coverage does not drop below the measured baseline unless an explicit exception was approved for dead code
+- [ ] AC-1: Positive — All existing distinct test cases and mapped acceptance-criteria proofs remain verified after migration with zero weakened assertions
+- [ ] AC-2: Negative — Critical-module coverage does not drop below the measured baseline unless an explicit exception was approved for dead code
 
 ### US-2: Establish <target test architecture, runner/harness, or isolation model>
 **Given** the current test bottlenecks and harness constraints documented in `orientation.md` and `baseline.md`
@@ -130,8 +130,8 @@ Compliant PRD template:
 **Then** the affected suites meet the target runtime and determinism goals locally and in CI
 
 **Acceptance Criteria:**
-- [ ] AC-3: <Target wall-clock runtime or structural test-architecture outcome is measurably met against `baseline.md`>
-- [ ] AC-4: Superseded test-harness scaffolding and duplicate configuration within scope are removed cleanly
+- [ ] AC-3: Positive — <Target wall-clock runtime or structural test-architecture outcome is measurably met against `baseline.md`>
+- [ ] AC-4: Negative — A duplicate runner configuration fails the configuration check.
 
 ### US-3: Complete incremental cutover with flake-free verification *(include if applicable)*
 **Given** multiple test suites depend on the current test setup and CI jobs
@@ -139,8 +139,8 @@ Compliant PRD template:
 **Then** every intermediate phase stays runnable in CI, passes repeated stress runs, and can roll back cleanly
 
 **Acceptance Criteria:**
-- [ ] AC-5: Changed and newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures
-- [ ] AC-6: Cutover proceeds in bounded phases with verified rollback steps and zero disruption to unrelated suites
+- [ ] AC-5: Positive — Changed and newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures
+- [ ] AC-6: Negative — A failing cutover restores the prior test harness without disrupting unrelated suites.
 
 ### US-4: Enforce suite-health fitness functions *(include if applicable)*
 **Given** the target test architecture is in place
@@ -148,7 +148,8 @@ Compliant PRD template:
 **Then** runtime regressions, coverage drops on critical modules, fixed sleeps, or hidden retries are caught automatically
 
 **Acceptance Criteria:**
-- [ ] AC-7: Automated suite-health fitness check(s) enforce <runtime budget / coverage ratchet / hygiene rule> and pass on the migrated suite
+- [ ] AC-7: Positive — Automated suite-health fitness check(s) enforce <runtime budget / coverage ratchet / hygiene rule> and pass on the migrated suite
+- [ ] AC-8: Negative — A deliberate violation of the protected rule fails the automated check.
 
 ## Edge Cases
 - <Parallel worker contention, port/DB collisions, CI environment differences, pre-existing classified failures, or partial-migration rollback>
@@ -173,7 +174,7 @@ None.
 Run the PRD structure gate immediately after writing and after every edit (including review reconciliation). A non-zero exit blocks cross-review and handoff:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict
 ```
 
 Once the structure gate passes, run automatic opposite-provider requirements cross-review in the **same turn** without asking the user first:

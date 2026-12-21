@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR FACTORY_WORKSPACE_DIR FACTORY_DEV_PUBLISH FACTORY_LAB_SPECS
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,11 +19,10 @@ CORE_SKILLS=(
   beerfac_2b_handoff-package
   beerfac_2c_review-reconcile
   beerfac_3_architecture
-  beerfac_4_plan-implementation
-  beerfac_5_implementing
-  beerfac_6_qa
-  beerfac_7_documentation
-  beerfac_8_delivery
+  beerfac_4-dev
+  beerfac_tech-concept
+  beerfac_stakeholder-questions
+  beerfac_status
   beerfac_cross-review
 )
 OPTIONAL_SKILLS=(
@@ -90,8 +90,8 @@ check_skill_set claude
 check_skill_set antigravity
 
 # CP1 + P0 are subskills of implementing: instruction files, not discoverable skills
-for sub in checkpoint setup; do
-  file="$ROOT/skills/beerfac_5_implementing/subskills/$sub.md"
+for sub in checkpoint plan setup implement validate document delivery; do
+  file="$ROOT/skills/beerfac_4-dev/subskills/$sub.md"
   [ -f "$file" ] || fail "missing $file"
   head -n 1 "$file" | grep -qx -- "---" && fail "$file must not carry skill frontmatter"
 done
@@ -129,68 +129,64 @@ check_identical() {
   done
 }
 check_identical "$ROOT/runner/prompts/p6-controller.md" \
-  "$ROOT/skills/beerfac_5_implementing/references/p6-controller.md"
+  "$ROOT/skills/beerfac_4-dev/references/p6-controller.md"
 bash "$ROOT/scripts/check-portability.sh" || fail "portability check failed"
 # Removed duplicates and folded scripts must stay gone (a second copy would drift silently).
-for dup in beerfac_5_implementing/scripts/plan.mjs beerfac_0b_intake/scripts/curation-caps.sh beerfac_7_documentation/scripts/curation-caps.sh beerfac_0b_intake/scripts/intake-seal-check.sh beerfac_8_delivery/scripts/worktree.sh \
-         beerfac_5_implementing/scripts/validate-wave-plan.mjs beerfac_5_implementing/scripts/compile-context-bundles.mjs \
-         beerfac_8_delivery/scripts/render-pr-body.mjs beerfac_8_delivery/scripts/ci-poll.sh beerfac_8_delivery/scripts/conflict-probe.sh \
-         beerfac_6_qa/scripts/ledger.mjs beerfac_6_qa/scripts/harvest-debt.sh beerfac_5_implementing/scripts/quality-evidence.mjs beerfac_5_implementing/scripts/quality-gate-proof.sh; do
+for dup in beerfac_4-dev/scripts/plan.mjs beerfac_0b_intake/scripts/curation-caps.sh beerfac_4-dev/scripts/curation-caps.sh beerfac_0b_intake/scripts/intake-seal-check.sh \
+         beerfac_4-dev/scripts/compile-context-bundles.mjs \
+         beerfac_4-dev/scripts/render-pr-body.mjs beerfac_4-dev/scripts/ci-poll.sh beerfac_4-dev/scripts/conflict-probe.sh \
+         beerfac_4-dev/scripts/ledger.mjs beerfac_4-dev/scripts/harvest-debt.sh beerfac_4-dev/scripts/quality-evidence.mjs beerfac_4-dev/scripts/quality-gate-proof.sh; do
   [ ! -e "$ROOT/skills/$dup" ] || fail "duplicate helper copy must stay deleted: skills/$dup"
 done
 
-# Step 5 stays lean: procedure lives in beerfac_5_implementing/references/, not in its SKILL.md
+# Step 5 stays lean: procedure lives in beerfac_4-dev/references/, not in its SKILL.md
 for platform in claude codex antigravity; do
-  [ "$(wc -l <"$RENDERED/$platform/skills/beerfac_5_implementing/SKILL.md")" -le 350 ] || \
-    fail "beerfac_5_implementing/SKILL.md exceeds 350 lines: move procedure to its references/ or drop it (every line is an invariant or a lead-only decision)"
+  [ "$(wc -l <"$RENDERED/$platform/skills/beerfac_4-dev/SKILL.md")" -le 350 ] || \
+    fail "beerfac_4-dev/SKILL.md exceeds 350 lines: move procedure to its references/ or drop it (every line is an invariant or a lead-only decision)"
 done
 
-# Every beerfac_5_implementing reference must be cited somewhere (catches orphans); templates
+# Every beerfac_4-dev reference must be cited somewhere (catches orphans); templates
 # that scripts copy or read by path are cited by those scripts, so no allow-list.
 for platform in claude codex antigravity; do
-  for ref in "$RENDERED/$platform/skills/beerfac_5_implementing/references/"*; do
+  for ref in "$RENDERED/$platform/skills/beerfac_4-dev/references/"*; do
     name="$(basename "$ref")"
-    grep -rqF --exclude="$name" -- "$name" "$RENDERED/$platform/skills/beerfac_5_implementing" "$ROOT/runner" || \
-      fail "orphan reference, cited by nothing: $platform: beerfac_5_implementing/references/$name"
+    grep -rqF --exclude="$name" -- "$name" "$RENDERED/$platform/skills/beerfac_4-dev" "$ROOT/runner" || \
+      fail "orphan reference, cited by nothing: $platform: beerfac_4-dev/references/$name"
   done
 done
-for f in beerfac_factory/scripts/factory beerfac_factory/scripts/projects.sh beerfac_5_implementing/scripts/preflight.sh beerfac_5_implementing/scripts/sync-framework.mjs beerfac_5_implementing/templates/decisions.md.tmpl \
-         beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs \
+for f in beerfac_factory/scripts/factory beerfac_factory/scripts/projects.sh beerfac_4-dev/scripts/preflight.sh beerfac_4-dev/scripts/sync-framework.mjs beerfac_4-dev/templates/decisions.md.tmpl \
+         beerfac_4-dev/scripts/validate-wave-plan.mjs \
          beerfac_2_write-prd/scripts/validate-prds.mjs beerfac_3_architecture/scripts/validate-architecture.mjs \
          beerfac_1_concept/scripts/validate-concept.mjs \
-         beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/story-slice.mjs \
-         beerfac_5_implementing/scripts/migration-drift-check.sh \
-         beerfac_5_implementing/manifests/roles/micro-fixer.md beerfac_5_implementing/manifests/roles/implementer.md \
-         beerfac_5_implementing/manifests/roles/frontend-implementer.md beerfac_5_implementing/manifests/roles/backend-implementer.md \
-         beerfac_5_implementing/manifests/roles/reviewer.md beerfac_5_implementing/manifests/roles/explore.md \
-         beerfac_7_documentation/scripts/curation.sh \
+         beerfac_4-dev/scripts/compile-context.mjs beerfac_4-dev/scripts/story-slice.mjs \
+         beerfac_4-dev/scripts/migration-drift-check.sh \
+         beerfac_4-dev/manifests/roles/micro-fixer.md beerfac_4-dev/manifests/roles/implementer.md \
+         beerfac_4-dev/manifests/roles/frontend-implementer.md beerfac_4-dev/manifests/roles/backend-implementer.md \
+         beerfac_4-dev/manifests/roles/reviewer.md beerfac_4-dev/manifests/roles/explore.md \
+         beerfac_4-dev/scripts/curation.sh \
          beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
          beerfac_cross-review/scripts/review-with-codex.sh beerfac_cross-review/templates/cross-review-prompt.md.tmpl \
-         beerfac_5_implementing/templates/agent-md-entry.md.tmpl \
-         beerfac_5_implementing/scripts/gen-component-registry.mjs beerfac_5_implementing/scripts/quality.mjs \
-         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/risk-check.sh beerfac_5_implementing/scripts/log.mjs \
-         beerfac_8_delivery/scripts/delivery.sh beerfac_5_implementing/scripts/render.mjs \
-         beerfac_5_implementing/templates/morning-report.md.tmpl beerfac_5_implementing/templates/stop-report.md.tmpl \
-         beerfac_8_delivery/templates/pr-body.md.tmpl; do
+         beerfac_4-dev/templates/agent-md-entry.md.tmpl \
+         beerfac_4-dev/scripts/gen-component-registry.mjs beerfac_4-dev/scripts/quality.mjs \
+         beerfac_4-dev/scripts/findings.mjs beerfac_4-dev/scripts/risk-check.sh beerfac_4-dev/scripts/log.mjs \
+         beerfac_4-dev/scripts/delivery.sh beerfac_4-dev/scripts/render.mjs \
+         beerfac_4-dev/templates/morning-report.md.tmpl beerfac_4-dev/templates/stop-report.md.tmpl \
+         beerfac_4-dev/templates/pr-body.md.tmpl; do
   [ -f "$ROOT/skills/$f" ] || fail "missing shared helper skills/$f"
 done
 
-check_identical "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/findings-store.mjs"
-check_identical "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/projects-root.mjs"
-# The event-log writer sits next to every helper that imports it in-process (findings.mjs lives in beerfac_6_qa).
-check_identical "$ROOT/skills/beerfac_5_implementing/scripts/log.mjs" \
-  "$ROOT/skills/beerfac_6_qa/scripts/log.mjs"
+for helper in findings-store.mjs projects-root.mjs log.mjs state.sh; do
+  [ "$(find "$ROOT/skills" -name "$helper" | wc -l)" -eq 1 ] || fail "expected one authoritative $helper"
+  [ -f "$ROOT/skills/beerfac_4-dev/scripts/$helper" ] || fail "missing $helper"
+done
 
 # Shared pure readers must match every adjacent import copy.
-check_identical "$ROOT/skills/beerfac_4_plan-implementation/scripts/document-parser.mjs" \
+check_identical "$ROOT/skills/beerfac_4-dev/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_2_write-prd/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_3_architecture/scripts/document-parser.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/document-parser.mjs" \
   "$ROOT/skills/beerfac_1_concept/scripts/document-parser.mjs"
 check_identical "$ROOT/skills/beerfac_3_architecture/scripts/architecture-parser.mjs" \
-  "$ROOT/skills/beerfac_5_implementing/scripts/architecture-parser.mjs"
+  "$ROOT/skills/beerfac_4-dev/scripts/architecture-parser.mjs"
 
 
 # Schemas must parse; every shell script must be syntactically valid;
@@ -240,6 +236,16 @@ harness() {
   HARNESS_NAMES+=("$name"); HARNESS_PIDS+=($!); ACTIVE_JOBS=$((ACTIVE_JOBS + 1))
 }
 # Slowest first (measured): a capped run must start the long ones at once, or they become the tail.
+harness dev-github node "$ROOT/scripts/test-dev-run.mjs" github
+harness dev-gitlab node "$ROOT/scripts/test-dev-run.mjs" gitlab
+harness dev-run node "$ROOT/scripts/test-dev-run.mjs"
+harness dev-next node "$ROOT/scripts/test-dev-next.mjs"
+harness dev-plan node "$ROOT/scripts/test-dev-plan.mjs"
+harness dev-worktree node "$ROOT/scripts/test-dev-worktree.mjs"
+harness dev-gate node "$ROOT/scripts/test-dev-gate.mjs"
+harness dev-evidence node "$ROOT/scripts/test-dev-evidence.mjs"
+harness dev-delivery node "$ROOT/scripts/test-dev-delivery.mjs"
+harness dev-status node "$ROOT/scripts/test-dev-status.mjs"
 harness wave-gate-range2       bash "$ROOT/scripts/test-wave-gate.sh" --shard range2
 harness document-validators    node "$ROOT/scripts/test-document-validators.mjs"
 harness wave-gate-reuse-browser bash "$ROOT/scripts/test-wave-gate.sh" --shard reuse-browser
@@ -304,7 +310,7 @@ harness shared-lock            bash "$ROOT/scripts/test-shared-lock.sh"
 harness forge                  bash "$ROOT/scripts/test-forge.sh"
 harness runner-context         bash "$ROOT/scripts/test-runner-context-recovery.sh"
 harness story-slice            bash "$ROOT/scripts/test-story-slice.sh"
-harness component-registry     node "$ROOT/skills/beerfac_5_implementing/scripts/gen-component-registry.mjs" --selftest
+harness component-registry     node "$ROOT/skills/beerfac_4-dev/scripts/gen-component-registry.mjs" --selftest
 harness factory-refs           node "$ROOT/scripts/check-factory-refs.mjs"
 for i in "${!HARNESS_PIDS[@]}"; do
   wait "${HARNESS_PIDS[$i]}" 2>/dev/null || true # blocks until that harness is done; its verdict is the .rc file

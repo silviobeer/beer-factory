@@ -9,10 +9,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
 # Instruction contracts: supported UI baseline and sealed-language migration.
 for provider in codex claude; do
-  qa="$ROOT/skills/beerfac_6_qa/SKILL.md"
+  qa="$ROOT/skills/beerfac_4-dev/references/qa.md"
   grep -q 'Discover the documented component-review surface and supported themes' "$qa"
   ! grep -q '/dev/components' "$qa"
-  for skill in beerfac_2_write-prd beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
+  for skill in beerfac_2_write-prd beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4-dev; do
     file="$ROOT/skills/$skill/SKILL.md"
     grep -q 'Before CP1 approval' "$file"
     grep -q 'verbatim; a newer language policy alone must not reopen approval' "$file"
@@ -300,7 +300,7 @@ ev '[.[] | select(.type == "review.completed")] | length == 1 and (.[0] | .statu
   and .data.blocking == 1 and .data.advisory == 1 and .data.open_blocking == 1 and .data.reviewer_provider == "codex"
   and .data.persisted == false and .data.omissions == 0 and .data.payload_bytes > 0 and .data.prompt_bytes > .data.payload_bytes
   and (.duration_ms | type) == "number")' "review.completed of a blocking round"
-node "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" set-status 2 tele "$(jq -r '.findings[] | select(.severity == "high") | .id' specs/PROJ-2-tele/3-4_plan/findings.json)" fixed >/dev/null
+node "$ROOT/skills/beerfac_4-dev/scripts/findings.mjs" set-status 2 tele "$(jq -r '.findings[] | select(.severity == "high") | .id' specs/PROJ-2-tele/3-4_plan/findings.json)" fixed >/dev/null
 REVIEW_OUTPUT='{"severity":"medium","category":"wording","summary":"second term","file":"artifact.md"}' tele architecture --round 2 >"$CASE/out" 2>&1
 tele architecture --round 3 >"$CASE/out" 2>&1 # the clean round at the automatic cap
 tele architecture --round 1 >"$CASE/out" 2>&1 # a clean first round

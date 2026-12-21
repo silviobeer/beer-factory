@@ -48,7 +48,7 @@ All scouts and the lead judge findings against the same defensive principles:
   - Medium/large or cross-cutting behavior-preserving hardening (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, baseline overrides) routes to **Promote** straight into **`beerfac_architecture`**.
   - Changes that alter UX, product flows, user-visible RBAC semantics, privacy policy, or breaking public APIs route to **`beerfac_concept`**.
 - **Secret & exploit minimization:** redact every discovered credential (`redacted`), never persist raw secret values or real PII samples in artifacts, and describe attack paths strictly as defensive preconditions and control gaps.
-- **Curated baseline discipline:** treat `docs/security-baseline.md` (kept concise, ≤60 lines), `docs/review-checklist.md`, and `AGENTS.md` as curated durable baselines — never edit them directly during Discover. Record proposed additions or baseline gaps as ADR/baseline candidates for P7 (`beerfac_documentation`) or explicit user promotion.
+- **Curated baseline discipline:** treat `docs/security-baseline.md` (kept concise, ≤60 lines), `docs/review-checklist.md`, and `AGENTS.md` as curated durable baselines — never edit them directly during Discover. Record proposed additions or baseline gaps as ADR/baseline candidates for internal documentation review or explicit user promotion.
 
 ---
 
@@ -176,15 +176,15 @@ Do **not** launch Wave 2 until Phase 3 has separated Urgent Active Findings from
   - `direct execute (via Execute)` — small, low-risk, easily reversible behavior-preserving hardening passing all 8 Execute eligibility gates (always strictly approval-gated)
   - `beerfac_architecture (via Promote)` — medium/large or cross-cutting behavior-preserving hardening (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, baseline changes) with clear evidence and safe migration path
   - `beerfac_architecture (existing PROJ)` — changes cross-cutting security controls for an existing PROJ that already has approved PRDs
-  - `beerfac_plan-implementation` — existing PROJ already has approved PRDs and approved security architecture
+  - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved security architecture
   - `beerfac_concept` — alters UX, product flows, user-visible RBAC semantics, privacy policy, or breaking public APIs needing concept approval (note if a smaller behavior-preserving hardening slice can be split out)
   - `beerfac_debt-collector_code` — primary root cause is non-security production-code coupling or drift
   - `beerfac_debt-collector_tests` — primary gap is general test-suite debt rather than a security control defect
-  - `beerfac_documentation` — primary gap is missing or stale `docs/security-baseline.md`, `docs/review-checklist.md`, or security runbooks
+  - `documentation owner` — primary gap is missing or stale `docs/security-baseline.md`, `docs/review-checklist.md`, or security runbooks
   - `none` — false positive, unverified lead, low risk reduction, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of items with `id`, `classification` (`urgent active defect | bounded hardening | architectural security initiative | product/behavior-changing security feature`), `recommended_entry` (`beerfac_bugfixing | direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_plan-implementation | beerfac_concept | beerfac_debt-collector_code | beerfac_debt-collector_tests | beerfac_documentation | none`), `risk_reduction` (`critical | high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Ranked recommendation table:** ordered list of items with `id`, `classification` (`urgent active defect | bounded hardening | architectural security initiative | product/behavior-changing security feature`), `recommended_entry` (`beerfac_bugfixing | direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_concept | beerfac_debt-collector_code | beerfac_debt-collector_tests | documentation owner | none`), `risk_reduction` (`critical | high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Gate & classification challenges:** any Phase 3 candidate whose `bounded hardening` status fails one of the 8 Execute eligibility gates (hidden UX/API change, live RLS migration, breaking major dependency upgrade, baseline override, or missing positive/negative-control verifiability) and whether a safe bounded slice can be split out.
 - **Postpone or reject list:** false positives, unverified leads, or low-value hardening items to drop or defer, with clear reasons.
 - **Sequencing & baseline note:** order of execution (urgent containment first → highest blast-radius / lowest-friction hardening → foundational architectural controls that unlock downstream work) plus proposed updates for `docs/security-baseline.md`, `docs/review-checklist.md`, or `AGENTS.md` (for P7/user promotion, never edited directly).

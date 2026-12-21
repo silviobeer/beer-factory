@@ -17,15 +17,19 @@ run() { env -u CLAUDE_HOME -u CODEX_HOME -u AGENTS_HOME -u ANTIGRAVITY_HOME HOME
 # --- global default: ~/.claude and ~/.agents (the Codex docs' folder), readable ~ paths in the text ---
 # copies from before every skill got the beerfac_ prefix (and a skill that is not ours) are already there
 mkdir -p "$H/.claude/skills/1_concept" "$H/.claude/skills/chain" "$H/.agents/skills/5_executing" "$H/.claude/skills/mine"
+retired=(beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery)
+for name in "${retired[@]}" inv-1_concept; do mkdir -p "$H/.claude/skills/$name"; done
 run bash "$ROOT/scripts/install-claude.sh" >/dev/null
+for name in "${retired[@]}"; do [ ! -e "$H/.claude/skills/$name" ] || fail "retired $name survived"; done
+[ -d "$H/.claude/skills/inv-1_concept" ] || fail "foreign installation removed"
 run bash "$ROOT/scripts/install-codex.sh" >/dev/null
 run bash "$ROOT/scripts/install-antigravity.sh" >/dev/null
 [ ! -e "$H/.claude/skills/1_concept" ] && [ ! -e "$H/.claude/skills/chain" ] && [ ! -e "$H/.agents/skills/5_executing" ] || fail "install left the unprefixed skill folders"
 [ -d "$H/.claude/skills/mine" ] || fail "install removed a skill it does not ship"
-[ -f "$H/.claude/skills/beerfac_5_implementing/SKILL.md" ] || fail "global claude install missing"
-[ -f "$H/.agents/skills/beerfac_5_implementing/SKILL.md" ] || fail "global codex install missing"
-[ -f "$H/.gemini/config/skills/beerfac_5_implementing/SKILL.md" ] || fail "global antigravity install missing"
-[ -d "$H/.gemini/config/skills/beerfac_5_implementing/runner" ] || fail "antigravity install has no runner"
+[ -f "$H/.claude/skills/beerfac_4-dev/SKILL.md" ] || fail "global claude install missing"
+[ -f "$H/.agents/skills/beerfac_4-dev/SKILL.md" ] || fail "global codex install missing"
+[ -f "$H/.gemini/config/skills/beerfac_4-dev/SKILL.md" ] || fail "global antigravity install missing"
+[ -d "$H/.gemini/config/skills/beerfac_4-dev/runner" ] || fail "antigravity install has no runner"
 [ ! -e "$H/.codex" ] || fail "global codex install wrote into ~/.codex"
 grep -rqF '~/.claude/skills/' "$H/.claude/skills/beerfac_cross-review/SKILL.md" || fail "default claude text lost ~/.claude/skills"
 grep -rqF '~/.agents/skills/' "$H/.agents/skills/beerfac_cross-review/SKILL.md" || fail "default codex text lost ~/.agents/skills"
@@ -34,7 +38,7 @@ grep -rqF '~/.gemini/config/skills/' "$H/.gemini/config/skills/beerfac_cross-rev
 for d in .claude/skills .agents/skills .gemini/config/skills; do
   [ ! -e "$H/$d/.factory-provider" ] || fail "a global install wrote the project marker into $d"
 done
-[ -f "$H/.claude/skills/beerfac_5_implementing/runner/run-phase.sh" ] || fail "runner not shipped"
+[ -f "$H/.claude/skills/beerfac_4-dev/runner/run-phase.sh" ] || fail "runner not shipped"
 
 # --- CLAUDE_HOME / AGENTS_HOME: the skills' text names the folder really used ---
 H2="$TMP/custom"; mkdir -p "$H2"
@@ -65,9 +69,9 @@ env -u AGENTS_HOME -u CODEX_HOME HOME="$H7" bash "$ROOT/scripts/install-codex.sh
 H3="$TMP/home3"; mkdir -p "$H3"
 env HOME="$H3" bash "$ROOT/scripts/install-claude.sh" --project "$P" >/dev/null
 env HOME="$H3" bash "$ROOT/scripts/install-codex.sh" --project "$P" >/dev/null
-[ -f "$P/.claude/skills/beerfac_5_implementing/SKILL.md" ] || fail "project claude install missing"
-[ -f "$P/.agents/skills/beerfac_5_implementing/SKILL.md" ] || fail "project codex install missing"
-[ -f "$P/.claude/skills/beerfac_5_implementing/runner/run-phase.sh" ] || fail "project install has no runner"
+[ -f "$P/.claude/skills/beerfac_4-dev/SKILL.md" ] || fail "project claude install missing"
+[ -f "$P/.agents/skills/beerfac_4-dev/SKILL.md" ] || fail "project codex install missing"
+[ -f "$P/.claude/skills/beerfac_4-dev/runner/run-phase.sh" ] || fail "project install has no runner"
 [ -z "$(ls -A "$H3")" ] || fail "--project wrote into HOME: $(ls -A "$H3")"
 real="$(cd "$P" && pwd -P)"
 grep -qF "$real/.claude/skills/beerfac_factory/scripts/factory" "$P/.claude/skills/beerfac_cross-review/SKILL.md" || fail "project claude text does not name the project folder"
@@ -113,14 +117,14 @@ done
 
 # --- uninstall --project removes only the project's skill folders ---
 printf 'y\n' | env HOME="$H3" bash "$ROOT/uninstall.sh" --project "$P" >/dev/null 2>&1 || fail "uninstall --project failed"
-[ ! -e "$P/.claude/skills/beerfac_5_implementing" ] && [ ! -e "$P/.agents/skills/beerfac_5_implementing" ] || fail "uninstall --project left skill folders"
+[ ! -e "$P/.claude/skills/beerfac_4-dev" ] && [ ! -e "$P/.agents/skills/beerfac_4-dev" ] || fail "uninstall --project left skill folders"
 [ ! -e "$P/.claude/skills/.factory-provider" ] && [ ! -e "$P/.agents/skills/.factory-provider" ] || fail "uninstall --project left the provider markers"
 # after the uninstall the folder is free for the other provider
 env HOME="$H3" bash "$ROOT/scripts/install-antigravity.sh" --project "$P" >/dev/null || fail "antigravity refused after the codex copy was uninstalled"
 printf 'y\n' | env HOME="$H3" bash "$ROOT/uninstall.sh" --project "$PA" >/dev/null 2>&1 || fail "uninstall --project (antigravity) failed"
 [ ! -e "$PA/.agents/skills/beerfac_0_guide" ] && [ ! -e "$PA/.agents/skills/.factory-provider" ] && [ -d "$PA/.agents/skills/mine" ] || fail "uninstall --project of an antigravity install wrong"
 [ -f "$P/.claude/skills/mine/SKILL.md" ] || fail "uninstall --project removed a foreign skill"
-[ -f "$H/.claude/skills/beerfac_5_implementing/SKILL.md" ] || fail "uninstall --project touched the global install"
+[ -f "$H/.claude/skills/beerfac_4-dev/SKILL.md" ] || fail "uninstall --project touched the global install"
 rc=0; env HOME="$H3" bash "$ROOT/uninstall.sh" --project "$TMP/does-not-exist" >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "uninstall --project <missing> should exit 2, got $rc"
 

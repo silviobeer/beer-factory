@@ -1,6 +1,6 @@
 ---
 name: beerfac_concept-sync
-description: "Reconcile mockup iteration changes back into the concept before requirements. Use after prototyping when stakeholders have iterated on the mockups (changes prompted directly into the mockups) and the agreed result must flow back into the concept. Reads the mockup iteration log, updates the concept doc, marks abandoned decisions, and signals handoff-ready for beerfac_write-prd. Primary step of the Product Discovery track, but also usable in the full 0-to-8 pipeline."
+description: "Reconcile agreed prototype changes with the concept before writing requirements."
 ---
 
 # Concept Sync — Reconcile Mockup Iterations Into The Concept
@@ -12,9 +12,7 @@ description: "Reconcile mockup iteration changes back into the concept before re
 Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
 
 
-During mockup review, stakeholders iterate by prompting changes directly into the mockups until everyone agrees. Those agreed changes drift away from the original concept. This skill closes that loop: it reads the tracked changes and updates the concept so the concept again reflects what was actually decided — before requirements are written.
-
-This is the bridge between visual iteration and `beerfac_write-prd`. It is the primary reconciliation step in the **Product Discovery track** (beerfac_concept → beerfac_wireframing → beerfac_prototyping ⟳ → beerfac_concept-sync → beerfac_write-prd), and it is equally valid in the full 0-to-8 pipeline whenever mockups were iterated after the concept was written.
+Reconcile the approved mockups and concept for one project. Both discovery and in-repo work continue to requirements after approval.
 
 ## When To Use
 
@@ -120,7 +118,9 @@ Once the concept matches the mockups and the user approves, update the `## Hando
 `Delivery track` is already set; change it only if the delivery plan changed:
 
 - **discovery (Linear handoff):** No in-repo implementation here — `beerfac_write-prd` produces a developer handoff for Linear and the pipeline stops at Step 2.
-- **full pipeline (in-repo build):** Steps 3–7 will follow in this repo.
+- **full pipeline (in-repo build):** Architecture and `beerfac_4-dev` follow requirements.
+
+If a compact project now needs UI exploration, new modules, more than three stories, a second PRD or a new product decision, stop and return to `beerfac_concept` to re-evaluate scope. Keep downstream artifacts as drafts. Reconcile any returned stakeholder answers against the iteration log and escalate conflicts to the owner before approval.
 
 ### 6. Handoff
 
@@ -129,7 +129,9 @@ After approval, recommend `beerfac_write-prd` (2):
 - For the **discovery track**, tell `beerfac_write-prd` to run in **Linear handoff mode**: PRDs with no in-repo implementation notes.
 - For the **full pipeline**, hand off normally.
 
-The reconciled concept, the current mockups, and the implementation handoff are the inputs to requirements.
+Give this prompt with resolved values and stop.
+
+> Run `beerfac_write-prd PROJ-<X>-<theme>` in <workspace> using <reconciled concept>, <mockups> and <implementation handoff> in <mode>. Blockers: <none or list>.
 
 ## Completion Checklist
 

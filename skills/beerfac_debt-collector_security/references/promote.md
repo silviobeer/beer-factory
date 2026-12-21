@@ -100,7 +100,7 @@ Every promoted PRD **must** pass `factory check prds` strictly:
 - **Status section:** `## Status: Draft` — inline text directly after `Status:` is required by the validator. Update to `## Status: Approved` only after explicit user sign-off in Step 5.
 - **User Stories (`## User Stories`):** 1 to 5 focused security hardening stories using exact `### US-<N>: <Title>` headings (`US-1`, `US-2`, …). Every story must contain:
   - Non-empty `**Given**`, `**When**`, and `**Then**` lines (plus optional `**And**`).
-  - Its own unique `- [ ] AC-<N>: <testable criterion>` list (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
+  - Its own uniquely numbered `- [ ] AC-<N>: Positive — ...` and `- [ ] AC-<N>: Negative — ...` criteria (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
   - Typical security hardening story breakdown:
     - `US-1`: Positive-control & negative-control security regression safety net (proves the gap before hardening and locks legitimate caller behavior)
     - `US-2`: Target security control & single enforcement point (closes the trust-boundary weakness fail-closed while preserving legitimate callers)
@@ -125,8 +125,8 @@ Compliant PRD template:
 **Then** unsafe, unauthorized, or malformed requests are demonstrably rejected while legitimate callers retain identical observable behavior
 
 **Acceptance Criteria:**
-- [ ] AC-1: Negative-control tests verify that <unsafe, unauthorized, cross-tenant, or malformed case> is rejected fail-closed without leaking sensitive details
-- [ ] AC-2: Positive-control tests verify that legitimate <caller/role/flow> requests continue to succeed with unchanged public contracts and error semantics
+- [ ] AC-1: Negative — Negative-control tests verify that <unsafe, unauthorized, cross-tenant, or malformed case> is rejected fail-closed without leaking sensitive details
+- [ ] AC-2: Positive — Positive-control tests verify that legitimate <caller/role/flow> requests continue to succeed with unchanged public contracts and error semantics
 
 ### US-2: Enforce <target security control> at a single enforcement point
 **Given** the current trust-boundary gap across <affected routes, modules, or policies>
@@ -134,8 +134,8 @@ Compliant PRD template:
 **Then** no bypass path remains open within scope and every request passes through the hardened control
 
 **Acceptance Criteria:**
-- [ ] AC-3: All in-scope entry points enforce <target security control> consistently with fail-closed defaults
-- [ ] AC-4: Superseded or bypassed legacy security checks within scope are removed or routed through the single enforcement point
+- [ ] AC-3: Positive — All in-scope entry points enforce <target security control> consistently with fail-closed defaults
+- [ ] AC-4: Negative — A denied request via a legacy route is rejected without a state change.
 
 ### US-3: Execute phased hardening cutover and rollback safely *(include if applicable)*
 **Given** active callers and live data currently rely on <existing boundary or policy>
@@ -143,7 +143,8 @@ Compliant PRD template:
 **Then** each phase remains deployable, observable, and reversible without locking out legitimate callers or widening exposure
 
 **Acceptance Criteria:**
-- [ ] AC-5: Phased rollout and rollback criteria are defined and verified for each cutover stage without data loss or legitimate-traffic breakage
+- [ ] AC-5: Positive — Phased rollout and rollback criteria are defined and verified for each cutover stage without data loss or legitimate-traffic breakage
+- [ ] AC-7: Negative — A failed rollout check stops cutover and restores the last verified state without data loss.
 
 ### US-4: Enforce automated security fitness functions *(include if applicable)*
 **Given** the hardened security control is active
@@ -151,7 +152,8 @@ Compliant PRD template:
 **Then** any reintroduced unsafe sink, missing guard, unpinned action, or policy bypass fails the check automatically
 
 **Acceptance Criteria:**
-- [ ] AC-6: Automated security fitness check(s) guard against recurrence of <control bypass or unsafe pattern> and pass on the hardened codebase
+- [ ] AC-6: Positive — Automated security fitness check(s) guard against recurrence of <control bypass or unsafe pattern> and pass on the hardened codebase
+- [ ] AC-8: Negative — A deliberate violation of the protected rule fails the automated check.
 
 ## Edge Cases
 - <Auth/session expiry, spoofed headers, cross-tenant ID tampering, malformed/oversized payloads, fail-closed fallback, or partial-migration rollback edge case>
@@ -176,7 +178,7 @@ None.
 Run the PRD structure gate immediately after writing and after every edit (including review reconciliation). A non-zero exit blocks cross-review and handoff:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict
 ```
 
 Once the structure gate passes, run automatic opposite-provider requirements cross-review in the **same turn** without asking the user first:

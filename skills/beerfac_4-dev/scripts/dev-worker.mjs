@@ -1,0 +1,83 @@
+// A separate process and empty session for every assignment, including each review.
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export function lease(dir) {
+  const file = path.join(dir, ".dev-lease");
+  const identity = { host: os.hostname(), pid: process.pid, id: randomUUID() };
+  const temp = file + "." + identity.id;
+  const read = () => JSON.parse(fs.readFileSync(file));
+  const write = () => fs.writeFileSync(temp, JSON.stringify(identity), { flag: "wx", mode: 0o600 });
+  write();
+  try {
+    try { fs.linkSync(temp, file); }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const old = read();
+      if (old.host !== identity.host) throw Error("Verify the supervisor on " + old.host);
+      for (const pid of [old.pid, old.worker && -old.worker].filter(Boolean)) {
+        try { process.kill(pid, 0); throw Error("Active development lease " + pid); }
+        catch (e) { if (e.code !== "ESRCH") throw e; }
+      }
+      // Serialize contenders for this particular abandoned lease.
+      const claim = file + ".recover-" + old.id;
+      fs.linkSync(file, claim);
+      try {
+        if (read().id !== old.id) throw Error("Development lease changed");
+        fs.unlinkSync(file);
+        fs.linkSync(temp, file);
+      } finally { fs.unlinkSync(claim); }
+    }
+  } finally { fs.unlinkSync(temp); }
+  return {
+    worker(pid) { identity.worker = pid; write(); fs.renameSync(temp, file); },
+    release() { if (read().id === identity.id) fs.unlinkSync(file); }
+  };
+}
+
+export async function worker(lock, cwd, task, review = false, timeout = 1800) {
+  const key = review ? "FACTORY_DEV_REVIEWER" : "FACTORY_DEV_WRITER";
+  const provider = process.env[key];
+  if (!provider) throw Error("Select an independent review session and writer. Missing " + key);
+  const session = randomUUID();
+  const request = { ...task, session, review,
+    instructions: "Read the assigned skill instructions and inputs. Stay inside scope. Never publish, merge, edit state or start a supervisor. " +
+      (review ? "Independently inspect the actual changes read-only. Report verified findings." : "Complete only the assigned work. Commit code and documentation changes in their worktrees.") +
+      ' Return only JSON {"session":"<echo session>","ok":true,"summary":"specific evidence","findings":[]}. For defects include story_id, severity, summary, file and line in each finding. Use ok false for any blocker. Only perform the assigned role. Supervisor steps in guidance (state, routing, approval, delegation) are context only.' };
+  let args = [];
+  if (provider === "codex") args = ["exec", "--ephemeral", "--sandbox", review ? "read-only" : "workspace-write", "-"];
+  else if (provider === "claude") args = ["-p", "--no-session-persistence", ...(review ? ["--tools", "Read,Grep,Glob"] : [])];
+  else if (!path.isAbsolute(provider)) throw Error(key + " must select codex, claude or an absolute adapter");
+  const child = spawn(provider, args, { cwd, detached: true, stdio: ["pipe","pipe","inherit"],
+    env: { ...process.env, FACTORY_DEV_ACTIVE: session } });
+  if (child.pid) lock.worker(child.pid);
+  let output = "", failure;
+  const stop = () => {
+    failure = Error("Worker cancelled, timed out or exceeded output limit");
+    if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch {} }
+  };
+  const timer = setTimeout(stop, timeout * 1000);
+  for (const signal of ["SIGTERM","SIGINT"]) process.on(signal, stop);
+  try {
+    child.stdin.on("error", () => {});
+    child.stdin.end(JSON.stringify(request));
+    child.stdout.on("data", chunk => { output += chunk; if (output.length > 1048576) stop(); });
+    const code = await new Promise((resolve, reject) => child.once("error", reject).once("close", resolve));
+    if (failure) throw failure;
+    if (code !== 0) throw Error(task.action + " worker failed " + code);
+    const result = JSON.parse(output);
+    if (result.session === session && review && Array.isArray(result.findings) && result.findings.length)
+      throw Object.assign(Error(task.action+" reported findings"), {findings:result.findings});
+    if (result.session !== session || result.ok !== true || !result.summary?.trim() ||
+        (review && (!Array.isArray(result.findings) || result.findings.length)))
+      throw Error(task.action + " blocked: " + JSON.stringify(result).slice(0, 2048));
+    return { session, provider, summary: result.summary };
+  } finally {
+    clearTimeout(timer);
+    for (const signal of ["SIGTERM","SIGINT"]) process.off(signal, stop);
+    lock.worker(null);
+  }
+}

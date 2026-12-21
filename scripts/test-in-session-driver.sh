@@ -7,7 +7,7 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 export FACTORY_POLL_SECONDS=0.02
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REF="$ROOT/skills/beerfac_5_implementing/references/in-session-driver.md"
+REF="$ROOT/scripts/fixtures/legacy-runner/in-session-driver.md"
 CASE="$(mktemp -d)"
 trap 'rm -rf "$CASE"' EXIT
 die() { echo "in-session-driver: $*" >&2; exit 1; }
@@ -21,7 +21,7 @@ block stop   >"$CASE/stop.sh";   [ -s "$CASE/stop.sh" ]   || die 'stop block mis
 
 # --- fixture: a PROJ sitting at P5:running (quality gate passed) -----------
 mkdir -p "$CASE/repo/scripts" "$CASE/repo/specs/PROJ-1-demo/5_progress" "$CASE/bin"
-cp "$ROOT/skills/beerfac_factory/scripts/factory" "$ROOT/skills/beerfac_5_implementing/scripts/state.sh" "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh" "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$ROOT/skills/beerfac_6_qa/scripts/findings-store.mjs" "$ROOT/skills/beerfac_6_qa/scripts/projects-root.mjs" "$ROOT/skills/beerfac_factory/scripts/factory-env.sh" "$CASE/repo/scripts/"
+cp "$ROOT/skills/beerfac_factory/scripts/factory" "$ROOT/skills/beerfac_4-dev/scripts/state.sh" "$ROOT/skills/beerfac_4-dev/scripts/compat.sh" "$ROOT/skills/beerfac_4-dev/scripts/findings.mjs" "$ROOT/skills/beerfac_4-dev/scripts/findings-store.mjs" "$ROOT/skills/beerfac_4-dev/scripts/projects-root.mjs" "$ROOT/skills/beerfac_factory/scripts/factory-env.sh" "$CASE/repo/scripts/"
 cd "$CASE/repo"
 S="bash scripts/factory state"
 $S init 1 demo >/dev/null

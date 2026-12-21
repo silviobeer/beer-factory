@@ -6,8 +6,8 @@ set -euo pipefail
 export FACTORY_ENV=/dev/null
 unset FACTORY_FORGE
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-COMPAT="$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
-DELIVERY="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
+COMPAT="$ROOT/skills/beerfac_4-dev/scripts/compat.sh"
+DELIVERY="$ROOT/skills/beerfac_4-dev/scripts/delivery.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 ok() { echo "ok - $*"; }
@@ -77,3 +77,23 @@ echo '{"statuses":[{"id":9,"context":"ci/external","state":"success"}]}' >"$TMP/
 rc=0; gh_env bash "$DELIVERY" poll 17 5 bbbbbbbb >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "expected-head mismatch must fail (rc $rc)"
 ok "GitHub: poll verdicts over check runs and commit statuses"
 echo "test-forge: ok"
+
+# Different apps may share a check name. A newer green app cannot replace a red one.
+checks failure success | jq '.check_runs |= map(.name="build" | .app.id=.id)' >"$TMP/checks"
+rc=0; FACTORY_DEV_STRICT_CI=1 poll 0 >"$TMP/strict" 2>&1 || rc=$?
+[ "$rc" = 1 ] || fail "strict CI lost a failed app ($rc)"
+checks skipped success >"$TMP/checks"
+rc=0; FACTORY_DEV_STRICT_CI=1 poll 0 >"$TMP/strict" 2>&1 || rc=$?
+[ "$rc" = 1 ] || fail "strict CI accepted skipped check ($rc)"
+(
+  source "$COMPAT"
+  export FACTORY_FORGE=gitlab FACTORY_DEV_STRICT_CI=1
+  glab() {
+    case "$*" in
+      */pipelines*) echo '[{"id":1,"source":"push","status":"success","sha":"head"},{"id":2,"source":"merge_request_event","status":"failed","sha":"unknown"}]' ;;
+      *) return 1 ;;
+    esac
+  }
+  if forge_runs 17 head; then fail "missing GitLab merge commit metadata accepted"; fi
+)
+ok "strict CI fails closed on incomplete evidence"

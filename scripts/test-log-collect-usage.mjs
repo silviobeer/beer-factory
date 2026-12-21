@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.join(root, "skills/beerfac_5_implementing/scripts/log.mjs");
+const script = path.join(root, "skills/beerfac_4-dev/scripts/log.mjs");
 const fixtures = path.join(root, "scripts/fixtures/log-usage");
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "factory-log-usage-")));
 const work = path.join(temp, "repo"), base = path.join(work, "specs/PROJ-1-test"), events = path.join(base, "logs/events.jsonl");

@@ -5,7 +5,7 @@
 #
 # Works from a synchronized repo (`scripts/factory`, helpers next to it) and from
 # an installed skill tree (`<skills>/beerfac_factory/scripts/factory`, helpers in the
-# sibling skills' `scripts/` folders and in `beerfac_5_implementing/runner/`). It lives in its own
+# sibling skills' `scripts/` folders and in `beerfac_4-dev/runner/`). It lives in its own
 # `beerfac_factory` skill because every skill calls it; that skill also holds factory-env.sh.
 #
 # `factory --list` prints the table, `factory --where <verb> [sub]` the resolved path.
@@ -26,6 +26,10 @@ set -euo pipefail
 # setup) and Review (reviewer adapter).
 table() {
   cat <<'EOF'
+dev|status|dev-status.mjs|Renderer
+dev|next|dev-next.mjs|Gate
+dev|run|dev-run.mjs|Environment
+dev|check|dev-plan-check.mjs|Gate
 state||state.sh|Record
 findings||findings.mjs|Record
 log||log.mjs|Record

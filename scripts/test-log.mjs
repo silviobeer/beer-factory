@@ -13,7 +13,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.join(root, "skills/beerfac_5_implementing/scripts/log.mjs");
+const script = path.join(root, "skills/beerfac_4-dev/scripts/log.mjs");
 const factory = path.join(root, "skills/beerfac_factory/scripts/factory");
 const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "factory-log-")));
 const work = path.join(temp, "repo"), base = path.join(work, "specs/PROJ-1-test"), events = path.join(base, "logs/events.jsonl");
@@ -392,8 +392,8 @@ for (let i = 0; i < 200; i++) if (!emitEvent({ proj: "1", theme: "test", type: "
   const viaFactory = spawnSync("bash", [factory, "log", "emit", "1", "test", "check.completed", "--data", '{"check":"factory"}', "--echo"], { cwd: work, encoding: "utf8", env: baseEnv });
   assert.equal(viaFactory.status, 0, viaFactory.stderr); assert.equal(JSON.parse(viaFactory.stdout).data.check, "factory");
   assert.equal(spawnSync("bash", [factory, "log", "emit", "1", "test", "nope"], { cwd: work, encoding: "utf8", env: { ...baseEnv, FACTORY_LOG_STRICT: "1" } }).status, 1);
-  // 12. The copy next to findings.mjs (beerfac_6_qa) runs on its own in the skill tree (its imports resolve there).
-  const sibling = spawnSync(process.execPath, [path.join(root, "skills/beerfac_6_qa/scripts/log.mjs"), "emit", "1", "test", "check.completed", "--data", '{"check":"qa"}', "--echo"],
+  // 12. The copy next to findings.mjs (beerfac_4-dev) runs on its own in the skill tree (its imports resolve there).
+  const sibling = spawnSync(process.execPath, [path.join(root, "skills/beerfac_4-dev/scripts/log.mjs"), "emit", "1", "test", "check.completed", "--data", '{"check":"qa"}', "--echo"],
     { cwd: work, encoding: "utf8", env: { ...baseEnv, FACTORY_LOG_STRICT: "1" } });
   assert.equal(sibling.status, 0, sibling.stderr); assert.equal(JSON.parse(sibling.stdout).data.check, "qa");
 

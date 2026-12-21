@@ -194,7 +194,7 @@ attribution_suite() {
   [ "$rc" -eq 1 ] || fail "attribution: FACTORY_LOG_STRICT=1 must surface a failed event ($rc)"
 }
 
-run_suite "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs" shared
-attribution_suite "$ROOT/skills/beerfac_6_qa/scripts/findings.mjs"
+run_suite "$ROOT/skills/beerfac_4-dev/scripts/findings.mjs" shared
+attribution_suite "$ROOT/skills/beerfac_4-dev/scripts/findings.mjs"
 
 echo 'findings behavior tests: PASS'

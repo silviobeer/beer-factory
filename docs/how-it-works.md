@@ -29,45 +29,9 @@ Document structure is checked where it is produced: Step 2 runs `factory check p
 
 The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers. Malformed artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill.
 
-## The phases at a glance
+## Internal phases
 
-The state machine in `state.json` has the phases `CP1 → P0 → P5 → P6 → P7 → P8 → done`. Every PROJ folder carries a `state.json`: `beerfac_product-vision` creates it for a `planned` PROJ, step 1 (concept) with the PROJ folder otherwise. Next to the run it holds the project status (`lifecycle`: `planned | concept | building | shipped | dropped`) and `depends_on`; `factory projects list` prints both for every PROJ, and `factory projects next` the next free PROJ number. There is no roadmap file. New state stays `CP1:pending` until Checkpoint 1 approves architecture and plans. The phase numbers P5–P8 follow the step numbers 5–8, and P0 is the setup that precedes step 5's implementation work.
-
-| Phase | Call | Reads | Writes |
-|---|---|---|---|
-| **CP1** — approve the plan | `factory check prds`, `factory check architecture`, `factory check plan`, `factory render context check`, then `factory state transition … CP1 approved` | wave plans, `wave-gate-config.json`, PRDs | `state.json` via `factory state` (phase, and the path of the decision log); the log itself, `decisions.md`, is written by the checkpoint subskill |
-| **P0** — setup | see the P0 diagram below | the approved plans, `docs/` | worktree, `state.json`, `scripts/`, worker files |
-| **P5** wave start | git tag `wave-N-start-PROJ-X`, `factory render context compile <X> <theme> --wave N` | the wave plan, `progress.md` | `context/workers/wave-N/*.md` |
-| **P5** worker | reads its one file; `factory worktree with-shared-lock -- <cmd>` for migrations and auth commands | its worker file | code and tests |
-| **P5** wave gate | `factory gate wave --ac-only N`, then `factory gate wave N`, then `factory state set … .waves` | code, `wave-gate-config.json` | `ralph-wave-N.json`, the `### Wave N Gate — PASSED` block in `progress.md` |
-| **P5** quality gate | `factory quality <X> <theme> run build\|coverage\|sonar\|lint`, `factory quality <X> <theme> review <report>`, `factory quality seal` | build, tests, Sonar, the integration review | `5_progress/quality-*.json`, the rendered `### Gate Status` block of the `## Quality Gate` section in `progress.md`, then `factory state transition … P5 done` |
-| **P6** — QA | `factory review qa`, `factory findings add`, `factory findings stats` | the diff `BASE_SHA..HEAD`, PRDs, architecture | `findings.json`; the runner stores the finder's text report |
-| **P7** — documentation | `factory check caps`, `factory review docs`, `factory state set … .authorship` | `docs/*`, `AGENTS.md`, the QA report | `docs/*` |
-| **P8** — delivery | `factory check conflicts`, `factory findings harvest`, `factory findings auto-defer`, `factory findings stats`, `factory render pr`, `factory check ci`, `factory worktree cleanup` | `state.json`, `findings.json` | the PR body (rendered), `.pr` in `state.json`, the removed worktree |
-
-The lead orchestrates these calls, creates the wave-start tags and maintains the narrative in `progress.md`; gate scripts append their own result blocks. Along the way the scripts append telemetry to `logs/events.jsonl` with stable correlation IDs (`FACTORY_RUN_ID`, `compile_id`, `round_id` — phase changes, checks, compiled context load, gate rounds and round-linked friction, quality runs, reviews, finding changes, the wave gate's `outer_ralph`/`wave_gate` loop closures); the lead adds what no script sees, worker start and end (`--attempt`, `--provider`, optional `--session-id`) and Outer Ralph recovery stages, with `factory log worker` and `factory log recovery` ([logging reference](../skills/beerfac_5_implementing/references/logging.md)). Record commands are the only writers of the three JSON records listed below, regardless of who invokes them. P8 creates the PR and checks its final head; CP2 lets the human review and merge; it is a human handoff, not another machine phase. P8 can finish its autonomous checks while the PR is open. Worktree cleanup follows the merge and repeated safety checks, as specified in [delivery](../skills/beerfac_8_delivery/SKILL.md).
-
-## P0: one setup run
-
-P0 runs once per PROJ, right after CP1. Scripts check fixed rules; the setup agent validates the ground-file assumptions and chooses a safe fallback negative control when needed. There are no questions to the user.
-
-```mermaid
-flowchart TD
-  CP1["CP1:approved"] --> A["1 · factory check plan<br/>plan consistency · exit 0/1"]
-  A --> B["2 · factory worktree prepare<br/>worktree, branch proj/PROJ-X, tag proj-PROJ-X-base<br/>state: .worktree .base_sha .branch"]
-  B --> C["3 · factory sync<br/>scripts/*, templates/*, .factory-helpers.json"]
-  C --> D["4 · factory check preflight<br/>tools, auth, migrations<br/>state: .preflight .degraded"]
-  D --> E["5 · checkpoint commit, then verify the verifier<br/>factory gate wave --auth-budget-negative-control,<br/>or one safe controlled failure"]
-  E --> F["6 · ground-file.md<br/>assumptions checked against the code"]
-  F --> G["7 · factory render context compile<br/>worker files for every wave, once"]
-  G --> H["8 · factory state transition … P0 done<br/>seal commit"]
-```
-
-The checkpoint commit in step 5 is an ordinary Git commit that gives the verifier a clean working tree; it is separate from the human approvals CP1 and CP2. “Verify the verifier” means exercising a safe, expected failure through the real gate: the auth-budget negative control where configured, otherwise a temporarily broken assertion, policy or build followed by restoration and a green rerun. The setup agent records commands and outcomes in `progress.md`; an unexplained failure does not count. It also writes the ground file after checking its assumptions against the code. See the [setup procedure](../skills/beerfac_5_implementing/subskills/setup.md) for the exact commands.
-
-P0 compiles all worker files once after the ground file exists. At each P5 wave start, the lead refreshes that wave's files from the current sources before dispatching workers. This refresh is separate from the single P0 compile.
-
-The permission setup (`merge-project-settings.sh`, Claude only) is a separate manual one-time step. It installs an allowlist with `defaultMode: acceptEdits`; full bypass (`--dangerously-skip-permissions`, or `FACTORY_SKIP_PERMISSIONS=1` for the runner) is an explicit opt-in, never the default.
+The [development supervisor](implementing-skill.md) owns CP1 (input approval and planning), P0 (setup), P5 (waves and integration), P6 (QA), P7 (documentation) and P8 (delivery and cleanup). The phase names preserve existing telemetry. The public entry is `beerfac_4-dev`. The following compiler details apply to repositories with configured Markdown wave plans.
 
 ## What a worker file contains
 
@@ -161,3 +125,7 @@ default is implementation. Concept and requirements persist without runtime
 state; `--persist` additionally records a review round in existing state.json.
 Outside a PROJ directory, cross-review prints findings without saving files or
 creating a project. Clean reviews do not create an empty findings file.
+
+## Development commands
+
+Use `factory dev status PROJ-X-theme` for a project report and `factory dev next PROJ-X-theme` for a read-only decision. Validate a proposed plan with `factory dev check <file>`. The supervisor behind `factory dev run PROJ-X-theme` handles the complete run. See [development](implementing-skill.md).

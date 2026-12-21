@@ -1,13 +1,13 @@
 ---
 name: beerfac_debt-collector_tests
-description: "Collect test debt: run a read-only baseline and 2-wave lens/evaluation scan over repo tests, execute bounded test-only work packages on an isolated branch, or promote large test-infrastructure initiatives straight into the pipeline. In Discover mode (default), measures baseline timing and coverage and runs model-tiered scouts for 3-5 evidence-backed opportunities. In Execute mode (opt-in or pre-approved for non-protected items), applies model-tiered packages on an isolated branch with flake stress runs and second-opinion review. In Promote mode, scaffolds a PROJ with seed and validated refactor PRD straight into beerfac_architecture. Use for test debt, slow/flaky suites, test cleanup, coverage gaps, 'Tests optimieren', 'Testschulden', 'Test-Suite aufräumen', or executing/promoting findings. Not for single bug fixes (beerfac_bugfixing), feature QA (beerfac_qa), production-code refactors (beerfac_debt-collector_code), or security audits/hardening (beerfac_debt-collector_security)."
+description: "Find slow, flaky or missing tests. Execute bounded test-only repairs or promote test infrastructure work."
 ---
 
 # Debt collector: tests
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Discovery creates no PROJ: its run folder is `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/` (the *run folder* below). Only **Promote** creates `<projects>/PROJ-<X>-<theme>/` after the user selects an architectural test opportunity. **Execute** writes its `packages.md` and `execution-report.md` into the existing run folder (never into the code worktree). Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Role & Goal
+## Scope
 
 You are a strategic test-suite orchestrator working **outside the 0–8 feature pipeline**. Pay down debt in a repository's tests and test environment so the three levers move together — **less wall-clock time, fewer worthless tests that protect nothing, and stronger protection where the app is exposed**. A faster suite that loses real protection is a loss, and so is a bigger suite nobody can afford to run.
 
@@ -20,7 +20,7 @@ Learn the stack directly from the repository (no special docs required) and prod
 - **Dedicated security audits and hardening** (beyond single product bugs) → **`beerfac_debt-collector_security`**.
 - **Product-behavior or acceptance-criteria changes** → **`beerfac_concept`**.
 
-## Hard Rules
+## Boundaries
 
 - **Discover** and **Promote** never edit production code or tests; **Execute** edits tests and test infrastructure only, inside an isolated git worktree on a new branch, only after approval (or explicit pre-approval for non-protected items), and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
 - Never change production code in any mode. Failing tests caused by product bugs become `fixme`/`skip` with the observed failure and route to `beerfac_bugfixing`; production-code testability refactors go into **Code-debt hand-off** for `beerfac_debt-collector_code`; dedicated security audits and hardening (beyond single product bugs) belong to `beerfac_debt-collector_security` (note noticed security flaws for hand-off rather than auditing them here).
@@ -62,43 +62,9 @@ Create the run folder `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<rep
 2. **Measure Baseline (`baseline.md`):** Run each suite read-only once with normal worker settings to capture total wall-clock time, **per-file durations** (reporter JSON/JUnit when available), and pass/fail/skipped counts. Run coverage once if configured and keep the machine-readable report. Rerun any clean-checkout failure alone once to classify it (known flake, product bug, or broken setup — do not fix blindly). If a suite takes tens of minutes, run it in the background and wait rather than skipping the baseline. Record commands, timings, top 20 slowest files, coverage summary, and classified failures.
 3. **Run Frame:** Write the **Run Frame** (scope, assumptions, protected constraints, evidence sources, explicit non-goals) at the top of `debt-collector-report.md`.
 
-### Phase 2: Wave 1 — Parallel Lens Scouts (`standard` tier)
+### Phases 2–4. Gather evidence and challenge the ranking
 
-<!-- only:claude -->
-Delegation is the default. Spawn the four Wave 1 lens scouts in parallel as independent read-only subagents (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:codex -->
-Delegation is the default when active Codex instructions allow subagents. Spawn the four Wave 1 lens scouts in parallel via `spawn_agent` (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:antigravity -->
-Delegation is the default when active Antigravity instructions allow subagents. Launch the four Wave 1 lens scouts in parallel via `invoke_subagent` (and repeat for the two Wave 2 evaluation scouts after Phase 3). Tell every scout it is read-only, is not alone in the codebase, and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-
-If subagents are unavailable, execute the same scout streams locally and record that limitation in the report.
-
-Pass `orientation.md`, `baseline.md`, and the initial protected-item list to the four **Wave 1 Lens Scouts** in [references/scouts.md](references/scouts.md) (`standard` tier):
-
-1. **Structure & Time Scout** — parallelism, per-file isolation, repeated setup/DB/server/seeding, fixed sleeps/timeouts/retries, rarer gates, duplicate layers, sequential commands, CI sharding.
-2. **Worthless Tests Scout** — tautologies, mock-only tests, named duplicates, dead targets, frozen history replays, brittle snapshots, unreasoned skips, with coverage-diff evidence.
-3. **Merge & Refactor Scout** — table-driven folds (with before/after case counts), shared fixtures/helpers, splitting huge serialising files, naming, brittle E2E selectors.
-4. **Coverage & AC Gaps Scout** — risk-ranked uncovered branches, `AC -> tests` mapping from `<projects>/PROJ-*/2_PRDs/` or specs when present, and escapes (`fixme`/`skip`, bug fixes lacking regression tests, flakes).
-
-### Phase 3: Synthesize Opportunities & Protected Items
-
-Merge Wave 1 findings into **3–5 concrete opportunities** plus a consolidated **protected-item list** using the judgement calls in [references/scouts.md](references/scouts.md). Keep findings without evidence as `unverified` (never in a package). Classify every candidate explicitly as:
-
-- **`test-only bounded`** — edits tests, test config, fixtures, or helpers only, fits a single repo disjoint from active worktrees, and requires no runner/framework replacement, new external test service, or `docs/ARCHITECTURE.md` override → eligible for **Execute**.
-- **`architectural test initiative`** — runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, or `docs/ARCHITECTURE.md` baseline change → eligible for **Promote** straight into `beerfac_architecture`.
-- **`product bug / code debt / behavior change`** — route product bugs to `beerfac_bugfixing`, production-code testability debt to **Code-debt hand-off** (`beerfac_debt-collector_code`), and product/AC changes to `beerfac_concept`.
-
-### Phase 4: Wave 2 — Parallel Evaluation Scouts (`strong` tier)
-
-Pass the Phase 3 candidate list, `baseline.md`, and consolidated protected-item list to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](references/scouts.md) in parallel (`strong` tier):
-
-5. **Protection & Regression Reviewer** — audits deletes/merges/parallelism changes for lost unique coverage, protected-item violations, new shared-state/port/DB flake risks, required 3–5x stress-run commands, fitness functions, and one-line `beerfac_debt-collector_code` hand-off notes.
-6. **Suite Impact Strategist** — challenges wall-clock savings vs. protection gain vs. effort/reversibility, orders cheap/safe/high-saving work first and gap-filling last, verifies classification, and assigns exact `Recommended pipeline entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_plan-implementation | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | beerfac_documentation | none`).
-
-Score every surviving opportunity 1–5 across the 7 criteria in [references/artifacts.md](references/artifacts.md) and finalize rankings.
+Follow [discovery and evaluation](references/discovery.md) for delegation, local evidence and synthesis. Run the read-only first wave, verify each claim against the repository and consolidate overlaps. Give the second wave the consolidated candidates to challenge impact, safety and reversibility. Record unavailable evidence and dissent. Stop before edits. Report weak or missing evidence instead of padding the ranking.
 
 ### Phase 5: Write Artifacts, Commit & Report
 
@@ -124,6 +90,9 @@ Keep the final chat summary concise (do not paste the full report):
 In **Pre-approved** mode, proceed immediately into **Execute** for eligible non-protected opportunities after committing the Discover run folder.
 
 ## Promote Workflow
+
+If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
+
 
 When the user selects an architectural test opportunity to promote, follow [references/promote.md](references/promote.md):
 

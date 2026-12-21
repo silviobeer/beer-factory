@@ -1,10 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Factory run state",
-  "description": "State of one PROJ (project status and the state machine of its run), at <projects>/PROJ-<X>-<theme>/state.json. Written ONLY via factory state (beerfac_5_implementing: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
+  "description": "State of one PROJ (project status and the state machine of its run), at <projects>/PROJ-<X>-<theme>/state.json. Written ONLY via factory state (beerfac_4-dev: setup + checkpoint subskills). progress.md stays the human-readable view; this file is the machine-readable truth for resume, gating, and rendering.",
   "type": "object",
   "required": ["proj", "theme", "phase", "status", "updated_at"],
   "properties": {
+    "dev": {
+      "description": "Development supervisor cursor. Legacy projects have no dev object.",
+      "type": "object",
+      "required": ["version", "action"],
+      "properties": {
+        "version": { "const": 1 },
+        "action": { "enum": ["checkpoint","plan","setup","implement","gate","integrate","validate","document","delivery","cleanup","done"] },
+        "approval": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "wave": { "type": "integer", "minimum": 0 },
+        "attempts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 3 } }
+      }
+    },
     "proj": {
       "type": "string",
       "pattern": "^PROJ-[0-9]+$",
@@ -16,7 +28,7 @@
     },
     "lifecycle": {
       "enum": ["planned", "concept", "building", "shipped", "dropped"],
-      "description": "Project status: what the PROJ is for the product. factory state init writes planned or concept, the transition to CP1:approved sets building, beerfac_delivery sets shipped on merge; dropped is a product decision. Absent in a state.json from before this field (factory projects list then shows the value the run implies)."
+      "description": "Project status: what the PROJ is for the product. factory state init writes planned or concept, the transition to CP1:approved sets building, beerfac_4-dev sets shipped on merge; dropped is a product decision. Absent in a state.json from before this field (factory projects list then shows the value the run implies)."
     },
     "depends_on": {
       "type": "array",
@@ -25,7 +37,7 @@
     },
     "phase": {
       "enum": ["CP1", "P0", "P5", "P6", "P7", "P8", "done"],
-      "description": "Current phase. state.json is created with the PROJ folder (beerfac_product-vision for a planned PROJ, beerfac_concept otherwise) at CP1:pending; the beerfac_5_implementing checkpoint subskill approves CP1."
+      "description": "Current phase. state.json is created with the PROJ folder (beerfac_product-vision for a planned PROJ, beerfac_concept otherwise) at CP1:pending; the beerfac_4-dev checkpoint subskill approves CP1."
     },
     "status": {
       "enum": ["pending", "running", "approved", "blocked", "done"],
@@ -37,7 +49,7 @@
     },
     "base_sha": {
       "type": "string",
-      "description": "Commit the PROJ branch was cut from (set by the beerfac_5_implementing setup subskill)"
+      "description": "Commit the PROJ branch was cut from (set by the beerfac_4-dev setup subskill)"
     },
     "branch": {
       "type": "string",
@@ -92,7 +104,7 @@
     },
     "decision_log": {
       "type": "string",
-      "description": "Path to decisions.md written by the beerfac_5_implementing checkpoint subskill"
+      "description": "Path to decisions.md written by the beerfac_4-dev checkpoint subskill"
     },
     "degraded": {
       "type": "boolean",
@@ -153,7 +165,7 @@
     },
     "preflight": {
       "type": "object",
-      "description": "Result block written by factory check preflight (beerfac_5_implementing setup subskill)",
+      "description": "Result block written by factory check preflight (beerfac_4-dev setup subskill)",
       "properties": {
         "at": { "type": "string" },
         "ok": { "type": "boolean" },

@@ -161,7 +161,7 @@ Every opportunity must carry enough evidence and testable criteria to execute di
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_plan-implementation` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `beerfac_documentation` | `none`
+**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `documentation owner` | `none`
 
 ### Problem
 <What slows down the suite, adds noise/flakes, wastes maintenance, or leaves real product behaviour unprotected.>
@@ -187,9 +187,9 @@ Every opportunity must carry enough evidence and testable criteria to execute di
 **And** <automated verification and coverage/fitness guards confirm no regression or new flakes>
 
 **Acceptance Criteria:**
-- [ ] AC-1: <Measurable speed, stability, cleanup, or coverage/AC protection outcome>
-- [ ] AC-2: <Preservation guarantee — existing distinct test cases, AC proofs, and critical-module coverage remain intact>
-- [ ] AC-3: <Stability check — changed or newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures>
+- [ ] AC-1: Positive — <Measurable speed, stability, cleanup, or coverage/AC protection outcome>
+- [ ] AC-2: Negative — <Preservation guarantee — existing distinct test cases, AC proofs, and critical-module coverage remain intact>
+- [ ] AC-3: Positive — <Stability check — changed or newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures>
 
 *(Add `US-2`, `US-3`, … when an architectural initiative separates safety baseline, harness/runner migration, suite cutover, and fitness checks.)*
 
@@ -246,11 +246,11 @@ If scouts noticed no production-code issues, write the single line `None observe
 | Bounded test-only improvement passing all 5 Execute eligibility criteria (zero production-code edits, single repo disjoint from active worktrees, no runner/framework replacement or new containerized service or baseline override, protected items flagged, test & coverage commands available) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered test work packages on an isolated git worktree branch without PROJ overhead. |
 | Large or architectural test-infrastructure initiative (`Product behavior change: none (test-architecture)` or `none (test-only)` — e.g., test-runner/framework replacement, new external/containerized test service, cross-suite DB/harness redesign, or `docs/ARCHITECTURE.md` baseline override) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated test-architecture PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting test-infrastructure or verification decisions for that PROJ | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture, and the test work fits directly into wave planning | `beerfac_plan-implementation` | Feed into wave planning for that PROJ. |
+| Existing PROJ already has approved PRDs and approved architecture, and the test work fits directly into wave planning | `beerfac_4-dev` | Feed into wave planning for that PROJ. |
 | Baseline or analysis exposed a real production bug (pre-existing failure or test failing due to wrong product behavior) | `beerfac_bugfixing` | Route the reproduced product defect to `beerfac_bugfixing` (leaving any blocking test marked `fixme`/`skip` until fixed). |
 | Root cause of slow, brittle, or untestable tests is production-code coupling or missing seams rather than test structure | `beerfac_debt-collector_code` | Hand off to `beerfac_debt-collector_code` using the Code-Debt Hand-Off notes. |
 | Opportunity alters observable product behavior, UI, or contracts, or depends on ambiguous/conflicting acceptance criteria requiring product approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
-| Main gap is missing or outdated test strategy, local test setup, or decision documentation | `beerfac_documentation` | Run `beerfac_documentation` to bring docs in sync. |
+| Main gap is missing or outdated test strategy, local test setup, or decision documentation | `documentation owner` | Ask the documentation owner to bring docs in sync. |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
 Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).

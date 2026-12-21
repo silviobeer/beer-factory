@@ -1,13 +1,13 @@
 ---
 name: beerfac_debt-collector_security
-description: "Collect security debt: run a read-only threat-surface and 2-wave parallel defensive security audit, execute approval-gated bounded hardening on an isolated branch, or promote larger hardening straight into the pipeline. In Discover (default), model-tiered scouts audit auth/tenancy/RLS, injection/input safety, secrets/crypto/PII, supply chain/dependencies/CI, and runtime/infra/abuse hardening to surface urgent active flaws and 3-5 evidence-backed opportunities. In Execute, applies strictly approval-gated bounded hardening on an isolated branch with mandatory second-opinion security review. In Promote, scaffolds a PROJ with seed and validated, cross-reviewed hardening PRD straight into beerfac_architecture. Use for security audits, 'Security-Audit', 'Sicherheitslücken', 'Security-Schulden', 'Sicherheit prüfen', 'Hardening'. Not for emergency bug fixes (beerfac_bugfixing), code debt (beerfac_debt-collector_code), test debt (beerfac_debt-collector_tests), or Sonar setup (beerfac_sonar-cli)."
+description: "Assess defensive security controls, prioritize hardening and route urgent findings. Execute only approved bounded changes."
 ---
 
 # Debt collector: security
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Discovery creates no PROJ: its run folder is `<projects>/_debt-collector-security/SDEBT-YYYYMMDD-HHMM-<scope-slug>/` (the *run folder* below). Only **Promote** creates `<projects>/PROJ-<X>-<theme>/` after the user selects an architectural security hardening opportunity. **Execute** writes its `packages.md` and `execution-report.md` into the existing run folder (never into the code worktree). Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Role & Goal
+## Scope
 
 You are a proactive defensive security auditor working **outside the 0–8 feature pipeline**. Perform a thorough, evidence-backed security posture audit across authentication/tenancy/RLS, injection/input safety, secrets/cryptography/PII, supply chain/dependencies/CI, and runtime/infrastructure/abuse hardening, routing every verified finding cleanly by urgency, scope, and risk:
 
@@ -17,13 +17,13 @@ You are a proactive defensive security auditor working **outside the 0–8 featu
 - **Behavior, UX, RBAC-semantics, privacy-policy, or breaking-API changes** → **`beerfac_concept`**.
 - **Non-security refactors or general test-suite debt** → **Code-debt hand-off** (`beerfac_debt-collector_code`) or **Test-debt hand-off** (`beerfac_debt-collector_tests`).
 
-## Hard Rules
+## Boundaries
 
 - **Defensive-only & no harm:** static code, config, schema, dependency, and CI auditing plus defensive remediation only. Never probe live production or external systems; never generate weaponized exploit payloads, offensive attack tools, or brute-force scripts.
 - **Secret & exploit minimization:** never print, paste, or commit raw secrets, tokens, private keys, or live credentials into reports, PRDs, logs, or chat. Cite only file path, line number, variable/key name, and a redacted indicator (`redacted`). Flag committed secrets as urgent manual rotation items.
 - **Discover** and **Promote** never edit production code, tests, schemas, dependencies, or configs. **Execute** edits only inside an isolated git worktree on a new branch, only after **explicit user approval** (no unattended pre-approved mode for security), and only when all 8 eligibility gates in [references/execute.md](references/execute.md) pass.
 - Never create a PROJ during **Discover** or **Execute**; create a PROJ only during **Promote** after explicit user selection.
-- Never edit `docs/security-baseline.md` or `AGENTS.md` directly — record proposed baseline or rule updates in `debt-collector-report.md` and `adr-candidates.md` for P7 (`beerfac_documentation`) or explicit user promotion.
+- Never edit `docs/security-baseline.md` or `AGENTS.md` directly — record proposed baseline or rule updates in `debt-collector-report.md` and `adr-candidates.md` for internal documentation review or explicit user promotion.
 - Never promote product-behavior, UX, user-visible role/permission, or breaking public-API changes straight to `beerfac_architecture` — route them to `beerfac_concept` unless narrowed with the user to a behavior-preserving hardening slice.
 - Every finding needs concrete code, config, or advisory evidence and verified reachability; eliminate false positives before reporting; prefer urgent findings plus 3–5 strong hardening opportunities over noisy scanner dumps.
 - Write all generated artifacts in English; respect `AGENTS.md` and deployment constraints.
@@ -65,53 +65,9 @@ Read repo instructions, security baselines, and system context before launching 
 
 Create the run folder `<projects>/_debt-collector-security/SDEBT-YYYYMMDD-HHMM-<scope-slug>/`, write `threat-surface.md` (trust boundaries, entry points, identities/roles, tenancy model, sensitive/PII data stores, third-party integrations, existing controls), and write the **Run Frame** at the top of `debt-collector-report.md`.
 
-### Phase 2: Wave 1 — Parallel Deep Security Scouts (`standard` tier) & Local Evidence Pass
+### Phases 2–4. Gather evidence and challenge the ranking
 
-<!-- only:claude -->
-Delegation is the default. Spawn the five Wave 1 scouts in parallel as independent read-only subagents (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is defensive-only and read-only, is not alone in the codebase, must redact any secret (`redacted`), and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:codex -->
-Delegation is the default when active Codex instructions allow subagents. Spawn the five Wave 1 scouts in parallel via `spawn_agent` (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is defensive-only and read-only, is not alone in the codebase, must redact any secret (`redacted`), and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-<!-- only:antigravity -->
-Delegation is the default when active Antigravity instructions allow subagents. Launch the five Wave 1 scouts in parallel via `invoke_subagent` (and repeat for the two Wave 2 scouts after Phase 3). Tell every scout it is defensive-only and read-only, is not alone in the codebase, must redact any secret (`redacted`), and must return concise, path-cited structured findings following [references/scouts.md](references/scouts.md).
-<!-- /only -->
-
-If subagents are unavailable, execute the same scout streams locally and record that limitation in the report.
-
-Pass `threat-surface.md` and the Run Frame to the five **Wave 1 Deep Security Discovery Scouts** in [references/scouts.md](references/scouts.md) (`standard` tier):
-
-1. **AuthN, AuthZ & Tenancy Boundary Scout** — entry-point auth coverage, BOLA/IDOR/BFLA, single enforcement point, multi-tenant & RLS isolation, session/token/webhook validation.
-2. **Input, Injection & Output Safety Scout** — SQL/command/template injection, XSS/output encoding, SSRF, path traversal, file uploads, boundary validation, deserialization.
-3. **Secrets, Cryptography & Data Privacy Scout** — hardcoded/committed/client-exposed secrets (`redacted`), crypto/randomness/TLS hygiene, PII in logs/URLs/responses, retention/deletion, third-party data minimization.
-4. **Supply Chain, Dependencies & CI/CD Security Scout** — reachable CVEs, lockfile hygiene, install scripts, unpinned CI actions, `pull_request_target`/expression injection, excessive workflow permissions.
-5. **Infrastructure, Runtime Hardening & Abuse Resistance Scout** — CORS/CSP/security headers, rate/size/concurrency limits on expensive or enumerable endpoints, container/IaC/debug exposure, proxy trust, audit logging.
-
-While Wave 1 runs, execute a read-only **local evidence pass**:
-
-- Available dependency audit commands (`npm audit`, `pnpm audit`, `cargo audit`, `pip-audit`, etc. — read-only, no installs or mutations)
-- High-risk sink search via focused `rg` (raw SQL, shell exec, `dangerouslySetInnerHTML`, eval/deserialization, outbound fetch/SSRF)
-- CORS, security headers, CSP, cookie flags, and TLS/proxy config checks
-- CI workflow `permissions:`, action pinning, secret exposure, and `pull_request_target` checks
-- Tracked/untracked `.env*` and key-file scan (`git ls-files`, filename/pattern checks) with strict redaction (never echo raw secret values)
-
-### Phase 3: Synthesize Urgent Findings & Candidate Opportunities
-
-Merge Wave 1 findings and local evidence using the baseline and judgement calls in [references/scouts.md](references/scouts.md). Separate **Urgent Active Findings** from **3–5 buildable Security-Debt Opportunities**, dropping theoretical noise lacking reachability (keep unverified leads marked `unverified`, never in a package). Classify every item explicitly as:
-
-- **`urgent active defect`** — confirmed Critical/High exploitable flaw or exposed secret → immediate surface for **`beerfac_bugfixing`** (plus manual user secret rotation/revocation).
-- **`bounded hardening`** — small, low-risk, easily reversible behavior-preserving hardening passing all 8 gates → eligible for **Execute**.
-- **`architectural security initiative`** — medium/large or cross-cutting behavior-preserving hardening (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, baseline changes) → eligible for **Promote** straight into `beerfac_architecture`.
-- **`product/behavior-changing security feature`** — alters UX, product flows, user-visible RBAC semantics, privacy policy, or breaking public APIs → must route to **`beerfac_concept`**.
-
-### Phase 4: Wave 2 — Parallel Evaluation Scouts (`strong` tier)
-
-Pass Phase 3 Urgent Findings, candidate opportunities, and `threat-surface.md` to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](references/scouts.md) in parallel (`strong` tier):
-
-6. **Exploitability, Blast-Radius & False-Positive Reviewer** — re-verifies reachability and upstream mitigations, eliminates false positives, calibrates severity and blast radius, defines positive/negative-control verification and security fitness functions, and captures one-line hand-offs for `beerfac_debt-collector_code` / `beerfac_debt-collector_tests`.
-7. **Remediation & Risk Strategist** — challenges risk reduction vs. effort/risk/reversibility, checks all 8 Execute eligibility gates, sequences urgent containment and high-leverage hardening first, and assigns the exact `Recommended pipeline entry` (`beerfac_bugfixing | direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_plan-implementation | beerfac_concept | beerfac_debt-collector_code | beerfac_debt-collector_tests | beerfac_documentation | none`).
-
-Score every surviving opportunity 1–5 across the 7 criteria in [references/artifacts.md](references/artifacts.md) and finalize rankings.
+Follow [discovery and evaluation](references/discovery.md) for delegation, local evidence and synthesis. Run the read-only first wave, verify each claim against the repository and consolidate overlaps. Give the second wave the consolidated candidates to challenge impact, safety and reversibility. Record unavailable evidence and dissent. Stop before edits. Report weak or missing evidence instead of padding the ranking.
 
 ### Phase 5: Write Artifacts, Commit & Report
 
@@ -135,6 +91,9 @@ Keep the final chat summary concise (never paste the full report or raw secrets)
 - Optional one-line hand-offs to `beerfac_debt-collector_code` or `beerfac_debt-collector_tests` if scouts observed non-security code or test debt
 
 ## Promote Workflow
+
+If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
+
 
 When the user selects an architectural security hardening opportunity to promote, follow [references/promote.md](references/promote.md):
 

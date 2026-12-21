@@ -1,11 +1,11 @@
 ---
 name: beerfac_architecture
-description: "Plan how a PROJ is implemented on the current system across all its PRDs: verify system fit, choose in-place vs. decoupled boundaries, run quality lenses, and record high-level technical decisions without code. Use when: (1) all PRDs exist and need a unified tech design, (2) before wave planning. Not for: writing code, per-PRD details, or requirements gathering."
+description: "Check approved PRDs against the current system, resolve prerequisites and write a reviewed architecture before development."
 ---
 
-# Architecture (Step 3)
+# Architecture
 
-Turn all PRDs of a PROJ into one architecture document covering system fit (in-place vs. decoupled), touched repositories, quality attributes, and cross-cutting decisions. Written for the Checkpoint 1 approver, `beerfac_plan-implementation`, and implementers.
+Produce one `3-4_plan/PROJ-<X>-architecture.md` for the full pipeline. Discovery-only work ends with requirements or an external handoff.
 
 **Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/`. Ask which PROJ to use (existing or new) if unspecified; never guess. Commit artifacts via `git -C <projects> …`, separate from code.
 
@@ -14,32 +14,16 @@ Turn all PRDs of a PROJ into one architecture document covering system fit (in-p
 - **No code:** State WHAT and WHY, never HOW—no SQL, TypeScript, or API snippets. Only `PROJ-<X>-migration-design.md` may contain DDL.
 - **Architecturally significant only:** Record a decision only if it spans multiple PRDs/waves or is load-bearing alone (irreversible live-data migration, security/trust boundary, external integration ownership). Leave component trees, routes, field lists, validation shapes, and folder/test layout to wave plans and implementers. When in doubt, omit it.
 - **Fit first:** Assess compatibility with the current architecture before designing (Workflow § 2). Reuse or extend what fits; decouple rather than bend existing code. Name what exists by repository and path; a fresh design for something the system already has is a defect.
-- **Stack is inherited:** Each touched repo's `docs/ARCHITECTURE.md` § Stack is authoritative—never restate or reopen it. Cross-repo rules live in system docs. Never edit `docs/` or system docs here; `beerfac_documentation` (Step 7) promotes built changes.
+- **Stack is inherited:** Each touched repo's `docs/ARCHITECTURE.md` § Stack is authoritative—never restate or reopen it. Cross-repo rules live in system docs. Never edit `docs/` or system docs here; the documentation phase of `beerfac_4-dev` promotes built changes.
 - **Explicit baseline overrides:** Any decision changing system docs or a repo's `docs/ARCHITECTURE.md` (new stack layer, closed `open` Stack row, moved boundary, new data ownership, changed invariant, or new service) must carry `**Changes baseline:** docs/ARCHITECTURE.md § <section>` and state in `**Summary:**` what it supersedes.
 - **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user.
 - **Decomposed PROJs:** Treat sibling PROJs as external dependencies/consumers; document only the contract (ownership, dependency direction, shared entities, rollout assumptions), never internals.
 - **Reconcile, don't narrate:** Rewrite changed decisions cleanly—no "Correction (post-review)" or "an earlier draft said" notes.
-- **Subagents read, the lead decides:** Subagents only read and report; every verdict, decision, and document edit stays with you. Brief each one with its inputs, its question, and the exact return format, and keep only what it returns. Code reading, prototype digests, library scans, and lens runs use the standard tier; the Design-it-twice drafts (§ 4) use the strongest model.
-<!-- only:claude -->
-  Pass the tier as the subagent's `model`: standard `sonnet`, strongest `opus` (or the strongest model the session offers).
-<!-- /only -->
-<!-- only:codex -->
-  Spawn standard-tier subagents on the session's default model and the Design-it-twice drafts on the strongest model with high reasoning effort.
-<!-- /only -->
-<!-- only:antigravity -->
-  Start standard-tier subagents on `inherit` and the Design-it-twice drafts on `pro` (or the strongest model the session offers).
-<!-- /only -->
-- **User questions:**
-<!-- only:claude -->
-  Use `AskUserQuestion`
-<!-- /only -->
-<!-- only:codex -->
-  Ask the user directly
-<!-- /only -->
-<!-- only:antigravity -->
-  Use `ask_question` (multiple-choice) or ask in chat
-<!-- /only -->
-  only for the user level (Workflow § 0) and open cross-cutting questions (accounts/roles, cross-device sync, third-party integrations, migration rollback policy, or UI handoffs conflicting with § Stack), worded for the user's level.
+- Delegate read-only investigations with a precise question and evidence format. Verify findings yourself and own every decision and edit. An independent reviewer must check the result.
+
+## Artifact Language
+
+Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation.
 
 ## Workflow
 
@@ -80,40 +64,21 @@ bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X
 
 A non-zero exit blocks architecture work; return malformed PRDs to `beerfac_write-prd`.
 
-### 2. System Fit
+### 2. Resolve dependencies
 
-Answer in order: does the current architecture fit this PROJ, and how should it be built? Docs show where to look; code is the evidence. Read [design-guidelines.md](references/design-guidelines.md) before judging fit.
+Read [system fit](references/system-fit.md) to classify each requirement and fix the repository set. Stop for missing baselines or conflicts. Return changes to product behavior, including changes hidden in technical work, to `beerfac_concept`.
 
-1. **Locate:** For each PRD (per story if they diverge), inspect code read-only to locate touched repos, modules, endpoints, entities, screens, components, jobs, and messages (repos from `ARCHITECTURE.md` sit beside the docs folder). Keep file paths. Delegate the code reading: one subagent per repo, and within a repo one per PRD (or per story group) once the PROJ has 3 or more PRDs. Each returns, per requirement, the code paths found and its proposed classification (step 2) with evidence; you check and own the classification.
-2. **Classify:** Tag each requirement `reuse` (as-is), `extend` (changes existing code), `new` (missing; name repo and layer), or `conflict` (breaks a documented invariant or cross-repo contract like tenancy, published API, or sync).
-3. **Judge fit:** Give one verdict per PRD (or one for the PROJ if all agree) with code paths:
-   - `fits`: built from `reuse`/`extend`/`new` following existing structure (fit, not work volume).
-   - `strains`: in-place adds high complexity per [design-guidelines.md](references/design-guidelines.md) (second responsibility or PROJ-only branches, scattered edits across unrelated modules/repos, unsupported stack/runtime/store, shared entity or published/frozen contract changed for PROJ-only needs, or release-coupling independent repos).
-   - `does not fit`: no home in current structure, or a load-bearing choice works against it (including a `conflict` avoided cleanly via decoupling).
-4. **Choose approach:** Build `fits` in place. Default `strains`/`does not fit` to a decoupled module or service behind one narrow contract (API, message, or extension point):
-   - Choose the smallest boundary: a module in an existing repo when stack/deployment suit it; a new service (own repo and deployable) only for separate runtime, scaling, release cycle, or data store.
-   - Decoupled parts obey all system invariants (such as tenancy, where applicable) and reuse existing capabilities via contracts.
-   - Building `strains` in place needs explicit justification (e.g., atomic transaction or indivisible ownership).
-   - Record decoupling as a decision stating boundary, sole contract, and why in-place was rejected (`**Summary:**` names where new code lives and the sole change point in existing code; new services add `**Changes baseline:**` for the repo map).
-   - Report verdict and approach in two lines before designing; ask the user to confirm before adding a new deployable.
-5. **Stop on blocking conflicts or gaps:** An unavoidable `conflict` or requirement gap (too open/inconsistent to place) stops this skill until the PRD changes. Finish steps 1–4 across **all** PRDs first so every blocker surfaces in one pass; write no architecture or decision (leave existing files untouched). End with a stop report in the conversation language, worded for the user's level (§ 0; product terms at level 1): per finding, list IDs (PRD, story, AC), what is missing/inconsistent, why the system blocks it in plain words, the product decision needed, and one developer evidence line (doc page + code path). Give no start prompt and name no earlier skill; this skill reruns on the updated PRD. Never plan around an invariant.
-6. **Fix repository set:** Repos with `extend`/`new` are touched (read-only repos are not); new services are `new`; unchecked-out repos are `not verified` (noting what went unchecked); changed cross-repo contracts name both sides.
+Identify enabling debt by story, code evidence, affected contract and verification method. Include narrowly necessary, behavior-preserving fixes in scope only with explicit approval. Separate unrelated improvements. For work that must ship first, confirm the split and reuse or allocate a prerequisite via `factory projects next` and `factory state init <N> <slug> planned`. Write the required contract, evidence, parent ID and acceptance test in its `0_context/seed.md`. Use `factory state set <X> <theme> .depends_on '<JSON array of PROJ-N IDs>'`, preserving existing dependencies and rejecting cycles.
 
-### 3. Library Scan (Build vs. Buy)
+Stop on any unresolved prerequisite. Give a new-session prompt for `beerfac_tech-concept` with the exact prerequisite ID and seed, or `beerfac_concept` for product decisions. Resume only after checking shipped status and the actual contract in code.
 
-List generic PRD capabilities (Excel/CSV/PDF, dates/time zones, uploads, charts, rich text, i18n, validation, auth, payments, search, etc.) and settle coverage in order: (1) existing code, (2) installed dependency, (3) platform/framework, (4) new library. Hand-building needs a stated reason (`no fit`, `license`, `size`, `security`). Delegate multi-capability scans to one subagent. Verify candidates live against their registry (`npm view <pkg>`, PyPI, crates.io)—never from memory—checking exact name/source, license, last release, maintenance, advisories, server/client and bundle fit with § Stack, and AC coverage. Prefer the smallest fit; compare 2–3 options only when non-obvious. Raise a product question (adapt the AC or accept the heavier option) for the user only when no acceptable option meets an AC unchanged.
+### 3. Choose dependencies
 
-### 4. Draft Architecture and Deep Module Design
+Use the library scan in [system fit](references/system-fit.md) before introducing a dependency. Confirm new deployables with the user.
 
-Read [output-template.md](references/output-template.md), then write `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`.
+### 4. Draft decisions
 
-Make every added or reshaped module **deep** (substantial behavior behind a small interface):
-1. **Hide a design decision:** State what each `New`/`Extends` module encapsulates; merge shallow pass-throughs.
-2. **Describe the interface first:** State operations, invariants, ordering, and error modes in 1–2 sentences; pull complexity downward instead of exposing flags or raw errors.
-3. **Design it twice:** Compare two fundamentally different designs on depth, hidden information, and existing code changed; note the rejected option in one clause of the decision body. For a decoupled part (`strains`/`does not fit`), launch two independent subagents with the same PRDs, System Fit findings, and design-guidelines.md, each told to draft one design that differs fundamentally from the obvious one in its boundary or interface (they never see each other's draft). Each returns: boundary and repo, interface (operations, invariants, error modes), the decision it hides, existing code changed, and its main weakness. Choose or combine; for in-place parts, compare the two designs yourself.
-4. **Run the red-flag check:** Audit against [design-guidelines.md](references/design-guidelines.md) before the structure gate; fix every hit or record why it stays.
-
-**Output contract:** Follow [output-template.md](references/output-template.md) (template, section and Mermaid rules, the `PROJ-<X>-migration-design.md` DDL escape valve, render-context rules). Always write `Repositories Touched`, `Implementation on the Current System`, and `Quality Attributes`, and place everything an implementer must obey (hidden decisions, caller contract, reused parts not to duplicate, baseline overrides, `migration-design.md` pointer) in a `Decision N` or `Flow N` `**Summary:**` (the only line workers see).
+Use the [output template](references/output-template.md) and the module-design checks in [system fit](references/system-fit.md). Apply [design guidelines](references/design-guidelines.md) to new boundaries. Include prerequisites and their proof, or `None.`. Record later blockers as `- Blocking: <owner and decision>` and halt. Put worker obligations in decision or flow summaries.
 
 ### 5. Quality Lenses
 
@@ -136,51 +101,14 @@ Review the draft through all eight lenses before the structure gate—findings m
 
 Done when every lens has its row, every `High`/`Medium` risk of a `yes` lens has its answer, and every release step those answers imply is a Release Plan row.
 
-### 6. Structure Gate and Cross-Review (automatic, same turn)
+### 6. Validate and review
 
-After writing and after every edit, run the structure gate (failure blocks review and handoff):
+Follow [architecture review](references/architecture-review.md) after writing and every revision. Require a passing structural check and persisted independent review. Stop on a failed review, open product decision or remaining Critical/High finding after reconciliation. Report the owner and required correction.
 
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check architecture \
-  <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-  <projects>/PROJ-<X>-<theme>/2_PRDs
-```
+### 7. Hand off
 
-Technical soundness, baseline-override need, and the lens triage and answers (§ 5) remain review judgments: the lenses produce the content, cross-review checks it. Once it passes, run cross-review without asking:
+Commit the reviewed architecture separately in the projects folder. Summarize approach, risks and review results at the user's level. Approval of reviewed inputs comes before planning. The resulting plan needs its own validation and independent review.
 
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <theme> \
-  --artifacts <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-    <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-migration-design.md \
-  --ground-truth <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
-    <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md docs/ARCHITECTURE.md docs/GUIDELINES.md \
-    <projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md \
-    <design-language file read as input, local or shared> \
-    <sibling PROJ files read as input> \
-    <system docs pages read in Step 1> \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --persist --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --persist --round 1
-<!-- /only -->
-```
+Stop here. Substitute the exact project identifier and paths in this copyable prompt for a new user-started session. Never auto-start development or use `/compact` for the handoff.
 
-- Drop nonexistent paths (missing files fail the call), never drop a PRD. If the context cap rejects the call, tell the user which non-PRD inputs you left out.
-- `--persist` is mandatory (Checkpoint 1 reads the persisted round and ledger).
-- Reconcile and re-review through round 3 while findings remain, keeping revised `**Summary:**` lines in sync and re-running the structure gate after edits. Further rounds only on user request.
-
-### 7. Handoff
-
-Summarize decisions, cross-review results, and open questions for the user's level (§ 0), then stop: never start another producing skill (`/compact` is not a new session) and write no separate session-context file. Checkpoint 1 approves architecture and wave plans together.
-
-- **When ready:**
-  1. Commit in `<projects>`: `docs(PROJ-<X>): Add architecture for <theme>`
-  2. Say once:
-     > "Architecture is ready at `<projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md`. Cross-review: <clean | N findings reconciled>. Start **beerfac_plan-implementation** in a new session using the prompt below; you approve architecture and plans together at Checkpoint 1."
-  3. Give a copyable start prompt for **`beerfac_plan-implementation`** (Step 4) in a new session naming workspace, PROJ, architecture path, PRD directory, touched repositories, and approach (in-place or decoupled)—plus a note if stale Step 4–8 artifacts exist.
-- **When blocked:** On Critical/High findings after round 3, review failure (exit `1` is not a round), or an open product decision, hand off the blocker to its owning skill instead of claiming readiness.
-
-## Artifact Language
-
-Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation.
+> Use beerfac_4-dev PROJ-<X>-<theme> in <workspace>. Read <architecture path> and <PRD directory>. Touched repositories are <list>. The approach is <approach>. Check <stale artifacts or none> and confirm reviewed inputs before planning.

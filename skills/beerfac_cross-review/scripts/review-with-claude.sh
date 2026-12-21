@@ -11,7 +11,7 @@
 # Exit:  0 valid finding lines on stdout · 1 CLI failed/timeout/zero valid lines · 75 provider quota/capacity unavailable · 77 resource pressure · 64 usage/config
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ ! -f "$_compat_dir/compat.sh" ]; then _compat_dir="$_compat_dir/../../beerfac_5_implementing/scripts"; fi
+if [ ! -f "$_compat_dir/compat.sh" ]; then _compat_dir="$_compat_dir/../../beerfac_4-dev/scripts"; fi
 source "$_compat_dir/compat.sh"
 
 RESOURCE_CONFIG="${FACTORY_RESOURCE_CONFIG:-.framework/wave-gate-config.json}"

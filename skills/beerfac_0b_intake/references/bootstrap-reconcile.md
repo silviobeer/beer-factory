@@ -1,7 +1,7 @@
 # Intake Bootstrap Reconcile
 
-Reference for `beerfac_0b_intake` step 2. This is the checkpoint loop
-(`beerfac_5_implementing/subskills/checkpoint.md`: prepare / orchestrator / apply
+Reference for `beerfac_intake` step 2. This is the checkpoint loop
+(prepare / orchestrator / apply
 roles, point-by-point decisions, cascade) specialised for the intake
 drafts. The generated docs are HYPOTHESES, not truth — the loop turns
 them into a baseline the developer actually stands behind.

@@ -1,16 +1,15 @@
 ---
 name: beerfac_frontend-design
-description: "Define the design system — starting with a mood-led minimum set of colors, typography, buttons, and form controls — plus the component catalog and a running showcase page, before UI mockups and requirements. Use after beerfac_wireframing when: (1) greenfield project with no existing design system, (2) the user wants a distinctive visual identity before mockups, (3) no theme tokens or CSS variables exist yet. Skip for brownfield projects with an established design system."
+description: "Define a design language, component catalog and showcase when wireframing reveals a missing or incomplete design system."
 ---
 
 # Frontend Design — Design System Definition
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Session Boundary
+## Boundary and handoff
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
-
+Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
 
 Define the design system for a project before any UI is built: the visual design language (tokens) **and** the component catalog built from it, plus a showcase page that renders every component. This ensures every component, page, and interaction follows a coherent aesthetic — instead of agents making random visual choices during implementation.
 
@@ -18,7 +17,7 @@ The factory keeps this in three artifacts with one writer each, so a plan can sa
 
 | Artifact | Answers | Owner |
 |---|---|---|
-| `docs/DESIGN-SYSTEM.md` | How does it look? Tokens, scales, patterns, do/don't | this skill (or `beerfac_0b_intake` for brownfield extraction), curated by P7 |
+| `docs/DESIGN-SYSTEM.md` | How does it look? Tokens, scales, patterns, do/don't | this skill (or `beerfac_intake` for brownfield extraction), curated by P7 |
 | `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/factory render registry`, with `components.registry.json` next to the showcase route for the showcase to import) — never hand-edited |
 | `/dev/components` | Is it really true? Rendered, light and dark | built here, extended in P5, checked in P6 |
 
@@ -63,7 +62,7 @@ Artifact handling:
 - Wireframing output (`<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`) — understand selected UI structure, `Project Mode`, `Shape Brief`, and interaction containers
 - User preferences expressed during concept
 
-## Process
+## Workflow
 
 ### Mandatory Delegation Contract
 
@@ -103,7 +102,7 @@ Then establish any remaining context that is not already clear from the spec:
 - **Dark mode?** (yes/no/both)
 - **Which UI stack?** — read `docs/ARCHITECTURE.md` § Stack; the framework, styling, and component library are recorded there by `beerfac_bootstrap` (0c) for a new repo or `beerfac_intake` (0b) for an existing one. Only if that section does not exist (a repo that predates it, or a discovery workspace with no code): detect from `package.json`, otherwise ask — and record the answer in `docs/ARCHITECTURE.md` § Stack, not only in the design language document. The components in step 4 are written in this stack.
 
-Reference the stack from the design language document; do not copy the table. `beerfac_3_architecture` inherits the same section and documents consequences — nobody re-opens the choice.
+Reference the stack from the design language document; do not copy the table. `beerfac_architecture` inherits the same section and documents consequences — nobody re-opens the choice.
 
 ### 2. Propose and Approve the Minimum Set
 
@@ -173,172 +172,9 @@ Rules:
 
 For each component define: name, purpose, variants, sizes, states (default, hover, focus, disabled, loading, error, empty where applicable), and the tokens it consumes.
 
-### 5. Generate Artifacts
+### 5. Generate artifacts
 
-Create these files:
-
-**`<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`** — The design language document:
-
-```markdown
-# Design Language — [Project Name]
-
-> [One sentence: the visual personality]
-
-## Applies To
-- PROJ-<X>-<theme>: canonical owner
-- PROJ-<Y>-<sibling>: consumes this design language
-
-## Tone
-[Professional/Playful/Minimal/Bold/etc. — with reasoning]
-
-## Mood & Inspiration
-- Mood: [user-approved mood]
-- Inspirations: [links/descriptions, or "none supplied"]
-
-## Minimum Set Decision
-- Selected direction: [name and short rationale]
-- Alternatives considered: [names and why not selected]
-- Button and form treatment: [approved direction]
-- Font pairing: [approved direction]
-- Decision playground: [path or route, and the selected playground settings]
-
-## Color Palette
-
-### Light Mode
-| Token | Value | Usage |
-|-------|-------|-------|
-| --primary | #... | Main actions, links |
-| --secondary | #... | Secondary actions |
-| --accent | #... | Highlights, badges |
-| --background | #... | Page background |
-| --surface | #... | Cards, panels |
-| --text-primary | #... | Headings, body |
-| --text-muted | #... | Secondary text |
-
-### Dark Mode
-[Same table with dark variants]
-
-## Typography
-| Role | Font | Weight | Usage |
-|------|------|--------|-------|
-| Display | [font] | 700 | Page headings, hero |
-| Body | [font] | 400/500 | Paragraphs, UI text |
-| Mono | [font] | 400 | Code blocks, data |
-
-## Spacing
-- Base unit: [4px/8px]
-- Section padding: [py-16/py-24]
-- Card padding: [p-4/p-6]
-- Content max-width: [max-w-6xl]
-
-## Border Radius
-- Buttons: [rounded-md]
-- Cards: [rounded-lg]
-- Badges: [rounded-full]
-
-## Shadows
-[Scale definition]
-
-## The One Thing
-[What makes this design memorable and distinctive]
-
-## Anti-Patterns
-- [What NOT to do in this design]
-```
-
-Include a short implementation-facing section:
-
-```markdown
-## Implementation Notes
-- Project mode: greenfield | hybrid
-- UI stack: <framework + component library>
-- Existing tokens/components to preserve:
-- New tokens/components allowed:
-- Existing app design takes precedence over exact mockup CSS: yes/no
-```
-
-**Theme configuration** — write the tokens into whatever the chosen stack themes with: the styling config named in `docs/ARCHITECTURE.md` § Stack (a Tailwind config, a UnoCSS preset, a theme file) plus the global stylesheet holding the CSS custom properties. Extend the existing config, never overwrite it, and make sure the component library picks the variables up.
-
-**Decision playground** — create the interactive exploration page from step 2. When an app scaffold exists, put it at `/dev/design-lab`, outside production navigation, with no authentication, data fetching, or persistence. Before scaffold, write `<projects>/PROJ-<X>-<theme>/1c_design/design-playground.html` as self-contained HTML, CSS, and minimal client-side JavaScript. It must remain available until the design language is approved; it may then stay as the rationale/prototype or be replaced by the route, but it must never become a second source of production tokens.
-
-**The components themselves** — implement each catalog entry in the chosen stack, in the project's component directory (for example `src/components/ui/`). Tokens only: no hardcoded hex values, no arbitrary pixel sizes. Every component must be usable without further styling by the consumer.
-
-**`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the factory already reserves for the design system (`beerfac_0b_intake` and `beerfac_0c_bootstrap` list it and point at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`factory check caps`) and holds rules only — no component inventory, no rationale:
-
-```markdown
-# Design System — [Project Name]
-
-Stack: [framework + component library] · Showcase: `/dev/components`
-Inventory: `docs/components.md` · Rationale: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
-
-## Tokens
-| Purpose | Class | Never |
-|---------|-------|-------|
-| Page background | `bg-background` | `bg-white`, hex values |
-| Primary action | `bg-primary text-primary-foreground` | own colors |
-| Muted text | `text-muted-foreground` | `text-gray-500` |
-
-## Scales
-- Type: `text-xs sm base lg xl 2xl 3xl` — nothing in between, no `text-[17px]`
-- Spacing: 4-step scale · card `p-6` · section `py-12` · stack gap `gap-4`
-- Radius: button `rounded-md` · card `rounded-lg` · badge `rounded-full`
-- Shadow: `shadow-sm` (card) · `shadow-lg` (overlay) — no others
-
-## Patterns
-| Pattern | Rule |
-|---------|------|
-| Page shell | `AppShell > PageHeader > content` — never a custom layout |
-| Form | Label above field, error below, submit bottom-right |
-| Empty/Loading/Error | Every data view has all three — use the catalog's state components |
-
-## Do / Don't
-- Do: compose from registered components (`docs/components.md`)
-- Do: use the named token classes for colors and sizes
-- Do: extend the registry through the design-system procedure
-
-## Extending
-Variant before new component. Procedure: `beerfac_1c_frontend-design` → Extending The Design System.
-```
-
-Every Don’t rule must pass the [trap test](../../../CONCEPT.md#trap-test-and-rule-placement).
-Keep target-state Dos here; project-specific Don’ts that pass the test belong in
-`docs/GUIDELINES.md` § Traps with alternative and reason, without repeating generic
-role rules. Artifact-style Don’ts belong in `docs/review-checklist.md` § Antipatterns
-with detection signal and severity. Showcase `Don’t:` examples stay as visual traps.
-
-Write tokens as **classes, not hex palettes** — the implementer needs what to type. The hex values live in the design language document and in the CSS variables.
-
-**`docs/components.md`** — the component registry. **Do not write it by hand.** Each component carries its own metadata in a doc block above the export, and `scripts/factory render registry` collects them from every outermost `components/` folder under `src/` (`src/components`, `src/layout/components`, `src/features/**/components`, …; a nested app root writes the repo-root registry with `<app> --out docs/components.md`):
-
-```tsx
-/** Actions. Not for navigation — use Link.
- *  @variants primary|secondary|ghost|destructive  @sizes sm|md|lg
- *  @states hover|focus|disabled|loading */
-export function Button(props) { … }
-```
-
-Write the doc block while you write the component, then run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry` (nested app root: `<app> --out docs/components.md`). The purpose line and the "not for" hint are the only parts no parser can derive — they belong next to the code, not in a second list. From here on the registry stays current the same way: implementers (P5) write doc blocks, the wave gate verifies with `--check`, P7 curates the prose, never the table.
-
-The showcase route reads the same entries instead of copying them: once `/dev/components` exists, run the first generation with `--json` (`factory render registry --json`, nested app root: `<app> --out docs/components.md --json`). It also writes `components.registry.json` next to the route — one object per component name with `import`, `purpose`, `variants`, `sizes`, `states`. From then on the file itself is the opt-in: every run rewrites it, `--check` fails when it is stale, and a component name used twice fails, since the JSON (like the anchor) is keyed by name. A project without the file behaves exactly as before.
-
-**Showcase page** — the one artifact that carries the detail, because it costs no context budget and cannot lie: every component with all variants, sizes, and states, in light and dark mode.
-
-Where it lives:
-
-- **App scaffold exists** → the route `/dev/components` (the path `beerfac_6_qa` visits). Out of production navigation, no auth, no data fetching — it must render without a backend, or it is worthless in the P6 audit.
-- **No scaffold yet** (discovery track, pre-scaffold greenfield) → `<projects>/PROJ-<X>-<theme>/1c_design/component-showcase.html`, plain HTML+CSS with the components rebuilt by hand. **Same structure, same anchors** — P5 ports it to the route with the first UI story, and porting is then mechanical: keep the sections, replace each rebuild with the real import and each copied purpose line with the JSON lookup (generate it once with `--json`). Only the import line differs: it names the planned path, `→ @/components/ui/button (after scaffold)`.
-
-Structure — three sections, in this order:
-
-1. **`#tokens` — Foundations.** `#colors` (swatch grid: token · class · hex, light and dark **side by side** — contrast breaks are only visible in comparison), `#typography` (every step rendered at size with its class next to it), `#spacing`, `#radius`, `#shadow`.
-2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line, imported from `components.registry.json` (the route) or copied verbatim from the doc block (the pre-scaffold HTML page, which cannot import it) — a hand-copied purpose on the route drifts from its doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
-3. **Patterns.** One section per entry under `## Patterns` in `docs/DESIGN-SYSTEM.md` — no more, no less, so the list stays self-limiting. Anchors `#pattern-<name>`. A one-line rule ("label above field, error below, submit bottom-right") does not produce identical screens; the rendered composition does. This is what stops `beerfac_1d_prototyping` and P5 from inventing their own form layout per screen.
-
-**Anchors are the contract:** `id` = kebab-case of the registry name (`BulkBar` → `#bulk-bar`; patterns `#pattern-form`). Mockups, PRDs, and wave plans link straight to `/dev/components#bulk-bar`, so the registry needs no link column. `factory render registry --check` fails when a registered component has no section on the page — the showcase is the only one of the three artifacts that could otherwise rot in silence.
-
-A sticky header carries: project · stack · links to `docs/DESIGN-SYSTEM.md` and `docs/components.md` · the light/dark toggle.
-
-The component showcase remains static — no props playground. Interactive experimentation belongs only in the separate decision playground, which exists to make a design choice before the system is sealed.
+Use [Design artifacts and showcase](references/catalog.md) after minimum-set approval. Write the design language and curated design system, build catalog components, generate the registry and render the showcase. Check every component and pattern against the agreed tokens.
 
 ### 6. Verify
 
@@ -363,15 +199,15 @@ The design system is not sealed after this skill. When a later step needs a UI p
 4. Implement it with its doc block, regenerate `docs/components.md` (the same run refreshes the showcase's `components.registry.json`), and add its showcase section under `id="<kebab-name>"` — the registry check fails without it. Touch `docs/DESIGN-SYSTEM.md` only if a *rule* changed — a new component is not a rule change; a new pattern is, and then it also needs its `#pattern-<name>` section.
 5. Only then use it in the mockup, plan, or implementation.
 
-Callers: `beerfac_1d_prototyping` when a screen needs a `New candidate:` piece, and `beerfac_5_implementing` when a user story needs a component that does not exist. Both must extend the system rather than work around it.
+Callers: `beerfac_prototyping` when a screen needs a `New candidate:` piece, and `beerfac_4-dev` when a user story needs a component that does not exist. Both must extend the system rather than work around it.
 
 ## Output
 
 The design language document at `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md` (the rationale), `docs/DESIGN-SYSTEM.md` (the rules), `docs/components.md` (the inventory), the implemented components, and the showcase page (the proof). These become the reference for:
 - **Step 1d (Prototyping):** Mockups use the defined colors, fonts, spacing, and reference catalog components by name
 - **Step 3 (Architecture):** Tech design documents the inherited UI stack and references the design tokens
-- **Step 5 (Implementing):** frontend-implementer composes catalog components instead of writing new UI
-- **Step 6 (QA):** QA's UI consistency check verifies compliance against the catalog, the registry, and the showcase route
+- **P5 (Implementation):** frontend-implementer composes catalog components instead of writing new UI
+- **P6 (QA):** QA's UI consistency check verifies compliance against the catalog, the registry, and the showcase route
 
 ## Handoff
 

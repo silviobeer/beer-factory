@@ -1,17 +1,14 @@
 ---
 name: beerfac_bugfixing
-description: "Reproduce, diagnose, plan, implement, and verify reported software bugs, regressions, broken UI flows, incorrect behavior, and production defects. Use whenever a user asks to fix a bug or regression, investigate why behavior is wrong, or explain why existing tests missed a defect. Reproduce browser-facing bugs in a real browser when safe and available, prove the regression test fails before the fix, dispatch a narrowly scoped implementer, run a bounded Ralph verification loop, and document the test-escape cause. Not for feature requests, speculative refactors, or QA-only discovery without a requested fix."
+description: "Reproduce one reported defect, prove a regression test fails, fix it and verify the original user path."
 ---
 
 # Bugfixing
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Choose the [working mode](#working-modes), reproduce the reported failure and prove the repair with a failing-then-passing regression test. Route new behavior to discovery.
 
-Fix one reported defect from evidence to verified prevention. A successful run
-does more than make the symptom disappear: it reproduces the failure, identifies
-the code cause and the test-system escape, adds or repairs a regression test that
-would have caught it, applies the smallest safe fix, and re-verifies the original
-user path.
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Use the existing PROJ when the defect belongs to it. Otherwise use the standalone folder below. Commit artifacts there (`git -C <projects> …`), apart from the code.
+
 
 This is an optional workflow outside the numbered 0-to-8 feature pipeline. Do not
 create a PROJ, PRD, architecture document, or wave plan for an ordinary bugfix.
@@ -31,24 +28,23 @@ delegation is unavailable or prohibited, and must report the reason explicitly.
 Reuse the repository's established machinery rather than defining parallel
 versions:
 
-- Reuse `beerfac_5_implementing`'s deterministic evidence principles: actual commands,
+- Reuse `beerfac_4-dev`'s deterministic evidence principles: actual commands,
   verbatim failures, and positive controls. This skill retains its own cap of
   at most three repair attempts.
-- Dispatch one `micro-fixer` from `beerfac_5_implementing/manifests/roles/micro-fixer.md` for
+- Dispatch one `micro-fixer` from `beerfac_4-dev/manifests/roles/micro-fixer.md` for
   the implementation when delegation is available and permitted. If delegation
   is unavailable or prohibited, report why, apply the same narrow prompt, and
   implement locally.
-- Follow `beerfac_6_qa`'s browser procedure for UI reproduction and final verification.
+- Follow the browser procedure in step 3 for UI reproduction and final verification.
 - Reuse the existing `.coderabbit.yaml` or `.coderabbit.yml` and the CodeRabbit
-  review conventions from `beerfac_5_implementing`.
+  review conventions from `beerfac_4-dev`.
 - Use the optional `beerfac_sonar-cli` skill only when the project is already configured
   for Sonar and both CLIs are available.
 - In a framework PROJ, write findings only through `scripts/factory findings` and read
   or change machine state only through `scripts/factory state`. Never edit
   `state.json` or `findings.json` directly.
 
-Do not invoke full `beerfac_implementing` or full `beerfac_qa` for a standalone one-bug repair. They
-own larger feature waves and release QA; this skill borrows their proven checks.
+Keep standalone repairs outside the development supervisor. Any repair in an active project invalidates affected gate and review evidence. Resume through `beerfac_4-dev PROJ-<X>-<theme>` for fresh checks.
 
 ## Working Modes
 
@@ -82,8 +78,8 @@ Use this mode only when the report clearly belongs to an existing
   plus symbol anchor when known.
 - Reuse the PROJ progress file for human-readable evidence; do not create a
   second fix queue.
-- If an autonomous P6 runner is active, stop after evidence and ledger intake.
-  Its P6 controller owns triage, attempt counting, micro-fixer dispatch, status
+- If a development supervisor owns the project, stop after evidence and ledger intake.
+  The supervisor owns triage, attempt counting, micro-fixer dispatch, status
   updates, and fresh re-verification.
 - If the user explicitly started an interactive fix and no runner owns the
   PROJ, use the same workflow below, dispatch `micro-fixer`, and update finding
@@ -123,67 +119,9 @@ Ask only for information that cannot be discovered locally and materially blocks
 safe reproduction. Do not guess credentials, production data, or intended
 behavior.
 
-### 3. Reproduce before proposing a fix
+### 3–4. Reproduce and diagnose
 
-For browser-facing reports, start the application using its documented command
-and reproduce the exact user flow in a real browser. Capture the smallest useful
-evidence: final screenshot plus a trace, console excerpt, or failed network
-request when it explains the defect. Record browser, viewport, route, test data,
-and account role.
-
-For API, worker, CLI, data, or build defects, use the narrowest deterministic
-command or request that demonstrates expected versus actual behavior. Do not
-force a browser onto a non-browser bug.
-
-Classify the outcome explicitly:
-
-- `reproduced` — the observed failure matches the report;
-- `different-failure` — a failure exists, but it is not the reported one;
-- `not-reproduced` — the documented conditions were exercised without failure;
-- `blocked` — credentials, environment, data, tooling, or safety constraints
-  prevent a meaningful attempt.
-
-Do not change production code for `different-failure`, `not-reproduced`, or
-`blocked` reports. Record attempts, evidence, and the smallest next step that
-would distinguish the leading hypotheses. A different observed failure is a
-separate bug unless the user authorizes it. Instrumentation is a separate
-proposed change, not a guessed fix.
-
-For a UI bug, absence of real-browser verification is a release gap. If browser
-automation is unavailable, report the degraded result and do not claim the bug is
-fully verified unless the user explicitly accepts that gap.
-
-### 4. Trace the code cause and test escape
-
-Follow the reproduced path from the user-visible failure into the smallest
-responsible code boundary. Distinguish:
-
-- **trigger:** the input, state, timing, environment, or sequence that exposes the
-  defect;
-- **code cause:** the incorrect logic or contract that produces it;
-- **test escape:** the property of the test system that allowed the code cause to
-  ship.
-
-Inspect existing tests before writing the plan. Run the nearest relevant tests
-unchanged and read their assertions, fixtures, mocks, environment, and selection
-rules. When the report asks why CI missed the defect, inspect the actual workflow,
-test command, filters, and available historical result rather than inferring CI
-coverage from local filenames. Classify the primary escape as one of:
-
-1. `missing-coverage` — no test exercised the behavior;
-2. `wrong-layer` — coverage existed, but not at the boundary where behavior broke;
-3. `weak-oracle` — the test ran the path but asserted too little or the wrong result;
-4. `unrepresentative-fixture` — data, permissions, flags, locale, viewport, or
-   timing omitted the trigger;
-5. `mock-bypass` — a mock replaced the faulty integration or behavior;
-6. `not-selected` — the relevant test was disabled, quarantined, misnamed, or not
-   run by CI;
-7. `flaky-or-racy` — nondeterminism hid the failure;
-8. `changed-contract` — intended behavior changed without updating the test
-   contract.
-
-Name one primary escape and any contributing escapes. Avoid blaming a person;
-describe the missing or ineffective system guard.
+Follow [reproduction and diagnosis](references/diagnosis.md) before proposing a fix. For browser flows reproduce the real journey when safe. Preserve the trigger and expected versus actual outcome. Stop on unsafe actions, missing access, a different failure or no reproduction. Trace both the code cause and why existing tests missed it.
 
 ### 5. Write the executable fix plan
 
@@ -243,7 +181,7 @@ The implementer fixes one defect, runs the targeted test, and returns the change
 files plus command output. The orchestrator remains responsible for independent
 verification.
 
-### 8. Run the bounded Ralph loop
+### 8. Verify and bound repairs
 
 Immediately after implementation, verify every fix-plan acceptance criterion:
 
@@ -302,8 +240,7 @@ Complete the report with:
 - one concise `AGENTS.md` candidate only when the lesson is repeatable,
   project-wide, and expressible as a short rule.
 
-Do not edit the root `AGENTS.md` directly. Hand the candidate to the user or the
-beerfac_documentation skill for approval.
+Do not edit the root `AGENTS.md` directly. Present the candidate for user approval or include it in the project’s internal documentation review.
 
 ## Completion Gate
 

@@ -63,7 +63,7 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none
+**Recommended pipeline entry:** direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none
 
 ### Problem
 <What no longer fits the current product/codebase and why it slows delivery or raises risk.>
@@ -92,9 +92,9 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 **And** <automated fitness checks guard against regression or drift>
 
 **Acceptance Criteria:**
-- [ ] AC-1: <Behavior preservation — existing user flows, outputs, and public contracts remain unchanged>
-- [ ] AC-2: <Structural target — target boundary, ownership, or simplified data flow is in place and superseded paths are removed>
-- [ ] AC-3: <Fitness function — automated check fails if the old coupling or drift returns>
+- [ ] AC-1: Positive — <Behavior preservation — existing user flows, outputs, and public contracts remain unchanged>
+- [ ] AC-2: Positive — <Structural target — target boundary, ownership, or simplified data flow is in place and superseded paths are removed>
+- [ ] AC-3: Negative — <Fitness function — automated check fails if the old coupling or drift returns>
 
 *(Add `US-2`, `US-3`, … when the refactor naturally separates characterization safety net, structural cutover, cleanup, and fitness checks.)*
 
@@ -150,8 +150,8 @@ If scouts noticed no security issues, write the single line `None observed.` und
 | Medium/large or architectural behavior-preserving production-code refactor (**default**) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to create the PROJ and validated refactor PRD and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
 | Changes observable user/product behavior, UI, or breaking public contracts, or needs product-level scope/trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting technical decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture | `beerfac_plan-implementation` | Feed into wave planning for that PROJ. |
-| Main gap is missing or outdated documentation | `beerfac_documentation` | Run `beerfac_documentation` to bring docs in sync. |
+| Existing PROJ already has approved PRDs and approved architecture | `beerfac_4-dev` | Feed into wave planning for that PROJ. |
+| Main gap is missing or outdated documentation | `documentation owner` | Ask the documentation owner to bring docs in sync. |
 | Finding is primarily security hardening rather than structural code debt | `beerfac_debt-collector_security` | Hand off to `beerfac_debt-collector_security` (do not run as a code-debt refactor). |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 

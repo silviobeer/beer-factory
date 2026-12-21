@@ -200,7 +200,7 @@ rmdir specs/PROJ-3-clean/logs/.events.lock
 # PROJ-903-evidence: no event log, but the new evidence fields (context-load.json, rounds[].stages, timed quality records).
 FIX="$ROOT/scripts/fixtures/timeline"
 FX="$TMP/fx"; mkdir -p "$FX"; cp -R "$FIX/projects/." "$FX/"
-LOG_MJS="$ROOT/skills/beerfac_5_implementing/scripts/log.mjs" EVENTS="$FX/PROJ-901-telemetry/logs/events.jsonl" node --input-type=module -e '
+LOG_MJS="$ROOT/skills/beerfac_4-dev/scripts/log.mjs" EVENTS="$FX/PROJ-901-telemetry/logs/events.jsonl" node --input-type=module -e '
   import { readFileSync } from "node:fs";
   const { validateEvent } = await import(process.env.LOG_MJS);
   const lines = readFileSync(process.env.EVENTS, "utf8").split("\n").filter(Boolean);
@@ -396,7 +396,7 @@ TL 902 legacy --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy
 mkdir -p "$TMP/legacy-only" && cp -R "$FX/PROJ-902-legacy" "$TMP/legacy-only/"
 $FACTORY timeline --all "$TMP/legacy-only" --now 2026-10-05T15:00:00Z | cmp -s - "$FIX/expected/legacy-all.md" || fail "legacy --all md output changed"
 $FACTORY timeline --all "$TMP/legacy-only" --now 2026-10-05T15:00:00Z --json | cmp -s - "$FIX/expected/legacy-all.json" || fail "legacy --all --json output changed"
-mkdir -p "$TMP/nolog"; cp "$ROOT/skills/beerfac_5_implementing/scripts/"{timeline.mjs,findings-store.mjs,projects-root.mjs} "$TMP/nolog/"
+mkdir -p "$TMP/nolog"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{timeline.mjs,findings-store.mjs,projects-root.mjs} "$TMP/nolog/"
 [ "$(FACTORY_PROJECTS_DIR="$FX" node "$TMP/nolog/timeline.mjs" 901 telemetry --now "$TNOW")" = "$(TL 901 telemetry --now "$TNOW")" ] || fail "without log.mjs the event log must still be read"
 
 # --all: the overview only (no scorecard), --last N, --format json rows whose partial sums carry their coverage; no csv.

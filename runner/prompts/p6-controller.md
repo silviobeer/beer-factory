@@ -20,7 +20,7 @@ Ownership boundary — never blur it:
    `bash scripts/factory findings stats <X> <theme>` and the fix queue with
    `bash scripts/factory findings queue <X> <theme>` (open Critical/High, clustered by file).
    On the first entry for this finder report, run QA's opposite-provider
-   persona panel on it (`beerfac_6_qa` § Required Persona Cross-Review, `--persist
+   persona panel on it (`beerfac_4-dev` § Required Persona Cross-Review, `--persist
    --round 1`, artifact `bash scripts/factory state get <X> <theme> .qa.finder_report`)
    before triage; its findings join the same ledger.
 2. **Verifier batches:** spawn read-only verifier agents per cluster to

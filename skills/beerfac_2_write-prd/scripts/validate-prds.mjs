@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { fenceMask, isPrdFile, parseStories, PRD_FORMAT } from "./document-parser.mjs";
 
 
-export function validatePrd(text, file) {
+export function validatePrd(text, file, strict = false) {
   const fail = (line, message) => { throw new Error(`${file}:${line}: ${message}`); };
   const lines = text.split(/\r?\n/), fenced = fenceMask(lines);
   const live = lines.map((line, i) => fenced[i] ? "" : line);
@@ -44,6 +44,12 @@ export function validatePrd(text, file) {
       if (!values.length || values.some(v => !v)) fail(story.line, `${story.id} needs a nonempty **${field}** field`);
     }
     if (!story.acs.length) fail(story.line, `${story.id} needs its own acceptance criteria`);
+    if (strict) {
+      for (const kind of ["Positive", "Negative"]) {
+        if (!story.acs.some(ac => ac.text.startsWith(kind + " — ") && ac.text.slice(kind.length + 3).trim()))
+          fail(story.line, story.id + " needs a " + kind + " — criterion");
+      }
+    }
     for (const ac of story.acs) {
       if (acIds.has(ac.id)) fail(ac.line, `duplicate AC ID ${ac.id}`);
       acIds.add(ac.id);
@@ -59,7 +65,9 @@ export function validatePrd(text, file) {
 }
 
 function main(args) {
-  if (args.length !== 1) { console.error("usage: validate-prds.mjs <prd-directory>"); return 64; }
+  const strict = args.at(-1) === "--strict";
+  if (strict) args.pop();
+  if (args.length !== 1) { console.error("usage: validate-prds.mjs <prd-directory> [--strict]"); return 64; }
   const directory = args[0];
   checked.target = directory;
   let entries;
@@ -69,7 +77,7 @@ function main(args) {
     if (!entries.length) throw new Error(`${directory}:1: at least one PRD is required`);
     const ids = new Set(); let proj;
     for (const { file, text } of entries) {
-      const prd = validatePrd(text, file);
+      const prd = validatePrd(text, file, strict);
       if (ids.has(prd.id)) throw new Error(`${file}:1: duplicate PRD ID ${prd.id}`);
       if (proj !== undefined && proj !== prd.proj) throw new Error(`${file}:1: mixed PROJ set`);
       ids.add(prd.id); proj = prd.proj;
@@ -78,7 +86,7 @@ function main(args) {
   } catch (error) { console.error(error.message); return 1; }
 }
 // check.completed telemetry, best-effort: when the checked path lies inside <projects>/PROJ-<X>-<theme>/ and log.mjs
-// is reachable (./log.mjs in a synced repo, beerfac_5_implementing's copy in the skill tree), one event on exit.
+// is reachable (./log.mjs in a synced repo, beerfac_4-dev's copy in the skill tree), one event on exit.
 // Anything missing (no log.mjs, no PROJ folder, a path outside the projects folder, a usage error) is a silent no-op;
 // output and exit code never change (FACTORY_LOG_STRICT=1 only: an event that could not be written fails the check).
 const checked = { target: null, errors: 0, warnings: 0 };
@@ -86,7 +94,7 @@ async function logCheckOnExit(check, step) {
   const started = Date.now(), here = path.dirname(fileURLToPath(import.meta.url));
   let log, root;
   try {
-    const dir = [here, path.join(here, "../../beerfac_5_implementing/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
+    const dir = [here, path.join(here, "../../beerfac_4-dev/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
     [log, root] = await Promise.all(["log.mjs", "projects-root.mjs"].map((name) => import(pathToFileURL(path.join(dir, name)).href)));
   } catch { return; }
   process.on("exit", (code) => {

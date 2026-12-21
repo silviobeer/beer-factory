@@ -136,13 +136,13 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `beerfac_architecture (via Promote)` — pure refactor with clear evidence, bounded scope, and safe migration path
   - `beerfac_architecture (existing PROJ)` — finding changes cross-cutting technical decisions for an existing PROJ that already has approved PRDs
   - `beerfac_concept` — behavior-changing work, product/UX tradeoffs, or broad scope needing concept approval
-  - `beerfac_plan-implementation` — existing PROJ already has approved PRDs and approved architecture
-  - `beerfac_documentation` — primary gap is missing or stale human/system docs rather than code structure
+  - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved architecture
+  - `documentation owner` — primary gap is missing or stale human/system docs rather than code structure
   - `beerfac_debt-collector_security` — finding is primarily security hardening rather than structural code debt
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose pure-refactor status is questionable (hidden UX, API, or data-contract change) and whether it can be narrowed to a pure slice.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Top sequencing note:** which 1–2 opportunities give the highest leverage first and whether any opportunity unlocks another.

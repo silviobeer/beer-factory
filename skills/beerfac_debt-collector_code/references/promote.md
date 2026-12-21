@@ -93,7 +93,7 @@ Every promoted PRD **must** pass `factory check prds` strictly:
 - **Status section:** `## Status: Draft` — inline text directly after `Status:` is required by the validator. Update to `## Status: Approved` only after explicit user sign-off in Step 5.
 - **User Stories (`## User Stories`):** 1 to 5 focused refactor stories using exact `### US-<N>: <Title>` headings (`US-1`, `US-2`, …). Every story must contain:
   - Non-empty `**Given**`, `**When**`, and `**Then**` lines (plus optional `**And**`).
-  - Its own unique `- [ ] AC-<N>: <testable criterion>` list (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
+  - Its own uniquely numbered `- [ ] AC-<N>: Positive — ...` and `- [ ] AC-<N>: Negative — ...` criteria (`AC-1`, `AC-2`, … unique across the entire PRD; **no orphan ACs outside stories**).
   - Typical pure-refactor story breakdown:
     - `US-1`: Characterization safety net & behavioral preservation (existing flows and contracts remain unchanged)
     - `US-2`: Target structural boundary, consolidation, or data-flow simplification
@@ -118,8 +118,8 @@ Compliant PRD template:
 **Then** all existing user flows, API/schema contracts, and error semantics remain unchanged throughout the refactor
 
 **Acceptance Criteria:**
-- [ ] AC-1: Characterization tests cover the existing <flows/contracts> and pass before and after structural changes
-- [ ] AC-2: Observable behavior, public contracts, and persisted data semantics remain identical to baseline
+- [ ] AC-1: Positive — Characterization tests cover the existing <flows/contracts> and pass before and after structural changes
+- [ ] AC-2: Negative — Rejected input returns the original error and leaves persisted data unchanged.
 
 ### US-2: Establish <target structural boundary or simplified data flow>
 **Given** the current coupling across <existing modules/files>
@@ -127,8 +127,8 @@ Compliant PRD template:
 **Then** future changes to <domain capability> stay isolated within the target boundary without multi-module ripple
 
 **Acceptance Criteria:**
-- [ ] AC-3: <Target structural outcome is verifiable against the touched modules>
-- [ ] AC-4: Superseded duplicate/legacy paths within scope are removed with no dead scaffolding left behind
+- [ ] AC-3: Positive — <Target structural outcome is verifiable against the touched modules>
+- [ ] AC-4: Negative — Attempting to import the retired duplicate path fails the boundary check.
 
 ### US-3: Execute safe incremental cutover and rollback *(include if applicable)*
 **Given** callers currently depend on the legacy path
@@ -136,7 +136,8 @@ Compliant PRD template:
 **Then** each migration phase remains deployable and reversible without downtime or data loss
 
 **Acceptance Criteria:**
-- [ ] AC-5: Cutover completes in bounded phases with verified rollback steps at each phase
+- [ ] AC-5: Positive — Cutover completes in bounded phases with verified rollback steps at each phase
+- [ ] AC-7: Negative — A failed rollout check stops cutover and restores the last verified state without data loss.
 
 ### US-4: Enforce architecture fitness functions *(include if applicable)*
 **Given** the refactored boundary is in place
@@ -144,7 +145,8 @@ Compliant PRD template:
 **Then** any reintroduced forbidden dependency, bypass, or structural drift fails the check
 
 **Acceptance Criteria:**
-- [ ] AC-6: Automated fitness check(s) enforce <boundary/import/contract rule> and pass on the refactored codebase
+- [ ] AC-6: Positive — Automated fitness check(s) enforce <boundary/import/contract rule> and pass on the refactored codebase
+- [ ] AC-8: Negative — A deliberate violation of the protected rule fails the automated check.
 
 ## Edge Cases
 - <Boundary, migration, concurrency, partial-failure, or rollback edge case>
@@ -169,7 +171,7 @@ None.
 Run the PRD structure gate immediately after writing and after every edit (including review reconciliation). A non-zero exit blocks cross-review and handoff:
 
 ```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict
 ```
 
 Once the structure gate passes, run automatic opposite-provider requirements cross-review in the **same turn** without asking the user first:

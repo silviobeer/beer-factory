@@ -1,13 +1,13 @@
 # Compact Track
 
-For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_plan-implementation` starts next and `beerfac_write-prd` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
+For a small, well-bounded, non-bug change, beerfac_concept also writes the PRD and the architecture in the same session, so `beerfac_4-dev` starts next and `beerfac_write-prd` and `beerfac_architecture` are skipped. The files are the **standard** ones, thin but valid: the validators and the worker-context compiler read them, so never invent a combined format.
 
 Follow the owners for the parts below; this file adds only what differs.
 
 | Owner | Follow |
 |---|---|
-| [beerfac_write-prd](../../beerfac_2_write-prd/SKILL.md) | [Feature Granularity](../../beerfac_2_write-prd/SKILL.md#feature-granularity), the PRD template (§ 4), the edge-case list (§ 3) |
-| [architecture](../../beerfac_3_architecture/SKILL.md) | Rules, Workflow (§ 1–4: Inputs, System Fit, Library Scan, Deep Module Design; except § 4's always-write list), and the output template + Summary rules (`references/output-template.md`) |
+| [beerfac_write-prd](../../beerfac_2_write-prd/SKILL.md) | Feature Granularity, PRD template and edge cases in its linked PRD template |
+| [architecture](../../beerfac_3_architecture/SKILL.md) | Inputs, system fit, library scan, module design and the linked architecture output template |
 | [cross-review](../../beerfac_cross-review/SKILL.md) | the reconcile / re-review loop through round 3 |
 
 ## Playback draft
@@ -19,26 +19,27 @@ Once the direction is selected, draft the stories (Given/When/Then), their ACs, 
 Decide after the closing round's clarity question and before the concept is finished; present the verdict and get explicit confirmation. The compact track holds only if **all** are true:
 
 - One PRD: the Feature Granularity split test yields one unit.
-- At most 5 stories.
+- One to three stories, all extending existing modules. Identify each module and its extension point.
+- In-repo delivery with an agreed direction.
 - No UI exploration: no new screen or layout decision; the sketches reuse existing screens and components.
 - No open product decision: nothing deferred, no blocking stakeholder question, no vague answer left.
 - No `Changes baseline` decision, live-data migration, new external integration or trust boundary.
 
-If any criterion fails, stay on the full track and say which one. If it fails after the files exist (cross-review or user review surfaces a second PRD or an open product decision), keep the PRD and architecture as drafts, delete the `Authored via` bullet from `Handoff Readiness` (the QA risk check then reads `full`), set `Next Step` to the full-track skill and say why.
+If any criterion fails, stay on the full track and say which one. If it fails after the files exist (cross-review or user review surfaces a second PRD or an open product decision), keep the PRD and architecture as drafts, remove the compact scope declaration and the `Authored via` bullet from `Handoff Readiness` (the QA risk check then reads `full`), set `Next Step` to the full-track skill and say why.
 
 ## Write the three artifacts
 
 In English, concept → PRD → architecture:
 
-- **Concept:** as usual. `Decomposition Context`: single PROJ. `Handoff Readiness`: exactly two bullets, each on its own line with no trailing text: `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track` (the marker `factory check risk` reads; any other shape reads as a full-pipeline PROJ). `Next Step`: `beerfac_plan-implementation`.
-- **PRD:** one file `2_PRDs/PROJ-<X>-PRD-1-<desc>.md`, at most 5 stories with their own ACs, from the playback draft. `UI Implementation Notes` only when stories touch existing UI, naming the components to reuse.
-- **Architecture:** `3-4_plan/PROJ-<X>-architecture.md` with `Overview` (2 sentences), `PRDs Covered`, and at least one `### Decision N` with `**Affects:**` and `**Summary:**` (the validator rejects an empty or prose-only section), from the playback draft. Its Summary is the only line workers see, so a task with nothing significant records the real placement ("Extend <module/pattern>; no new boundary, dependency or data"), never a ritual "none". Derive it from the playback draft; stack is inherited; never edit `docs/`.
+- **Concept:** in Scope add a standalone line `Compact scope: N stories, 1 PRD, existing modules, exclusions checked` with N replaced by the actual count. `Decomposition Context`: single PROJ. `Handoff Readiness`: exactly two bullets, each on its own line with no trailing text: `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track` (the marker `factory check risk` reads; any other shape reads as a full-pipeline PROJ). `Next Step`: `beerfac_4-dev`.
+- **PRD:** one file `2_PRDs/PROJ-<X>-PRD-1-<desc>.md`, one to three stories each with its own `- [ ] AC-1: Positive — ...` and `- [ ] AC-2: Negative — ...`, from the playback draft. `UI Implementation Notes` only when stories touch existing UI, naming the components to reuse.
+- **Architecture:** `3-4_plan/PROJ-<X>-architecture.md` with `## Prerequisites` containing `None.` (unresolved dependencies require full scope review), `Overview` (2 sentences), `PRDs Covered`, and at least one `### Decision N` with `**Affects:**` and `**Summary:**` (the validator rejects an empty or prose-only section), from the playback draft. Its Summary is the only line workers see, so a task with nothing significant records the real placement ("Extend <module/pattern>; no new boundary, dependency or data"), never a ritual "none". Derive it from the playback draft; stack is inherited; never edit `docs/`.
 
 ## Gates and one cross-review
 
 ```bash
 FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
-bash $FACTORY check prds <projects>/PROJ-<X>-<theme>/2_PRDs
+bash $FACTORY check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict
 bash $FACTORY check architecture <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md <projects>/PROJ-<X>-<theme>/2_PRDs
 ```
 
@@ -59,8 +60,12 @@ bash $FACTORY review architecture <X> <theme> \
 <!-- /only -->
 ```
 
-Drop ground-truth paths that do not exist; add any stakeholder brief and the existing source files that support the architecture decisions (named extension points, reused components). Keep the mode `architecture` and `--persist`: CP1's fast path reads that record. Reconcile findings of any severity and re-review with `--round 2`, then `--round 3`, while findings remain. Remaining Critical/High findings after round 3, or exit `1`, block the handoff.
+Drop ground-truth paths that do not exist; add any stakeholder brief and the existing source files that support the architecture decisions (named extension points, reused components). Keep the mode `architecture` and `--persist`: the checkpoint needs the independent review evidence. Reconcile findings of any severity and re-review with `--round 2`, then `--round 3`, while findings remain. Remaining Critical/High findings after round 3, or exit `1`, block the handoff.
 
 ## Handoff
 
-After user approval commit once: `docs(PROJ-<X>): add concept, PRD and architecture for <theme>`. Then give the copyable start prompt for **beerfac_plan-implementation** (4) with the workspace, PROJ, the architecture path and the PRD directory; the user approves architecture and plans together at Checkpoint 1.
+After user approval commit once: `docs(PROJ-<X>): add concept, PRD and architecture for <theme>`. Give a copyable prompt with actual values for the next user-started session.
+
+> Run `beerfac_4-dev PROJ-<X>-<theme>` in <workspace>. Read <architecture path> and <PRD directory>. Confirm approval of reviewed inputs before planning. Blockers: <none or list>.
+
+The resulting plan still requires validation and independent review.

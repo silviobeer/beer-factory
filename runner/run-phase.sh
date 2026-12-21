@@ -69,6 +69,9 @@ done
 
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}" # the projects folder (factory-env.sh)
 BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
+if [ -f "$BASE/state.json" ] && jq -e "has(\"dev\")" "$BASE/state.json" >/dev/null; then
+  echo "Use beerfac_4-dev for development records" >&2; exit 1
+fi
 LANE_DIR="$BASE/5_progress/lanes"
 WRITER_MODEL="${CLAUDE_WRITER_MODEL:-opus}"
 pick_review_model() { # strongest Claude model that is not the writer's (alias or full id), best first — same rule as cross-review.sh
@@ -89,7 +92,7 @@ if [ "$WRITER_MODEL" = "$REVIEW_MODEL" ]; then
   exit 64
 fi
 
-skill_file() { # <skill> <relative-path> -> first existing copy: factory checkout layout, then the installed layout (runner shipped to <skills>/beerfac_5_implementing/runner)
+skill_file() { # <skill> <relative-path> -> first existing copy: factory checkout layout, then the installed layout (runner shipped to <skills>/beerfac_4-dev/runner)
   local c
   for c in "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../skills/$1/$2" "$RUNNER_DIR/../../$1/$2"; do
     [ -e "$c" ] && { echo "$c"; return 0; }
@@ -97,7 +100,7 @@ skill_file() { # <skill> <relative-path> -> first existing copy: factory checkou
   return 1
 }
 
-COMPAT="$(skill_file beerfac_5_implementing scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
+COMPAT="$(skill_file beerfac_4-dev scripts/compat.sh || true)"; [ -n "$COMPAT" ] || COMPAT="$PWD/scripts/compat.sh"
 [ -f "$COMPAT" ] || { echo "run-phase.sh: compat.sh not found (skill tree or scripts/)" >&2; exit 1; }
 source "$COMPAT"
 
@@ -141,11 +144,11 @@ phase_index() {
 
 phase_skill() { # skill loaded by the writer lane
   case "$1" in
-    P0) echo "setup — the P0 subskill of implementing (beerfac_5_implementing/subskills/setup.md)" ;;
-    P5) echo "beerfac_implementing (beerfac_5_implementing)" ;;
+    P0) echo "setup — the P0 subskill of implementing (beerfac_4-dev/subskills/setup.md)" ;;
+    P5) echo "beerfac_4-dev/subskills/implement.md" ;;
     P6) echo "p6-controller" ;;
-    P7) echo "beerfac_documentation (beerfac_7_documentation)" ;;
-    P8) echo "beerfac_delivery (beerfac_8_delivery)" ;;
+    P7) echo "beerfac_4-dev/subskills/document.md" ;;
+    P8) echo "beerfac_4-dev/subskills/delivery.md" ;;
     *) return 1 ;;
   esac
 }
@@ -550,7 +553,7 @@ run_p6() {
   local ts finder_out finder_prompt finder_pid finder_start tree_before tree_after
   ts="$(date +%Y%m%d-%H%M%S)"
   finder_out="$LANE_DIR/P6-${PEER}-finder-${ts}.out"
-  render_prompt peer "Load and execute the QA skill beerfac_qa (beerfac_6_qa) READ-ONLY for ${BASE}: find bugs, do not fix anything. Emit each finding as one JSON line on stdout ({\"source\":\"qa\",\"severity\":...,\"summary\":...}); the runner ingests them into the ledger — you must not write files or run mutating commands." finder_prompt
+  render_prompt peer "Load and execute the QA instructions beerfac_4-dev/subskills/validate.md READ-ONLY for ${BASE}: find bugs, do not fix anything. Emit each finding as one JSON line on stdout ({\"source\":\"qa\",\"severity\":...,\"summary\":...}); the runner ingests them into the ledger — you must not write files or run mutating commands." finder_prompt
   tree_before="$(tree_snapshot)"
   step "P6 finder lane (sequential, before controller): $PEER — output $finder_out"
   launch_lane "$PEER" peer "$finder_prompt" "$finder_out"

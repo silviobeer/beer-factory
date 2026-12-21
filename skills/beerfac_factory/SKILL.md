@@ -1,12 +1,16 @@
 ---
 name: beerfac_factory
-description: "The factory command, one entry point for the factory helper scripts (state, findings, event log, gates, renderers, worktree, sync, settings, reviews), and the developer's factory settings. Use when a skill or the user needs to run a factory verb, list the verbs, find which script a verb runs, or print the factory settings, the projects folder, the next free PROJ number or the list of PROJs with their status. Not a pipeline step: the other skills call it."
+description: "Find and run factory helpers, inspect settings, locate project artifacts and list project status."
 ---
 
 # Factory
 
 `factory <verb> [<sub>] [args…]` finds the helper script behind a verb and runs it
 unchanged: same arguments, working directory, output and exit code.
+
+## Inspect before changing anything
+
+Use `--list` and `--where` to confirm the command and actual helper path. Use `beerfac_4-dev` for development. Stop on an ambiguous project or unexpected helper location.
 
 ```bash
 FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
@@ -19,6 +23,10 @@ bash "$FACTORY" projects pull       # fast-forward the repository that holds the
 bash "$FACTORY" projects next       # the next free PROJ number, read from the PROJ folders
 bash "$FACTORY" projects list       # every PROJ: project status, run, dependencies (--json, --check)
 ```
+
+## Run and verify
+
+Use the requested verb and check its exit status and output. Report a failed prerequisite with the actual helper path. Keep state, findings and event writes in their respective commands. Change settings only for the requested workspace configuration.
 
 Inside a project that ran `factory sync`, use its own copy, `bash scripts/factory …`;
 it runs the synced helpers next to it.

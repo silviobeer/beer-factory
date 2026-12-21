@@ -1,16 +1,15 @@
 ---
 name: beerfac_prototyping
-description: "Create component-based or standalone HTML mockups, a visual sitemap, and a UI implementation handoff before requirements. Use after beerfac_wireframing and optional beerfac_frontend-design when: (1) UI flows need to be visualized before requirements and architecture, (2) a page/screen sitemap is needed, (3) stakeholders need visual feedback before user stories are finalized. Not for: requirements, component libraries, technical architecture, or production UI code."
+description: "Turn approved wireframes into interactive mockups, a sitemap and a UI handoff. Iterate with stakeholders before requirements."
 ---
 
 # Prototyping: Mockups, Sitemap And Findings
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
 
-## Session Boundary
+## Boundary and handoff
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
-
+Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
 
 Create component-based or standalone HTML mockups and a visual sitemap from the concept and the approved Wireframing decision. This skill is visual and structural only: no technical architecture and no acceptance criteria.
 
@@ -60,7 +59,7 @@ Pick the fidelity from the project mode and design references. State the chosen 
 - **Design-system:** Use when an existing design system is present (brownfield) or when `beerfac_frontend-design` produced a `design-language.md`. Adopt the existing or defined tokens, colors, typography, spacing, and radii so the mockups read as the real product.
 - **Hybrid:** Apply the existing design system to known areas and fall back to greyscale wireframe for the documented gaps.
 
-If `beerfac_1c_frontend-design` was skipped and no existing component styling or design reference establishes a visual identity, default to **Wireframe (greyscale)**. In a greenfield scaffold with styled real components, preserve those components and select **Design-system** fidelity (or **Hybrid** for gaps); do not recolor them solely to force wireframe fidelity. With unstyled primitives, component execution and greyscale wireframe fidelity can coexist.
+If `beerfac_frontend-design` was skipped and no existing component styling or design reference establishes a visual identity, default to **Wireframe (greyscale)**. In a greenfield scaffold with styled real components, preserve those components and select **Design-system** fidelity (or **Hybrid** for gaps); do not recolor them solely to force wireframe fidelity. With unstyled primitives, component execution and greyscale wireframe fidelity can coexist.
 
 ## Input
 
@@ -142,10 +141,10 @@ Do not silently invent UI pieces. If no existing component fits, mark `New candi
 
 1. Re-check `docs/components.md`: can an existing component cover it as a new **variant** (size, tone, state)? Variant beats new component.
 2. Ask the user to confirm the gap and the choice (variant vs. new component).
-3. Run the extension procedure from `beerfac_1c_frontend-design` → *Extending The Design System* for that one piece: define it, implement it in the chosen stack, register it in `docs/components.md`, and add its showcase section under `id="<kebab-name>"`.
+3. Run the extension procedure from `beerfac_frontend-design` → *Extending The Design System* for that one piece: define it, implement it in the chosen stack, register it in `docs/components.md`, and add its showcase section under `id="<kebab-name>"`.
 4. Then use it in the mockup by its registered name.
 
-Keep the excursion narrow: one component, no revisiting of tokens or unrelated catalog entries. In **wireframe (greyscale)** mode there is no catalog yet — keep marking candidates and let `beerfac_1c_frontend-design` or `beerfac_5_implementing` build them later.
+Keep the excursion narrow: one component, no revisiting of tokens or unrelated catalog entries. In **wireframe (greyscale)** mode there is no catalog yet — keep marking candidates and let `beerfac_frontend-design` or `beerfac_4-dev` build them later.
 
 Detect the app shell:
 
@@ -246,64 +245,7 @@ Create:
 
 Required structure:
 
-```markdown
-# PROJ-<X> UI Implementation Handoff — <theme>
-
-## Project Mode
-greenfield | brownfield | hybrid
-
-## Mockup Runtime
-- Execution mode: components | standalone-html
-- Start command and working directory: <existing project command, or not required for standalone HTML>
-- Local preview URL: <verified URL, or not applicable>
-- Development entrypoints/configuration outside the PROJ folder: <paths and purpose, or none>
-- Development-only verification: <check and result, or not applicable>
-- Runtime blockers / fallback reason: <details, or none>
-
-## Screen References
-| Screen / state | Source file | Preview URL or HTML file | Screenshot (external component handoff) |
-|----------------|-------------|--------------------------|----------------------------------------|
-| <name> | <path> | <location> | <path, or not required> |
-
-## Source References
-- Concept:
-- Wireframing decision:
-- Mockups:
-- Design language:
-
-## Selected UI Direction
-[One paragraph describing the selected container/model.]
-
-## Reuse
-- Component: `path/to/component.tsx` — intended use
-
-## New Component Candidates
-- ComponentName — why no existing component fits
-
-## Design Tokens And Styling
-- Use:
-- Avoid:
-- Existing app components and design tokens take precedence over standalone mockup approximations: yes
-
-## Flow Descriptions
-For each reviewed flow, describe the starting screen/state, user action, resulting screen/state, and simulated outcome. Link the corresponding Screen References entries and, for external component handoff, screenshots so readers can follow the flow offline.
-
-## Interaction Contract
-- Interaction:
-- Required states:
-- Responsive/mobile behavior:
-
-## Implementation Tolerance
-- Mockups define the approved interface structure and interactions; importing real components does not make simulated business behavior production-ready.
-- Existing app components and design tokens take precedence over standalone mockup approximations.
-- Preserve the selected layout direction and interaction contract unless the user approves a change.
-
-## Demo-Only In Mockup
-- [Things shown only to explain the flow and not required for implementation.]
-
-## Open UI Risks
-- [Ambiguities or component gaps Architecture/Writing Plans should account for.]
-```
+Fill in [Implementation handoff template](references/handoff.md) for the selected direction. Link real screen and source references, document states and interactions, and flag demo-only behavior and unresolved risks.
 
 The handoff must make clear:
 

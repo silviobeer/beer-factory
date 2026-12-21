@@ -1,19 +1,12 @@
-# Runner — Host-Neutral Dual-Lane Phase Runner (Stage 1 + Stage 2)
+# Internal runner compatibility
 
-The thin runner from CONCEPT.md §5/§6b: it starts fresh Claude and
-Codex lanes per phase, keeps exactly one writer per phase, and hands
-state between phases ONLY via `<projects>/PROJ-<X>-<theme>/state.json` and
-files on disk. No conversation history crosses a phase boundary.
-
-`scripts/install-claude.sh` / `install-codex.sh` / `install-antigravity.sh` copy this directory to
-`<skills>/beerfac_5_implementing/runner/`, where Step 5's unattended handoff finds it
-(override with `FACTORY_RUNNER=<path>/run-phase.sh`).
+Start or resume development with `beerfac_4-dev`. The phase runner is retained for compatibility tests and historical evidence. It refuses new development records. Finish active legacy projects with their original version.
 
 ## Contents
 
 | File | Purpose |
 |---|---|
-| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_5_implementing` |
+| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_4-dev` |
 | `spike-dual-lane.sh` | Stage 1 release gate: concurrent lanes, read-only enforcement, JSONL capture, attribution, kill-tree cancellation |
 | `spike-stage2.sh` | Stage 2 release gate: live smoke of the Claude and Codex review adapters against a planted factual error (real CLI calls; the deterministic checks run in `scripts/test-*.sh` under `validate.sh`) |
 | `prompts/lane-prompt.md.tmpl` | generic lane prompt (role rules, state discipline) |
@@ -29,24 +22,6 @@ path. These are declarations, not passing or current-readiness evidence; renderi
 does not execute the checks. `blocked_external` / exit 76 at a wave gate does
 not seal P5 or unlock the next wave. See the
 [execution guide](../docs/implementing-skill.md#wave-scoped-outer-ralph).
-
-## Typical overnight run
-
-```bash
-# Step 5 starts this for you when you answer its one question after P0:done ("unattended"),
-# detached: setsid nohup ... > <log> 2>&1 &   (see beerfac_5_implementing/references/unattended-handoff.md)
-# by hand, after CP1 was approved via the Step 5 checkpoint subskill (state.json = CP1:approved):
-runner/run-phase.sh auto <proj-x> <theme>            # P0 → P5 → P6 → P7 → P8
-# morning: read the run's one-line summary and the PR body, then review the PR (CP2)
-# optional cross-PROJ overview: bash ~/.claude/skills/beerfac_factory/scripts/factory render report morning
-```
-
-Single phase / resume after a stop:
-
-```bash
-bash scripts/factory state transition <proj-x> <theme> <phase> running   # resume from blocked
-runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|codex]
-```
 
 ## Invariants the runner owns
 

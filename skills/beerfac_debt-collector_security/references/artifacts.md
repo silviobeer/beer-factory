@@ -121,7 +121,7 @@ Every opportunity must carry enough evidence, verification design, and story str
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_plan-implementation` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `beerfac_documentation` | `none`
+**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `documentation owner` | `none`
 
 ### Problem & Attack Surface
 <What security control is missing, bypassed, or inconsistently enforced, which trust boundary is crossed, and what risk this creates.>
@@ -147,9 +147,9 @@ Every opportunity must carry enough evidence, verification design, and story str
 **And** <legitimate callers continue to succeed with unchanged observable behavior>
 
 **Acceptance Criteria:**
-- [ ] AC-1: Negative-control verification — automated security test proves the unsafe/unauthorized/malformed input is blocked at `<enforcement point>`
-- [ ] AC-2: Positive-control verification — automated regression test proves legitimate callers continue to succeed with unchanged contract and error semantics
-- [ ] AC-3: Drift guard — automated fitness check fails if the hardened control is bypassed or removed
+- [ ] AC-1: Negative — Negative-control verification — automated security test proves the unsafe/unauthorized/malformed input is blocked at `<enforcement point>`
+- [ ] AC-2: Positive — Positive-control verification — automated regression test proves legitimate callers continue to succeed with unchanged contract and error semantics
+- [ ] AC-3: Negative — Drift guard — automated fitness check fails if the hardened control is bypassed or removed
 
 *(Add `US-2`, `US-3`, … when hardening cleanly separates safety net, centralized control enforcement, phased cutover/rollback, and fitness checks.)*
 
@@ -226,11 +226,11 @@ If scouts noticed no issues for either section, write `None observed.` under tha
 | Small, low-risk, easily reversible behavior-preserving security hardening passing all 8 Execute criteria (single repo, disjoint files, no active Critical/High incident, no auth/RLS/service/baseline redesign, no major dependency bump, green baseline, positive+negative controls) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run explicitly approved, model-tiered hardening packages with mandatory second-opinion security review on an isolated git worktree branch without PROJ overhead. |
 | Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated hardening PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
 | Existing PROJ already has approved PRDs and the security finding changes cross-cutting technical or trust-boundary decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture, and the hardening fits cleanly into wave planning | `beerfac_plan-implementation` | Feed the security control and verification tasks into wave planning for that PROJ. |
+| Existing PROJ already has approved PRDs and approved architecture, and the hardening fits cleanly into wave planning | `beerfac_4-dev` | Feed the security control and verification tasks into wave planning for that PROJ. |
 | Security work changes observable UX/UI, user-visible roles/permissions, privacy/deletion flows, or breaking public APIs/auth schemes, or needs product trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
 | Primary issue uncovered is non-security structural or maintainability debt | `beerfac_debt-collector_code` | Hand off via the Code-Debt Hand-Off list to `beerfac_debt-collector_code`. |
 | Primary issue uncovered is general test-suite fragility, slowness, or missing non-security coverage | `beerfac_debt-collector_tests` | Hand off via the Test-Debt Hand-Off list to `beerfac_debt-collector_tests`. |
-| Main gap is missing or outdated security documentation, runbooks, or `docs/security-baseline.md` alignment | `beerfac_documentation` | Run `beerfac_documentation` to bring security docs in sync. |
+| Main gap is missing or outdated security documentation, runbooks, or `docs/security-baseline.md` alignment | `documentation owner` | Ask the documentation owner to bring security docs in sync. |
 | Risk is already mitigated upstream or evidence does not justify action | `none` | Do not pursue; record the rationale in `debt-collector-report.md`. |
 
 **Urgent active finding note:** If `debt-collector-report.md` lists any Critical/High item under `## Urgent Active Findings`, lead `pipeline-input.md` with a short `beerfac_bugfixing` hand-off block (redacted location, verified impact, positive/negative test requirement, and manual secret-rotation reminder if credentials were exposed) before presenting Template A or Template B for planned hardening work.

@@ -330,7 +330,7 @@ Codex, the toolchain, the Sonar CLIs, and helper copies already synced into proj
 The core pipeline (steps 0 to 8) is one installation unit. Both installers copy every
 skill folder and the runner; there is no per-skill selection and no dependency
 resolution. Every skill calls the `factory` command in `beerfac_factory`, and the
-early skills lean on the shared helpers in `beerfac_5_implementing`. Copying single folders by hand is unsupported unless
+early skills lean on the shared helpers in `beerfac_4-dev`. Copying single folders by hand is unsupported unless
 you also copy the folders they document as dependencies.
 
 Framework helpers in a project are versioned snapshots of the installed skills.
@@ -423,4 +423,8 @@ config changes also change the complete gate-config fingerprint. Preserve
 historical certificates as historical evidence. A deliberate test split updates
 plan, command and route mappings together and requires fresh affected checks.
 For fixture isolation, browser lifecycle and incremental parallelism, follow the
-[execution reference](../skills/beerfac_5_implementing/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).
+[execution reference](../skills/beerfac_4-dev/references/worker-lifecycle.md#reduce-verification-cost-before-increasing-concurrency).
+
+### Development workers
+
+For a development session export `FACTORY_DEV_WRITER` and `FACTORY_DEV_REVIEWER` in the launching shell. Select independent sessions using installed CLIs or executable adapters as described in [development](implementing-skill.md). These are process options. Hosted delivery also requires explicit `FACTORY_DEV_PUBLISH` for that launch. Leave it unset for local work. Upgrade removes the five retired Beer Factory development folders. Keep the original version available until active legacy projects finish.

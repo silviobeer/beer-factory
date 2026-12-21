@@ -242,7 +242,7 @@ farm; SEED_RETIRED=1_brainstorming run
 ! grep -q 'Run them now' "$TMP/err" || fail "prompted with nothing missing"
 for provider in claude codex; do
   [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_guide/SKILL.md" ] || fail "$provider skills not installed"
-  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_5_implementing/runner" ] || fail "$provider runner not installed"
+  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_4-dev/runner" ] || fail "$provider runner not installed"
 done
 ! grep -q 'plugin' "$LOG" || fail "a fresh install must never run a plugin command: $(cat "$LOG")"
 ! grep -q 'newly installed' "$TMP/err" || fail "sign-in reminder without new installs"
@@ -261,7 +261,7 @@ grep -q 'install: Antigravity not found' "$TMP/err" || fail "antigravity hint mi
 farm; printf '#!/bin/sh\necho "agy $*" >>"$FAKE_LOG"\n' >"$BIN/agy"; chmod +x "$BIN/agy"; run
 [ "$rc" = 0 ] || fail "install with agy should exit 0, got $rc: $(cat "$TMP/err")"
 [ -f "$TMP/home/.gemini/config/skills/beerfac_0_guide/SKILL.md" ] || fail "antigravity skills not installed with agy on PATH"
-[ -d "$TMP/home/.gemini/config/skills/beerfac_5_implementing/runner" ] || fail "antigravity runner not installed"
+[ -d "$TMP/home/.gemini/config/skills/beerfac_4-dev/runner" ] || fail "antigravity runner not installed"
 ! grep -q 'Antigravity not found' "$TMP/err" || fail "antigravity hint despite agy"
 ! grep -q '^agy' "$LOG" || fail "agy ran: $(cat "$LOG")"
 farm; SEED_AG_CONFIG=1 run

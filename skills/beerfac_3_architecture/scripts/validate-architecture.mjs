@@ -9,6 +9,8 @@ export function validateArchitecture(text, file, prds) {
   const fail = (line, message) => { throw new Error(`${file}:${line}: ${message}`); };
   const lines = text.split(/\r?\n/), fenced = fenceMask(lines);
   const live = lines.map((line, i) => fenced[i] ? "" : line);
+  const blocker = live.findIndex(line => /^- Blocking:/.test(line));
+  if (blocker >= 0) fail(blocker + 1, "Resolve prerequisite before development: " + live[blocker]);
   const titles = live.flatMap((line, i) => /^# /.test(line) ? [{ text: line, line: i + 1 }] : []);
   const proj = path.basename(file).match(/^PROJ-(.+)-architecture\.md$/)?.[1];
   const declared = titles[0]?.text.match(/^# PROJ-(.+) Architecture(?:\s|$)/)?.[1];
@@ -107,7 +109,7 @@ function main(args) {
   } catch (error) { console.error(error.message); return 1; }
 }
 // check.completed telemetry, best-effort: when the checked path lies inside <projects>/PROJ-<X>-<theme>/ and log.mjs
-// is reachable (./log.mjs in a synced repo, beerfac_5_implementing's copy in the skill tree), one event on exit.
+// is reachable (./log.mjs in a synced repo, beerfac_4-dev's copy in the skill tree), one event on exit.
 // Anything missing (no log.mjs, no PROJ folder, a path outside the projects folder, a usage error) is a silent no-op;
 // output and exit code never change (FACTORY_LOG_STRICT=1 only: an event that could not be written fails the check).
 const checked = { target: null, errors: 0, warnings: 0 };
@@ -115,7 +117,7 @@ async function logCheckOnExit(check, step) {
   const started = Date.now(), here = path.dirname(fileURLToPath(import.meta.url));
   let log, root;
   try {
-    const dir = [here, path.join(here, "../../beerfac_5_implementing/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
+    const dir = [here, path.join(here, "../../beerfac_4-dev/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
     [log, root] = await Promise.all(["log.mjs", "projects-root.mjs"].map((name) => import(pathToFileURL(path.join(dir, name)).href)));
   } catch { return; }
   process.on("exit", (code) => {

@@ -25,7 +25,7 @@
 #                     duration_ms on the envelope, refs.review_mode.
 set -euo pipefail
 _compat_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_5_implementing/scripts/compat.sh"; fi
+if [ -f "$_compat_dir/compat.sh" ]; then source "$_compat_dir/compat.sh"; else source "$_compat_dir/../../beerfac_4-dev/scripts/compat.sh"; fi
 # The projects folder from the factory .env; a project synced before factory-env.sh existed
 # uses specs/.
 _factory_env="$_compat_dir/factory-env.sh"; [ -f "$_factory_env" ] || _factory_env="$_compat_dir/../../beerfac_factory/scripts/factory-env.sh"
@@ -99,10 +99,10 @@ if [ "$QA_PERSONAS" -eq 1 ] && [ -n "$DIFF_BASE" ]; then
 fi
 
 resolve() { if [ -f "$1" ]; then echo "$1"; else echo "$SCRIPT_DIR/$2"; fi; }
-STATE_SH="$(resolve scripts/state.sh ../../beerfac_5_implementing/scripts/state.sh)"
-LEDGER="$(resolve scripts/findings.mjs ../../beerfac_6_qa/scripts/findings.mjs)"
+STATE_SH="$(resolve scripts/state.sh ../../beerfac_4-dev/scripts/state.sh)"
+LEDGER="$(resolve scripts/findings.mjs ../../beerfac_4-dev/scripts/findings.mjs)"
 TMPL="$(resolve templates/cross-review-prompt.md.tmpl ../templates/cross-review-prompt.md.tmpl)"
-LOG_MJS="$(resolve scripts/log.mjs ../../beerfac_5_implementing/scripts/log.mjs)"
+LOG_MJS="$(resolve scripts/log.mjs ../../beerfac_4-dev/scripts/log.mjs)"
 [ -f "$TMPL" ] || { echo "cross-review.sh: prompt template not found" >&2; exit 1; }
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}" # the projects folder (factory-env.sh)
 BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"

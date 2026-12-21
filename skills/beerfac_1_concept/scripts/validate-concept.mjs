@@ -124,12 +124,17 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   const handoff = h2.find((h) => h.title === "Handoff Readiness");
   const handoffLines = handoff ? sectionLines(lines, handoff) : [];
   const compactTrack = handoffLines.some((l) => /^- Authored via: concept compact track\s*$/.test(l));
+  if (lines.includes("Technical work: yes") && !lines.includes("Behavior preserved: yes"))
+    add("CONCEPT-TECH-SCOPE", "error", "Return product changes to discovery before technical planning");
   if (compactTrack) {
+    const declarations = lines.filter(l => l.startsWith("Compact scope:"));
+    if ((strict || declarations.length) && (declarations.length !== 1 || !/^Compact scope: [1-3] stories, 1 PRD, existing modules, exclusions checked$/.test(declarations[0])))
+      add("CONCEPT-COMPACT-SCOPE", "error", "Confirm 1–3 stories in existing modules, one PRD and all exclusions or switch to full discovery");
     const bullets = handoffLines.filter((l) => /^- /.test(l)).map((l) => l.trimEnd());
     const ok = bullets.length === 2 && bullets[0] === "- Delivery track: full pipeline (in-repo build)" && bullets[1] === "- Authored via: concept compact track";
     if (!ok) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Handoff Readiness must be exactly the two bullets `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track`", handoff.line);
     const next = h2.find((h) => h.title === "Next Step");
-    if (next && !/plan-implementation/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_plan-implementation`", next.line);
+    if (next && !/4-dev/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_4-dev`", next.line);
   }
 
   const fenced = fenceFlags(lines);
@@ -230,7 +235,7 @@ function main(args) {
 }
 
 // check.completed telemetry, best-effort: when the checked path lies inside <projects>/PROJ-<X>-<theme>/ and log.mjs
-// is reachable (./log.mjs in a synced repo, beerfac_5_implementing's copy in the skill tree), one event on exit.
+// is reachable (./log.mjs in a synced repo, beerfac_4-dev's copy in the skill tree), one event on exit.
 // Anything missing (no log.mjs, no PROJ folder, a path outside the projects folder, a usage error) is a silent no-op;
 // output and exit code never change (FACTORY_LOG_STRICT=1 only: an event that could not be written fails the check).
 const checked = { target: null, errors: 0, warnings: 0 };
@@ -238,7 +243,7 @@ async function logCheckOnExit(check, step) {
   const started = Date.now(), here = path.dirname(fileURLToPath(import.meta.url));
   let log, root;
   try {
-    const dir = [here, path.join(here, "../../beerfac_5_implementing/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
+    const dir = [here, path.join(here, "../../beerfac_4-dev/scripts")].find((d) => fs.existsSync(path.join(d, "log.mjs")));
     [log, root] = await Promise.all(["log.mjs", "projects-root.mjs"].map((name) => import(pathToFileURL(path.join(dir, name)).href)));
   } catch { return; }
   process.on("exit", (code) => {

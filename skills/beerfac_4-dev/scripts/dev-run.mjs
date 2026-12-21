@@ -1,0 +1,361 @@
+#!/usr/bin/env node
+import { gate } from "./dev-gate.mjs";
+import { assertEvidence, fingerprint } from "./dev-evidence.mjs";
+import { deliver } from "./dev-delivery.mjs";
+import os from "node:os";
+import fs from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { next } from "./dev-next.mjs";
+import { worker, lease } from "./dev-worker.mjs";
+import { setup, verify, cleanup } from "./dev-worktree.mjs";
+import { checkPlan, storyContext } from "./dev-plan-check.mjs";
+import { isPrdFile, parseStories, PRD_FORMAT } from "./document-parser.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const factory = fs.existsSync(join(here,"factory")) ? join(here,"factory") : join(here,"../../beerfac_factory/scripts/factory");
+const read = file => fs.readFileSync(file,"utf8");
+const json = file => JSON.parse(read(file));
+const hash = obj => createHash("sha256").update(JSON.stringify(obj)).digest("hex");
+const requireThat = (ok, message) => { if (!ok) throw Error(message); };
+const git = (cwd, ...args) => execFileSync("git", args, {cwd,encoding:"utf8"}).trimEnd();
+
+async function run(project, approve) {
+  const {dir} = next(project);
+  const owner = lease(dir);
+  const lock = {
+    worker(pid) { owner.worker(pid); for (const r of resources) r.worker(pid); },
+    release() { owner.release(); }
+  };
+  const resources = [];
+  try {
+    const [ , x, theme ] = project.match(/^PROJ-(\d+)-(.+)$/);
+    const state = () => json(join(dir,"state.json"));
+    const dev = state().dev ?? {version:1, action:"checkpoint", attempts:{}, wave:0, spaces:[]};
+    const planDir = join(dir,"3-4_plan"), planFile = join(planDir,"dev.json");
+    const prds = join(dir,"2_PRDs");
+    const call = (args, cwd = process.cwd(), input, options={}) => execFileSync("bash",[factory,...args],{
+      cwd, input, stdio:["pipe","pipe","inherit"], env:{...process.env,...options,FACTORY_PROJECTS_DIR:dirname(dir)}
+    });
+    const save = () => call(["state","dev-save",x,theme],process.cwd(),JSON.stringify(dev));
+    function move(action,phase,status="running") {
+      dev.action = action;
+      call(["state","transition",x,theme,phase,status,"--dev"],process.cwd(),JSON.stringify(dev));
+    }
+    function advance(action,phase) {
+      const current = state();
+      if (current.status === "running") move(dev.action,current.phase,"done");
+      move(action,phase,phase === "done" ? "done" : "running");
+    }
+    const task = (action, extra={}) => {
+      const phase = ({"review-inputs":"checkpoint","review-plan":"plan",repair:"implement",integration:"validate","review-documentation":"document"})[action] ?? action;
+      const home = fs.existsSync(join(here,"factory")) ? join(here,"../templates/dev") : dirname(here);
+      const instructions = join(home,"subskills",phase+".md");
+      const refs = ({plan:["wave-contract","gate"],validate:["qa","review-evidence"],document:["documentation"]})[phase] ?? [];
+      const guidance = [instructions,...refs.map(name=>join(home,"references",name+".md"))]
+        .filter(file=>fs.existsSync(file)).map(read).join("\n");
+      return {action,project,dir,planFile,factory, ...extra,
+        guidance: guidance || "Follow the installed beerfac_4-dev "+phase+" instructions."};
+    };
+    const findings = () => JSON.parse(call(["findings","list",x,theme])).findings;
+    function checkOpen() {
+      const blocker = findings().find(f=>f.status==="open" && ["critical","high"].includes(f.severity));
+      requireThat(!blocker,"Resolve open finding "+blocker?.id);
+    }
+    function inputs() {
+      checkOpen();
+      const file = join(dir,"1_concept","PROJ-"+x+"-concept.md");
+      call(["check","concept",file,"--profile","proj","--strict-template"]);
+      const concept = read(file);
+      requireThat(/^- Delivery track: full pipeline \(in-repo build\)\s*$/m.test(concept) && /^## Status\s+Approved/im.test(concept), "Approved full pipeline concept required");
+      call(["check","prds",prds,"--strict"]);
+      call(["check","architecture",join(planDir,"PROJ-"+x+"-architecture.md"),prds]);
+      const files = fs.readdirSync(prds).filter(isPrdFile);
+      const ids = files.flatMap(name => {
+        requireThat(name.startsWith("PROJ-"+x+"-PRD-"), "Wrong project PRD");
+        const prefix = name.match(/^PROJ-\d+-PRD-\d+/)[0];
+        return parseStories(read(join(prds,name)),PRD_FORMAT).map(s => s.acs.map(ac => [prefix,s.id,ac.id].join("-")));
+      });
+      if (concept.includes("- Authored via: concept compact track"))
+        requireThat(files.length === 1 && ids.length <= 3 && concept.includes("Compact scope: "+ids.length+" stories,"), "Compact scope changed. Return to discovery.");
+      for (const dep of state().depends_on ?? []) {
+        const matches = fs.readdirSync(dirname(dir)).filter(n => n.startsWith(dep+"-"));
+        requireThat(matches.length === 1 && json(join(dirname(dir),matches[0],"state.json")).lifecycle === "shipped", "Unmet prerequisite "+dep);
+      }
+      return ids.flat().sort();
+    }
+    const configured = () => fs.existsSync(join(planDir,"wave-gate-config.json"));
+    function planDigest() {
+      return hash(fs.readdirSync(planDir).sort().filter(n => /\.(md|json)$/.test(n) && n !== "findings.json")
+        .map(n => [n,read(join(planDir,n))]));
+    }
+    for (;;) {
+      const {action,digest} = next(project);
+      if (action === "done") return {action,project};
+      if (action === "checkpoint") {
+        requireThat(approve === digest, "Confirm reviewed inputs with --approve "+digest);
+        dev.criteria = inputs();
+        dev.review = await worker(lock,process.cwd(),task("review-inputs",{digest}),true);
+        requireThat(next(project).digest === digest,"Inputs changed during review");
+        if (state().status === "pending") move("checkpoint","CP1");
+        dev.approval = digest;
+        move("plan","CP1","approved");
+        continue;
+      }
+      if (action === "plan") {
+        if (!fs.existsSync(planFile)) await worker(lock,planDir,task("plan"));
+        const plan = json(planFile);
+        checkPlan(plan);
+        const ids = plan.waves.flatMap(w => w.stories.flatMap(s => s.criteria.map(c=>c.id))).sort();
+        requireThat(hash(ids) === hash(dev.criteria),"Plan must cover every reviewed criterion exactly once");
+        if (configured()) call(["check","plan",planDir]);
+        const before = planDigest();
+        dev.planReview = await worker(lock,process.cwd(),task("review-plan",{digest:before}),true);
+        requireThat(before === planDigest() && next(project).digest === dev.approval,"Plan or inputs changed during review");
+        dev.plan = before;
+        move("setup","P0");
+        continue;
+      }
+      requireThat(dev.plan && dev.plan === planDigest() && dev.planReview?.session && dev.review?.session, "Missing review or changed plan. Restore reviewed plan before resume.");
+      const plan = json(planFile);
+      if (!resources.length) {
+        for (const name of [...new Set(plan.waves.flatMap(w=>w.locks))].sort()) {
+          const path = join(os.tmpdir(),"beerfac-"+process.getuid()+"-"+hash(name));
+          fs.mkdirSync(path,{recursive:true,mode:0o700});
+          resources.push(lease(path));
+        }
+      }
+      if (action === "setup") {
+        for (const w of plan.waves) for (const story of w.stories) for (const ac of story.criteria)
+          for (const key of ac.env) requireThat(process.env[key],"Missing required environment "+key);
+        for (const repo of plan.repos) {
+          const space = setup(project,repo);
+          if (!dev.spaces.some(s=>s.id===space.id)) { dev.spaces.push(space); save(); }
+        }
+        advance("implement","P5");
+        continue;
+      }
+      const spaces = dev.spaces;
+      requireThat(spaces.length === plan.repos.length,"Incomplete workspaces");
+      if (action !== "cleanup") for (const space of spaces) verify(project,space);
+      const wave = plan.waves[dev.wave];
+      if (action === "implement") {
+        if (dev.startWave !== dev.wave) {
+          dev.startWave = dev.wave;
+          dev.bases = spaces.map(s=>({id:s.id,head:git(s.path,"rev-parse","HEAD")}));
+          save();
+        }
+        for (const story of wave.stories) {
+          if (dev.finished?.includes(story.id)) continue;
+          const space = spaces.find(s=>s.id===story.repo);
+          const context = storyContext(plan,story.id);
+          const current = git(space.path,"rev-parse","HEAD");
+          const head = dev.started?.head ?? current;
+          requireThat(!dev.started || dev.started.story===story.id,"Unexpected interrupted story");
+          const checkOwnership = () => {
+            const dirty = git(space.path,"status","--porcelain","--no-renames","-z","--untracked-files=all")
+              .split("\0").filter(line=>line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
+            requireThat(!dirty.length,"Inspect uncommitted work before resume");
+            const files = git(space.path,"diff","--no-renames","--name-only","-z",head).split("\0").filter(Boolean);
+            requireThat(files.every(f=>story.files.includes(f)), "Story edited unowned files");
+          };
+          checkOwnership();
+          if (!dev.started) { dev.started={story:story.id,head}; save(); }
+          await worker(lock,space.path,task(dev.failure ? "repair" : "implement",{context,failure:dev.failure}));
+          checkOwnership();
+          delete dev.started;
+          (dev.finished ??= []).push(story.id);
+          save();
+        }
+        dev.action = "gate"; save(); continue;
+      }
+      const criteria = space => plan.waves.slice(0,dev.wave+1).flatMap(w=>w.stories)
+        .filter(s=>s.repo===space.id).flatMap(s=>s.criteria);
+      const snapshot = () => spaces.map(space=>fingerprint(space,criteria(space)));
+      const validate = () => {
+        requireThat(next(project).digest === dev.approval && planDigest() === dev.plan,"Reviewed inputs changed");
+        for (const space of spaces) {
+          verify(project,space);
+          const evidence = dev.evidence.find(e=>e.id===space.id);
+          requireThat(evidence && evidence.head === git(space.path,"rev-parse","HEAD"),"Missing evidence or changed head");
+          assertEvidence(space,criteria(space),evidence.receipts,evidence.digest);
+        }
+      };
+      async function prove() {
+        const results = [];
+        for (const space of spaces) {
+          const checks = criteria(space);
+          if (!checks.length) continue;
+          const digest = fingerprint(space,checks);
+          const receipts = await gate(space,checks,lock);
+          if (configured()) call(["gate","wave",String(dev.wave+1),x,theme],space.path,undefined,{WAVE_BASE_SHA:dev.bases.find(b=>b.id===space.id).head});
+          assertEvidence(space,checks,receipts,digest);
+          results.push({id:space.id,head:git(space.path,"rev-parse","HEAD"),digest,receipts});
+        }
+        dev.evidence = results;
+      }
+      async function inspect(name) {
+        const before = hash(snapshot());
+        const risks = spaces.map(s=>({repo:s.id,profile:call(["check","risk",x,theme,"--base",s.base],s.path).toString().trim()}));
+        const profile = risks.every(r=>r.profile.split("\n")[0]==="fast") ? "fast" : "full";
+        const review = await worker(lock,process.cwd(),task(name,{spaces,risks,profile,evidence:dev.evidence,repairs:dev.repair}),true);
+        requireThat(hash(snapshot())===before,"Reviewer changed workspace");
+        validate();
+        return {...review,snapshot:before};
+      }
+      function quality(space,review) {
+        if (!configured()) return;
+        const cfg = json(join(planDir,"wave-gate-config.json"));
+        const env = {FACTORY_DEV_BASE:space.base,FACTORY_DEV_REPO:space.id};
+        const q = (...args)=>call(["quality",x,theme,...args],space.path,undefined,env);
+        const progress = join(dir,"5_progress",space.id);
+        fs.mkdirSync(progress,{recursive:true});
+        const report = join(progress,"integration.md");
+        fs.writeFileSync(report,review.summary+"\n");
+        fs.closeSync(fs.openSync(join(progress,"PROJ-"+x+"-progress.md"),"a"));
+        q("review",report);
+        for (const kind of ["build","lint","coverage","mutation"]) {
+          if (cfg[kind+"_cmd"] || ["build","lint"].includes(kind)) q("run",kind);
+        }
+        for (const command of cfg.phase_commands ?? []) {
+          if (command.phase==="quality") q("run","test:"+command.label);
+        }
+        if (cfg.sonar_required || cfg.sonar_cmd || fs.existsSync(join(space.path,"sonar-project.properties"))) {
+          q("run","sonar");
+          q("sonar-issues",join(progress,"sonar-issues.json"));
+        } else q("skip-sonar","project not configured");
+        call(["quality","seal",x,theme],space.path,undefined,env);
+      }
+      async function reviewWithRecovery(name) {
+        if (dev.repair) {
+          const pending = dev.repair;
+          const context = storyContext(plan,pending.story_id);
+          const space = spaces.find(s=>s.id===context.story.repo);
+          const index = plan.waves.findIndex(w=>w.id===context.wave);
+          const count = dev.attempts[index] ?? 0;
+          requireThat(count < 3,"Repair limit exhausted for "+pending.story_id);
+          dev.attempts[index]=count+1; save();
+          await worker(lock,space.path,task("repair",{context,failure:pending}));
+          const head = git(space.path,"rev-parse","HEAD");
+          const files = git(space.path,"diff","--no-renames","--name-only","-z",pending.head,head).split("\0").filter(Boolean);
+          requireThat(files.length && files.every(f=>context.story.files.includes(f)),"Repair missing or outside ownership");
+          await prove();
+          dev.integration = await inspect("integration");
+          const reviewed = await inspect(name);
+          for (const id of pending.ids) call(["findings","set-status",x,theme,id,"fixed",head]);
+          delete dev.repair;
+          save();
+          return reviewed;
+        }
+        try { return await inspect(name); }
+        catch (error) {
+          if (!error.findings) throw error;
+          const rows = error.findings.map(({severity,summary,file,line,story_id})=>
+            ({source:"qa",severity,summary,file,line,story_id}));
+          call(["findings","add",x,theme,"--stage","qa"],process.cwd(),rows.map(r=>JSON.stringify(r)).join("\n"));
+          const story_id = rows[0].story_id;
+          const context = storyContext(plan,story_id);
+          const space = spaces.find(s=>s.id===context.story.repo);
+          const ids = findings().filter(f=>f.status==="open" && f.source==="qa" && f.story_id===story_id &&
+            rows.some(r=>r.summary===f.summary)).map(f=>f.id);
+          requireThat(ids.length,"Review findings need manual reconciliation");
+          dev.repair = {story_id,ids,head:git(space.path,"rev-parse","HEAD"),findings:rows.filter(r=>r.story_id===story_id)};
+          save();
+          throw Error("Confirmed findings recorded. Resume to repair "+story_id);
+        }
+      }
+      if (action === "gate") {
+        try { await prove(); }
+        catch (error) {
+          const count = dev.attempts[dev.wave] ?? 0;
+          requireThat(count < 3, "Repair limit exhausted: "+error.message);
+          dev.attempts[dev.wave] = count+1;
+          dev.failure = error.message.slice(0,4096);
+          dev.action = "implement"; dev.finished = [];
+          save(); throw Error("Gate failed. Resume for repair "+(count+1)+": "+dev.failure);
+        }
+        delete dev.failure;
+        dev.finished = [];
+        if (dev.wave+1 < plan.waves.length) { dev.wave++; dev.action="implement"; }
+        else dev.action="integrate";
+        save(); continue;
+      }
+      if (action === "integrate") {
+        if (!dev.repair) validate();
+        dev.integration = await reviewWithRecovery("integration");
+        for (const space of spaces) quality(space,dev.integration);
+        advance("validate","P6"); continue;
+      }
+      if (action === "validate") {
+        if (!dev.repair) validate();
+        if (!dev.repair) requireThat(dev.integration?.snapshot===hash(snapshot()),"Integration review stale");
+        dev.qa = await reviewWithRecovery("validate");
+        checkOpen();
+        advance("document","P7"); continue;
+      }
+      if (action === "document") {
+        if (!dev.documenting) {
+          validate();
+          requireThat(dev.qa?.snapshot===hash(snapshot()),"QA stale");
+          dev.documenting=true; save();
+        }
+        for (const space of spaces) {
+          if (dev.docs?.some(d=>d.id===space.id)) continue;
+          const base = dev.evidence.find(e=>e.id===space.id).head;
+          const result = await worker(lock,space.path,task("document",{workspace:space}));
+          call(["check","caps",space.path],space.path);
+          const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
+          (dev.docs ??= []).push({id:space.id,files,...result}); save();
+        }
+        for (const space of spaces) {
+          const base = dev.evidence.find(e=>e.id===space.id).head;
+          const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
+          requireThat(files.every(f=>/^(docs\/|README(?:\.|$)|AGENTS\.md$|CLAUDE\.md$)|\/agent\.md$/.test(f)), "Unexpected change during documentation");
+          call(["check","caps",space.path],space.path);
+        }
+        await prove();
+        dev.qa = await reviewWithRecovery("validate");
+        for (const space of spaces) quality(space,dev.qa);
+        dev.docReview = await inspect("review-documentation");
+        advance("delivery","P8"); continue;
+      }
+      if (action === "delivery") {
+        const mode = plan.delivery ?? "local";
+        for (const draftOnly of mode==="local" ? [false] : [true,false]) {
+          for (const space of spaces) {
+            validate();
+            checkOpen();
+            const current = hash(snapshot());
+            requireThat(dev.qa?.snapshot===current && dev.docReview?.snapshot===current,"Review stale");
+            const head = git(space.path,"rev-parse","HEAD");
+            const result = await deliver({project,dir,workspace:space,mode,factory,head,draftOnly});
+            if (!draftOnly) {
+              requireThat(result.head === head && (mode==="local" || result.ready),"Delivery pending");
+              dev.deliveries = [...(dev.deliveries??[]).filter(d=>d.id!==space.id),{id:space.id,...result}];
+              save();
+            }
+          }
+        }
+        dev.action="cleanup"; save();
+        return {action:"cleanup",project,deliveries:dev.deliveries,waiting:"Human merge and updated base refs"};
+      }
+      if (action === "cleanup") {
+        for (const space of spaces) {
+          const mergedHead = dev.deliveries.find(d=>d.id===space.id)?.head;
+          requireThat(mergedHead && mergedHead!==space.base,"No delivered change to clean");
+          cleanup(project,{...space,mergedHead});
+        }
+        advance("done","done"); continue;
+      }
+
+      throw Error("Missing handler for "+action);
+    }
+  } finally { for (const r of resources) r.release(); lock.release(); }
+}
+const [project,flag,value,...extra] = process.argv.slice(2);
+if (!project || extra.length || (flag && (flag !== "--approve" || !value))) {
+  console.error("Usage: factory dev run PROJ-X-theme [--approve DIGEST]"); process.exitCode=64;
+} else try { console.log(JSON.stringify(await run(project,value))); }
+catch (error) { console.error(error.message); process.exitCode=1; }
