@@ -101,7 +101,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis)
 
-Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate opportunities. Pass every Wave 2 scout the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunities. Skip Wave 2 if none survive. Pass every Wave 2 scout the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
 
 ### 5. Refactor Safety Reviewer
 

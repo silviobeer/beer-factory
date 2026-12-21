@@ -5,7 +5,7 @@ for Claude, Codex and (optionally) Antigravity at install time. They take a roug
 request: concept, requirements, architecture, plans, wave-by-wave
 implementation, QA, docs and delivery.
 
-Approve reviewed inputs before planning. A single development session then coordinates independent plan review, isolated work, tests, QA and documentation. People decide whether to publish and merge.
+Approve reviewed inputs before planning. A single development session coordinates independent plan review, isolated work, tests, QA and documentation. People decide whether to publish and merge.
 
 New here, or not a developer? Start with [docs/WHY.md](docs/WHY.md).
 
@@ -28,8 +28,10 @@ flowchart LR
   classDef human fill:#fde68a,stroke:#b45309,color:#000
   O["0 · vision / intake /<br/>bootstrap (once)"] --> C["1 · concept"]
   C -->|UI| UI["1b–1e · wireframe,<br/>design, prototype"] --> R
-  C --> R["2 · PRDs"] --> A["3 · architecture"] --> CP1{{"Approve inputs"}}:::human
-  CP1 --> W["4 · beerfac_4-dev"] --> M{{"Human merge"}}:::human
+  C --> R["2 · PRDs"] --> A["3 · architecture"] --> W["4 · beerfac_4-dev"]
+  T["Technical concept + PRDs"] --> A
+  C -->|compact| W
+  W --> CP1{{"Approve inputs"}}:::human --> D["Plan through delivery"] --> M{{"Human merge"}}:::human
 ```
 
 | Step | Skill | Does |

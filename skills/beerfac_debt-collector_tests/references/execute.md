@@ -7,7 +7,7 @@ Trigger Execute when the user explicitly asks to execute one or more opportuniti
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
 - Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop before creating a worktree and route to **Promote → `beerfac_tech-concept`**, **`beerfac_bugfixing`**, **`beerfac_debt-collector_code`**, or **`beerfac_concept`**.
-- **Zero production-code edits.** Edit tests, test configs, fixtures, and test helpers only. If a test fails because the product is wrong, mark it `fixme`/`skip` with the reason and observed failure, report it, and leave production code untouched.
+- **Zero production-code edits.** Edit tests, test configs, fixtures, and test helpers only. If a test fails because the product is wrong, record the reason and observed failure and use `fixme`/`skip` only with explicit approval, report it, and leave production code untouched.
 - Never edit the main checkout or another active worktree. All edits happen on a newly created isolated git worktree branch.
 - Write `packages.md` and `execution-report.md` inside `<projects>/_debt-collector-tests/TDEBT-.../`, **never** inside the code worktree.
 - **Protected items always wait for explicit user confirmation**, even in pre-approved mode.
@@ -141,7 +141,7 @@ Verification commands:
 
 Hard rules:
 - Zero production-code edits: edit tests, test config, fixtures, and test helpers only.
-- If a test fails because the product is wrong, mark it fixme/skip with the reason and observed failure, report it, and leave production code untouched.
+- If a test fails because the product is wrong, record the reason and observed failure and use fixme/skip only with explicit approval, report it, and leave production code untouched.
 - Never delete or weaken an assertion to get green.
 - A merge must preserve every distinct test case (verify case counts before and after).
 - Coverage must not drop for code a removed test uniquely covered, unless the package explicitly accepted that loss.
@@ -155,7 +155,7 @@ Return:
 - Verification output (tail)
 - Time before/after if the package is about speed
 - Case count before/after (for merges) and coverage check notes (for removals)
-- Any product bugs found and marked fixme/skip
+- Any product bugs found and any approved fixme/skip markers
 - Anything you were unsure about
 ```
 
@@ -219,7 +219,7 @@ Every package that **deletes or merges tests** — plus every `standard` or `str
 ## Protected Items Waiting For User
 - `<item>` — <why it is protected> — **Question:** <decision needed from the user> *(or `None.`)*
 
-## Product Bugs Found (Marked fixme/skip)
+## Product Bugs Found and Approved Skips
 - `<test path>` — <observed product failure; route to `beerfac_bugfixing`> *(or `None.`)*
 
 ## Decisions Made Without Asking

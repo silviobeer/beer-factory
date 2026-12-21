@@ -1,259 +1,69 @@
 ---
 name: beerfac_bugfixing
-description: "Reproduce one reported defect, prove a regression test fails, fix it and verify the original user path."
+description: "Reproduce one reported defect, explain why tests missed it, prove a regression test fails and verify the repair on the original user path."
 ---
 
-# Bugfixing
+# Fix one reported defect
 
-Choose the [working mode](#working-modes), reproduce the reported failure and prove the repair with a failing-then-passing regression test. Route new behavior to discovery.
+Use this for an observed regression or broken behavior. Record evidence in the active project or a standalone bugfix report. Route new behavior to `beerfac_concept`. Keep ordinary repairs outside feature planning. Never create a PROJ, PRD, architecture or wave for a bug.
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Use the existing PROJ when the defect belongs to it. Otherwise use the standalone folder below. Commit artifacts there (`git -C <projects> …`), apart from the code.
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). Write new reports, findings, test names and commit messages in English. Preserve identifiers, verbatim evidence and product localization.
 
+## 1. Choose the evidence location
 
-This is an optional workflow outside the numbered 0-to-8 feature pipeline. Do not
-create a PROJ, PRD, architecture document, or wave plan for an ordinary bugfix.
+Read `AGENTS.md`, the report, relevant docs and repository status. Record the starting commit and preserve unrelated changes. Check `factory projects list` for a matching active project. Clarify ambiguous ownership before writing.
 
-## Mandatory Delegation Contract
+| Ownership | Evidence and scope |
+|---|---|
+| Standalone | Copy the [report template](references/bugfix-report.md.tmpl) to `<projects>/_bugfixing/BUGFIX-YYYYMMDD-HHMM-<slug>/bugfix-report.md`. Link screenshots, traces and short logs under `evidence/`. Resume the same run after interruption. Keep the development supervisor out of this path. |
+| Existing project | Confirm the exact project and check `factory dev status PROJ-<X>-<theme>`. Reuse its repository progress file under `5_progress/`. Use `factory state` for state inspection and `factory findings` for ledger operations. Never transition phases, edit machine records by hand or create a second queue. |
 
-When subagents are available and permitted, workers own all product-source,
-regression-test, defect-fix, and human-documentation edits. The lead owns
-decomposition, dispatch, integration, deterministic verification, gates, and
-operational records. Dispatch independent tasks with disjoint file ownership in
-parallel; serialize dependent or overlapping work. Send integration corrections
-to a follow-up worker. The lead may edit covered files locally only when
-delegation is unavailable or prohibited, and must report the reason explicitly.
+**Roles.** The lead coordinates, integrates, independently verifies and maintains operational records. When delegation is available and permitted, workers own test, product and human documentation edits, including corrections. Parallelize only independent changes with disjoint ownership. Otherwise report the constraint and perform the same scoped work locally.
 
-## Reuse The Existing Pipeline
+## 2. Reproduce and explain the failure
 
-Reuse the repository's established machinery rather than defining parallel
-versions:
+Extract the user impact, expected and actual behavior, exact steps, first occurrence, version, role, flags, locale, data and relevant client details. Ask only for missing information that blocks safe reproduction. Prefer local or authorized staging data. Redact secrets. A repair request gives no authority to deploy, roll back, alter production data or make unsafe external requests.
 
-- Reuse `beerfac_4-dev`'s deterministic evidence principles: actual commands,
-  verbatim failures, and positive controls. This skill retains its own cap of
-  at most three repair attempts.
-- Dispatch one `micro-fixer` from `beerfac_4-dev/manifests/roles/micro-fixer.md` for
-  the implementation when delegation is available and permitted. If delegation
-  is unavailable or prohibited, report why, apply the same narrow prompt, and
-  implement locally.
-- Follow the browser procedure in step 3 for UI reproduction and final verification.
-- Reuse the existing `.coderabbit.yaml` or `.coderabbit.yml` and the CodeRabbit
-  review conventions from `beerfac_4-dev`.
-- Use the optional `beerfac_sonar-cli` skill only when the project is already configured
-  for Sonar and both CLIs are available.
-- In a framework PROJ, write findings only through `scripts/factory findings` and read
-  or change machine state only through `scripts/factory state`. Never edit
-  `state.json` or `findings.json` directly.
+Follow [reproduction and diagnosis](references/diagnosis.md) before proposing changes. For UI failures use the real browser journey and record the route, viewport and state. For other defects use the narrowest deterministic command or request.
 
-Keep standalone repairs outside the development supervisor. Any repair in an active project invalidates affected gate and review evidence. Resume through `beerfac_4-dev PROJ-<X>-<theme>` for fresh checks.
+- **Matched failure.** Record the trigger, code cause, confidence and primary reason tests missed it. Run nearby tests unchanged and inspect their assertions, fixtures and actual CI selection.
+- **Different failure, no reproduction or blocked.** Stop without production edits. Report the observed outcome, attempts, missing evidence and smallest safe next check. Keep hypotheses separate from facts.
 
-## Working Modes
+For a confirmed project defect, check `factory findings list <X> <theme>`. Reuse the matching finding. For a reproduced regression previously marked fixed, reopen it with `factory findings set-status <X> <theme> <id> open`. Preserve deliberate deferrals and false-positive decisions pending retriage. For a new one, feed one JSON line to `factory findings add <X> <theme> --stage qa` on stdin with `source: "qa"`, severity, summary and a stable file and symbol anchor when known. Read back the ID, status and `fix_attempts`.
 
-### Standalone bugfix
+**Stop after evidence and intake** if a supervisor owns the repair, ownership is unclear or the request was diagnosis only. Give the owner the evidence path and finding ID where applicable. Continue an interactive project fix only when requested and no supervisor owns it.
 
-Use this mode when no matching active framework PROJ exists. Create one run
-folder:
+## 3. Plan and prove the regression
 
-```text
-<projects>/_bugfixing/BUGFIX-YYYYMMDD-HHMM-<slug>/
-├── bugfix-report.md
-└── evidence/                  # only when screenshots, traces, or concise logs exist
-```
+Record the smallest repair, allowed files, non-goals, compatibility risks, test layer and exact acceptance commands. A requested narrow fix can proceed after reproduction. Pause for broader scope, migration, public contract choices or risky external action.
 
-Copy `references/bugfix-report.md.tmpl` into `bugfix-report.md` and update it as
-the run progresses. Keep raw noisy logs out of the report; link to evidence or
-quote only the decisive lines.
+1. Add or repair the smallest test at the lowest reliable layer. Retain browser coverage for an assembled UI failure.
+2. **Before production edits**, run the test. Record the exact command, selected count, non-zero exit and verbatim failure matching the symptom. Setup failures, unrelated assertions and empty selections do not count.
+3. Add a positive control when a no-op, denied request, polling matcher or missing fixture could hide failure. If an emergency repair came first, prove failure in a disposable worktree at the recorded pre-fix revision. Never undo user work for evidence.
 
-### Framework-owned bug
+## 4. Repair and verify within three attempts
 
-Use this mode only when the report clearly belongs to an existing
-`<projects>/PROJ-<X>-<theme>/` and its framework files are present.
+Count the first implementation as attempt one. Include corrections from quality reviews and previous attempts on resume. Check the count first. Stop at three. Before each dispatch or local repair, record the attempt in the report or run `factory findings record-attempt <X> <theme> <id>` for a project. Stop if recording fails.
 
-- Record a confirmed defect as one JSON line through:
+Dispatch one `micro-fixer` using `@SKILLS_HOME@/beerfac_4-dev/manifests/roles/micro-fixer.md`. Supply the finding and impact, trigger, suspected cause, red command and failure, allowed boundaries and acceptance checks. Trace the flow end to end and check all callers. Fix the common cause with the smallest change. Avoid unrelated refactors and new dependencies. Return changed paths and targeted test output.
 
-  ```bash
-  bash scripts/factory findings add <X> <theme>
-  ```
+After **each** attempt independently run all checks, including those previously green.
 
-  Use `source: "qa"` for reproduced behavioral defects and include a stable file
-  plus symbol anchor when known.
-- Reuse the PROJ progress file for human-readable evidence; do not create a
-  second fix queue.
-- If a development supervisor owns the project, stop after evidence and ledger intake.
-  The supervisor owns triage, attempt counting, micro-fixer dispatch, status
-  updates, and fresh re-verification.
-- If the user explicitly started an interactive fix and no runner owns the
-  PROJ, use the same workflow below, dispatch `micro-fixer`, and update finding
-  status only with `factory findings` after fresh verification.
-- Re-run the existing wave or quality gate when the bug belongs to an unsealed
-  wave. Do not invent a synthetic wave merely to use `factory gate wave`.
+- Confirm the regression test selects at least one test and passes. Run nearby existing tests.
+- Repeat the original steps under the same conditions. Capture the browser result for UI defects and verify any positive controls.
+- Run every planned acceptance command. Preserve exact failures. Code inspection alone cannot establish a pass.
 
-This skill never transitions framework phase state.
+On failure, dispatch one bounded correction if attempts remain. After three attempts stop with the remaining failures and history, even if a different check now fails.
 
-## Workflow
+## 5. Check quality and close
 
-### 1. Establish a safe baseline
+Run relevant suites, the full suite when practical and affected lint, type and build checks. For an existing unsealed wave use its configured gate for build, smoke and CodeRabbit checks without duplicating them.
 
-Read `AGENTS.md`, the repository status, relevant project documentation, and the
-bug report before editing anything. Record the starting commit and preserve
-unrelated user changes.
+- With CodeRabbit and `.coderabbit.yaml` or `.coderabbit.yml`, review against the starting commit. For blocking findings return to step 4, rerun checks and review only the correction diff.
+- Use `beerfac_sonar-cli` only with existing project configuration and both `sonar` and `sonar-scanner`. Record unavailable tools and skipped checks with reasons. An optional Sonar skip is non-blocking.
 
-Separate an ordinary repair from incident mitigation. A request to fix code does
-not authorize production deployment, rollback, destructive data repair, or
-probing an external system with unsafe inputs. Reproduce against local or staging
-state whenever possible. For security-sensitive defects, minimize stored secrets
-and exploit detail.
+Report **fixed** only with the confirmed cause, failing then passing regression, verified original path, green required checks within budget and a documented guard or mitigation for the test gap. Include attempts, changed files, evidence paths, review outcomes and remaining risks. Suggest an `AGENTS.md` rule only for a repeatable project-wide lesson. Leave it for human review.
 
-### 2. Normalize the report
+Otherwise report **partially verified**, **not reproduced** or **blocked** with the next action and owner. Missing real-browser evidence for a UI bug leaves verification incomplete.
 
-Extract what is already known instead of interviewing the user again:
-
-- concise symptom and user impact;
-- expected and actual behavior;
-- exact reproduction steps;
-- environment: version/commit, browser or client, OS, viewport, account role,
-  feature flags, locale/timezone, and relevant data state;
-- screenshots, traces, console/network output, logs, or stack traces;
-- first known occurrence and whether it is a regression.
-
-Ask only for information that cannot be discovered locally and materially blocks
-safe reproduction. Do not guess credentials, production data, or intended
-behavior.
-
-### 3–4. Reproduce and diagnose
-
-Follow [reproduction and diagnosis](references/diagnosis.md) before proposing a fix. For browser flows reproduce the real journey when safe. Preserve the trigger and expected versus actual outcome. Stop on unsafe actions, missing access, a different failure or no reproduction. Trace both the code cause and why existing tests missed it.
-
-### 5. Write the executable fix plan
-
-Before implementation, update the report with:
-
-- confirmed reproduction and evidence;
-- trigger, code-cause hypothesis, and confidence;
-- primary test-escape classification with evidence;
-- files or boundaries expected to change;
-- the smallest behavior-preserving fix;
-- regression-test location and layer;
-- deterministic acceptance checks and exact commands;
-- explicit non-goals, especially nearby refactors;
-- rollback or compatibility concern when relevant.
-
-Once the reported defect is reproduced, the user has authorized its
-implementation by asking for a fix. Do not add a separate approval pause unless
-the plan reveals a materially broader change, data migration, public contract
-decision, or risky external action.
-
-### 6. Prove the regression test is red
-
-Add or repair the smallest test at the lowest layer that reliably captures the
-defect, while preserving a real-browser test when the failure only appears in the
-assembled UI.
-
-Run the regression test before changing production code and record:
-
-- exact command;
-- non-zero result and selected-test count;
-- assertion or failure line that corresponds to the reproduced symptom.
-
-A test that fails for setup errors, unrelated assertions, or because zero tests
-were selected is not red proof. Include a positive control when a silent no-op,
-authorization failure, polling matcher, or missing fixture could create a false
-positive.
-
-If an emergency fix necessarily preceded the test, prove the test against the
-pre-fix code in a throwaway worktree based on the recorded start commit. Never
-temporarily damage the user's working tree to manufacture red evidence.
-
-### 7. Dispatch the narrow fix
-
-Give the implementer or `micro-fixer` only:
-
-- the reproduced finding and user impact;
-- trigger and current code-cause hypothesis;
-- the red regression-test command and verbatim failure;
-- allowed files or subsystem boundary;
-- acceptance checks;
-- explicit instruction to avoid unrelated refactors and dependency additions;
-- the two micro-fixer rules: trace the flow end to end before the smallest
-  diff, and grep every caller of the touched function, fixing once where they
-  all route through, not only the path the report names.
-
-The implementer fixes one defect, runs the targeted test, and returns the changed
-files plus command output. The orchestrator remains responsible for independent
-verification.
-
-### 8. Verify and bound repairs
-
-Immediately after implementation, verify every fix-plan acceptance criterion:
-
-```text
-while any criterion fails and attempts < 3:
-  run every deterministic check
-  preserve the exact failure output
-  dispatch one narrowly scoped correction
-  re-run every criterion, including previously green checks
-```
-
-Required criteria:
-
-1. the regression test passes and selects at least one test;
-2. the nearest relevant existing tests pass;
-3. the original reproduction no longer fails;
-4. when silent failure or inactive setup could produce a false green, a positive
-   control proves the tested path is active;
-5. no acceptance criterion relies only on code inspection.
-
-The original implementation dispatch is attempt 1; each correction dispatch is
-the next attempt. After attempt 3 fails the same criterion, stop and report the
-exact remaining failure and all attempts. Do not broaden the patch by guesswork.
-
-### 9. Run proportionate quality gates
-
-Run once after the Ralph criteria are green:
-
-- relevant test suite, then full suite when its cost is reasonable;
-- lint/typecheck/build commands affected by the change;
-- one initial CodeRabbit review against the recorded start commit when the CLI
-  and repository configuration are available. If it requests changes, fix
-  blocking findings, re-run every Ralph criterion, then run CodeRabbit again only
-  on the review-fix diff;
-- Sonar only when `sonar`, `sonar-scanner`, and project configuration already
-  exist. Follow `beerfac_sonar-cli`; do not create Sonar infrastructure just for a
-  routine bugfix.
-
-In a framework wave, the existing wave gate owns build, CodeRabbit, and smoke
-checks; run it instead of duplicating those commands. Record unavailable
-standalone tools as explicit skips. A Sonar skip is non-blocking. A missing
-browser remains a verification gap for browser-facing bugs.
-
-### 10. Close the learning loop
-
-Complete the report with:
-
-- final root cause and trigger;
-- code change summary;
-- red and green regression-test proof;
-- original-path verification evidence;
-- why the bug passed the previous test system;
-- which test or process guard now prevents recurrence;
-- CodeRabbit and Sonar dispositions;
-- remaining risks and skipped checks;
-- one concise `AGENTS.md` candidate only when the lesson is repeatable,
-  project-wide, and expressible as a short rule.
-
-Do not edit the root `AGENTS.md` directly. Present the candidate for user approval or include it in the project’s internal documentation review.
-
-## Completion Gate
-
-Declare the bug fixed only when all are true:
-
-- reproduction is confirmed and the same path is green after the change;
-- trigger and code cause are supported by evidence;
-- the regression test demonstrably failed before the fix and passes after it;
-- the primary test escape is named and corrected or consciously mitigated;
-- Ralph acceptance checks are green within three attempts;
-- proportionate suites and static gates pass, with explicit skips recorded;
-- unrelated user changes remain untouched;
-- the report is complete and contains no unsupported claims.
-
-If any item is missing, report `partially verified`, `not reproduced`, or
-`blocked` instead of `fixed`.
+For an interactive project repair, mark the finding fixed only after fresh verification using `factory findings set-status <X> <theme> <id> fixed [fix-commit]`. Affected gate and review evidence needs fresh checks. Give the resume prompt `beerfac_4-dev PROJ-<X>-<theme>` with the workspace and evidence paths. Commit only the run's artifacts in their own repository (`git -C <projects> …`), separately from code.

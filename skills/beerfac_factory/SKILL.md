@@ -3,34 +3,39 @@ name: beerfac_factory
 description: "Find and run factory helpers, inspect settings, locate project artifacts and list project status."
 ---
 
-# Factory
+# Find and run a factory command
 
-`factory <verb> [<sub>] [args…]` finds the helper script behind a verb and runs it
-unchanged: same arguments, working directory, output and exit code.
+Use this dispatcher when a user or another skill needs a helper, a setting or a project path. Run from the intended workspace. For advice about the next step use `beerfac_guide`. For development use `beerfac_4-dev`.
 
-## Inspect before changing anything
-
-Use `--list` and `--where` to confirm the command and actual helper path. Use `beerfac_4-dev` for development. Stop on an ambiguous project or unexpected helper location.
+## 1. Locate the helper
 
 ```bash
 FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
-bash "$FACTORY" --list              # every verb, its script and kind
-bash "$FACTORY" --where state       # the script a verb runs
-bash "$FACTORY" config [KEY]        # the factory .env settings in effect
-bash "$FACTORY" config set KEY VALUE   # write one setting into the .env (unset KEY comments it out)
-bash "$FACTORY" projects            # the projects folder every artifact goes to
-bash "$FACTORY" projects pull       # fast-forward the repository that holds the projects folder
-bash "$FACTORY" projects next       # the next free PROJ number, read from the PROJ folders
-bash "$FACTORY" projects list       # every PROJ: project status, run, dependencies (--json, --check)
+bash "$FACTORY" --list
+bash "$FACTORY" --where state
+bash "$FACTORY" --where check prds
 ```
 
-## Run and verify
+In a repository that ran `factory sync`, set `FACTORY=scripts/factory` instead. Below, `factory` means `bash "$FACTORY"`. Use `--list` to find the verb and optional subcommand. Use `--where` with both when applicable to verify the helper without running it. If the path is unexpected, check `FACTORY_SCRIPTS_DIR` for an override and resolve the mismatch before proceeding.
 
-Use the requested verb and check its exit status and output. Report a failed prerequisite with the actual helper path. Keep state, findings and event writes in their respective commands. Change settings only for the requested workspace configuration.
+## 2. Confirm the workspace and project
 
-Inside a project that ran `factory sync`, use its own copy, `bash scripts/factory …`;
-it runs the synced helpers next to it.
+**Projects folder.** `factory projects` prints `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). Keep project artifacts under `<projects>/PROJ-<X>-<theme>/`.
 
-The settings live in the developer's factory checkout, in `.env` (template
-`.env.example`), linked next to the installed skills by a global install;
-`factory config` reads them.
+| Read-only command | What to check |
+|---|---|
+| `factory mode` | Single repository or multi-repository workspace |
+| `factory config` or `factory config KEY` | Active settings file and effective values, or one value |
+| `factory projects list` | Project numbers, themes, lifecycle, run and unmet dependencies. Add `--json` for structured output. |
+| `factory projects list --check` | Duplicate numbers or missing or unreadable state. Resolve errors before allocation. |
+| `factory projects next` | Next available number below 900. This reserves nothing. |
+
+Match the exact number and theme before acting on an existing project. If ambiguous, show the matches and ask which one to use.
+
+## 3. Run only the requested operation
+
+- **Settings.** A global install links the developer's checkout `.env` next to the installed skills. Confirm the file before using `factory config set KEY VALUE` or `factory config unset KEY`. Recheck the effective value.
+- **Allocation.** When preparing to allocate, `factory projects pull` fast-forwards the configured projects checkout when possible. Report a failed pull before continuing locally. The producing skill takes the number from `factory projects next`, creates the empty `<projects>/PROJ-<X>-<theme>/` folder and immediately runs `factory state init <X> <theme> planned|concept`, choosing one lifecycle.
+- **Records.** Use `factory state`, `factory findings` and `factory log` for their respective writes. Event logs are telemetry only.
+
+The dispatcher preserves the working directory, output and helper exit status. Verify the result against the requested operation. On failure report the command, resolved helper path, exit status and blocker. Redact sensitive values.

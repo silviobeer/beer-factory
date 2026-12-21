@@ -155,7 +155,7 @@ If scouts noticed no security issues, write the single line `None observed.` und
 | Finding is primarily security hardening rather than structural code debt | `beerfac_debt-collector_security` | Hand off to `beerfac_debt-collector_security` (do not run as a code-debt refactor). |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
-Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends both a pure refactor and a product-changing opportunity, use the template for the primary recommendation and note the secondary entry briefly). When the top recommendation is `direct execute (via Execute)`, Template A can still be used (adjusting `Recommended Next Action` to `Execute Opportunity <N>`) so the scope, invariants, and verification commands are ready in one place.
+When no candidate survives, record the evidence gaps and `none` in the seed, with no execution or promotion prompt. Otherwise use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends both a pure refactor and a product-changing opportunity, use the template for the primary recommendation and note the secondary entry briefly). When the top recommendation is `direct execute (via Execute)`, Template A can still be used (adjusting `Recommended Next Action` to `Execute Opportunity <N>`) so the scope, invariants, and verification commands are ready in one place.
 
 ### Template A — Refactor Seed (for Promote -> `beerfac_tech-concept`)
 

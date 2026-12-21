@@ -1,6 +1,6 @@
 # Stack and baseline templates
 
-### 3. Record the stack
+## Record the stack
 
 Create `docs/ARCHITECTURE.md` with `## Stack` as its FIRST section. Read the
 versions from the manifest/lockfile — never from memory:
@@ -41,18 +41,18 @@ scaffold, so they stay short or empty; from then on only P7 curation edits
 them, by rewriting the affected section, never with per-PROJ sections. PROJ
 architectures (`beerfac_architecture`) reference them and never edit `docs/`.
 
-### 4. Seed the baseline
+## Seed the baseline
 
-Only what is true today — the scaffold and the decisions of step 1. No
+Only what is true today — the scaffold and the approved stack decisions. No
 aspirations, no invented rules; P7 curation grows every file from here.
 
 | File | Seed | Cap |
 |---|---|---|
 | `docs/PRODUCT.md` | exists from 0a — never rewritten here | ≤30 non-blank lines |
-| `docs/ARCHITECTURE.md` | step 3 | ≤200 lines |
+| `docs/ARCHITECTURE.md` | Stack table above | ≤200 lines |
 | `docs/GUIDELINES.md` | target-state rules the user states now, grouped by topic, plus an empty `## Traps` (≤10 top-level entries later; trap test (include pitfalls that are likely, expensive or invisible to QA, with an alternative and reason)) | ≤120 lines |
 | `docs/review-checklist.md` | `## Antipatterns` and `## Known Debt` headers, both may be empty | ≤80 lines |
-| `docs/test-conventions.md` | the runners set up in step 2, test file layout and naming, the commands | ≤60 lines |
+| `docs/test-conventions.md` | the verified test runners, test file layout and naming, the commands | ≤60 lines |
 | `docs/security-baseline.md` | auth model (or "no auth"), secrets in a gitignored `.env.local` and never printed, the input validation floor | ≤60 lines |
 | `docs/DESIGN-SYSTEM.md` | UI only: one line pointing at `beerfac_frontend-design` (1c), which owns it | ≤80 lines |
 | `docs/components.md` | UI only: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry` once the component directory exists | — |

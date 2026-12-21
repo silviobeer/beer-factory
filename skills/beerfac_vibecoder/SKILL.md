@@ -3,147 +3,45 @@ name: beerfac_vibecoder
 description: "Start, resume or wrap up an exploratory coding spike with a scratch branch, live journal and discovery seed."
 ---
 
-# Vibe Spike
+# Explore an idea on a scratch branch
 
-Explore an idea on a scratch branch. Capture evidence in a live journal and hand off a concise seed to `beerfac_concept`. For reviewed work use `beerfac_4-dev`. Route confirmed defects to `beerfac_bugfixing`.
+Start, resume or wrap up an experiment before committing to a concept. Keep a live `journal.md` and distill it into `pipeline-input.md` for `beerfac_concept`. The experiment establishes no scope or approval. Leave PROJs, PRDs, architecture and wave plans to the pipeline. Route reviewed development to `beerfac_4-dev` and confirmed defects to `beerfac_bugfixing`.
 
-**Projects folder.** Use the folder printed by `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` (`FACTORY_PROJECTS_DIR`, otherwise local `specs/`). Store only spike records under `<projects>/_vibecoder/`. This optional exploration creates no PROJ.
+**Projects folder.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` to resolve `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise local `specs/`). Keep both records in `<projects>/_vibecoder/VIBE-YYYYMMDD-HHMM-<slug>/`. Write new records and slugs in English. Preserve existing identifiers, quoted evidence and product localization.
 
-## Mandatory Delegation Contract
+## 1. Choose the entry point
 
-- When subagents are available, exploratory code edits are worker-owned; dispatch each with narrow, explicit file ownership. The lead retains the journal, `pipeline-input.md`, and other operational records.
-- The lead owns decomposition, dispatch, integration, deterministic verification, gates, and operational records.
-- Dispatch independent tasks with disjoint ownership concurrently. Serialize dependencies and overlapping files.
-- Delegate integration corrections to a follow-up worker; the lead must not patch exploratory code directly.
-- Edit locally only when subagents are unavailable or delegation is prohibited, and report that reason explicitly.
+| Request | Start here |
+|---|---|
+| Explore a new idea | Confirm the question and branch below. |
+| Continue after a break, new session or context compaction | Recover the run in step 2 before editing. |
+| Distill the results | Recover any gaps in step 2, then go directly to step 4. Leave application code untouched. |
 
-## Working Modes
+For a new spike, ask only for the missing question or hypothesis. One or two sentences suffice.
 
-### Start a spike
+1. Check `git status --short --branch` and `git rev-parse HEAD`. Identify the base branch and any pre-existing work. Stop if unrelated changes cannot be isolated safely.
+2. Confirm a fresh scratch branch or propose `spike/<slug>` from the current base. Create it only after confirmation. Never overwrite an existing branch.
+3. Create a fresh run folder and use the [journal template](references/spike-templates.md#journalmd-shape). Record the repository, base, scratch branch, starting commit and timestamp. Continue to step 3.
 
-Use this mode when the user wants to begin exploring an idea in code.
+## 2. Recover a previous run
 
-1. Ask one short question if not already clear: what idea or problem is being
-   explored? One or two sentences is enough — this is not a requirements
-   interview.
-2. Confirm the branch. If the user is already on a fresh scratch branch, reuse
-   it. Otherwise propose `spike/<slug>` off the current base branch and create
-   it after confirmation — branch creation is cheap and reversible, but still
-   ask rather than assume.
-3. Create the run folder and seed the journal:
+Read the full journal from the requested folder. Otherwise match the repository and current branch against `<projects>/_vibecoder/VIBE-*/journal.md`. Ask if the match is ambiguous or an older journal lacks branch details. Verify the checkout before resuming. If no run fits, offer a new spike.
 
-   ```text
-   <projects>/_vibecoder/VIBE-YYYYMMDD-HHMM-<slug>/
-   └── journal.md
-   ```
+Compare journal entries with `git log <start-sha>..HEAD --oneline`, `git diff <start-sha> --stat` and `git status --short`. Inspect relevant untracked files separately. Exclude unrelated work and the run records themselves. If evidence is unavailable, disclose the gap.
 
-   Seed `journal.md` with the spike question, the start commit
-   (`git rev-parse HEAD`), the base branch, and the start timestamp.
-4. Tell the user the journal is live and that entries will be appended
-   automatically at pivots — they don't need to ask for it.
+Append uncovered changes as a timestamped entry labeled `(reconstructed from git — not live-captured)`. Separate observed changes from inferred intent. Ask about intent only if it would change the seed. When continuing, append a “resumed after a session break” marker.
 
-### Resume a spike
+## 3. Explore and log decisions
 
-Live documentation only holds while this skill's instructions stay loaded in
-the active conversation. A new session, a compacted context, or a plain
-"let's keep going with the spike" after a break means that duty was dropped
-and must be picked back up explicitly — never assume silent continuity.
+Tell the user live journaling is active. The lead owns the journal, seed, coordination, integration and verification. Delegate exploratory code and corrections to workers with explicit file ownership. Parallelize disjoint experiments and serialize dependencies. Edit code locally only when delegation is unavailable or prohibited and disclose why.
 
-Use this mode whenever the user wants to continue a spike that isn't backed
-by an unbroken live-documented session: starting a new chat on a `spike/*`
-branch, saying "resume the spike", or pointing at an existing run folder.
+After each meaningful experiment, pivot or decision, append the timestamp, what was tried, the observed outcome, why it was kept or discarded and the next question. Include the current commit and relevant uncommitted changes. Preserve dead ends. Verify the experiment enough to support the observation. Leave production hardening and test-suite expansion for later.
 
-1. Find the run folder. If the current branch matches a `journal.md`'s
-   recorded branch, use it. Otherwise list `<projects>/_vibecoder/VIBE-*/` and ask
-   which one, or offer to start a new spike if none fits.
-2. Read the full `journal.md` to reconstruct context — question, prior
-   entries, last recorded state.
-3. Compare the journal's last entry against `git log <base>..HEAD --oneline`.
-   If commits exist beyond the last entry (work done while this skill wasn't
-   watching), do not silently treat that gap as covered:
-   - Best-effort reconstruct it from `git log`/`git diff` into one entry,
-     and explicitly label it `(reconstructed from git — not live-captured)`
-     so wrap-up can weigh it as lower-fidelity than a real-time entry.
-   - Ask the user for the missing intent/reasoning only if the commits look
-     ambiguous enough that a wrong guess would mislead the eventual
-     `pipeline-input.md`.
-4. Append a resume marker entry (timestamp, "resumed after a session break")
-   so the timeline stays honest about the gap.
-5. Confirm to the user that live documentation duty is back on, then continue
-   in "During the spike" mode below for the rest of the session.
+## 4. Distill and hand off
 
-### During the spike (live documentation)
-
-This is the core of the skill and runs continuously through the session
-(after either Start or Resume), not just at the start or the end.
-
-After each meaningful pivot, experiment, or decision — not after every
-trivial edit — append a short, timestamped entry to `journal.md`:
-
-- what was tried;
-- the outcome (worked / didn't / partial);
-- why it was kept or discarded;
-- the new question or direction that followed, if any.
-
-Keep entries short and chronological. They are raw material for the wrap-up
-distillation, not documentation — write for later, not for polish. Do not
-clean up code, add tests, or worry about quality during the spike itself;
-holding that bar defeats the point of a spike. If the user pivots hard enough
-that earlier experiments become irrelevant, still keep their journal entries
-— an abandoned direction is evidence too.
-
-### Wrap up a spike
-
-Use this mode when the user says they're done exploring, want to wrap up, or
-want to distill the spike into something usable.
-
-1. Read the full `journal.md` — it is the primary source.
-2. Read `git log <base>..HEAD --oneline` and
-   `git diff <base>...HEAD --stat` as corroborating evidence only, to fill
-   gaps the journal didn't capture. Do not re-derive the essence from the diff
-   alone; a vibe-coding diff without the journal's reasoning is misleading.
-3. Ask clarifying questions only where the journal leaves the essence
-   ambiguous. Do not re-interview what is already documented.
-4. Write `pipeline-input.md` using the [spike templates](references/spike-templates.md) into the same run folder.
-5. Ask explicitly what should happen to the branch: keep it as reference,
-   delete it now, or decide after concept. Do not assume or act without
-   an answer — the branch may hold context worth returning to.
-6. Report: the run folder path, a one-line essence, the recommended next
-   skill (`beerfac_concept`), and the recorded branch decision.
-
-## Output Location
-
-```text
-<projects>/_vibecoder/VIBE-YYYYMMDD-HHMM-<slug>/
-├── journal.md        # written live during the spike
-└── pipeline-input.md    # written at wrap-up
-```
-
-Use the [spike templates](references/spike-templates.md) when starting the journal and when writing the seed.
-
-## Hard Rules
-
-- Never delete or overwrite the spike branch without an explicit answer from
-  the user at wrap-up.
-- Do not edit application code during wrap-up; wrap-up only reads the branch
-  and writes into `<projects>/_vibecoder/`.
-- Do not create a PROJ, PRD, or architecture doc from this skill directly.
-- `pipeline-input.md` must stay concise — if it grows past what fits in a
-  concept intake message, cut detail rather than let it become a second
-  concept document.
-- Never treat a session gap as fully documented. If commits exist that no
-  live entry covers, reconstruct and label them at resume time rather than
-  presenting the journal as complete.
-
-## Final Response
-
-Keep it short:
-
-- Run folder path.
-- One-line essence.
-- Recommended next skill: `beerfac_concept`.
-- Branch decision recorded.
-
-End with a copyable prompt for a new session. Substitute the actual path.
+1. Read the full journal and corroborate it with the Git evidence from step 2. Give live entries more weight than reconstructions. Clarify only gaps that affect the conclusion.
+2. Write the [seed template](references/spike-templates.md#pipeline-inputmd-template) in the same run folder. Keep it short enough for one concept intake message. Cite journal entries so the evidence survives branch deletion.
+3. Ask whether to keep the branch, delete it now or decide after concept. Preserve it without an explicit decision. Before authorized deletion, ensure the records will remain accessible on the destination branch or in the separate projects checkout. Stop if switching would lose changes or records. Never discard uncommitted work. Record the actual outcome, including any pending action.
+4. Report the run path, one key lesson and branch status. End with a copyable prompt for a new user-started session. Substitute the actual workspace and seed path. Never start the next skill here.
 
 > Use beerfac_concept in <workspace> with <run folder>/pipeline-input.md as exploratory evidence. Recheck scope and assumptions before proposing a solution.

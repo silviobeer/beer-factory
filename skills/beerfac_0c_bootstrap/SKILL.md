@@ -3,173 +3,53 @@ name: beerfac_bootstrap
 description: "Scaffold a new repository from approved product vision. Verify build and tests and commit the stack and baseline."
 ---
 
-# Bootstrap — Stack, Scaffold, Baseline for a New Repo
+# Bootstrap a new repository
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Bootstrap writes no PROJ folder; it only reads the `planned` PROJs (`factory projects list`). Commit artifacts there (`git -C <projects> …`), apart from the code.
+Run once after `beerfac_product-vision` (0a) for a new code repository. Leave a working, tested scaffold, a curated baseline in `docs/` and root agent instructions. Record stack choices only in `docs/ARCHITECTURE.md` under `## Stack`. Leave product scope to vision and feature work to later steps.
 
-## Boundary and handoff
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`, with `specs/` in the current repo only when none is configured). Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Read planned projects without modifying or committing anything in their folders.
 
-Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
+## 1. Verify the target and inputs
 
-Between "we know what we are building" and "we can build it" sits one step:
-somebody decides the technology and stands up the empty project. Without it
-`beerfac_frontend-design` (1c) has no component directory and no route to
-render the showcase into, the component registry generates from a
-`src/components/**` that does not exist, and the stack ends up asserted in
-half a dozen places instead of stated once.
+1. Run `factory mode` and confirm the working directory is the intended code repository. Never initialize a workspace root with `WORKSPACE.md`, the projects checkout, system docs checkout or factory itself.
+2. Inspect existing files, including hidden files. Preserve documentation, configuration and user changes. Stop if scaffolding would overwrite them. A manifest such as `package.json`, `pyproject.toml`, `go.mod` or `Cargo.toml`, or an application source directory, rules out a fresh scaffold. Route existing code to `beerfac_intake` (0b). Skip a completed baseline unless a drift audit was requested.
+3. Read the approved `docs/PRODUCT.md` and run `factory projects list --check`. Resolve any inventory errors first. If vision or planned projects are missing, ask for the product in one sentence and hand off to `beerfac_product-vision` before choosing a stack.
+4. Collect constraints on languages, platforms, hosting and existing services. In a multi-repo workspace, read the system docs from `factory config FACTORY_DOCS_DIR` for this repository's role and sibling stacks.
 
-It runs ONCE per new repository, after `beerfac_product-vision` (0a) and before
-`beerfac_concept` (1). It is the greenfield counterpart of `beerfac_intake` (0b):
+## 2. Agree on the stack
 
-| Repository | Skill | Method |
-|---|---|---|
-| New, no application code | **this skill** | decide the stack → scaffold → seed the baseline |
-| Existing codebase | `beerfac_intake` (0b) | scan → provenance-marked drafts → interview → seal |
+Propose a familiar default for each applicable layer with one sentence tying it to the product. Ask only about unresolved choices. Explain any divergence from a sibling repository.
 
-Both end with the same curated baseline; a bootstrapped repo never runs
-intake afterwards (only a later, explicit drift audit).
+| Layer | Decision |
+|---|---|
+| Foundation | Language, runtime, one package manager and a framework appropriate to the application |
+| UI | Styling and component library when needed. `beerfac_frontend-design` themes the library later. |
+| Data and identity | Storage and authentication only where required |
+| Verification | Unit runner, UI end-to-end runner when applicable, lint and formatting |
+| Hosting | Deployment target and provider |
 
-**The stack is recorded in exactly one place: `docs/ARCHITECTURE.md`,
-section `## Stack`.** Every skill that needs a stack fact reads it there.
-`beerfac_architecture` (3) inherits it and documents consequences — it never
-re-opens the choice. No skill hardcodes a framework or a CSS library.
+Mark unused layers explicitly. Defer optional decisions as `open — decide before PROJ-<N>`. Stop if a missing decision prevents a reproducible scaffold. Agree on major versions now and verify resolved versions after installation.
 
-<HARD-GATE>
-Never scaffold into a repository that already has application code. A repo
-with code is `beerfac_intake`'s job — extraction, not creation. Check first:
-manifest files (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, …)
-or source folders beyond docs and config mean code exists — stop and route
-to `beerfac_intake`.
-</HARD-GATE>
+## 3. Scaffold and verify
 
-<HARD-GATE>
-Never run a scaffold or install command the user has not seen and approved.
-Print the exact command, wait for the go-ahead, then run it.
-</HARD-GATE>
+- Show the exact scaffold and install commands and their working directory. Wait for explicit approval before running them. Obtain approval again for changed commands or additional installs.
+- If generation fails, show the error and partial output. Stop before retrying or overwriting files. Never hand-assemble a replacement scaffold.
+- Add missing test and lint configuration and at least one runnable smoke test with a real assertion. Add no features, screens or routes beyond the generated scaffold.
+- Run the stack's actual build and test commands (for example, `<pm> run build` and `<pm> test`). Show the output and confirm the smoke test ran. Fix toolchain failures and rerun both checks until both exit 0. For UI projects, also start the dev server and verify the default page renders.
 
-<HARD-GATE>
-A scaffold that does not build is not a scaffold. `build` and `test` must
-exit 0 before this skill seals. Do not hand off a broken baseline "for later".
-</HARD-GATE>
+## 4. Seed and seal the baseline
 
-**One code repo per run.** Run inside the checkout of the new repository;
-`<repo>` is its folder name. Never initialize the top folder of a multi-repo
-workspace (the one with `WORKSPACE.md`), the checkout of `<projects>`, of the
-system docs or of the factory. `bash @SKILLS_HOME@/beerfac_factory/scripts/factory mode`
-shows the mode and both folders.
+1. Use the [stack and baseline templates](references/scaffold.md) for the stack table, curated files, root instructions and multi-repo map. Verify versions against the manifest and lockfile. Record only current facts in English. Keep durable instructions in `AGENTS.md` and `CLAUDE.md` pointer-only.
+2. Verify the documented commands and each applicable file. Run `factory check caps --require-baseline`. Fix any breach and repeat. The cap check alone does not verify every file in the template.
+3. Review the result with the user. Initialize Git in the target only if needed. Commit only the bootstrap changes together as `chore: project bootstrap — <framework> + <database or "no backend">`. Commit a multi-repo map change separately in the system docs checkout.
 
-## Input
+## 5. Hand off
 
-- `docs/PRODUCT.md` from `beerfac_product-vision` (0a) and the `planned` PROJs
-  (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`). Without them, ask
-  for the one-sentence product description before deciding anything — the
-  stack follows from what is being built — and recommend `beerfac_product-vision`.
-- Any constraint the user already stated: a hosting requirement, a language
-  the team knows, an existing account, a customer's platform.
-- Multi-repo: the system docs (`factory config FACTORY_DOCS_DIR`) — the repo's
-  intended role and the stack decisions other repos already made.
+Report verification results, baseline paths and commit IDs. If any check is blocked, name the issue and owner and stop. Select the first `planned` project without unmet dependencies from `factory projects list`. If none qualifies, explain the blockers instead of guessing.
 
-## Workflow
+Give a copyable prompt with real values for a new user-started session. Stop without launching another skill, using `/compact` or creating a session-context file.
 
-### 1. Decide the stack
-
-Go layer by layer. For each: propose a default with **one line** of reasoning
-from the product, and ask only where the product genuinely leaves it open.
-Most layers answer themselves once the first two are set — do not turn this
-into twelve questions.
-
-| Layer | Decide | Notes |
-|---|---|---|
-| Language + runtime | | follows from the product and the team |
-| Package manager | | one, project-wide |
-| Framework | | web app, service, CLI, library — the product decides |
-| Styling | only if there is a UI | |
-| Component library | only if there is a UI | `beerfac_frontend-design` (1c) themes it later, it does not pick it |
-| Database + auth | only if state is persisted | |
-| Tests | unit runner + e2e runner | e2e only if there is a UI |
-| Lint + format | | one tool, no debate |
-| Hosting | | may stay "not decided yet" — record it as open |
-
-Rules:
-
-- **Boring wins.** The factory reviews, gates, and QAs everything downstream;
-  a stack nobody on the project knows makes every one of those steps slower.
-- **A layer that is not needed is not chosen.** No database for a static
-  site, no state library before there is state. "Not used" is a valid row.
-- **Do not invent version numbers.** Decide majors; the exact versions get
-  read out of the lockfile in step 3, after the install.
-- **Undecidable is a valid outcome** for hosting or a provider — record it in
-  the table as `open — decide before PROJ-<N>` rather than guessing.
-- Multi-repo: a choice that diverges from what the system docs record for
-  sibling repos needs a one-line reason.
-
-### 2. Scaffold
-
-1. Print the exact command(s) — the scaffold, then the install. Wait for approval.
-2. Run them.
-3. Add whatever the scaffold left out but the factory needs: the test runner,
-   lint/format config, and **one trivial passing test**. A `test` script with
-   no test proves nothing and the wave gate will trust it.
-4. Verify, and show the real output:
-
-```bash
-<pm> run build     # must exit 0
-<pm> test          # must exit 0
+```text
+beerfac_concept PROJ-<X>-<theme>
+Work in <code checkout>. Read <product path>, <architecture path> and <planned seed path>.
 ```
-
-If a UI framework was chosen, also start the dev server once and confirm the
-default page renders. A scaffold nobody looked at is a guess.
-
-### 3. Record the stack
-
-After installation, use [Stack and baseline templates](references/scaffold.md) to record the agreed stack and resolved versions in `docs/ARCHITECTURE.md`.
-
-### 4. Seed the baseline
-
-Follow the same checklist for every curated file. Keep durable rules in `AGENTS.md` and `CLAUDE.md` pointer-only. Verify commands against the scaffold before sealing.
-
-### 5. Seal
-
-1. `git init` if the workspace is not a repo yet.
-2. `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check caps --require-baseline` —
-   must exit 0. Red → fix, re-run; never seal past a red check.
-3. Commit: `chore: project bootstrap — <framework> + <database or "no backend">`
-   (multi-repo: the repository map entry as its own commit in the system docs repo).
-
-→ NEXT ACTION: `beerfac_concept` (1) on the first `planned` PROJ that
-`factory projects list` shows without open dependencies. The repo now has a real
-component directory, so `beerfac_frontend-design` (1c) writes into it instead of
-into a standalone HTML file.
-
-## Completion Checklist
-
-- [ ] The repo had no application code before; nothing was overwritten
-- [ ] Every scaffold/install command was shown and approved before it ran
-- [ ] `build` and `test` exit 0, output shown, not claimed
-- [ ] At least one real test exists (an empty test script is a false gate)
-- [ ] `docs/ARCHITECTURE.md` § Stack written with versions read from the lockfile
-- [ ] Baseline seeded; `factory check caps --require-baseline` green; `CLAUDE.md` is a pointer only
-- [ ] One bootstrap commit
-
-## Failure Behavior
-
-- The repo already has code → stop; route to `beerfac_intake` (0b).
-- The scaffold command fails → stop and report it. Do NOT hand-assemble the
-  project file by file; a scaffold you built yourself is a stack nobody else
-  can regenerate.
-- `build` or `test` red after the scaffold → fix it here. This is the
-  cheapest moment in the project's life to fix a broken toolchain, and every
-  later gate assumes it is green.
-- The user cannot decide a layer → record it as `open — decide before
-  PROJ-<N>` in the Stack table and continue. An open row is honest; a guessed
-  row gets treated as a decision by every skill downstream.
-
-## Rules
-
-- **One stack, one place** — `docs/ARCHITECTURE.md` § Stack. Anything that
-  needs a stack fact reads it there; nothing restates it.
-- **No product decisions** — scope belongs to `beerfac_product-vision` (0a),
-  features to `beerfac_concept` (1).
-- **No feature code** — this skill produces an empty, running project. Not a
-  single screen, not a single route beyond what the scaffold generates.
-- **English** — all documentation in English.

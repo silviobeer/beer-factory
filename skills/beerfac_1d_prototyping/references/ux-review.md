@@ -12,7 +12,7 @@
 A builder misses the problems in screens it has just built: it reads its own intent into them and keeps the first
 solution that works. A subagent with a fresh context sees the screens the way a stakeholder sees them the first time.
 
-- **First build:** runs automatically, once per PROJ (once per candidate folder), in Workflow step 3. It comes after your
+- **First build:** runs automatically, once per PROJ (once per candidate folder), in step 3. It comes after your
   own browser pass and before anyone sees the screens. Apply the findings right away (section 4). No second review run
   follows automatically.
 - **Iteration:** runs only when the user asks for it (for example "UX review", "fresh eyes"), on the screens the user
@@ -58,7 +58,7 @@ Screens (name, purpose, preview URL or HTML file, states, links to other screens
 <only without a browser: screenshots per screen and state: <paths>>
 
 Building blocks you may name in proposals (those that exist): docs/DESIGN-SYSTEM.md, docs/components.md,
-the component showcase (/dev/components or 1c_design/component-showcase.html), 1c_design/design-language.md.
+the documented component showcase (for example /dev/components or 1c_design/component-showcase.html), 1c_design/design-language.md.
 
 Open every screen and every state, follow every link, and open every collapsible, popover, dialog, tab and
 expandable row. Look for two things:
@@ -77,7 +77,7 @@ expandable row. Look for two things:
 
 Rules for proposals: stay in the look of the real app (design tokens, existing components first). The container and
 flow of each screen are fixed (page, modal, drawer, side panel as built, and the links between screens); propose
-within them. A pattern that no building block has is allowed, marked `New candidate: <Name>`. Do not propose
+within them. A pattern that no building block has is allowed, marked `New candidate: <Name>`. Preserve keyboard access, accessible names, required instructions and error recovery. Remove optional detail before hiding it. Do not propose
 acceptance criteria, backend behaviour or new screens. In greyscale wireframe mode, judge structure, not colour.
 
 Answer in this format, at most 5 findings per screen, the most important first:
@@ -96,7 +96,7 @@ End with at most 3 observations that span several screens. Report that you could
 - Decide every finding: apply it, or reject it with a one-line reason (it contradicts the concept or
   `layout-decision.md`, it needs scope, the data does not support it, it repeats a pattern rejected in the iteration
   log). The reviewer does not know these sources; you do.
-- `New candidate:` proposals follow the design system excursion of `SKILL.md` (Workflow step 1) in design-system mode;
+- `New candidate:` proposals follow the component gap rules in `SKILL.md` (step 2) in design-system mode;
   otherwise mark them `New candidate:` in the review area. Collect such questions into one question to the user, then
   build.
 - Then repeat your own browser pass (every state reachable, opened elements work, console clean).

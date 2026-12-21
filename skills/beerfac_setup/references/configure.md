@@ -6,10 +6,7 @@
    checkout or a projects or docs checkout, and ask which code repo is meant.
    A folder that is no repository yet gets `git init` after a yes (that is a
    new code repo for `beerfac_bootstrap`).
-2. **Settings.** When `FACTORY_PROJECTS_DIR` is set in the `.env` (as
-   `.env.example` ships it) and no workspace uses it (no checkout at that
-   path, or the developer confirms it is unused), show the two lines and, after
-   a yes:
+2. **Settings.** Check both folder settings independently. If the developer confirms they are unused, show the proposed changes and run only the applicable commands after approval. Skip this step for a session override.
 
    ```bash
    bash "$FACTORY" config unset FACTORY_PROJECTS_DIR
@@ -18,7 +15,7 @@
 
 3. **Forge.** Only when `origin` is missing or its URL contains neither
    `github` nor `gitlab` (a self-hosted host with another name): ask which one
-   it is and `bash "$FACTORY" config set FACTORY_FORGE github|gitlab`.
+   it is and set the confirmed value with `bash "$FACTORY" config set FACTORY_FORGE "$forge"`, where `forge` is `github` or `gitlab`. Preserve a matching existing setting.
 4. Create nothing else: the first PROJ creates `specs/PROJ-<X>-<theme>/`, and
    `beerfac_intake` or `beerfac_bootstrap` writes `docs/`.
 

@@ -68,7 +68,7 @@ Template:
 - [ ] AC-4: Negative — ...
 
 ## Edge Cases
-- What happens when...?
+- US-1 / AC-2 — [boundary or failure, expected outcome and protected state]
 
 ## Dependencies
 - Enabling work: <evidence, blocked story, required outcome and owner, or None.>

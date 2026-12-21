@@ -32,9 +32,9 @@ install them and asks before running anything:
   (`curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh`), which puts `codex` in `~/.local/bin`.
 
 The CLI of your repository host (`gh` or `glab`) is a prerequisite whichever skills you run. The host is
-`FACTORY_FORGE` (`github` or `gitlab`), else the host of `origin`. Sign in once with `gh auth login` (or
-`glab auth login`): P0 preflight stops without an authenticated CLI and delivery (Step 8) opens a GitHub pull request or
-GitLab merge request and polls its CI.
+`FACTORY_FORGE` (`github` or `gitlab`), else the host of `origin`. Sign in once with `gh auth login` or
+`glab auth login` for preflight checks. Step 4 produces local delivery reports by default.
+[Hosted delivery](implementing-skill.md) requires explicit authorization to publish and check CI.
 
 An old bash, or tools without a supported package manager, stay manual. Any
 answer but `y` (or a non-interactive stdin) declines; then, or when an install

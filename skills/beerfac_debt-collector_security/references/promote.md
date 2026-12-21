@@ -13,7 +13,7 @@ Check the selected opportunity read-only. Leave project allocation, the technica
    - `fitness-functions.md`
    - `evidence-index.md`
 3. Confirm which Opportunity `<N>` (or cohesive bundle of closely coupled opportunities) the user selected, and propose a short kebab-case `<theme>` slug for the new PROJ (e.g., `tenant-rls-enforcement`, `central-auth-middleware`, `csp-rate-limiting`).
-4. **Product-behavior & scope gate:** Verify `Product behavior change: none (behavior-preserving hardening)` on every selected opportunity and check routing boundaries before allocating a PROJ:
+4. **Product-behavior & scope gate:** Verify `Product behavior change: none (behavior-preserving hardening)` on every selected opportunity and check routing boundaries before handing off to the technical concept owner:
    - **Product / UX / contract change:** If the opportunity alters observable UX/UI, user-visible RBAC roles/permissions, privacy/deletion UX, or breaking public API/auth contracts without an already-approved contract, **stop promotion immediately** (do not allocate a PROJ number or write PRDs). Ask the user whether to:
      - **(a)** route it to `beerfac_concept` (using the Concept Seed in `pipeline-input.md` if it covers the selected opportunity, or deriving a concise Concept Seed from that opportunity's section in `debt-collector-report.md`), or
      - **(b)** narrow the scope to a purely behavior-preserving hardening slice first.

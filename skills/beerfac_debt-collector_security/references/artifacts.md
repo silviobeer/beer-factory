@@ -222,7 +222,7 @@ If scouts noticed no issues for either section, write `None observed.` under tha
 
 | Condition | Recommended Pipeline Entry | Action |
 | --- | --- | --- |
-| Verified Critical/High active vulnerability, broken live auth/tenancy control, or committed secret needing urgent fix (plus manual secret rotation/revocation) | `beerfac_bugfixing` | Fix immediately with `beerfac_bugfixing` (and execute manual secret rotation/revocation where applicable); do not wait for a planned hardening PROJ. |
+| Verified Critical/High active vulnerability, broken live auth/tenancy control, or committed secret needing urgent fix (plus manual secret rotation/revocation) | `beerfac_bugfixing` | Fix immediately with `beerfac_bugfixing` (and remind the owner to rotate or revoke exposed credentials manually); do not wait for a planned hardening PROJ. |
 | Small, low-risk, easily reversible behavior-preserving security hardening passing all 8 Execute criteria (single repo, disjoint files, no active Critical/High incident, no auth/RLS/service/baseline redesign, no major dependency bump, green baseline, positive+negative controls) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run explicitly approved, model-tiered hardening packages with mandatory second-opinion security review on an isolated git worktree branch without PROJ overhead. |
 | Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Existing PROJ already has approved PRDs and the security finding changes cross-cutting technical or trust-boundary decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
@@ -245,7 +245,7 @@ Use **Template A** for `direct execute (via Execute)` or `beerfac_tech-concept (
 ## Recommended Next Action
 
 Promote Opportunity <N> into `beerfac_tech-concept` (or: Execute Opportunity <N> via Execute) because this is a behavior-preserving security hardening initiative with verified reachability and no product-behavior changes.
-Say `Promote Opportunity <N>` to verify eligibility and prepare the handoff to `beerfac_tech-concept`.
+Include only the selected action and the exact run folder.
 
 ## Security Hardening Seed
 

@@ -1,6 +1,6 @@
 # Reproduce and diagnose
 
-### 3. Reproduce before proposing a fix
+## Reproduce before proposing a fix
 
 For browser-facing reports, start the application using its documented command
 and reproduce the exact user flow in a real browser. Capture the smallest useful
@@ -30,7 +30,7 @@ For a UI bug, absence of real-browser verification is a release gap. If browser
 automation is unavailable, report the degraded result and do not claim the bug is
 fully verified unless the user explicitly accepts that gap.
 
-### 4. Trace the code cause and test escape
+## Trace the code cause and test escape
 
 Follow the reproduced path from the user-visible failure into the smallest
 responsible code boundary. Distinguish:
@@ -43,7 +43,7 @@ responsible code boundary. Distinguish:
 
 Inspect existing tests before writing the plan. Run the nearest relevant tests
 unchanged and read their assertions, fixtures, mocks, environment, and selection
-rules. When the report asks why CI missed the defect, inspect the actual workflow,
+rules. Check the actual CI workflow when available, including the
 test command, filters, and available historical result rather than inferring CI
 coverage from local filenames. Classify the primary escape as one of:
 

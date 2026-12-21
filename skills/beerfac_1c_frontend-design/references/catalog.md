@@ -1,8 +1,16 @@
 # Design artifacts and showcase
 
-### 5. Generate Artifacts
+## Decision playground
 
-Create these files:
+When an app scaffold exists, put it at `/dev/design-lab`, outside production navigation, with no authentication, data fetching, or persistence. Before scaffold, write `<projects>/PROJ-<X>-<theme>/1c_design/design-playground.html` as self-contained HTML, CSS, and minimal client-side JavaScript. It must remain available until the design language is approved; it may then stay as the rationale/prototype or be replaced by the route, but it must never become a second source of production tokens.
+
+Use two or three representative page types from the layouts, or fewer if the product has fewer. Show realistic content and a form with labels, help, focus, error, disabled, primary and secondary states.
+
+Switch between directions and expose the current font pairing, radius, density, spacing, supported modes and control states. Keep experiments local to the page. Verify every switch, page link and reset without mutating production tokens.
+
+## Design language
+
+Use only supported modes. For hybrid work record inherited decisions and gaps. Omit playground fields for an existing system without a new comparison.
 
 **`<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`** — The design language document:
 
@@ -84,11 +92,15 @@ Include a short implementation-facing section:
 - Existing app design takes precedence over exact mockup CSS: yes/no
 ```
 
+## Application theme and components
+
+Skip this section without a scaffold.
+
 **Theme configuration** — write the tokens into whatever the chosen stack themes with: the styling config named in `docs/ARCHITECTURE.md` § Stack (a Tailwind config, a UnoCSS preset, a theme file) plus the global stylesheet holding the CSS custom properties. Extend the existing config, never overwrite it, and make sure the component library picks the variables up.
 
-**Decision playground** — create the interactive exploration page from step 2. When an app scaffold exists, put it at `/dev/design-lab`, outside production navigation, with no authentication, data fetching, or persistence. Before scaffold, write `<projects>/PROJ-<X>-<theme>/1c_design/design-playground.html` as self-contained HTML, CSS, and minimal client-side JavaScript. It must remain available until the design language is approved; it may then stay as the rationale/prototype or be replaced by the route, but it must never become a second source of production tokens.
-
 **The components themselves** — implement each catalog entry in the chosen stack, in the project's component directory (for example `src/components/ui/`). Tokens only: no hardcoded hex values, no arbitrary pixel sizes. Every component must be usable without further styling by the consumer.
+
+## Standing rules
 
 **`docs/DESIGN-SYSTEM.md`** — the curated baseline slot the factory already reserves for the design system (`beerfac_intake` and `beerfac_bootstrap` list it and point at this skill when no design system exists). It is compiled into every `frontend-implementer` and full-stack `implementer` worker file, so it is **capped at 80 lines** (`factory check caps`) and holds rules only — no component inventory, no rationale:
 
@@ -135,7 +147,9 @@ with detection signal and severity. Showcase `Don’t:` examples stay as visual 
 
 Write tokens as **classes, not hex palettes** — the implementer needs what to type. The hex values live in the design language document and in the CSS variables.
 
-**`docs/components.md`** — the component registry. **Do not write it by hand.** Each component carries its own metadata in a doc block above the export, and `scripts/factory render registry` collects them from every outermost `components/` folder under `src/` (`src/components`, `src/layout/components`, `src/features/**/components`, …; a nested app root writes the repo-root registry with `<app> --out docs/components.md`):
+## Generated registry (application only)
+
+**`docs/components.md`** — the component registry. **Do not write it by hand.** Each component carries its own metadata in a doc block above the export, and `factory render registry` collects them from every outermost `components/` folder under `src/` (`src/components`, `src/layout/components`, `src/features/**/components`, …; a nested app root writes the repo-root registry with `<app> --out docs/components.md`):
 
 ```tsx
 /** Actions. Not for navigation — use Link.
@@ -148,7 +162,9 @@ Write the doc block while you write the component, then run `bash @SKILLS_HOME@/
 
 The showcase route reads the same entries instead of copying them: once `/dev/components` exists, run the first generation with `--json` (`factory render registry --json`, nested app root: `<app> --out docs/components.md --json`). It also writes `components.registry.json` next to the route — one object per component name with `import`, `purpose`, `variants`, `sizes`, `states`. From then on the file itself is the opt-in: every run rewrites it, `--check` fails when it is stale, and a component name used twice fails, since the JSON (like the anchor) is keyed by name. A project without the file behaves exactly as before.
 
-**Showcase page** — the one artifact that carries the detail, because it costs no context budget and cannot lie: every component with all variants, sizes, and states, in light and dark mode.
+## Showcase page
+
+Render every component with all variants, sizes and states in each supported mode.
 
 Where it lives:
 
@@ -157,12 +173,12 @@ Where it lives:
 
 Structure — three sections, in this order:
 
-1. **`#tokens` — Foundations.** `#colors` (swatch grid: token · class · hex, light and dark **side by side** — contrast breaks are only visible in comparison), `#typography` (every step rendered at size with its class next to it), `#spacing`, `#radius`, `#shadow`.
-2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line, imported from `components.registry.json` (the route) or copied verbatim from the doc block (the pre-scaffold HTML page, which cannot import it) — a hand-copied purpose on the route drifts from its doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
+1. **`#tokens` — Foundations.** `#colors` (swatch grid: token · class · hex, supported modes **side by side** — contrast breaks are only visible in comparison), `#typography` (every step rendered at size with its class next to it), `#spacing`, `#radius`, `#shadow`.
+2. **Components.** One section per registry entry, in **registry order (alphabetical)**, so a missing component is a visual diff and not a search. Each section carries: the purpose line, imported from `components.registry.json` (the route) or written inline for the planned component (standalone HTML) — a hand-copied purpose on the route drifts from its doc block · the import line · one row per variant · one row per size · one row per state (incl. disabled, loading, error) · a `Don't:` example only where a real trap exists.
 3. **Patterns.** One section per entry under `## Patterns` in `docs/DESIGN-SYSTEM.md` — no more, no less, so the list stays self-limiting. Anchors `#pattern-<name>`. A one-line rule ("label above field, error below, submit bottom-right") does not produce identical screens; the rendered composition does. This is what stops `beerfac_prototyping` and P5 from inventing their own form layout per screen.
 
 **Anchors are the contract:** `id` = kebab-case of the registry name (`BulkBar` → `#bulk-bar`; patterns `#pattern-form`). Mockups, PRDs, and wave plans link straight to `/dev/components#bulk-bar`, so the registry needs no link column. `factory render registry --check` fails when a registered component has no section on the page — the showcase is the only one of the three artifacts that could otherwise rot in silence.
 
-A sticky header carries: project · stack · links to `docs/DESIGN-SYSTEM.md` and `docs/components.md` · the light/dark toggle.
+A sticky header carries: project · stack · links to the design rules and available inventory · a mode toggle when both modes are supported.
 
 The component showcase remains static — no props playground. Interactive experimentation belongs only in the separate decision playground, which exists to make a design choice before the system is sealed.

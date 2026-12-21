@@ -5,9 +5,9 @@ description: "Check approved PRDs against the current system, resolve prerequisi
 
 # Architecture
 
-Produce one `3-4_plan/PROJ-<X>-architecture.md` for the full pipeline. Discovery-only work ends with requirements or an external handoff.
+Run `beerfac_architecture PROJ-<X>-<theme>` after requirements review and approval. Deliver one independently reviewed `3-4_plan/PROJ-<X>-architecture.md` for Step 4. Discovery ends at requirements or external handoff. Compact projects already include architecture and go directly from joint approval to Step 4.
 
-**Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/`. Ask which PROJ to use (existing or new) if unspecified; never guess. Commit artifacts via `git -C <projects> …`, separate from code.
+**Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/`. Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve an existing project with `factory projects list --check`. Ask if ambiguous. Commit artifacts via `git -C <projects> …`, separate from code.
 
 ## Rules
 
@@ -19,11 +19,11 @@ Produce one `3-4_plan/PROJ-<X>-architecture.md` for the full pipeline. Discovery
 - **Immutable requirements:** Never edit PRDs or silently narrow ACs. Route product questions and conflicts to the user.
 - **Decomposed PROJs:** Treat sibling PROJs as external dependencies/consumers; document only the contract (ownership, dependency direction, shared entities, rollout assumptions), never internals.
 - **Reconcile, don't narrate:** Rewrite changed decisions cleanly—no "Correction (post-review)" or "an earlier draft said" notes.
-- Delegate read-only investigations with a precise question and evidence format. Verify findings yourself and own every decision and edit. An independent reviewer must check the result.
+- Delegate read-only searches and lenses in parallel as slots permit. Supply a question, allowed paths and required evidence. Verify decisive findings and complete missing searches locally. Keep decisions and edits in the main session. Independent architecture review remains mandatory.
 
 ## Artifact Language
 
-Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation.
+Write every newly authored artifact from Step 2 onward in English; converse in the user's language. Preserve identifiers, paths, verbatim source evidence, and required UI/localization language; concepts and discovery inputs may use another language. Before CP1 approval, return non-English canonical PRD ACs to `beerfac_write-prd` (technical projects to `beerfac_tech-concept`) for an approved English revision before downstream verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs verbatim; a newer language policy alone must not reopen approval—change them only via explicit user-authorized revision and the owning review, never by silent translation.
 
 ## Workflow
 
@@ -39,40 +39,25 @@ Before loading inputs, ask the user's technical level in one question (skip it w
 
 ### 1. Load Inputs and Validate PRDs
 
-Read inputs in order so every requirement is evaluated against the current system:
+Check `factory state get <X> <theme> '{phase,status,depends_on}'`. On resume, identify the last blocker and verify its resolution. Treat existing architecture and migration files as drafts under revision. Require explicit authorization to revise sealed inputs. Never reset approval or overwrite downstream work.
 
-1. **System docs:** Read `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR`: `AGENTS.md` and referenced pages, `ARCHITECTURE.md` (repo map, cross-repo contracts, system invariants such as tenancy or sync where applicable), `GUIDELINES.md`, `GLOSSARY.md`, and relevant ADRs/detail pages. If unconfigured, fall back to this repo's `docs/` and note fit is limited to this repo.
-2. **Prior-step specs:** List `<projects>/PROJ-<X>-<theme>/` and read Steps 0–2 outputs:
-   - `0_context/`: seed and supplied briefs
-   - `<projects>/_clarification/`: stakeholder brief named as the concept's source
-   - `1_concept/PROJ-<X>-concept.md` (including its Concept Sync Log). For technical work, verify protected behavior, dependencies and joint approval. If a promoted project lacks a concept, stop and hand off its existing ID and evidence to `beerfac_tech-concept`.
-   - `1b_visual-companion/`: `layout-decision.md` and chosen layout
-   - `1c_design/design-language.md` (or another PROJ's canonical shared design language)
-   - `1d_prototypes/`: `implementation-handoff.md`, `iteration-log.md`, sitemap; delegate them to one subagent that resolves screens via handoff source/preview references (HTML fallback; component imports show UI reuse, not business logic) and returns per screen: the PRD stories it serves, reused components, new component candidates, and the data it shows or changes
-   - `2_PRDs/`: **all** PRDs, `*-review-decisions.md`, and `review-changelog.md`
-3. **Touched repo baselines & blocking siblings:** Each touched repo's `docs/ARCHITECTURE.md` (§ Stack, load-bearing architecture) and `docs/GUIDELINES.md`, plus approved concept/PRD/architecture of blocking sibling PROJs as dependency context only.
+For technical work, require joint concept and PRD approval. Return missing concepts, incomplete approvals or requirements corrections to `beerfac_tech-concept` with the existing ID and evidence.
 
-PRDs are authoritative (shared entities, auth, data flows, backend needs); earlier specs supply intent, boundaries, and assumed UI. On conflict, PRDs win and the contradiction becomes an open user question. Before System Fit, report in one line which prior steps had specs and which had none.
+1. Read the [input checklist](references/inputs.md) for system docs, prior artifacts, UI evidence and repository baselines. Exclude generated packages, dropped options and development outputs.
+2. Run `factory check concept <concept-file> --profile proj --json`. Require `meta.status` to be `approved` and confirm the delivery track. Route missing or incomplete product concepts to `beerfac_concept`.
+3. Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs`. Require a complete, independently reviewed and approved set. Return malformed or unapproved product requirements to `beerfac_write-prd`.
 
-**Never read:** Skip `PROJ-<X>-direction-log.md`, `2b_handoff/` (generated copy), `1d_prototypes/_dropped/`, and all Step 4–8 artifacts (wave plans, `wave-gate-config.json`, `5_progress/`, `6_qa/`, `7_documentation/`, `8_delivery/`, `context/`, `decisions.md`, `ground-file.md`)—drop them if loaded. Step 3's prior outputs (`PROJ-<X>-architecture.md`, `PROJ-<X>-migration-design.md`, review findings) are under revision, not context. Note stale downstream artifacts in the handoff.
+Stop on failed checks or missing approval. State the blocker, evidence and owner. A passing format check alone cannot establish approval.
 
-Validate the PRD inputs before processing:
-
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
-```
-
-A non-zero exit blocks architecture work; return malformed PRDs to `beerfac_write-prd`.
-
-### 2. Resolve dependencies
+### 2. Assess system fit and project prerequisites
 
 Read [system fit](references/system-fit.md) to classify each requirement and fix the repository set. Stop for missing baselines or conflicts. Return changes to product behavior, including changes hidden in technical work, to `beerfac_concept`.
 
-Identify enabling debt by story, code evidence, affected contract and verification method. Include narrowly necessary, behavior-preserving fixes in scope only with explicit approval. Separate unrelated improvements. For work that must ship first, confirm the split and reuse or allocate a prerequisite via `factory projects next` and `factory state init <N> <slug> planned`. Write the required contract, evidence, parent ID and acceptance test in its `0_context/seed.md`. Use `factory state set <X> <theme> .depends_on '<JSON array of PROJ-N IDs>'`, preserving existing dependencies and rejecting cycles.
+Identify enabling debt by story, code evidence, affected contract and verification method. Include narrowly necessary, behavior-preserving fixes in scope only with explicit approval. Separate unrelated improvements. For work that must ship first, confirm the split and reuse a matching prerequisite. For a new one take the number from `factory projects next`, create the empty `<projects>/PROJ-<N>-<slug>/` and immediately run `factory state init <N> <slug> planned`. Stop on collision or failure. Write the required contract, evidence, parent ID and acceptance test in its `0_context/seed.md`. Use `factory state set <X> <theme> .depends_on '<JSON array of PROJ-N IDs>'`, preserving existing dependencies and rejecting cycles.
 
 Stop on any unresolved prerequisite. Give a new-session prompt for `beerfac_tech-concept` with the exact prerequisite ID and seed, or `beerfac_concept` for product decisions. Resume only after checking shipped status and the actual contract in code.
 
-### 3. Choose dependencies
+### 3. Check library choices
 
 Use the library scan in [system fit](references/system-fit.md) before introducing a dependency. Confirm new deployables with the user.
 
@@ -107,7 +92,7 @@ Follow [architecture review](references/architecture-review.md) after writing an
 
 ### 7. Hand off
 
-Commit the reviewed architecture separately in the projects folder. Summarize approach, risks and review results at the user's level. Approval of reviewed inputs comes before planning. The resulting plan needs its own validation and independent review.
+Commit only the reviewed architecture, applicable migration design and review records in the projects checkout. Summarize approach, risks and review results at the user's level. Approval of reviewed inputs comes before planning. The resulting plan needs its own validation and independent review.
 
 Stop here. Substitute the exact project identifier and paths in this copyable prompt for a new user-started session. Never auto-start development or use `/compact` for the handoff.
 

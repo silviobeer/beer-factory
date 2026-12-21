@@ -9,6 +9,7 @@
 //   - markdown that names ANOTHER provider's install path or tools (each tree is scanned for the
 //     other two providers' patterns), unless it is listed in scripts/provider-leak-allowlist.txt with
 //     its exact count of matching lines (a stale count fails too)
+//   - a missing local Markdown reference or subskill, or a duplicate skill name
 //   - a file under a skill that SKILL.md does not name but another referenced file does (Anthropic:
 //     "keep references one level deep from SKILL.md", or Claude may read them only partially)
 //   - antigravity tree: a markdown file over 800 lines or 46,080 bytes (Antigravity reads at most
@@ -45,17 +46,21 @@ const FOREIGN = Object.fromEntries(Object.keys(OWN).map(provider => [provider,
 const AG_MAX_LINES = 800, AG_MAX_BYTES = 46080, AG_BODY_BYTES = 24000;
 const DESC_BUDGET = 8000;
 // A markdown path as skills cite them: `references/x.md`, `subskills/y.md`, ./z.md
-const MD_REF = /(?:^|[\s`(\[])((?:\.\/)?(?:[\w.-]+\/)*[\w.-]+\.md)\b/g;
+const MD_REF = /(?:^|[\s`(\[])((?:\.\/)?(?:[\w.-]+\/)*[\w.-]+\.md)\b(?!\.\w)/g;
 
 // Markdown files of one skill that SKILL.md cites directly (level 1) and the ones only reachable
 // through another cited file (level 2: forbidden).
-function deepReferences(skillDir) {
+function deepReferences(skillDir, where) {
   const files = new Set(walk(skillDir).map(f => path.relative(skillDir, f)));
   const cites = rel => {
     const text = fs.readFileSync(path.join(skillDir, rel), 'utf8');
     const out = new Set();
     for (const m of text.matchAll(MD_REF)) {
       const c = m[1].replace(/^\.\//, '');
+      // Check shipped instructions only. Examples may also cite project files or .md.tmpl templates.
+      if (/^(references|subskills)\//.test(c) && !files.has(c)) {
+        err(`${where}: ${rel} cites missing ${c}`);
+      }
       for (const cand of [c, path.join(path.dirname(rel), c)].map(x => path.normalize(x))) {
         if (files.has(cand) && cand !== rel && cand !== 'SKILL.md') { out.add(cand); break; }
       }
@@ -122,6 +127,7 @@ const used = new Set();
 for (const provider of Object.keys(FOREIGN)) {
   const dir = path.join(root, provider, 'skills');
   if (!fs.existsSync(dir)) { err(`missing ${dir}`); continue; }
+  const names = new Map();
   let budget = 0;
   for (const skill of fs.readdirSync(dir).sort()) {
     const file = path.join(dir, skill, 'SKILL.md');
@@ -136,11 +142,13 @@ for (const provider of Object.keys(FOREIGN)) {
       if (!/^[a-z0-9_-]*$/.test(name)) err(`${where}: name "${name}" must be lowercase letters, digits, hyphens and underscores only`);
       if (/claude|anthropic/.test(name)) err(`${where}: name "${name}" contains a reserved word`);
     }
+    if (names.has(name)) err(`${where}: duplicate skill name "${name}" also used by ${names.get(name)}`);
+    names.set(name, skill);
     if (!description) err(`${where}: description empty`);
     if (description.length > 1024) err(`${where}: description longer than 1024 chars (${description.length})`);
     if (/[<>]/.test(description)) err(`${where}: description contains "<" or ">" (shown escaped in the Claude Code skill list)`);
     budget += name.length + description.length;
-    for (const [file, via] of deepReferences(path.join(dir, skill)))
+    for (const [file, via] of deepReferences(path.join(dir, skill), where))
       err(`${where}: ${file} is only reachable through ${via.join(', ')}; name it in SKILL.md (references stay one level deep)`);
   }
   if (budget > DESC_BUDGET)

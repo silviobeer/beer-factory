@@ -24,7 +24,7 @@ Pass `threat-surface.md` and the Run Frame to the five **Wave 1 Deep Security Di
 
 While Wave 1 runs, execute a read-only **local evidence pass**:
 
-- Available dependency audit commands (`npm audit`, `pnpm audit`, `cargo audit`, `pip-audit`, etc. — read-only, no installs or mutations)
+- Existing dependency reports and offline advisory data only. Skip checks that transmit dependency metadata, install tools or change files.
 - High-risk sink search via focused `rg` (raw SQL, shell exec, `dangerouslySetInnerHTML`, eval/deserialization, outbound fetch/SSRF)
 - CORS, security headers, CSP, cookie flags, and TLS/proxy config checks
 - CI workflow `permissions:`, action pinning, secret exposure, and `pull_request_target` checks
@@ -32,7 +32,7 @@ While Wave 1 runs, execute a read-only **local evidence pass**:
 
 ### Phase 3: Synthesize Urgent Findings & Candidate Opportunities
 
-Merge Wave 1 findings and local evidence using the baseline and judgement calls in [references/scouts.md](scouts.md). Separate **Urgent Active Findings** from **3–5 buildable Security-Debt Opportunities**, dropping theoretical noise lacking reachability (keep unverified leads marked `unverified`, never in a package). Classify every item explicitly as:
+Merge Wave 1 findings and local evidence using the baseline and judgement calls in [references/scouts.md](scouts.md). Separate **Urgent Active Findings** from **up to five buildable Security-Debt Opportunities**, dropping theoretical noise lacking reachability (keep unverified leads marked `unverified`, never in a package). Classify every item explicitly as:
 
 - **`urgent active defect`** — confirmed Critical/High exploitable flaw or exposed secret → immediate surface for **`beerfac_bugfixing`** (plus manual user secret rotation/revocation).
 - **`bounded hardening`** — small, low-risk, easily reversible behavior-preserving hardening passing all 8 gates → eligible for **Execute**.

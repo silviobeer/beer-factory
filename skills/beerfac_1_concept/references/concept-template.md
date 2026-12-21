@@ -1,10 +1,12 @@
 ### Template
 
+Keep Status at `Draft` through automatic review. Set it to `Approved concept` only on explicit approval.
+
 ```markdown
 # PROJ-<X> Concept - <theme>
 
 ## Status
-Approved concept
+Draft
 
 ## Feature Seed
 
@@ -110,6 +112,6 @@ Before the user reviews it, check the written concept and fix issues inline; ask
 5. **Ambiguity:** requirements cannot be read in materially different ways; key terms are defined and disputed scenarios settled.
 6. **Coverage:** success criteria, out of scope, and users/scenarios are explicit; the [direction log](scope.md#direction-log) holds every dropped option; confirmed assumptions are recorded, unresolved ones not hidden.
 7. **Contract:** every template section, including `Handoff Readiness`, `Root Cause` and `Experience Per UI`, is filled, within the cap.
-8. **Boundary:** nothing from the [Boundary](../SKILL.md#boundary) "does not own" list leaked in; implementation success reads as product constraints or risks, not technical design, and sketches stay rough.
+8. **Boundary:** respect the [ownership boundary](../SKILL.md#boundary); implementation success reads as product constraints or risks, not technical design, and sketches stay rough.
 9. **Experience:** every UI the solution touches is covered from the user's side, with the [sketches](sketches.md) for each added or changed screen, and the overview in `Selected Direction` comes before any persona detail.
 10. **Gate:** run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check concept <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` with `--profile proj --strict-template` (the template headings, plus a valid `## Open Questions` block and question IDs unique across the PROJ's documents; `--profile default` checks the headings only, for a concept outside a PROJ folder) and fix every error.

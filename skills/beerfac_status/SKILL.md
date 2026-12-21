@@ -1,15 +1,38 @@
 ---
 name: beerfac_status
-description: "Report project progress, dependencies, recorded checks and blockers without starting work or changing records."
+description: "Report progress, dependencies and blockers across all projects or inspect one project’s recorded development and delivery results. Read only."
 ---
 
 # Inspect project status
 
-Read the saved project records. Never pull, initialize, repair, start a supervisor, clear a lease, refresh CI or change a file.
+Report the local snapshot in the user's language. Keep identifiers and recorded reasons verbatim. Never pull, initialize, repair, start a supervisor, clear a lease, refresh CI or change a file. Use `beerfac_guide` for task selection.
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the code repository). Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`.
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Run `factory projects` to locate `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo).
 
-1. Run `factory projects list --json` for lifecycle, phase and unmet dependencies. Without a selected project summarize the list and stop. Flag missing records, ambiguous numbers and dropped prerequisites.
-2. For one exact identifier run `factory dev status PROJ-<X>-<theme>`. Report any error verbatim. Keep legacy history intact. An active incompatible run must finish on its original version.
-3. Give the recorded phase, wave, repair count, pending action and delivery report paths where available. A lease may be stale. Its presence alone proves no progress. Reports describe recorded results, and telemetry never proves a gate passed. A local report carries no hosted CI verdict.
-4. At checkpoint confirm the delivery track and reviewed architecture exist before recommending development. Use `beerfac_guide` for earlier work or discovery-only projects. For interrupted development name the blocker and the same new-session invocation `beerfac_4-dev PROJ-<X>-<theme>` once resolved. Cleanup waits for human merge. Stop after reporting.
+## 1. Identify the projects
+
+Run `factory projects list --json`. Preserve warnings from stderr. If the command fails, report the error and stop. An empty list means no projects were found at that path.
+
+Combine `proj` and `theme` as `PROJ-<X>-<theme>`. Preserve leading zeros. Resolve a bare number only when exactly one folder has that numeric ID. If a requested project is missing or ambiguous, show the available matches or the overview and stop. Duplicate numbers make dependency resolution unreliable even when the theme is known.
+
+## 2. Report the overview or selected row
+
+Without a selection, summarize counts by lifecycle and show every project in list order. For a single selection, show only its row.
+
+| Project | Lifecycle | Run | Depends on | Waits for |
+|---|---|---|---|---|
+| Full folder name | `lifecycle` | `phase:status` | `depends_on` | `waits_for` |
+
+- Mark inferred lifecycles with `?` when `lifecycle_recorded` is false. For `state: false`, show “missing or invalid state.json” and leave unknown fields blank.
+- Flag `dropped_dependencies` and prerequisites missing from the inventory. Distinguish unmet dependencies from a blocked run.
+- For each unambiguous blocked run shown, use `factory state get <X> <theme> '.stops[-1] // .stop // empty'`. Give the recorded time and reason. Say when either is missing.
+
+Stop here for an overview, missing state, duplicate number or dropped project.
+
+## 3. Inspect one project
+
+Run `factory dev status PROJ-<X>-<theme>` with the exact folder name. On error, keep the inventory facts, quote the error and stop. An incompatible active legacy run must finish on its original version in its original checkout.
+
+1. Report the state file, pending action, wave as returned, repair count and last failure when present. A lease can be stale. Never infer activity, ownership or a passed check from a lease or telemetry.
+2. For each delivery give the repository ID, mode, head, report path, URL, recorded CI and readiness when available. Local delivery carries no hosted CI verdict.
+3. At checkpoint, confirm the in-repo track and reviewed architecture before suggesting development. Refer discovery-only or earlier work to `beerfac_guide`. For interrupted development, name the blocker and give `beerfac_4-dev PROJ-<X>-<theme>` for a new user-started session once resolved. Cleanup waits for human merge. For completed work, report the result and stop.

@@ -78,37 +78,51 @@ After decomposition:
 
 | Step | Skill | Purpose |
 |---|---|---|
-| 0 | beerfac_guide | Detect current PROJ state and recommend the next step; advise which flow fits a new task |
-| 0a | beerfac_product-vision | New product: `docs/PRODUCT.md` (what/who/non-goals) + one `planned` PROJ folder per PROJ of the cut (seed, `state.json` with project status and dependencies) |
-| 0b | beerfac_intake | Existing codebase (brownfield): extract the curated `docs/` baseline by scan + interview, sealed via the checkpoint bootstrap variant |
-| 0c | beerfac_bootstrap | New repo without code: decide the stack into `docs/ARCHITECTURE.md` § Stack, run the approved scaffold, verify build and tests green, seed the curated baseline, one bootstrap commit |
-| 1a | beerfac_clarification (optional) | PM and stakeholder clarify the problem live into a standalone stakeholder brief: job to be done, owner, success factors with baselines and targets, non-goals, constraints, open questions |
-| 1 | beerfac_concept | Find the root cause through an interview (or use a supplied brief), open the solution space, grill the picked direction, and write one solution-design document: the solution and what it changes for the user on every UI, with rough sketches. Its compact track also writes the PRD and architecture for a small bounded change and hands off to beerfac_4-dev |
-| 1b | beerfac_wireframing | Explore UI structure before requirements; with open candidate directions, build one approach per candidate and narrow the set |
-| 1c | beerfac_frontend-design | Define the design system for greenfield or hybrid UI work: tokens, component catalog, and the `/dev/components` showcase |
-| 1d | beerfac_prototyping | Create component mockups in the PROJ folder using the existing app runtime, or standalone HTML without one; track iterations and runtime details in the handoff; with several carried-forward candidates, prototype each until one remains |
-| 1e | beerfac_concept-sync | Reconcile iterated mockup changes and the chosen candidate direction back into the concept; set delivery track |
-| 2 | beerfac_write-prd | Write PRDs, user stories, acceptance criteria, and edge cases; pass the required opposite-provider review before full-pipeline or Linear handoff |
-| 2b | beerfac_handoff-package | Assemble a standalone, zippable handoff package for external UI/UX experts and developers (discovery endpoint or requested full-pipeline export) |
-| 2c | beerfac_review-reconcile | Resolve PRD review gaps point by point; defer engineering items to a developer meeting (discovery endpoint or requested full-pipeline export) |
-| 3 | beerfac_architecture | Produce the PROJ technical architecture for developers: load the system docs (`FACTORY_DOCS_DIR`) first, read the specs of every previous step of the PROJ as context and nothing from later steps, check the PRDs against the code, judge whether the current architecture fits (where it does not, or only with much added complexity, plan a decoupled new module or service), design the modules deep (design guidelines after Ousterhout's *A Philosophy of Software Design*), run the eight quality lenses (security, scalability, performance, reliability, observability, operational excellence, data migration, cost; one read-only subagent per lens that applies, answers recorded in `## Quality Attributes`; a `## Release Plan` from merge to production when operational excellence or data migration applies, whose `code` steps become wave tasks and whose other steps the PR body lists as a checklist), name the repositories touched and how each PRD is built on the current system |
-| 4 | beerfac_4-dev | Approve inputs, plan, independently review, set up worktrees, execute and verify waves, integrate, run independent QA, document and deliver |
+| 0 | [`beerfac_guide`](../skills/beerfac_0_guide/SKILL.md) | Choose the next step from the task, project evidence and dependencies. |
+| 0a | [`beerfac_product-vision`](../skills/beerfac_0a_product-vision/SKILL.md) | Agree on the audience, goals and non-goals in `PRODUCT.md`. Create a planned project for each part of the product. |
+| 0b | [`beerfac_intake`](../skills/beerfac_0b_intake/SKILL.md) | Inspect an existing codebase, resolve gaps with the developer and seal the documentation baseline. |
+| 0c | [`beerfac_bootstrap`](../skills/beerfac_0c_bootstrap/SKILL.md) | Agree on the stack, scaffold a new repository, verify the build and tests and commit the baseline. |
+| 1a | [`beerfac_clarification`](../skills/beerfac_1a_clarification/SKILL.md) | Interview a stakeholder live and capture a reusable problem brief. |
+| 1 | [`beerfac_concept`](../skills/beerfac_1_concept/SKILL.md) | Compare solutions and document the agreed direction. For compact changes, include the PRD and architecture. |
+| 1b | [`beerfac_wireframing`](../skills/beerfac_1b_wireframing/SKILL.md) | Compare UI layouts and record the selected direction or remaining candidates. |
+| 1c | [`beerfac_frontend-design`](../skills/beerfac_1c_frontend-design/SKILL.md) | Define missing design tokens, components and the showcase. |
+| 1d | [`beerfac_prototyping`](../skills/beerfac_1d_prototyping/SKILL.md) | Build interactive mockups, test the remaining candidates and record the UI handoff. |
+| 1e | [`beerfac_concept-sync`](../skills/beerfac_1e_concept-sync/SKILL.md) | Resolve prototype changes and update the concept before requirements. |
+| 2 | [`beerfac_write-prd`](../skills/beerfac_2_write-prd/SKILL.md) | Write stories, acceptance criteria and edge cases. Complete independent review before handoff. |
+| 2b | [`beerfac_handoff-package`](../skills/beerfac_2b_handoff-package/SKILL.md) | Export a self-contained dated package and optional ZIP for external readers. |
+| 2c | [`beerfac_review-reconcile`](../skills/beerfac_2c_review-reconcile/SKILL.md) | Resolve feedback with the product owner and record outstanding engineering decisions. |
+| 3 | [`beerfac_architecture`](../skills/beerfac_3_architecture/SKILL.md) | Check PRDs against the system, resolve prerequisites, assess quality attributes and document the design and any release plan. |
+| 4 | [`beerfac_4-dev`](../skills/beerfac_4-dev/SKILL.md) | Approve inputs, review the wave plan, execute in isolated worktrees and verify with independent QA before documentation and delivery. |
 
-See [development](implementing-skill.md) for the resume contract and [the command map](how-it-works.md) for script ownership. Use `beerfac_status` for read-only inspection.
+See [development](implementing-skill.md) for the resume contract and [the command map](how-it-works.md) for script ownership.
+
+## Review and alternate paths
+
+| Skill | Purpose |
+|---|---|
+| [`beerfac_status`](../skills/beerfac_status/SKILL.md) | Inspect progress, dependencies and blockers without changing state. |
+| [`beerfac_stakeholder-questions`](../skills/beerfac_stakeholder-questions/SKILL.md) | Collect asynchronous answers and reconcile them with the original evidence. |
+| [`beerfac_tech-concept`](../skills/beerfac_tech-concept/SKILL.md) | Challenge technical proposals or promoted debt and review the concept and PRDs together. |
+| [`beerfac_cross-review`](../skills/beerfac_cross-review/SKILL.md) | Independently review artifacts and record actionable findings. |
 
 ## Optional Skills
 
 | Skill | Purpose |
 |---|---|
-| beerfac_factory | The `factory` command every skill calls (one entry point for the helper scripts) and the developer settings loader `factory-env.sh` (`factory config`, `factory projects`) |
-| beerfac_bugfixing | Reproduce and diagnose one reported defect, prove a regression test red before the fix, dispatch a narrow repair, run at most three Ralph repair attempts, and explain why prior tests missed it; standalone evidence lives in `<projects>/_bugfixing/BUGFIX-YYYYMMDD-HHMM-<slug>/bugfix-report.md` |
-| beerfac_debt-collector_code | Three-mode code-debt workflow over production code (test-suite debt excluded): **Discover** (default, read-only) runs a 2-wave parallel scan (standard-tier discovery + strong-tier evaluation scouts) producing PRD-ready opportunities, ADR candidates, fitness functions, and `pipeline-input.md` (no PROJ); **Execute** (opt-in, approval-gated) runs small, low-risk, easily reversible pure refactors via model-tiered subagents on an isolated git worktree branch with second-opinion review (no PROJ); **Promote** verifies the selected evidence and hands off to `beerfac_tech-concept` without creating a project. |
-| beerfac_debt-collector_tests | Three-mode test-debt workflow over the test suite: **Discover** (default, read-only) runs baseline measurement + a 2-wave parallel scan (standard-tier lens scouts + strong-tier evaluation scouts) producing PRD-ready test-debt opportunities, ADR candidates, fitness functions, and `pipeline-input.md` (no PROJ); **Execute** (approval-gated, or pre-approved for non-protected items) executes bounded test-only work packages via model-tiered subagents on an isolated git worktree branch with second-opinion review on deletes/merges and `standard`/`strong` test-infrastructure changes and 3–5x flake stress runs (no PROJ); **Promote** verifies the selected evidence and hands off to `beerfac_tech-concept` without creating a project. |
-| beerfac_debt-collector_security | Three-mode security-debt and hardening workflow: **Discover** (default, read-only) runs threat-surface mapping + a 2-wave parallel deep security scan (5 standard-tier security scouts + 2 strong-tier evaluation scouts) producing urgent active findings, PRD-ready hardening opportunities, ADR candidates, fitness functions, and `pipeline-input.md` (no PROJ); **Execute** (opt-in, strictly approval-gated) runs small, low-risk, reversible behavior-preserving hardening packages via model-tiered subagents on an isolated git worktree branch with positive/negative control tests and mandatory second-opinion security review on every package (no PROJ); **Promote** verifies the selected evidence and hands off to `beerfac_tech-concept` without creating a project. |
-| beerfac_vibecoder | Freeform exploratory coding on a scratch branch with a live-appended journal, distilled at wrap-up into a `pipeline-input.md` feature seed for `beerfac_1_concept` |
-| beerfac_setup | Prepare a folder for the factory before the first skill runs: detect the repositories, pick single-repo or multi-repo, clone or create the `factory-projects` and `docs` checkouts, write the `.env` through `factory config set` and `factory config unset`, mark the workspace (`factory workspace init`), verify with `factory mode`, and hand each code repo to `beerfac_intake`, `beerfac_bootstrap` or `beerfac_product-vision` |
-| beerfac_update | Update the local factory checkout to `main` (or a given ref), show which installed skills change, and run its installer for the current provider; project helper copies are left to Step 5's `factory sync` |
-| sonar-cli | Set up and operate SonarScanner CLI and SonarQube CLI for project analysis, quality gates, and issue triage |
-| beerfac_supabase-local-dev | Diagnose shared-local-Supabase-DB problems outside the pipeline's own P0/wave-gate flow: migration drift between git worktrees sharing one Postgres instance (keyed by `config.toml`'s committed `project_id`), RLS/grant surprises from testing as the `postgres` superuser, and `config.toml` vs. deployed truth; same `factory check migrations` check |
+| [`beerfac_factory`](../skills/beerfac_factory/SKILL.md) | Find helper commands, inspect settings and locate project artifacts. |
+| [`beerfac_setup`](../skills/beerfac_setup/SKILL.md) | Configure a single repository or a workspace and verify each checkout. |
+| [`beerfac_update`](../skills/beerfac_update/SKILL.md) | Preview and reinstall skills from the linked factory checkout at a branch or tag. |
+| [`beerfac_vibecoder`](../skills/beerfac_vibecoder/SKILL.md) | Explore on a scratch branch and turn the journal into a seed for `beerfac_concept`. |
+| [`beerfac_bugfixing`](../skills/beerfac_bugfixing/SKILL.md) | Reproduce one defect, demonstrate a failing test and verify the narrow repair on the original path. |
+| [`beerfac_sonar-cli`](../skills/beerfac_sonar-cli/SKILL.md) | Configure a scan, check coverage and quality gates and triage issues. |
+| [`beerfac_supabase-local-dev`](../skills/beerfac_supabase-local-dev/SKILL.md) | Diagnose migration drift, grants and row-level security in a shared local database. |
 
-Claude-specific experimental or personal skills are intentionally excluded.
+All three collectors default to **Discover**, a read-only scan of the target repository. **Execute** applies approved, bounded changes in an isolated worktree. **Promote** passes selected evidence to `beerfac_tech-concept`, which owns project allocation.
+
+## Debt collectors
+
+| Skill | Purpose |
+|---|---|
+| [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Identify architecture drift and prioritize reversible, behavior-preserving refactors. |
+| [`beerfac_debt-collector_tests`](../skills/beerfac_debt-collector_tests/SKILL.md) | Measure suite health, isolate flaky or slow tests and repair test coverage. |
+| [`beerfac_debt-collector_security`](../skills/beerfac_debt-collector_security/SKILL.md) | Route urgent findings and verify hardening with positive and negative controls and independent review. |

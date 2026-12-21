@@ -1,154 +1,65 @@
 ---
 name: beerfac_concept-sync
-description: "Reconcile agreed prototype changes with the concept before writing requirements."
+description: "Reconcile agreed prototype changes and a chosen UI direction with the approved concept before writing requirements."
 ---
 
-# Concept Sync — Reconcile Mockup Iterations Into The Concept
+# Reconcile the concept with approved mockups
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Run `beerfac_concept-sync PROJ-<X>-<theme>` when mockup review changed behavior or scope, or settled a choice between candidates. Update the concept and direction log for that project, obtain approval and hand off to `beerfac_write-prd` on either delivery track.
 
-## Session Boundary
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). All paths below are relative to `<projects>/PROJ-<X>-<theme>/`. Ask for the exact existing project if unclear. Never allocate a project here.
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
+## 1. Check readiness before editing
 
+1. Run `factory check concept <concept-file> --json` on `1_concept/PROJ-<X>-concept.md`. Require a successful check and `meta.status` of `approved`. Route a missing, invalid or unapproved concept to `beerfac_concept`. Compact work skips UI exploration. If `meta.compactTrack` is true, return the changed scope to `beerfac_concept` and keep downstream work in draft.
+2. Read `1d_prototypes/implementation-handoff.md` and inspect the active screens or component sources it names. Ignore `_dropped/`. Read `1b_visual-companion/layout-decision.md` when present. If the handoff or screens are missing, review is ongoing or `Carried Forward` remains, stop for `beerfac_prototyping`. For `Candidate Directions`, require a single `Selected Direction` and deciding `Finding` in the layout decision.
+3. Compare `1d_prototypes/iteration-log.md`, the current mockups and any returned stakeholder answers with the concept and its `Concept Sync Log`. If the iteration log is missing, reconstruct any changes from the handoff and screens and confirm them with the user before saving. Resolve conflicting evidence with the decision owner.
+4. Skip to the requirements prompt only if no sync is unfinished, no candidates remain and every concept-affecting change is already reconciled and approved. A log entry alone does not prove approval. On resume, inspect pending edits and repeat review without duplicating entries.
+5. Before making changes, check for existing PRDs or an approved checkpoint in `state.json`. Explain which approvals and downstream work would be affected. Route PRD feedback to `beerfac_review-reconcile`. Require explicit authorization to revise existing inputs and leave checkpoint records untouched.
 
-Reconcile the approved mockups and concept for one project. Both discovery and in-repo work continue to requirements after approval.
+## 2. Reconcile the agreed changes
 
-## When To Use
+Save any confirmed missing iteration log in `1d_prototypes/iteration-log.md` using the `beerfac_prototyping` format. Otherwise leave the prototype folder untouched. Classify each unsynced iteration, checking its `Affects concept` flag against the evidence.
 
-- Mockups in `1d_prototypes/` were changed after the concept was approved.
-- `1d_prototypes/iteration-log.md` exists with logged change entries.
-- The team has reached agreement on the mockups and wants the concept to match.
-- Requirements should be written next, and they must consume an up-to-date concept.
+| Change | Action |
+|---|---|
+| Scope | Add or revise the affected goal, flow, capability or screen. Move dropped scope to `Out Of Scope` or `Later`. Keep sibling work in `Decomposition Context` or record the dependency. |
+| Behavior | Update the observable rule, state, outcome, constraint or edge case. Reflect changed flows in `Experience Per UI` and the sketches. |
+| Presentation only | Leave visual polish in the mockups and handoff. Explain the exclusion at review. |
 
-## When To Skip
+Keep acceptance criteria, API or schema design and component paths out of the concept. Preserve existing question IDs, evidence and unaffected headings.
 
-- The concept and mockups never diverged (no iteration happened), the change log is empty, and the concept has no `Candidate Directions`.
-- You are still mid-iteration — keep iterating in `beerfac_prototyping` first.
+- Replace `## Candidate Directions` with `## Selected Direction` using the winning option and finding. If a later iteration superseded a previously selected layout, update `Selected Direction` and `Finding` in the layout decision too.
+- Read the append-only `1_concept/PROJ-<X>-direction-log.md`. Record each previously unlogged rejected option with `Dropped` and `Reason`, and each superseded decision with `Was`, `Now` and `Reason`. Use a dated `beerfac_concept-sync` entry per the [direction log format](../beerfac_1_concept/references/scope.md#direction-log). Ensure the concept's `Direction Log` names the file. Keep discarded options out of the working concept.
 
-## Decomposed PROJ Handling
+## 3. Validate and obtain approval
 
-Work one PROJ at a time. If the concept contains `Decomposition Context`:
+Run `factory check concept <concept-file>`. Fix structural errors and missing direction-log references. Verify the selected layout, handoff and concept agree. Complete any required cross-review here.
 
-- Sync only the current PROJ's concept against its own iteration log.
-- Do not pull sibling PROJ scope into this concept.
-- If an iteration revealed new scope that belongs to a sibling PROJ, record it under `## Future Scope` or as a cross-PROJ dependency, not as new behavior in this concept.
+Show a short summary of the changes and reasons, presentation-only exclusions, superseded decisions and open questions. Ask one unresolved question at a time. Repeat checks after revisions. Wait for explicit confirmation that the concept matches the agreed mockups before recording readiness.
 
-## Input
+## 4. Record the result and hand off
 
-Read these inputs:
-
-1. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md`
-2. Mockup iteration log: `<projects>/PROJ-<X>-<theme>/1d_prototypes/iteration-log.md`
-3. Current mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`.
-4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
-5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
-6. Direction log: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-direction-log.md` (append-only; format in `beerfac_concept`). Ignore anything under `_dropped/`.
-
-If `iteration-log.md` does not exist but mockups clearly changed, reconstruct the change set by comparing the current mockups against the concept and ask the user to confirm what was decided. Then write the missing log so the trail is not lost.
-
-## Workflow
-
-### 1. Build The Change Set
-
-Read `iteration-log.md` and the current mockups. For each logged change, classify it:
-
-- **Scope change** — a flow, screen, capability, or user goal was added, removed, or reshaped.
-- **Behavior change** — a rule, state, or interaction outcome changed in a way that affects requirements.
-- **Presentation-only** — pure layout/visual change with no effect on the concept (note it, do not propagate it).
-
-Only scope and behavior changes flow into the concept. Presentation-only changes stay in the mockups and the UI handoff.
-
-If the concept lists `Candidate Directions`, the choice made in `layout-decision.md` (`Selected Direction` and `Finding`) is a scope change too: it is required input in that case.
-
-### 2. Reconcile Into The Concept
-
-Replace `Candidate Directions` with `Selected Direction` for the chosen candidate; append every other candidate the direction log does not already record (earlier stages log the ones they drop) with the deciding reason from `Finding`, so the concept keeps no dropped option.
-
-Update `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` so it again describes the agreed product:
-
-- Update the relevant concept sections (goals, scope, flows, constraints, assumptions, risks).
-- Where the iteration **replaced** an earlier concept decision, update the text and record the old decision in the direction log with a one-line reason.
-- Where the iteration **added** scope, add it to the concept's scope/flows.
-- Where the iteration **dropped** scope, move it to `## Future Scope` or mark it out of scope — do not silently delete it.
-- Keep the concept at concept altitude: no acceptance criteria, no API/schema design, no component file paths. Behavior and scope only.
-
-Add or update a sync trailer at the end of the concept:
-
-```markdown
-## Concept Sync Log
-- <date>: Synced from mockup iteration <N>. <one-line summary of what changed in the concept>.
-```
-
-### 3. Mark Abandoned Directions
-
-If the iteration abandoned an approach that the concept or Wireframing previously committed to, append it to the direction log so it is not re-proposed later, and keep it out of the concept:
-
-```markdown
-## <date> - beerfac_concept-sync
-- Was: <original concept decision>
-- Now: <agreed decision after iteration>
-- Reason: <why it changed during mockup review>
-```
-
-If the abandoned approach was the `Selected Direction` in `1b_visual-companion/layout-decision.md`, update that file too (new `Selected Direction` and `Finding`; the old direction goes to the direction log, not into `layout-decision.md`), since `beerfac_prototyping` treats it as binding and `beerfac_write-prd` reads it.
-
-### 4. Review With The User
-
-Show the user a concise diff-style summary:
-
-- What changed in the concept and why.
-- Which mockup changes were treated as presentation-only and intentionally not propagated.
-- Which decisions were superseded.
-- Anything ambiguous that needs a decision before requirements.
-
-Ask one question at a time for anything unresolved. Only continue after the user confirms the concept now matches the agreed mockups.
-
-### 5. Signal Handoff Readiness
-
-Once the concept matches the mockups and the user approves, update the `## Handoff Readiness` section that `beerfac_concept` wrote at approval:
+After approval, append one entry per newly synced iteration under `## Concept Sync Log` at the end of the concept. For a choice without an iteration, name the candidate slug instead. Update the existing `## Handoff Readiness` in place. Keep the current track unless the user changes it. Ask if unset.
 
 ```markdown
 ## Handoff Readiness
 - Concept reconciled with mockups: yes
-- Open questions for requirements: <none | list>
-- Delivery track: discovery (Linear handoff) | full pipeline (in-repo build)
+- Open questions for requirements: <none or question IDs and owners>
+- Delivery track: <discovery (Linear handoff) or full pipeline (in-repo build)>
+
+## Concept Sync Log
+- <YYYY-MM-DD>: Synced from mockup iteration <N>. <summary>
 ```
 
-`Delivery track` is already set; change it only if the delivery plan changed:
+Rerun the concept check and verify coverage of every `Affects concept: yes` entry. Where Git is available, commit only the reconciled project files in the projects checkout with `docs(PROJ-<X>): Sync concept with mockup iterations for <theme>`. Discovery without Git ends with the saved files.
 
-- **discovery (Linear handoff):** No in-repo implementation here — `beerfac_write-prd` produces a developer handoff for Linear and the pipeline stops at Step 2.
-- **full pipeline (in-repo build):** Architecture and `beerfac_4-dev` follow requirements.
-
-If a compact project now needs UI exploration, new modules, more than three stories, a second PRD or a new product decision, stop and return to `beerfac_concept` to re-evaluate scope. Keep downstream artifacts as drafts. Reconcile any returned stakeholder answers against the iteration log and escalate conflicts to the owner before approval.
-
-### 6. Handoff
-
-After approval, recommend `beerfac_write-prd` (2):
-
-- For the **discovery track**, tell `beerfac_write-prd` to run in **Linear handoff mode**: PRDs with no in-repo implementation notes.
-- For the **full pipeline**, hand off normally.
-
-Give this prompt with resolved values and stop.
-
-> Run `beerfac_write-prd PROJ-<X>-<theme>` in <workspace> using <reconciled concept>, <mockups> and <implementation handoff> in <mode>. Blockers: <none or list>.
-
-## Completion Checklist
-
-- [ ] Iteration log read (or reconstructed and saved if it was missing)
-- [ ] Each change classified as scope, behavior, or presentation-only
-- [ ] Scope and behavior changes reflected in the concept
-- [ ] Dropped scope moved to Future Scope, not deleted
-- [ ] Superseded decisions and dropped candidates in the direction log, none left in the concept
-- [ ] `Concept Sync Log` trailer added/updated
-- [ ] `Handoff Readiness` updated (reconciled marker, open questions, delivery track confirmed)
-- [ ] User reviewed the change summary and approved
-- [ ] Correct `beerfac_write-prd` mode recommended
-
-## Git Commit Format
+If blocked, report the issue and owner and give a restart prompt with the project, workspace and evidence paths. Never claim readiness. Otherwise give the following prompt with actual paths and one track. Discovery uses Linear handoff mode without in-repo implementation notes and ends at Step 2. Full pipeline continues to architecture after requirements.
 
 ```text
-docs(PROJ-<X>): Sync concept with mockup iterations for <theme>
+Run beerfac_write-prd PROJ-<X>-<theme> in <workspace>.
+Inputs: <concept path>, <active mockup paths>, <implementation handoff path>.
+Delivery track: <track and mode>. Open questions: <none or IDs and owners>.
 ```
 
-Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the reconciled concept file is the durable artifact.
+Stop for a new user-started session. Never invoke the next producing skill, use `/compact` as a handoff or write a session-context file.

@@ -9,7 +9,7 @@ bash "$F" check concept "$C" --profile proj --strict-template
 bash "$F" check prds "$P/2_PRDs" --strict
 ```
 
-Review the complete pair in one independent session. Include the current model so the adapter can determine reviewer independence.
+Review the concept and every PRD together in one independent session. Confirm the selected files match the approved scope and omit decision records. Include the current model so the adapter can determine reviewer independence.
 
 ```bash
 prds=()
@@ -18,7 +18,7 @@ for file in "$P/2_PRDs/PROJ-<X>"-PRD-*.md; do
   if [ -f "$file" ]; then prds+=("$file"); fi
 done
 evidence=()
-for file in "$P/0_context/seed.md" docs/ARCHITECTURE.md docs/GUIDELINES.md; do
+for file in "$P/0_context/seed.md" docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md; do
   if [ -f "$file" ]; then evidence+=("$file"); fi
 done
 args=()
@@ -27,4 +27,4 @@ bash "$F" review requirements <X> <theme> --artifacts "$C" "${prds[@]}" "${args[
   --also-focus concept --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
 ```
 
-Follow [cross-review](../../beerfac_cross-review/SKILL.md). Inspect `factory findings list <X> <theme> --stage requirements` even on exit 0. Reconcile all severities across both outputs through `factory findings set-status`. Exit 3 requires reconciliation. Repeat both checks before rounds 2 and 3. Stop early on a clean review. Report remaining lower-severity items and their disposition. Infrastructure failures, self-review, missing evidence or unresolved Critical/High findings block approval.
+Check project-wide blockers as well as the current stage. Follow [cross-review](../../beerfac_cross-review/SKILL.md). Inspect `factory findings list <X> <theme> --stage requirements` even on exit 0. Reconcile all severities across both outputs through `factory findings set-status`. Exit 3 blocks handoff even if the new round is clean. Check earlier findings with `factory findings list <X> <theme>`. Repeat both checks before rounds 2 and 3. Stop early on a clean review. Report remaining lower-severity items and their disposition. Infrastructure failures, self-review, missing evidence or unresolved Critical/High findings block approval.

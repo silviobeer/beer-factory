@@ -3,110 +3,43 @@ name: beerfac_debt-collector_code
 description: "Find architecture drift and prioritize behavior-preserving refactors. Execute approved small changes or promote larger work."
 ---
 
-# Debt collector: code
+# Assess production code debt
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Discovery creates no PROJ: its run folder is `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/` (the *run folder* below). Only **Promote** creates `<projects>/PROJ-<X>-<theme>/` after the user selects an opportunity. **Execute** writes its `packages.md` and `execution-report.md` into the existing run folder (never into the code worktree). Commit artifacts there (`git -C <projects> …`), apart from the code.
+Find structural problems that slow delivery and rank up to five evidence-backed refactors. Work outside the feature pipeline. **No mode creates a PROJ or edits project state.**
 
-## Scope
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Run `factory projects` to resolve `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). Keep reports under `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/`. Commit only the run files via `git -C <projects>` separately from code. Write artifacts in English.
 
-You are a strategic architecture scout working **outside the 0–8 feature pipeline**. Look beyond the current feature and evaluate whether the production codebase still fits the product that exists today.
+## Choose one mode
 
-Find 3–5 high-value, evidence-backed production-code refactor opportunities — boundary drift, convoluted flows, duplicated abstractions, or structural debt that slows delivery — routed cleanly by scope and risk:
+| Request | Action |
+|---|---|
+| Survey architecture drift, complex flows or duplicated abstractions | **Discover** by default. Read the repository and write a new report. |
+| `Execute Opportunity <N> from <run-folder>` | **Execute** only a small, reversible, low-risk pure refactor after explicit package approval. |
+| `Promote Opportunity <N> from <run-folder>` | **Promote** larger behavior-preserving work with a read-only handoff to `beerfac_tech-concept`. |
 
-- **Small, low-risk, reversible pure refactors** → **Execute** on an isolated branch after explicit user approval.
-- **Medium/large or architectural pure refactors** → **Promote** to `beerfac_tech-concept`.
-- **Behavior-changing product work** → **`beerfac_concept`**.
+For Execute or Promote, resolve the exact run and selected IDs first. Ask if ambiguous. Compare the cited evidence with current code. Stop if it no longer supports the classification. Never assume the top seed matches the user's selection.
 
-## Boundaries
+- Route a specific defect to `beerfac_bugfixing`. Send changes to UX, product behavior or public contracts to `beerfac_concept` unless the user isolates a behavior-preserving slice.
+- Record incidental test or security issues only in their report hand-off sections for `beerfac_debt-collector_tests` or `beerfac_debt-collector_security`.
+- Keep curated docs, deployment settings and existing checkouts unchanged. Record ADRs only as proposals. Cite paths and line numbers, redact secrets and apply these rules to every scout.
 
-- **Discover** and **Promote** never edit production code, tests, schemas, package files, or app behavior. **Execute** edits code only in an isolated git worktree on a new branch, only after explicit user approval, and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
-- Do **not** propose test-suite work as an opportunity. Refactoring, consolidating, speeding up, or expanding tests belongs to `beerfac_debt-collector_tests`; record any noticed test-suite issues in the report's **Test-debt hand-off** section only.
-- Do **not** treat code-debt runs as security audits. Dedicated security audits and hardening belong to `beerfac_debt-collector_security`; record any accidental security observations in the report's **Security-debt hand-off** section only.
-- Leave project creation to the receiving skill. Promotion is read-only.
-- Do **not** promote behavior-changing product, UI, or public-contract changes straight to `beerfac_tech-concept` — route them to `beerfac_concept` unless narrowed with the user to a pure behavior-preserving refactor slice.
-- Every proposal needs concrete code, doc, or history evidence; no speculative rewrites from taste.
-- Prefer 3–5 strong, buildable opportunities over a long backlog.
-- Write all generated artifacts in English.
-- Respect repo instructions such as `AGENTS.md` and deployment constraints.
-- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_tech-concept` or `/compact`; hand off with a copyable start prompt.
+## Discover
 
-## Modes
+1. **Frame the scan.** Default to a deep whole-repository scan, moderate risk appetite and medium to large opportunities. Ask only about constraints that would materially change the ranking. Read `AGENTS.md`, `README.md`, available product, architecture, decision, review and guideline docs, and system docs from `factory config FACTORY_DOCS_DIR` when configured. Inspect manifests, schemas, routes and existing projects. Exclude work already covered by active projects or known debt unless new evidence changes its priority.
+2. **Start a fresh run.** Avoid overwriting prior evidence. Open `debt-collector-report.md` with a Run Frame covering scope, assumptions, evidence sources, protected behavior and exclusions. Require migration and rollback plans for proposals affecting data, APIs, authentication, billing or deployment.
+3. **Gather and challenge evidence.** Follow [discovery phases 2–4](references/discovery.md) and the [scout briefs and model tiers](references/scouts.md). Run four read-only discovery roles, verify claims locally and consolidate overlaps. Give surviving candidates to two independent evaluation roles to challenge impact, safety and reversibility. Record dissent and missing coverage. If delegation is unavailable, perform the passes locally and disclose the limitation.
+4. **Rank and verify.** Apply the [scoring rubric and five templates](references/artifacts.md). Check that the report, `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md` agree on IDs, evidence and next actions. With no supported opportunity, record why and recommend no action. Never invent candidates to meet a quota.
+5. **Commit and report.** Commit the run folder. Give its path, up to three recommendations with routes, limitations and relevant sibling handoffs. Include an exact Execute or Promote request where eligible. Stop for the user's choice.
 
-Decide the mode from the user's request; if unspecified, run **Discover**.
+## Execute
 
-- **Discover** (default): Read-only, overnight/deep 2-wave scan producing 5 run-folder artifacts with PRD-ready opportunity definitions.
-- **Promote** validates the selected opportunities and supplies a copyable technical-concept prompt.
-- **Execute**: Triggered when the user explicitly opts in to execute an eligible opportunity from an existing run folder (e.g., `"execute Opportunity 3"`). Strictly for small, low-risk, easily reversible pure refactors: runs in an isolated git worktree on a new branch with model-tiered subagents, independent lead verification, and second-opinion review; never creates a PROJ.
+Follow the [eligibility, worker and review protocol](references/execute.md) in order.
 
-### Default Inputs (Discover)
+1. Verify a bounded disjoint file set in one repository with automated checks. Exclude changes to databases, public APIs, auth, tenancy, security, billing, architecture baselines or runtime dependencies. Stop on active worktree overlap or failed eligibility.
+2. Create a new branch in an isolated worktree. Require a green baseline. Record file ownership, worker tiers, reviewer and verification commands in the original run's `packages.md`. **Wait for explicit approval before edits.**
+3. Run one commit per package. Independently inspect the diff and rerun checks. Require a different-model read-only reviewer for standard or strong packages and any deletion or merger of production paths. Stop if required review is unavailable. Repair and reverify or revert the package on failure.
+4. Repeat the full suite against baseline. Commit `packages.md` and `execution-report.md` in the run folder. Report the branch, evidence and remaining issues. Only open a PR or MR on explicit request. Never merge.
 
-If the user gives no parameters, start with these defaults:
+## Promote
 
-| Input | Default |
-| --- | --- |
-| Scope | Whole repository |
-| Depth | Deep / overnight |
-| Risk appetite | Moderate |
-| Horizon | Medium to large |
-| Protected constraints | Preserve observable behavior; avoid public API, DB, auth, billing, or deployment changes without an explicit migration and rollback path |
-
-Ask clarifying questions only when missing information would make the report misleading (near-term product roadmap, off-limits areas, backend/frontend/data/infra slice focus, or preference for small safe refactors vs. larger structural moves).
-
-## Discover Workflow
-
-### Phase 1: Orient & Run Frame
-
-Read repo instructions and system context before launching scouts:
-
-- `AGENTS.md` and `README.md`
-- `docs/PRODUCT.md`, `docs/PROJECT.md`, `docs/TECHNICAL.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/GUIDELINES.md` (whichever exist)
-- System docs via `bash @SKILLS_HOME@/beerfac_factory/scripts/factory config FACTORY_DOCS_DIR` if configured
-- Manifests, framework configs, schema/migration files, and routing entry points
-- Existing `<projects>/` folders to avoid duplicating work already in flight
-
-Create the run folder `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/` and write the **Run Frame** (scope, assumptions, protected constraints, evidence sources, explicit non-goals) at the top of `debt-collector-report.md`.
-
-### Phases 2–4. Gather evidence and challenge the ranking
-
-Follow [discovery and evaluation](references/discovery.md) for delegation, local evidence and synthesis. Run the read-only first wave, verify each claim against the repository and consolidate overlaps. Give the second wave the consolidated candidates to challenge impact, safety and reversibility. Record unavailable evidence and dissent. Stop before edits. Report weak or missing evidence instead of padding the ranking.
-
-### Phase 5: Write Artifacts, Commit & Report
-
-Write all five required artifacts in the run folder following the templates and schemas in [references/artifacts.md](references/artifacts.md):
-
-- `debt-collector-report.md` — Run Frame, scored PRD-ready opportunities, and **Test-debt hand-off** / **Security-debt hand-off** sections
-- `pipeline-input.md` — concise, paste-ready pipeline seed for the top recommended opportunity
-- `adr-candidates.md` — proposed ADR entries ready to land via checkpoint decisions
-- `fitness-functions.md` — concrete checks preventing drift recurrence
-- `evidence-index.md` — commands, file paths, metrics, and concise scout summaries (no raw transcripts)
-
-Commit the run folder in `<projects>` (`git -C <projects> add ... && git -C <projects> commit ...`).
-
-Keep the final chat response concise (do not paste the full report):
-
-- Run folder path
-- Top 3 recommendations with classification (`Execute` vs. `Promote -> beerfac_tech-concept` vs. `beerfac_concept`)
-- How to trigger **Execute** for small, low-risk pure refactors (e.g., `"execute Opportunity <N> from <run-folder>"`) or **Promote** for larger pure refactors (e.g., `"promote Opportunity <N> from <run-folder>"`)
-- Major limitations (missing coverage, unavailable subagents, or uninspected areas)
-- Optional one-line hand-off recommending `beerfac_debt-collector_tests` if scouts observed test-suite debt, and/or `beerfac_debt-collector_security` if scouts observed security issues
-
-## Promote Workflow
-
-Check the [promotion rules](references/promote.md) for the chosen IDs. Confirm scope and hand off the evidence to `beerfac_tech-concept` in a new session. Route unsettled behavior to `beerfac_concept`. Execution approval never authorizes a new project.
-
-## Execute Workflow
-
-When the user explicitly opts in to execute a small, low-risk pure refactor, follow the full eligibility gate, model-tier routing, and review protocol in [references/execute.md](references/execute.md):
-
-1. **Eligibility gate & baseline** — verify every gate (`Behavior change: none (pure refactor)`, `Effort: small`, `Risk: low`, `Reversibility: easy`, single repo with a bounded disjoint file set, no DB/API/auth/tenancy/security/billing/baseline changes, no new runtime dependencies, and available automated verification commands), isolate work in a new git worktree on a new branch, and verify a green baseline before planning edits.
-2. **Work packages & approval** — split the refactor into bounded packages in `packages.md` with `light` / `standard` / `strong` model tiers, reviewer model, and verification commands; present the plan and wait for explicit user approval before editing code.
-3. **Subagent execution & lead verification** — run one commit per package (fix or revert on red, never commit broken state); the lead independently inspects the diff and verifies all checks after each package.
-4. **Second-opinion review** — run a different model (preferring the opposite provider where available) to verify behavior preservation, scope discipline, and zero regressions.
-5. **Full verification, report & handoff** — run the full verification suite, write `execution-report.md` into the existing run folder (never into the code worktree), commit `packages.md` and `execution-report.md` in `<projects>`, and leave the branch ready for review (open a PR only if explicitly allowed; never auto-merge).
-
-## Reference Files
-
-- [references/scouts.md](references/scouts.md) — delegation contract, scout model tiers, Wave 1 & Wave 2 scout briefs, and research baseline
-- [references/artifacts.md](references/artifacts.md) — scoring rubric and templates for the 5 Discover artifacts
-- [references/promote.md](references/promote.md) — eligibility and handoff for selected opportunities
-- [references/execute.md](references/execute.md) — eligibility gate, worktree isolation, model-tiered `packages.md`, second-opinion review, and `execution-report.md` template
+Apply the [selection and behavior gates](references/promote.md). Confirm scope, protected items and exclusions. Stop for unresolved product decisions. Give the filled-in `beerfac_tech-concept` prompt for a new user-started session. Leave allocation and joint concept and PRD review to that skill. Never write artifacts, auto-start another skill or substitute `/compact`.

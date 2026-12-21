@@ -3,59 +3,57 @@ name: beerfac_sonar-cli
 description: "Configure optional Sonar scans, verify analysis and coverage, troubleshoot authentication and triage findings."
 ---
 
-# Sonar CLI
+# Verify a Sonar analysis
 
-Use Sonar when requested or configured. If required, missing credentials, unavailable analysis or an unverified gate block completion. Obtain authorization before uploading code or changing a shared gate.
+Use this skill for Sonar setup, a requested scan or a configured project quality gate. Return the analyzed revision, task result, gate status, findings and coverage gaps. For an existing analysis, inspect its evidence before considering a new upload.
 
-## Choose the command
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Keep project evidence in `<projects>/PROJ-<X>-<theme>/5_progress/`.
 
-Use the two Sonar CLIs for different jobs:
+## 1. Choose the scope
 
-- `sonar-scanner`: whole-project analysis upload. Use for CI, quality gates, coverage import, `sonar-project.properties`, and final source scans.
-- `sonar`: developer/operator CLI. Use for `sonar auth status`, creating/listing projects, listing issues, calling Sonar APIs, scanning one file, and generating one-off tokens.
+| Request | Action |
+|---|---|
+| Inspect results or troubleshoot | Start with read-only checks. Use `sonar` for account status, issues, measures and task details. |
+| Set up analysis | Agree on the host, organization, project key and source scope. Configure the repository in step 2. |
+| Standalone scan | Use the approved repository command or `sonar-scanner` for a whole-project upload. |
+| Project quality gate | Follow the [quality gate](../beerfac_4-dev/references/quality-gate.md) after all waves. Use `factory quality <X> <theme> run sonar` in the persistent worktree to run the configured `sonar_cmd`. |
+| QA or bugfix | QA consumes existing evidence without rescanning. For bugfixes use only existing configuration and both CLIs. Explain any optional skip. |
 
-If the user is confused about the two tools, read `references/cli-distinction.md`.
+For the project gate, `sonar_required: true` or a root `sonar-project.properties` makes analysis mandatory. An explicit `false` cannot override that file. A command alone does not require a scan. Record permitted skips through the quality gate. Stop on invalid policy or missing required tools, credentials or evidence.
 
-For configured `sonar_cmd`, require a fresh `.scannerwork/report-task.txt` after `sonar-scanner`. Confirm the compute task and gate for the intended revision. A zero exit from `sonar analyze` or `sonar verify` alone can reflect an empty analysis.
+## 2. Prepare the worktree
 
-## Project Setup Workflow
+Use the [CLI comparison and example configuration](references/cli-distinction.md) when choosing a tool or setting up a repository. For authentication, coverage merging, gate administration or issue classification, follow [Sonar operations](references/operations.md).
 
-1. Inspect the repo before writing config:
-   - package/build system: `package.json`, lockfiles, test runner config.
-   - existing Sonar config: `rg --files -g 'sonar-project.properties' -g '.sonar*'`.
-   - coverage output paths.
-2. Create or update `sonar-project.properties` with stable project metadata:
-   - `sonar.host.url`
-   - `sonar.organization` for SonarQube Cloud
-   - `sonar.projectKey`
-   - `sonar.sources`
-   - `sonar.tests`
-   - language coverage path, such as `sonar.javascript.lcov.reportPaths=coverage/lcov.info`
-3. Add `.scannerwork/` to `.gitignore`; coverage output should normally already be ignored.
-4. Add local scripts only when they match the repo:
-   - `test:coverage` should generate the report referenced by Sonar.
-   - `sonar` can call `sonar-scanner`.
-5. Run coverage before the scanner.
-6. Run `sonar-scanner` with an analysis token, normally through `SONAR_TOKEN`, never committed. Use the repository’s approved secret source and check availability in the actual worktree without printing the token.
-7. Wait for the compute task, then pull issue and measure data through `sonar api` or `sonar list issues`.
-8. Keep project measured state separate from quality gate status. Clean measures do not mean an enforced gate exists.
+1. Confirm the intended worktree, revision, branch or pull request, server and project. Note local changes that affect the scan. Inspect existing scripts, lockfiles, test configuration, source roots and coverage reports.
+2. **Setup only.** Set `sonar.host.url`, `sonar.projectKey`, Cloud's `sonar.organization`, source and test roots and the language-specific coverage path in `sonar-project.properties`. Ignore `.scannerwork/` and generated coverage. Add scripts only when consistent with the build.
+3. Before uploading code, creating credentials or changing a shared gate, confirm authorization for that action. Verify scanner access in this worktree through the approved secret source. Keep tokens out of commands, logs and commits.
+4. Before each scan generate fresh coverage and verify that the configured report exists and resolves to indexed files. Avoid repeating coverage already generated for this revision by the gate.
 
-## Verify access, scope and results
+## 3. Verify the exact analysis
 
-Use [Sonar operations](references/operations.md) for authentication, quality gate assignment, issue triage and coverage merging. Validate coverage paths before scanning. Prioritize security findings and check for false positives before changing code or suppressing a warning.
+Record the start time and run the selected command. Require a successful exit and a fresh `.scannerwork/report-task.txt` written at or after that time. A successful `sonar analyze` or `sonar verify` alone proves no project upload.
 
-## Final Verification Bundle
+Read the task ID from that file. Wait for the matching compute task to succeed within the available timeout. Stop on failure, cancellation or timeout. Use the returned analysis ID to verify the gate. Confirm the project and revision before attributing results.
 
-Run this bundle before declaring Sonar clean:
+```bash
+sonar api get "/api/ce/task?id=<task-id>"
+sonar api get "/api/qualitygates/project_status?analysisId=<analysis-id>"
+```
+
+## 4. Report findings and hand back control
+
+For the default branch use these queries. For other branches or pull requests select the matching scope on each query. Fetch every page and compare totals. If the branch has advanced or scope cannot be verified, report the gap.
 
 ```bash
 sonar api get "/api/issues/search?componentKeys=<project-key>&resolved=false&ps=500"
 sonar api get "/api/hotspots/search?projectKey=<project-key>&ps=500"
 sonar api get "/api/measures/component?component=<project-key>&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,coverage"
-sonar api get "/api/qualitygates/project_status?projectKey=<project-key>"
 ```
 
-Report the revision, task result, gate, unresolved issues and coverage gaps. A missing task or gate leaves required analysis unverified.
+Report measures separately from the gate. A missing gate or `NONE` leaves required analysis unverified. Report a failed gate as failed even if no open issues appear. Review hotspots separately.
+
+For each project scan save the complete issue response as `sonar-issues.json` under the project's `5_progress/`. Record it with `factory quality <X> <theme> sonar-issues "<absolute issue file>"`. Return confirmed BLOCKER, CRITICAL and MAJOR findings in changed files to the coordinator. It owns the three repair rounds and any carry-forward evidence. Never launch a competing repair loop.
 
 ## Common Failure Modes
 

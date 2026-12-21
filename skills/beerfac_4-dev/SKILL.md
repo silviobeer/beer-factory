@@ -9,16 +9,36 @@ Run `beerfac_4-dev PROJ-<X>-<theme>` in the code checkout, in a new session afte
 
 **Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Keep artifacts in `<projects>/PROJ-<X>-<theme>/`. Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`.
 
-## Start or resume
+## 1. Resolve one project
 
-1. Require the exact project identifier. Run `factory dev next PROJ-<X>-<theme>`. Report any error and stop. Never guess the project, launch a second supervisor or reset state. For a completed project report the recorded result.
-2. At `checkpoint`, follow [input review](subskills/checkpoint.md). Obtain explicit user approval of the reviewed inputs before planning. Never carry approval across a change.
-3. Select `FACTORY_DEV_WRITER` and `FACTORY_DEV_REVIEWER` (supported CLI names `claude`, `codex` or absolute adapter executables). Require distinct independent sessions and a read-only reviewer. If required tooling or independent review is unavailable, report the missing capability and stop.
-4. Run `factory dev run PROJ-<X>-<theme> --approve DIGEST` with the approved digest. On resume use `factory dev run PROJ-<X>-<theme>` without reissuing approval. The supervisor advances internal phases in this session. Never start a phase separately, hand-edit records or bypass failed checks.
+Keep selection, approval and launch in the user session. A worker with `FACTORY_DEV_ACTIVE` set follows only its assignment. Never launch a nested supervisor.
 
-## Follow the recorded action
+Run `factory dev next PROJ-<X>-<theme>` with the exact folder name. Check the returned `project` and `dir` against the requested workspace. The reviewed plan lives in `3-4_plan/dev.json` and delivery reports in `5_progress/`.
 
-Write new artifacts in English. Preserve identifiers, evidence, approved wording and product localization.
+| Result | Decision |
+|---|---|
+| `checkpoint` | Follow [input review](subskills/checkpoint.md). Obtain explicit human approval for the current digest before launch. |
+| `plan`, `setup`, `implement`, `gate`, `integrate`, `validate`, `document` or `delivery` | Resume the recorded action without reissuing approval. |
+| `cleanup` | Wait for a human merge and updated base refs in every repository before resuming. Keep unmerged worktrees intact, including after local delivery. |
+| `done` | Report the recorded result and stop. |
+| Error or unknown action | Stop and report the reason. Keep records intact. Finish active legacy runs in the original checkout with the original version. |
+
+Before CP1 approval, return non-English canonical acceptance criteria to the PRD owner for English revision. Preserve sealed criteria verbatim; a newer language policy alone must not reopen approval.
+
+## 2. Launch or resume
+
+Export `FACTORY_DEV_WRITER` and `FACTORY_DEV_REVIEWER` in the launching shell. Each accepts `claude`, `codex` or an absolute path to an executable adapter. Require independent sessions and a read-only reviewer. Stop if required tooling or review is unavailable.
+
+Default to local reports with `FACTORY_DEV_PUBLISH` unset. For explicitly authorized hosted delivery, verify each origin and target branch and set this variable to the reviewed plan's `github` or `gitlab` destination.
+
+- At checkpoint run `factory dev run PROJ-<X>-<theme> --approve DIGEST` with the approved digest. The supervisor validates inputs and requests independent review before sealing approval.
+- For an eligible resume run `factory dev run PROJ-<X>-<theme>` without flags.
+
+Read the returned action and any `waiting` message even on exit 0. On failure preserve evidence and worktrees. Resolve the reported blocker and repeat step 1. Never reset state, delete a lease, bypass a check or carry approval across changed inputs.
+
+## 3. Check progress and hand off
+
+The supervisor advances these phases in the same session. Never start a phase separately. Write new artifacts in English. Preserve identifiers, evidence, approved wording and product localization.
 
 - **Plan** with the [planning contract](subskills/plan.md). For context compilation or configured wave gates use [wave planning details](references/planning.md). Require complete criterion coverage, structural validation and independent review before setup.
 - **Setup** uses [owned worktrees](subskills/setup.md) for every affected repository. **Implement, gate and integrate** follow [wave execution](subskills/implement.md). Keep test evidence per criterion. Stop on exhausted repairs or missing required checks.
@@ -33,5 +53,3 @@ Report the last verified action, evidence paths, blockers and any required human
 - For integration use the [review checklist](references/code-reviewer.md) and configured [quality gate](references/quality-gate.md). For documentation use the [curation guide](references/documentation.md).
 - When diagnosing a stop, consult [worker lifecycle](references/worker-lifecycle.md), [debugging](references/debugging.md), [escalation](references/escalation.md) and [telemetry](references/logging.md).
 - For optional CodeRabbit setup use [the configuration template](references/coderabbit-template.yaml). For historical P6 evidence see [the controller protocol](references/p6-controller.md).
-
-Before CP1 approval, return non-English canonical acceptance criteria to the PRD owner for English revision. Preserve sealed criteria verbatim; a newer language policy alone must not reopen approval.

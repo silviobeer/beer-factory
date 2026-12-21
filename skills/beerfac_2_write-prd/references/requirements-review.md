@@ -22,7 +22,7 @@ wait for user approval, or end the turn with an offer to run it later. Do not as
 the user to copy PRDs into another model manually. Review the complete PRD set;
 omitting one PRD makes dependency and consistency findings unreliable.
 
-Build the ground-truth list from files that exist. Always include the concept.
+Replace placeholders before running. Confirm the list includes every PRD and excludes decision records. Always include the concept. Add the shared design path to `GROUND_TRUTH` when a sibling owns the design.
 For UI work, add the compact UI contracts (`implementation-handoff.md`,
 layout decision, and design language) rather than every mockup
 source file unless a disputed detail requires it:
@@ -33,18 +33,18 @@ GROUND_TRUTH=("$BASE/1_concept/PROJ-<X>-concept.md")
 for candidate in \
   "$BASE/1d_prototypes/implementation-handoff.md" \
   "$BASE/1b_visual-companion/layout-decision.md" \
-  "$BASE/1c_design/design-language.md"; do
+  "$BASE/1c_design/design-language.md" \
+  "$BASE/1c_design/design-delta.md"; do
   [ ! -f "$candidate" ] || GROUND_TRUTH+=("$candidate")
 done
+PRDS=()
+for file in "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md; do
+  case "$file" in *-review-decisions.md) continue ;; esac
+  [ ! -f "$file" ] || PRDS+=("$file")
+done
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory review requirements <X> <theme> \
-  --artifacts "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md \
-  --ground-truth "${GROUND_TRUTH[@]}" \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --round 1
-<!-- /only -->
+  --artifacts "${PRDS[@]}" --ground-truth "${GROUND_TRUTH[@]}" \
+  --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
 ```
 
 The review must test concept/UI traceability, missing or contradictory stories,

@@ -3,68 +3,28 @@ name: beerfac_frontend-design
 description: "Define a design language, component catalog and showcase when wireframing reveals a missing or incomplete design system."
 ---
 
-# Frontend Design — Design System Definition
+# Define the design system
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+After wireframing, agree on a visual direction and document it in `1c_design/design-language.md`. Deliver reusable design rules and a working showcase before prototyping. For one missing component during prototyping or development, go directly to [Extending The Design System](#extending-the-design-system).
 
-## Boundary and handoff
+**Projects folder.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` to locate `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Project paths below are relative to `<projects>/PROJ-<X>-<theme>/`. Confirm the exact project if unclear. Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`.
 
-Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
+Write documentation in English. Limit code to theme configuration, components, the playground and the showcase. Exclude feature screens, business logic and data fetching.
 
-Define the design system for a project before any UI is built: the visual design language (tokens) **and** the component catalog built from it, plus a showcase page that renders every component. This ensures every component, page, and interaction follows a coherent aesthetic — instead of agents making random visual choices during implementation.
+## 1. Check the decision and scope
 
-The factory keeps this in three artifacts with one writer each, so a plan can say "use Button `primary/md`" instead of describing a button:
+Read `1b_visual-companion/layout-decision.md` for Project Mode, Design System State, Shape Brief, containers and selected or remaining layouts. Check the audience and preferences in `docs/PRODUCT.md` if present and the **Problem And Goal** and **Primary Users And Scenarios** sections of `1_concept/PROJ-<X>-concept.md`. If the layout decision is missing or contradictory, resolve it with the wireframing owner before designing.
 
-| Artifact | Answers | Owner |
-|---|---|---|
-| `docs/DESIGN-SYSTEM.md` | How does it look? Tokens, scales, patterns, do/don't | this skill (or `beerfac_intake` for brownfield extraction), curated by P7 |
-| `docs/components.md` | What exists? Name, path, purpose, variants | **generated** from the doc block above each component export (`scripts/factory render registry`, with `components.registry.json` next to the showcase route for the showcase to import) — never hand-edited |
-| `/dev/components` | Is it really true? Rendered, light and dark | built here, extended in P5, checked in P6 |
+| Evidence | Action |
+|---|---|
+| Established system, accepted library defaults or explicit skip | Hand off to prototyping with the existing reference or the agreed greyscale fallback. |
+| Hybrid with documented gaps | Preserve existing tokens and components. Agree only on the missing rules and pieces. |
+| Greenfield without a system and approval to define one | Compare directions in step 2. |
+| Existing approved direction | Resume at the first missing deliverable. Reopen decisions only if the user requests changes or new constraints conflict. |
 
-The PROJ-scoped `1c_design/design-language.md` keeps the **why** (audience, tone, references, rejected directions). Same shape the factory uses for architecture: PROJ artifact carries the reasoning, the `docs/` baseline carries the standing truth.
+For tightly linked UI projects, use one canonical design language in the first approved UI project. List all consumers under `## Applies To`. Share brand, audience, shell, tokens, typography, status colors, component styling and accessibility rules. Record only justified workflow, role or risk differences in the sibling’s `1c_design/design-delta.md`. Pass both paths through wireframes, prototypes, PRDs, architecture and plans.
 
-## When to Use
-
-- **Greenfield project** with no existing design system
-- **Hybrid project** where Wireframing found meaningful design-language gaps
-- No custom theme in the stack's styling config (only defaults)
-- No CSS variables in `globals.css` beyond basics
-- The user explicitly wants a distinctive visual identity
-
-## When to Skip
-
-- Brownfield project with established design tokens
-- Design system reference already exists
-- The user says "just use shadcn defaults"
-
-For `hybrid` projects, do not reinvent the whole visual language. Fill only the documented gaps from Wireframing and preserve existing tokens/components.
-
-## Decomposed PROJ Handling
-
-Design language may be cross-PROJ when concept decomposes one seed into tightly linked UI PROJs. In that case, run this skill once for the approved PROJ family rather than inventing separate visual systems for each sibling.
-
-Use this rule:
-
-- **Shared design language:** audience, brand, navigation shell, visual tone, tokens, typography, status colors, component styling, and accessibility standards that should remain consistent across sibling PROJs.
-- **Per-PROJ deltas:** only document differences required by a specific workflow, risk level, or user role.
-
-Artifact handling:
-
-- Write the canonical design language to the first/current UI PROJ's `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`.
-- In the document, include a `## Applies To` section listing sibling PROJs that should consume it.
-- Later sibling PROJs should reference this canonical file from their Wireframing, Prototyping, PRD, architecture, and plan artifacts.
-- If a sibling needs a local deviation, write a short local `1c_design/design-delta.md` instead of creating a competing full design language.
-
-## Input
-
-- `docs/PRODUCT.md` (30 lines) — the product's purpose and audience
-- Concept doc from Step 1 (`<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md`), `Problem And Goal` and `Primary Users And Scenarios` sections only
-- Wireframing output (`<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`) — understand selected UI structure, `Project Mode`, `Shape Brief`, and interaction containers
-- User preferences expressed during concept
-
-## Workflow
-
-### Mandatory Delegation Contract
+### Divide the work
 
 <!-- only:claude -->
 - When Claude `Agent` subagents are available, all design documentation, showcase, and component edits are worker-owned; dispatch each with narrow, explicit file ownership.
@@ -88,139 +48,44 @@ Artifact handling:
 <!-- /only -->
 - Edit locally only when subagents are unavailable or delegation is prohibited, and report that reason explicitly.
 
-### 1. Establish Mood Before Design Choices
+## 2. Agree on a direction
 
-When no design system exists, ask this question **first**, before proposing colors, components, or fonts:
+For a new system, ask **“What mood should the interface evoke?”** before proposing colors, fonts or controls. Wait for the reply, then ask for optional inspirations. Extract constraints from them without cloning examples. Confirm only missing audience details and supported modes.
 
-> What mood should the interface evoke?
+Read `docs/ARCHITECTURE.md` § Stack for the framework, styling and library. For a legacy app without that section, check `package.json`, confirm unknowns and record the stack there. Reference the section from the design language. In code-free discovery, record any known constraints and leave undecided technology open.
 
-Wait for the answer. Then ask whether the user has inspirations (products, sites, images, or styles); accept links or a short description, but do not require them. Use the mood and any inspirations as constraints, not as a request to clone a reference.
+For a new system, compare two or three distinct, accessible directions. Show how primary colors, surfaces, contrast, status accents, display/body fonts, control shape, emphasis, fill, focus and density support the mood. Explain trade-offs. For hybrid work, limit the comparison to documented gaps.
 
-Then establish any remaining context that is not already clear from the spec:
+Use the [playground instructions](references/catalog.md#decision-playground) to let the user try the alternatives. Verify the controls before presenting them. **Wait for explicit selection of a direction or named combination** before changing production tokens or components.
 
-- **Who uses this?** — from `docs/PRODUCT.md`; ask only if it is missing
-- **Dark mode?** (yes/no/both)
-- **Which UI stack?** — read `docs/ARCHITECTURE.md` § Stack; the framework, styling, and component library are recorded there by `beerfac_bootstrap` (0c) for a new repo or `beerfac_intake` (0b) for an existing one. Only if that section does not exist (a repo that predates it, or a discovery workspace with no code): detect from `package.json`, otherwise ask — and record the answer in `docs/ARCHITECTURE.md` § Stack, not only in the design language document. The components in step 4 are written in this stack.
+## 3. Record the design and build the catalog
 
-Reference the stack from the design language document; do not copy the table. `beerfac_architecture` inherits the same section and documents consequences — nobody re-opens the choice.
+Use the [artifact templates and showcase contract](references/catalog.md). Record the approved mood, inspirations, chosen settings, rejected alternatives and rationale. Define semantic colors for text, surfaces, actions and status in each supported mode. Specify type roles and scale, spacing, content width, padding, radius, shadows, effects, distinctive details and pitfalls.
 
-### 2. Propose and Approve the Minimum Set
+Start a new system with color and type tokens, a `Button` and a labeled `Field` or `Input` with help, focus, disabled and error states. Add only pieces required by planned screens. Prefer an existing variant, then a themed library control, then a custom implementation. Define purpose, variants, sizes, states and tokens for each piece.
 
-Only for a project without an established design system, propose **two or three distinct, mood-consistent directions** before writing tokens or components. Each direction must include:
+| Destination | What to deliver |
+|---|---|
+| Both tracks | Project rationale in `1c_design/design-language.md`. Keep standing rules and patterns in `docs/DESIGN-SYSTEM.md`, without an inventory. |
+| Application available | Implement components with export doc blocks. Build `/dev/components` and generate `docs/components.md` and colocated `components.registry.json` with `factory render registry --json`. Never edit generated files by hand. |
+| No scaffold | Build `1c_design/component-showcase.html` with matching anchors and clearly labeled planned imports. Defer production components and registry generation until an application exists. |
 
-- A color direction: primary, surfaces, text contrast, and accent/status character
-- A button and form-control direction: emphasis, shape, border/fill treatment, focus treatment, and density
-- A font pairing: display and body fonts (plus mono only when the product needs code or dense data)
+## 4. Verify and hand off
 
-Make the trade-offs concrete and concise. The alternatives must be genuinely different, but all must respect accessibility and the selected stack. Ask the user to select one direction or explicitly combine named parts. Do not silently choose or merge directions.
+- Open the showcase. Inspect each component, state and variant in every supported mode. Check the minimum controls for new systems, text contrast, keyboard focus and a matching `#pattern-<name>` section for each documented pattern.
+- In an app, verify loaded fonts, CSS variables and library theme inheritance. Run `factory render registry --check`. For nested apps use `factory render registry <app> --out docs/components.md` with `--json` for initial generation or `--check` for verification.
+- Run `factory check caps` or count lines manually in discovery. Keep `docs/DESIGN-SYSTEM.md` within 80 lines. Move examples to the showcase.
+- Report paths, verified modes and check results. Finish required reviews here. For a failed or unavailable check, name the blocker and owner and stop. Obtain user approval before handoff. Where Git is available, commit project artifacts separately from code using `git -C <projects> …`.
 
-Create a **decision playground** alongside the proposals so the user can try them rather than choosing from prose alone. It is a deliberately disposable design-exploration artifact, not a production screen or catalog component. It must include at least:
+Give a copyable prompt for a new user-started session. Replace placeholders with actual paths, selected direction and outstanding decisions. Never start the next producing skill, use `/compact` or skip directly to requirements.
 
-- Two or three representative example pages drawn from the planned UI (for example, a content/list page, a detail/card page, and a form); if the planned UI has fewer page types, use its real types rather than inventing features
-- A direction switcher for each proposed color/button/form/font direction
-- Controls to compare the approved scales: display/body font pairing, radius tokens, density/spacing, light/dark mode when supported, and button/form states
-- Realistic sample content and a visible form with label, help text, focus, error, disabled, primary, and secondary states
-
-Controls may update CSS variables locally in the playground; they must never alter production tokens or components until the user explicitly approves a direction. Make each current setting visible and let the user reset to a proposed direction. Ask for the approval only after the user has had the opportunity to inspect or play with the page.
-
-The approved direction is the **minimum set**. Implement it before expanding the catalog: color tokens, typography tokens, a `Button`, and a labeled text `Field`/`Input` with help, error, disabled, and focus states. Add `Select`, `Textarea`, checkbox, or other controls only when planned screens need them.
-
-### 3. Define Design Language
-
-Based on the approved minimum set and context, create a coherent design system with:
-
-**Color Palette**
-- Primary, secondary, accent colors with semantic names
-- Background and surface colors
-- Text colors (primary, secondary, muted)
-- Status colors (success, warning, error, info)
-- Dark mode variants if applicable
-
-**Typography**
-- Display font (headings, hero text) — distinctive, memorable
-- Body font (paragraphs, UI text) — readable, complementary
-- Mono font (code, data) — if applicable
-- Scale: text-xs through text-4xl with specific use cases
-
-**Spacing & Layout**
-- Base spacing unit
-- Content max-width
-- Section padding patterns
-- Card/component padding patterns
-
-**Border Radius**
-- Consistent radius tokens (none, sm, md, lg, full)
-
-**Shadows & Effects**
-- Shadow scale for depth
-- Blur/backdrop effects if applicable
-
-**Tone & Character**
-- One sentence describing the visual personality
-- What makes this design memorable (the "one thing")
-- What to avoid (anti-patterns for this specific design)
-
-### 4. Define The Component Catalog
-
-The approved minimum-set `Button` and labeled text `Field`/`Input` are mandatory for a new system. Beyond them, derive the component set from what the planned screens actually need — do not ship a fixed standard kit. Read the concept and `1b_visual-companion/layout-decision.md`, list the UI pieces those screens require, and build only those. The catalog grows later, when a mockup or a user story demands a piece that does not exist yet (see *Extending The Design System*).
-
-Rules:
-
-- **Variant before component.** A new size, tone, or state of an existing component is a variant, not a new component. Only add a component when no existing one covers the anatomy.
-- **Reuse the library.** If the chosen stack ships a component library (shadcn/ui, Radix, MUI), configure and theme its component instead of writing one. Write custom code only for pieces the library does not have.
-- **No speculative components.** If no planned screen uses it, it does not belong in the catalog.
-
-For each component define: name, purpose, variants, sizes, states (default, hover, focus, disabled, loading, error, empty where applicable), and the tokens it consumes.
-
-### 5. Generate artifacts
-
-Use [Design artifacts and showcase](references/catalog.md) after minimum-set approval. Write the design language and curated design system, build catalog components, generate the registry and render the showcase. Check every component and pattern against the agreed tokens.
-
-### 6. Verify
-
-- Ensure the CSS custom properties map correctly onto the theme configuration
-- Check that the chosen component library actually inherits the custom colors
-- Verify the fonts are loaded the way the stack loads fonts
-- Open the decision playground and verify every direction switcher, font, radius, density, mode, reset control, and example-page link works without changing production tokens
-- Confirm `design-language.md` records the approved mood, any inspiration, the chosen direction, and the rejected alternatives
-- Confirm the showcase renders the minimum-set `Button` and labeled text `Field`/`Input`, including focus, disabled, and error states
-- Open the showcase page and check every component in light and dark mode
-- Every `## Patterns` entry in `docs/DESIGN-SYSTEM.md` has a `#pattern-<name>` section on the page
-- Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render registry --check` (nested app root: `<app> --check --out docs/components.md`) — it fails if a component has no doc block, the registry (or the showcase's `components.registry.json`) is stale, or a component has no showcase section
-- Run `factory check caps` (or count lines): `docs/DESIGN-SYSTEM.md` must fit its 80-line cap. If it does not, move detail to the showcase page — never to a second markdown file
+> Run beerfac_prototyping PROJ-<X>-<theme> in <workspace>. Use <layout decision>, <design language and applicable delta or fallback>, and <showcase if available>. Preserve <constraints and open choices>.
 
 ## Extending The Design System
 
-The design system is not sealed after this skill. When a later step needs a UI piece that does not exist, it runs a short excursion back into this skill instead of styling a one-off:
+When `beerfac_prototyping` identifies a `New candidate:` or `beerfac_4-dev` needs a missing piece, apply this procedure within that task.
 
-1. Check `docs/components.md`: does an existing component cover it, possibly as a new variant?
-2. If a variant suffices, add the variant — do not add a component.
-3. If a genuinely new component is needed, ask the user to confirm, then define it (anatomy, variants, states, tokens) with the same rules as step 3.
-4. Implement it with its doc block, regenerate `docs/components.md` (the same run refreshes the showcase's `components.registry.json`), and add its showcase section under `id="<kebab-name>"` — the registry check fails without it. Touch `docs/DESIGN-SYSTEM.md` only if a *rule* changed — a new component is not a rule change; a new pattern is, and then it also needs its `#pattern-<name>` section.
-5. Only then use it in the mockup, plan, or implementation.
-
-Callers: `beerfac_prototyping` when a screen needs a `New candidate:` piece, and `beerfac_4-dev` when a user story needs a component that does not exist. Both must extend the system rather than work around it.
-
-## Output
-
-The design language document at `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md` (the rationale), `docs/DESIGN-SYSTEM.md` (the rules), `docs/components.md` (the inventory), the implemented components, and the showcase page (the proof). These become the reference for:
-- **Step 1d (Prototyping):** Mockups use the defined colors, fonts, spacing, and reference catalog components by name
-- **Step 3 (Architecture):** Tech design documents the inherited UI stack and references the design tokens
-- **P5 (Implementation):** frontend-implementer composes catalog components instead of writing new UI
-- **P6 (QA):** QA's UI consistency check verifies compliance against the catalog, the registry, and the showcase route
-
-## Handoff
-
-After the design language is approved, hand off to `beerfac_prototyping` in a new session. Do not invoke `beerfac_write-prd` directly from this skill; requirements must consume the approved mockups.
-
-## Rules
-
-- **Ask before deciding** — don't assume the user wants bold if they haven't said so
-- **Mood first for new systems** — ask for mood, then optional inspiration, and obtain approval of one minimum-set direction before committing colors, buttons/forms, or fonts
-- **Play before committing** — a new system gets an interactive decision playground with representative example pages. Its controls are local experiments; only the user's approved settings become tokens or components.
-- **Commit to a direction** — wishy-washy "a bit of everything" designs fail. Pick a lane.
-- **Respect the component library** — the tokens must work WITH its theming mechanism, not fight it
-- **No feature code** — this step builds tokens, catalog components, and the showcase. No screens, no business logic, no data fetching.
-- **Registered components must be real** — the registry is generated from code, so a paper component is impossible by construction. Keep it that way: never hand-edit `docs/components.md`.
-- **One writer per artifact** — never copy the component inventory into `docs/DESIGN-SYSTEM.md`. Two lists drift, and both are paid for in every agent's context budget.
-- **English** — all documentation in English
+1. Check the registry or standalone showcase for an existing component. Prefer a variant. Obtain user confirmation before adding a genuinely new component.
+2. Define the anatomy, variants, states and tokens for this piece only. Update the showcase at `#<kebab-name>`. In an app, add the export doc block and regenerate the registry.
+3. Change the design rules only when a rule changes. Add a corresponding `#pattern-<name>` section for every new pattern.
+4. Repeat the applicable checks in step 4 before using the piece. Return the verified anchor to the caller.

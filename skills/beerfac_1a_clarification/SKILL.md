@@ -3,112 +3,44 @@ name: beerfac_clarification
 description: "Run a live stakeholder interview and capture a confirmed problem brief before concept work."
 ---
 
-# Clarification: Clarify The Problem With The Stakeholder
+# Clarify a stakeholder’s problem
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Use its shared `_clarification/` folder without allocating a project. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Use this optional live interview when the product manager needs a standalone account of the problem for later concept work. Save the stakeholder brief under `<projects>/_clarification/`. One brief can inform several projects.
 
-## Boundary
+**Projects folder.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` to resolve `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`.
 
-If the stakeholder is unavailable, hand unresolved questions to `beerfac_stakeholder-questions`. Reconcile returned evidence before the read-back. Finish the review here and stop after the handoff.
+**Boundary.** Leave project allocation, splitting, scope, solutions, UI and technology to `beerfac_concept`. Keep success measures in business terms. If someone suggests a solution, ask what need it serves and record the idea as a suggestion under Open Questions.
 
+## 1. Prepare
 
-Capture what a stakeholder needs, in their terms, so a PM can later run `beerfac_concept` without them in the room.
+Check `docs/PRODUCT.md` if present, run `factory projects list` and read any prior brief and reconciled interview answers. Surface contradictions during the interview. If the stakeholder is unavailable or replies still need reconciliation, use the asynchronous handoff below.
 
-The usual setting: the PM and the stakeholder sit together, the PM drives this skill, the stakeholder answers. Later the PM picks up the stakeholder brief alone and runs `beerfac_concept`. The stakeholder brief must therefore stand on its own: anything not written down is lost.
+## 2. Interview one question at a time
 
-This is an optional step before `beerfac_concept`. It does not allocate a PROJ number, decide scope, compare solutions, or split work into PROJs. Those belong to `beerfac_concept`, which may turn one stakeholder brief into several PROJs.
+Speak the stakeholder’s language and avoid internal process terms. Reuse settled answers. For a vague decision the owner can make now, offer concrete alternatives. For missing information, record an open question and continue.
 
-<HARD-GATE>
-Do NOT propose solutions, scope, UI, or technology, and do NOT define how success will be measured technically. If the stakeholder offers a solution, record the need behind it ("so that …") and note the idea under Open Questions as a suggestion for concept.
-</HARD-GATE>
+1. **Seed and ownership.** What prompted the request? Identify the problem owner, who decides trade-offs and who can stand in.
+2. **Concrete example.** Ask “What happened the last time?” Follow the trigger, people involved, steps, handoffs, difficulty and actual outcome.
+3. **Job to be done.** Capture each recurring goal in the stakeholder’s words. Use “When <situation>, <who> wants <goal>, so that <benefit>.”
+4. **Current pain.** Preserve the stakeholder’s wording. Confirm frequency, cost and impact with the owner. Record any preference for immediate relief or a thorough solution.
+5. **Success factors.** Ask what result should change (outcome), who must use it, how much and by when (adoption), and what must stay intact (guardrail). Collect a baseline and target for each or mark unknowns.
+6. **Non-goals and constraints.** Identify excluded outcomes, deadlines, budgets, regulations, policies and dependencies on other teams or systems.
+7. **Open questions.** Agree on an owner, due date and whether each unresolved point blocks concept work.
 
-## Session Rules
+## 3. Confirm the account
 
-- Speak the stakeholder's language. No factory vocabulary (PROJ, PRD, wave, architecture).
-- Ask one question at a time. Prefer concrete examples ("last time this happened, what did you do?").
-- Keep the stakeholder's own wording for the job to be done and the current pain; tidy grammar, not meaning.
-- A vague answer to a decision the stakeholder can make now ("probably", "should be fine") is a non-answer: re-ask with concrete options.
-- A question the stakeholder cannot answer in the session (unknown baseline, someone else decides) does not stall the session: record it under Open Questions with an owner and due date and move on.
-- Inspect `docs/PRODUCT.md` if it exists and the PROJs already opened (`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`) before the session, so questions fit the product and contradictions surface live.
+Use the [stakeholder brief template](references/stakeholder-brief.md) to organize the answers. Propose at least one business use case grounded in an actual example. Describe today’s workflow and the desired result. Combine examples only for the same workflow. Ask about missing steps or record them as open questions.
 
-## Workflow
+Ask “Does this describe your use case correctly?” Incorporate corrections, then read back each section for confirmation, including any later changes. Even reconciled replies require this review. Keep the status `draft` until the stakeholder explicitly confirms every section. Then record `confirmed with <owner>, <YYYY-MM-DD>`. Confirmation alone does not resolve blockers.
 
-1. **Seed** - one or two sentences: what prompted this request?
-2. **Problem owner and deputy** - who owns the problem and decides on trade-offs; who stands in when they are absent.
-3. **Concrete example** - ask the stakeholder to describe at least one actual situation: what triggered it, who was involved, what happened, where it became difficult, and how it ended. Follow up on missing facts.
-4. **Job to be done** - derive the recurring goal and benefit from the example and other answers: when <situation>, <who> wants <goal>, so that <benefit>. One or more jobs.
-5. **Current pain** - what happens today, where it breaks down, how often, what it costs. Confirm frequency and impact with the owner. Record any preference for immediate relief or a thorough solution as context for concept work.
-6. **Success factors** - in business terms, each with a known baseline and target or `unknown`:
-   - *Outcome:* the business or user result that should change.
-   - *Adoption:* who must use it, how much, by when.
-   - *Guardrail:* what must not get worse.
-7. **Non-goals** - what this explicitly should not achieve or include.
-8. **Constraints** - deadlines, budget, regulation, policies, dependencies on other teams or systems.
-9. **Open questions** - each with owner, due date, and whether it blocks concept work.
-10. **Use case proposal** - synthesize the examples and all information gathered into a coherent business use case; see [Use Cases](#use-cases). Ask the stakeholder to confirm or correct it.
-11. **Read-back** - read the stakeholder brief back section by section; the stakeholder confirms or corrects each section.
-12. **Write and hand off** - write the file, set the status, and tell the PM the next step.
+## 4. Save the revision
 
-## Use Cases
+Agree on a kebab-case slug with the product manager. Write `<projects>/_clarification/<slug>-stakeholder_brief.md`. If it exists, preserve all prior versions and use the next unused revision suffix (`-r2.md`, `-r3.md`, …). In a Git checkout, commit only that file from `<projects>` with `docs(clarification): add <slug> stakeholder brief`. Otherwise report its saved path.
 
-The job to be done states the recurring goal and benefit. A use case makes the work situation understandable: trigger, participants, current workflow and handoffs, difficulty and consequences, and desired business result. Describe the current workflow and desired result without designing a future solution.
+## 5. Hand off and stop
 
-Propose at least one use case in plain language from the concrete examples and the rest of the session. Preserve the factual example as its grounding. Combine examples only when they describe the same workflow; keep distinct use cases separate. Do not invent facts or steps: ask for missing information or record it as an open question. Ask "Does this describe your use case correctly?" and incorporate corrections before treating it as confirmed. Reconcile the proposal with later answers during the final read-back.
+Give one copyable prompt for a new user-started session. Substitute the actual workspace, latest revision path, available evidence and outstanding questions. Never start the next skill here.
 
-## Stakeholder Brief
-
-Write to `<projects>/_clarification/<slug>-stakeholder_brief.md` (kebab-case slug agreed with the PM). If the file exists, add a new revision instead of overwriting: `<slug>-stakeholder_brief-r2.md`.
-
-```markdown
-# Stakeholder Brief - <working title>
-
-## Status
-draft | confirmed with <owner>, <YYYY-MM-DD>
-
-## Seed
-
-## Problem Owner
-- Owner: <name/role>
-- Deputy: <name/role | none>
-
-## Job To Be Done
-- When <situation>, <who> wants <goal>, so that <benefit>.
-
-## Current Pain
-
-## Use Cases
-
-### <use case title>
-- Concrete example: <actual situation described by the stakeholder, including how it ended>
-- Trigger and participants:
-- Current workflow and handoffs:
-- Difficulty and consequences:
-- Desired business result:
-
-## Success Factors
-| Type | Factor (business terms) | Baseline | Target |
-|------|-------------------------|----------|--------|
-| Outcome | | <value / unknown> | |
-| Adoption | | | |
-| Guardrail | | | |
-
-## Non-Goals
-
-## Constraints
-
-## Open Questions
-| Question | Owner | Due | Blocks concept? |
-|----------|-------|-----|-----------------|
-```
-
-Set `confirmed` only after the read-back. Commit with `docs(clarification): add <slug> stakeholder brief` when the workspace is a git repository.
-
-## Handoff
-
-The stakeholder brief is ready for concept when it is confirmed and no open question marked `Blocks concept? yes` remains. Tell the PM:
-
-> "Stakeholder brief written to `<projects>/_clarification/<slug>-stakeholder_brief.md`. Next: run `/beerfac_concept <projects>/_clarification/<slug>-stakeholder_brief.md` once the blocking questions are answered."
-
-If blocking questions remain, list them with their owners instead of recommending concept.
-
-`beerfac_concept` reads the stakeholder brief as its clarification source: it skips questions the stakeholder brief answers, does not re-ask the PM to confirm what the stakeholder settled, and never edits the stakeholder brief. Changes after confirmation go into a new revision.
+- **Stakeholder unavailable or replies pending reconciliation.** Include any existing brief and interview paths. If there is no brief yet, supply the request instead. `Run beerfac_stakeholder-questions in <workspace> with <request or brief> and <available replies> for <open decisions>. Return the reconciled evidence to beerfac_clarification for read-back.`
+- **Draft or unresolved blocker.** List missing confirmations and every blocking question with its owner and due date. `Run beerfac_clarification in <workspace> using <brief path> and <evidence> to resolve <blockers> and confirm the revised brief.`
+- **Confirmed and no blocking questions.** `Run beerfac_concept in <workspace> using <brief path>. Reuse confirmed facts and examples, carry forward <non-blocking questions> and leave the brief unchanged.`

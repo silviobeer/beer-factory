@@ -89,7 +89,7 @@ check_skill_set codex
 check_skill_set claude
 check_skill_set antigravity
 
-# CP1 + P0 are subskills of implementing: instruction files, not discoverable skills
+# Step 4 phases are internal instructions: instruction files, not discoverable skills
 for sub in checkpoint plan setup implement validate document delivery; do
   file="$ROOT/skills/beerfac_4-dev/subskills/$sub.md"
   [ -f "$file" ] || fail "missing $file"
@@ -139,7 +139,7 @@ for dup in beerfac_4-dev/scripts/plan.mjs beerfac_0b_intake/scripts/curation-cap
   [ ! -e "$ROOT/skills/$dup" ] || fail "duplicate helper copy must stay deleted: skills/$dup"
 done
 
-# Step 5 stays lean: procedure lives in beerfac_4-dev/references/, not in its SKILL.md
+# Step 4 stays lean: procedure lives in beerfac_4-dev/references/, not in its SKILL.md
 for platform in claude codex antigravity; do
   [ "$(wc -l <"$RENDERED/$platform/skills/beerfac_4-dev/SKILL.md")" -le 350 ] || \
     fail "beerfac_4-dev/SKILL.md exceeds 350 lines: move procedure to its references/ or drop it (every line is an invariant or a lead-only decision)"

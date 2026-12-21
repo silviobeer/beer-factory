@@ -3,33 +3,41 @@ name: beerfac_supabase-local-dev
 description: "Diagnose local Supabase migration drift, grants and row-level security across worktrees."
 ---
 
-# Supabase local dev
+# Diagnose a local Supabase failure
 
-Use only for local Supabase projects. Check the effective `project_id`, ports and running instance first. Worktrees sharing a stack also share migrations, policies and data. A schema change from another branch can break local queries.
+Use this when a local request fails with an unexpected permission error, missing function or incorrect row visibility. Identify the affected stack and cause, then report the evidence and next safe action. Keep diagnosis local. Stop if the target could be a hosted database.
 
-## First move: is this drift?
+## 1. Confirm the target
 
-A Supabase-backed action fails with a permission, grant, RLS, or "function does not exist" error that the current branch's own code and `supabase/migrations/*.sql` don't explain:
+From the affected checkout, record the branch, failing operation, expected behavior and application role. Compare `supabase/config.toml`’s `project_id` and ports with `supabase status` and the application’s actual endpoint. Redact keys, tokens and connection strings.
+
+Use `git worktree list` to identify other users of the stack. Check other repositories for overlapping IDs and ports. Worktrees on the same instance share schema, grants, policies and data.
+
+## 2. Compare migration history
+
+Run the factory check and inspect its messages as well as its exit code.
 
 ```bash
-supabase migration list --local --output-format json | jq -r \
-  '.migrations[] | select(.local == "" and .remote != "") | .remote'
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory check migrations
 ```
 
-Any output = the local DB has migrations this worktree's `supabase/migrations/` doesn't have a file for — almost certainly applied by another worktree of the same repo. Confirm by checking a sibling from `git worktree list` (or its branch, if the worktree was deleted) for a file starting with that timestamp.
+| Result | Next action |
+|---|---|
+| Drift reported, exit 1 | Match each reported version against sibling migration filenames or branch history. Confirm which change explains the failure before proposing a reset. |
+| Skip message or missing `supabase/migrations/`, exit 0 | Mark the check unverified. Confirm the checkout, CLI availability, JSON support and running stack. Retry before claiming a match. |
+| Completed without drift | Check pending files, effective privileges and running settings below. Matching version numbers alone cannot establish identical schemas. |
 
-**Fix:** `supabase db reset` from THIS worktree — rebuilds the local DB from this worktree's own migration files. This wipes local dev data (test accounts, seeded rows); obtain explicit approval for the reset and confirm other users of the shared stack are ready first. Recheck migrations and the original failing request afterwards.
+For the underlying comparison, run `supabase migration list --local --output-format json`. If the global CLI returns a text table, use the project’s installed pinned CLI via `npx supabase`. In `.migrations[]`, `remote` means applied to the **local instance** in this command. A version only in `remote` indicates drift. A version only in `local` is pending and may require an approved local migration, never a reset on that evidence alone.
 
-**Not drift:** a worktree having local migration files not yet applied (`local` set, `remote` empty) is the normal pending-migration case — `supabase migration up` handles it, no action needed here.
+## 3. Verify permissions and configuration
 
-If a global `supabase` binary is older than the CLI version the project pins in `package.json`, `--output-format json` may silently fall back to a text table — prefer `npx supabase` (resolves the pinned version) if the JSON above doesn't parse.
+- **Grants and row-level security (RLS).** Reproduce through the same client or API with a local test identity. Check the active role, object privileges and applicable policies separately. A privileged SQL session may bypass RLS. If simulating claims in SQL, use a transaction with a transaction-local role and claims, then roll back.
+- **Configuration.** Compare the running setting with the file using status, a read-only query or local Studio. After any approved configuration or grant change, read back the effective value.
 
-## In the factory
+## 4. Coordinate recovery and verify
 
-Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check migrations` from the affected checkout. For `beerfac_4-dev`, include required migration checks in the reviewed verification plan and serialize access to shared services. Report the affected branch, offending versions, evidence and any pending reset.
+For `beerfac_4-dev`, include required checks in the reviewed verification plan. Serialize shared database changes with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory worktree with-shared-lock -- <command>`. On lock timeout (73), the command did not run. Coordinate across repositories separately. A lock prevents concurrent changes but cannot undo earlier drift.
 
-## Other shared-local-Supabase gotchas
+For confirmed drift, consider rebuilding from the intended worktree with `supabase db reset --local`. **This wipes local data, including test accounts.** Obtain explicit approval for the reset and confirm everyone sharing the stack is ready first. Otherwise stop and report the pending decision.
 
-- **RLS looks broken (or looks fine) in a raw psql/SQL-editor session:** both connect as the `postgres` superuser, which bypasses Row Level Security entirely — a query that returns rows there can still be denied for real users, and vice versa. Only a request that actually goes through the API (PostgREST) assumes the `authenticated` role a JWT's claims grant it. Reproduce RLS-sensitive failures through the actual Supabase client/API path, or simulate the role explicitly (`set role authenticated; set request.jwt.claims = '...';`) — never trust a superuser session's result.
-- **`config.toml` says one thing, the running stack does another:** `supabase start`/`db reset` only re-applies config on that call. After editing `config.toml` or grants, read the setting back from the running project (`supabase status`, a direct query, or the Studio UI) — never assume the file is what's live.
-- Verify unique project IDs and ports across repositories before assuming isolation.
+After recovery, rerun the migration check and the original request with the same role. Report the branch, stack, versions, supporting evidence, actions taken, verification results and any unresolved blocker.

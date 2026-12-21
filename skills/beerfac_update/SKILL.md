@@ -3,82 +3,111 @@ name: beerfac_update
 description: "Preview and reinstall factory skills from a linked local checkout at a selected branch or tag."
 ---
 
-# Update the Factory
+# Update the factory installation
 
-Update the developer's factory checkout and reinstall the skills from it.
-Use the requested branch or tag, defaulting to `main`. Check the status of active projects first. Finish incompatible active runs with the original install before upgrading.
+Use this skill to preview or update the global @AGENT@ skills from a linked factory checkout. Default to `main` unless the user names a branch or tag. The preview changes the checkout. It leaves installed skills, developer settings and project helpers untouched.
 
-## 1. Check the installation
+## 1. Identify the target
 
-This copy was rendered for @AGENT@, so it installs to `@SKILLS_HOME@`.
-
-The checkout is found through the `factory.env` link that its installer put next
-to the skills folder; it points at the checkout's `.env`, which stays untouched.
-Only the installed skill folders are replaced.
-
-## 2. Preview changes and install
-
-Run in a dedicated shell. Review the diff before installation and preserve any local edits first. A failed checkout, fetch, render or fast-forward blocks installation.
+- Confirm the global destination and requested ref. This copy was rendered for `@SKILLS_HOME@`. A project copy can differ from the global target. Never update global skills for a project-only request.
+- Check active projects with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list`. Finish incompatible active runs with the original installation first.
+- Use a dedicated Bash session for all commands. Set `REF` to the requested name before running. Stop on errors. If the checkout link is missing, report its path and explain that the checkout's global installer creates it. Never guess a checkout or overwrite local changes.
 
 ```bash
-set -e
+set -euo pipefail
 PROVIDER=@PROVIDER@
 REF="${REF:-main}"
-<!-- only:claude,codex -->
-DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${AGENTS_HOME:-$HOME/.agents}/skills"
+<!-- only:claude -->
+HOME_KEY=CLAUDE_HOME
+DEFAULT="$HOME/.claude/skills"
+<!-- /only -->
+<!-- only:codex -->
+HOME_KEY=AGENTS_HOME
+DEFAULT="$HOME/.agents/skills"
 <!-- /only -->
 <!-- only:antigravity -->
-DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
+HOME_KEY=ANTIGRAVITY_HOME
+DEFAULT="$HOME/.gemini/config/skills"
 <!-- /only -->
-TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
-CHECKOUT="$(dirname "${TARGET:-/nonexistent/.env}")"
-[ -d "$CHECKOUT/.git" ] || { echo "update: no factory checkout linked from $(dirname "$DEST")/factory.env" >&2; exit 1; }
-[ -z "$(git -C "$CHECKOUT" status --porcelain --untracked-files=no)" ] || { echo "update: $CHECKOUT has uncommitted changes" >&2; exit 1; }
-git -C "$CHECKOUT" fetch --quiet --tags origin
-git -C "$CHECKOUT" switch --quiet "$REF" 2>/dev/null || git -C "$CHECKOUT" switch --quiet --detach "$REF"
-if git -C "$CHECKOUT" symbolic-ref -q HEAD >/dev/null; then git -C "$CHECKOUT" pull --quiet --ff-only; fi
-git -C "$CHECKOUT" log -1 --format='Installing %h %s (%cd)' --date=short
-# What will change (read-only); no output means already up to date
-<!-- only:claude,codex -->
-# a custom CLAUDE_HOME/AGENTS_HOME is named in the installed text, so render the comparison the same way
-DEFAULT="$HOME/.${PROVIDER/codex/agents}/skills" # the provider's default skills folder
-<!-- /only -->
-<!-- only:antigravity -->
-# a custom ANTIGRAVITY_HOME is named in the installed text, so render the comparison the same way
-DEFAULT="$HOME/.gemini/config/skills" # the provider's default skills folder
-<!-- /only -->
-HOME_ARG=(); [ "$DEST" = "$DEFAULT" ] || HOME_ARG=(--skills-home "$DEST")
-RENDERED="$(mktemp -d)"
-node "$CHECKOUT/scripts/render-skills.mjs" "$PROVIDER" "$RENDERED" ${HOME_ARG[@]+"${HOME_ARG[@]}"}
-for d in "$RENDERED"/*/; do diff -rq "$d" "$DEST/$(basename "$d")" || true; done
-rm -rf "$RENDERED"
+DEST="${!HOME_KEY:-${DEFAULT%/skills}}/skills"
+LINK="$(dirname "$DEST")/factory.env"
+echo "Checking $LINK for $DEST"
+TARGET="$(readlink "$LINK")"
+CHECKOUT="$(dirname "$TARGET")"
+[[ "$TARGET" = /*/.env && -e "$CHECKOUT/.git" ]]
+git -C "$CHECKOUT" status --short --branch
+[[ -z "$(git -C "$CHECKOUT" status --porcelain)" ]]
 ```
 
-After reviewing the preview, install in the same shell.
+## 2. Select the revision
+
+Fetch first. Use a branch from `origin` or a detached tag. Resolve ambiguous names with the user. Stop on an unknown ref, a diverged branch or unpublished local commits. Never reset or stash work automatically.
 
 ```bash
-bash "$CHECKOUT/scripts/install-$PROVIDER.sh"
+git -C "$CHECKOUT" fetch --quiet --tags origin
+if git -C "$CHECKOUT" show-ref --verify --quiet "refs/remotes/origin/$REF"; then
+  git -C "$CHECKOUT" switch "$REF"
+  git -C "$CHECKOUT" pull --ff-only origin "$REF"
+  [[ "$(git -C "$CHECKOUT" rev-parse HEAD)" = "$(git -C "$CHECKOUT" rev-parse "refs/remotes/origin/$REF")" ]]
+else
+  git -C "$CHECKOUT" switch --detach "refs/tags/$REF"
+fi
+REV="$(git -C "$CHECKOUT" rev-parse HEAD)"
+git -C "$CHECKOUT" log -1 --format='Previewing %h %s (%cd)' --date=short
 ```
 
-The installer replaces every skill folder shipped by the repo, so local edits
-inside those folders are overwritten. Skills not shipped by the repo are left
-alone. This updates the global install; a project install is updated by running
-`bash "$CHECKOUT/scripts/install-$PROVIDER.sh" --project <project>` afterwards.
-<!-- only:codex,antigravity -->
-Codex and Antigravity share `<project>/.agents/skills`, so a project holds the
-copy of only one of them; the installer refuses to overwrite the other's copy.
+## 3. Preview replacements and removals
+
+For a project-only request, skip to **Project installation** below. For a global update, build a temporary copy with the same installer and embedded paths as the target. This includes the bundled runner. Check retired names separately. Review all differences and preserve any local edits before proceeding.
+
+```bash
+INSTALL="$CHECKOUT/scripts/install-$PROVIDER.sh"
+PREVIEW="$(mktemp -d)"
+trap 'rm -rf "$PREVIEW"' EXIT
+EMBED="$DEST"
+if [[ "$DEST" = "$DEFAULT" ]]; then EMBED="~${DEFAULT#"$HOME"}"; fi
+env "$HOME_KEY=$PREVIEW" FACTORY_SKILLS_HOME="$EMBED" bash "$INSTALL" --global
+source "$CHECKOUT/scripts/requirements.sh"
+compare_skills() {
+  local dir name changed=0
+  for dir in "$PREVIEW"/skills/beerfac_*; do
+    name="${dir##*/}"
+    if [[ ! -d "$DEST/$name" ]]; then
+      echo "Add $name"
+      changed=1
+    else
+      diff -rq "$dir" "$DEST/$name" || { [[ $? = 1 ]] || exit 2; changed=1; }
+    fi
+  done
+  for name in $RETIRED_SKILLS; do
+    if [[ -e "$DEST/$name" ]]; then echo "Retire $name"; changed=1; fi
+  done
+  return "$changed"
+}
+if compare_skills; then echo "Already current"; exit 0; fi
+```
+
+Stop for a preview-only request, unreadable files or unresolved local edits. The installer replaces shipped folders, removes retired folders and leaves unrelated skills alone.
+
+## 4. Install and verify
+
+For an authorized global update, verify that the preview still applies. If the revision or working tree changed, restart the preview.
+
+```bash
+[[ "$(git -C "$CHECKOUT" rev-parse HEAD)" = "$REV" ]]
+[[ -z "$(git -C "$CHECKOUT" status --porcelain)" ]]
+env -u FACTORY_SKILLS_HOME bash "$INSTALL" --global
+compare_skills
+bash "$DEST/beerfac_factory/scripts/factory" --list
+```
+
+Report the revision, destination, additions, replacements, removals and verification result. If installation or verification fails, report any partial changes and the failed command. Never claim success from installer output alone.
+
+- **Project installation.** For an explicitly requested project, verify the linked checkout and revision and inspect the project's own skills and provider marker before replacing anything. Use `bash "$CHECKOUT/scripts/install-$PROVIDER.sh" --project "<project>"` and verify the dispatcher in that project's installed folder. Skip the global install for a project-only request.
+<!-- only:claude -->
+  Verify the project copy under `.claude/skills`.
 <!-- /only -->
-
-## 3. Verify and report
-
-Report the installed commit and changed or retired skills. Project helper copies are separate. Preview their drift from each code repository with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory sync --check`. Resolve local edits before running the installed synchronizer.
-
-Stop and report the error, installing nothing, when:
-
-- no checkout is linked: the skills were installed some other way. Ask the
-  developer to clone this repository from GitHub where they
-  keep it and run `./install.sh` there once (it creates the `.env`);
-- the checkout has uncommitted changes to tracked files: the developer commits
-  or stashes them first;
-- the fetch, the switch to the ref, or the fast-forward pull fails (offline, no
-  repository access, unknown ref, a local branch that diverged from `origin`).
+<!-- only:codex,antigravity -->
+  Codex and Antigravity share the project's `.agents/skills` directory. Respect the installer's refusal to replace the other provider's copy.
+<!-- /only -->
+- **Repository helpers.** From each code repository, use the updated dispatcher with `sync --check` to report drift. Resolve local edits before a separately requested synchronization.

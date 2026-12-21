@@ -2,24 +2,27 @@
 
 ## Step 1 — Detect (read-only)
 
-Find the factory checkout through the link a global install puts next to the
-skills folder, as `beerfac_update` does:
+Use the active file printed by `factory config`. An explicit `FACTORY_ENV` or a different provider's link may take precedence over the link beside the installed skills.
 
 ```bash
-PROVIDER=@PROVIDER@
-<!-- only:claude,codex -->
-DEST="${CLAUDE_HOME:-$HOME/.claude}/skills"; [ "$PROVIDER" = codex ] && DEST="${AGENTS_HOME:-$HOME/.agents}/skills"
-<!-- /only -->
-<!-- only:antigravity -->
-DEST="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills"
-<!-- /only -->
-TARGET="$(readlink "$(dirname "$DEST")/factory.env" || true)"
-CHECKOUT="$(dirname "${TARGET:-/nonexistent/.env}")"
-BASE="$(bash "$FACTORY" config FACTORY_WORKSPACE_DIR)"; BASE="${BASE:-$(dirname "$CHECKOUT")}"   # the workspace
-[ -d "$CHECKOUT/.git" ] && bash "$CHECKOUT/scripts/check-setup.sh"
 bash "$FACTORY" config
 bash "$FACTORY" mode
 ```
+
+If the file exists, set `FILE` to the exact path after `# file: `. Resolve the target before deciding which checkout or workspace to use.
+
+```bash
+TARGET="$FILE"
+if [ -L "$FILE" ]; then
+  TARGET="$(readlink "$FILE")"
+  case "$TARGET" in /*) ;; *) TARGET="$(dirname "$FILE")/$TARGET" ;; esac
+fi
+CHECKOUT="$(cd "$(dirname "$TARGET")" && pwd)"
+BASE="$(bash "$FACTORY" config FACTORY_WORKSPACE_DIR)"
+BASE="${BASE:-$(dirname "$CHECKOUT")}"
+```
+
+Verify `CHECKOUT` is the intended factory checkout before running `bash "$CHECKOUT/scripts/check-setup.sh"`. For an intentionally separate settings file, confirm its owner and the actual factory checkout first. Relative workspace settings resolve against the parent of the directory holding the target settings file.
 
 - **No factory checkout linked** (the skills came from a project install or a
   copy): stop. The developer clones the factory repository where the workspace
@@ -56,8 +59,8 @@ anything:
 | factory | `$CHECKOUT` |
 | projects | the folder `factory projects` prints, when it exists; or a repo holding `PROJ-<X>-<theme>/` folders |
 | system docs | the folder `factory config FACTORY_DOCS_DIR` prints; or a repo with `ARCHITECTURE.md` and no application code |
-| code, baselined | has application code and `docs/PRODUCT.md` |
-| code, no baseline | has application code, no `docs/PRODUCT.md` |
+| code, baselined | has application code, a complete curated baseline and root agent instructions |
+| code, no baseline | has application code and missing or incomplete baseline files, even if `docs/PRODUCT.md` exists |
 | new code repo | a repository without application code |
 
 Also note `WORKSPACE.md` in the base (a marked workspace) and the `origin` of

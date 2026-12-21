@@ -81,7 +81,14 @@ function renderMarkdown(text, rel) {
     if (only === null || only.has(provider)) out.push(line);
   });
   if (only) throw new Error(`${rel}: unclosed only block`);
-  return out.join('');
+  // Keep default ~/ paths expandable. Quote custom paths as one Bash word in
+  // dispatcher examples, leaving ordinary path references untouched.
+  const home = values.SKILLS_HOME;
+  const markdown = out.join('');
+  if (/^(?:~\/)?[\w./-]+$/.test(home)) return markdown;
+  const quoted = "'" + (home + '/beerfac_factory/scripts/factory').replaceAll("'", "'\\''") + "'";
+  return markdown.replace(/(\bbash |\b\w+=)@SKILLS_HOME@\/beerfac_factory\/scripts\/factory\b/g,
+    (_, prefix) => prefix + quoted);
 }
 
 function walk(dir) {

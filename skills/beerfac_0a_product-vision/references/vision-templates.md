@@ -1,6 +1,6 @@
 # Vision and seed templates
 
-### 3. Write the artifacts
+## Product baseline
 
 **`docs/PRODUCT.md`** — the curated baseline slot. Injected into every
 context bundle, therefore **capped at 30 non-blank lines**
@@ -29,12 +29,9 @@ context bundle, therefore **capped at 30 non-blank lines**
 - <hard constraint, or "none">
 ```
 
-**One `planned` PROJ folder per PROJ of the cut** — `<projects>/PROJ-<X>-<theme>/`
-with a seed and a `state.json`. Not injected into context bundles, so it costs
-no token budget. There is no map file: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects list` prints the map
-(number, theme, project status, `Depends on`, `Waits for`) from the folders.
+## Project seed
 
-`0_context/seed.md`:
+Write `<projects>/PROJ-<X>-<theme>/0_context/seed.md`. Replace the boundary example with the actual division of ownership. On revision, preserve the original opening date and any later status.
 
 ```markdown
 # PROJ-<X> Seed — <theme>
@@ -52,9 +49,14 @@ Only the edges where scope would otherwise bleed between siblings.
 None.
 ```
 
-`state.json`, written only through `factory state`:
+When questions remain, replace `None.` with one line per question, for example `- [ ] Q-3-01 · ask: product-owner · Should external partners be excluded?`. Use the actual PROJ number and next unused two-digit or longer sequence. Keep existing IDs. Choose the owner from `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security` or `ops`.
+
+## Project state
+
+Write `state.json` only through `factory state`. Initialize each new folder before writing its seed. Once all numbers exist, substitute the actual prerequisites for the example array. Use `'[]'` to clear an existing dependency list after approval.
 
 ```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> planned
+mkdir "<projects>/PROJ-<X>-<theme>" &&
+  bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> planned
 bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-1"]'   # only when it waits for another PROJ
 ```

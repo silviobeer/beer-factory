@@ -3,69 +3,27 @@ name: beerfac_product-vision
 description: "Interview the product owner about a new product or changed direction. Record the vision and sequence planned PROJs."
 ---
 
-# Product Vision — What Are We Building, And In What Order
+# Product vision
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Use this for a new product or a change in direction. Interview the product owner, record the vision in the workspace’s `docs/PRODUCT.md` and create a planned seed for each approved PROJ. A Git repository is optional. For a baseline derived from existing code, use `beerfac_intake` (0b).
 
-## Boundary and handoff
+**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`, falling back to `specs/` in the current workspace). Each PROJ lives in `<projects>/PROJ-<X>-<theme>/`. Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Confirm the workspace and any ambiguous project identity before writing.
 
-Finish checks, required cross-review and user review here. If blocked, name the issue and owner. Otherwise give a copyable prompt for a new user-started session with the next skill, exact PROJ identifier when applicable, workspace and input paths. Stop there. Never auto-start another producing skill, use `/compact` for handoff or create a session-context file.
+## Boundaries
 
-## Why This Skill
+- Keep the vision at product level. Leave stack decisions to bootstrap, feature scope to concept and stories, screens and acceptance criteria to later skills.
+- Converse in the user’s language. Write documentation, new theme slugs and commit messages in English. Preserve existing identifiers, verbatim evidence and product localization.
+- Merge changes into existing documents. Preserve every statement unless the owner explicitly retires it. Never reset an existing PROJ.
 
-**The pipeline's highest zoom level.** `beerfac_concept` (1) turns ONE idea into ONE
-buildable PROJ concept; it has no artifact above the PROJ. So on a new
-product the question "what is this thing, and what is it deliberately not"
-gets discussed once, decomposed into PROJs, and then evaporates — and every
-agent downstream works without product context.
+## 1. Establish the starting point
 
-This skill fills that slot. It is the greenfield counterpart of `beerfac_intake`
-(0b): same curated baseline, reached by decision instead of by extraction.
+Read the supplied idea, notes, research and existing `docs/PRODUCT.md`. Run `factory projects pull` once before allocation. If it fails, show the message and let the user decide whether to continue locally. Run `factory projects list --check` and read the relevant seeds. Resolve duplicate numbers or missing state before allocating.
 
-| Path | Skill | Method |
-|---|---|---|
-| New product, no code | **this skill** | interview → decide |
-| Existing codebase | `beerfac_intake` | scan → provenance-marked drafts → interview |
+For a revision or interrupted session, resume from the last agreed decisions. Interview only about changes and gaps. Reuse existing PROJ folders for previously approved outcomes.
 
-Both fill `docs/PRODUCT.md`. Neither overwrites the other: if the file
-exists, this is a **revision round** — every existing statement stays unless
-this session explicitly retires it, and the commit message names the
-retirement.
+## 2. Interview one topic at a time
 
-<HARD-GATE>
-No technology here. Not the framework, not the database, not the hosting.
-The stack is decided when the project is set up; deciding it during a
-product interview means deciding it without the architecture.
-</HARD-GATE>
-
-<HARD-GATE>
-No feature detail. One sentence of user outcome per PROJ, no user stories,
-no screens, no acceptance criteria. Those belong to `beerfac_concept` (1) and
-`beerfac_write-prd` (2), and a second list of them here would be a
-second source of truth that is wrong within a month.
-</HARD-GATE>
-
-<HARD-GATE>
-Do not fill gaps with assumptions, and do not accept "yes"/"sounds
-right"/"probably" as an answer to a concrete question. Re-ask with
-alternatives.
-</HARD-GATE>
-
-## Input
-
-- The user's product idea, in whatever shape it arrives.
-- Anything already written: a pitch, notes, a competitor list, a spreadsheet.
-  Read it before asking — never ask what a provided document already says.
-
-No repo is required. This skill runs before the project exists.
-
-## Workflow
-
-### 1. Interview — ask one question at a time
-
-Six topics, in this order. Each answer is one or two sentences, not a
-document. Stop as soon as a topic is genuinely settled; do not perform
-thoroughness.
+Skip topics the inputs already settle. Seek a concrete answer in one or two sentences. For ambiguous answers, offer two or three alternatives and recommend one. A vague affirmation leaves the question open.
 
 <!-- only:claude -->
 Use `AskUserQuestion` for multiple-choice decisions (alternatives, the cut);
@@ -80,127 +38,47 @@ Use `ask_question` for multiple-choice decisions (alternatives, the cut);
 ask open-ended topics as single questions in the conversation.
 <!-- /only -->
 
-1. **What is it?** One sentence a stranger understands. Not the feature
-   list — the thing.
-2. **Who uses it, concretely?** Roles, not demographics. If there are two
-   very different users, name both — that difference usually shows up again
-   as a PROJ boundary.
-3. **What problem, and how is it solved today?** The status quo is the real
-   competitor. "In a spreadsheet" is a valid and very informative answer.
-4. **What is it deliberately NOT?** The hardest and most valuable question.
-   Push for at least two concrete non-goals. Vague scope at this level
-   becomes an unbounded backlog three skills later.
-5. **When is it a success?** An observable outcome, not a metric dashboard.
-6. **What is fixed?** Hard constraints only — a deadline, a regulatory
-   requirement, a platform that must be supported, a customer already
-   promised something. Preferences are not constraints.
+1. **Product** — How would you describe it to a stranger in one sentence?
+2. **Users** — Which roles use it? Distinguish roles with different needs.
+3. **Problem** — How do people solve it today, and where does that fail?
+4. **Non-goals** — Which two concrete outcomes are deliberately excluded?
+5. **Success** — What observable change would show the product works?
+6. **Constraints** — Which deadlines, obligations, platforms or customer commitments are fixed?
 
-Where the answer is genuinely open, offer two or three concrete
-alternatives with a recommendation. Never leave the topic on "we'll see".
+After two inconclusive rounds on non-goals, or if the user wants to move ahead immediately, carry unresolved decisions into the affected seeds as questions with owners. Still obtain approval for the PROJ boundaries before allocation.
 
-### 2. Cut the product into PROJs
+## 3. Agree on the PROJs
 
-Propose the map, do not impose it. A PROJ is a slice that delivers one user
-outcome and can be shipped and validated on its own.
+Give each candidate a temporary label such as `PROJ-A` and one sentence describing an independently deliverable, verifiable user outcome. Keep pieces together when they only deliver value together. Split when at least two factors differ — outcome, audience, risk, independent release or downstream path (UI-heavy versus backend-only). Size alone is insufficient.
 
-Cut when two or more hold: different user outcome · different audience ·
-independent risk · independently shippable · different downstream path
-(UI-heavy vs. backend-only). Do **not** cut merely because something is
-large — pieces that only create value together stay one PROJ.
+Show the dependencies and recommend the first unblocked PROJ with a reason. Omit estimates and scheduling dates. Put deferred scope under `## Non-Goals` in the vision. **Wait for approval before assigning real numbers.**
 
-Present the map with dependencies and a recommended first PROJ, with the
-reason. Use temporary labels (`PROJ-A candidate`) until the user approves
-the cut. **Real numbers are allocated only after approval**, from
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects next` (the next free number, read from the PROJ folders; one
-call per PROJ, after the previous folder exists). Run
-`bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects pull` once before the first call, so that the PROJs others
-opened are counted; if it fails, show its message and let the user decide. The PROJ folders are the
-record of that approval, which is why the numbers are handed out here and
-not in `beerfac_concept`.
+For revisions, identify splits, dependency changes and retirements explicitly. Preserve the scope and history of building or shipped PROJs. If the owner retires one, record the reason in its seed, use `factory state set <X> <theme> .lifecycle dropped` and create any successor separately. Revisit dependents with the owner. Keep dropped folders and never reuse their numbers.
 
-### 3. Write the artifacts
+## 4. Write the vision and seeds
 
-Use [Vision and seed templates](references/vision-templates.md) to write `docs/PRODUCT.md`, allocate each number via `factory projects next`, initialize planned state and write each seed. Record dependencies through the state writer.
+Follow the [vision and seed templates](references/vision-templates.md) for the document sections, question format and state commands.
 
-Rules for the cut:
+1. Merge the approved vision into `docs/PRODUCT.md` in the product workspace.
+2. For each **new** PROJ, take the number from `factory projects next`. Create the empty `<projects>/PROJ-<X>-<theme>/` only if absent and immediately run `factory state init <X> <theme> planned`. Confirm initialization before requesting another number. Stop on failure and report which folders already exist.
+3. Replace temporary labels with actual IDs. Write or update each `0_context/seed.md` with its outcome, sibling boundaries and open questions.
+4. Set `.depends_on` through `factory state set` using the complete approved prerequisite list. Only shipped prerequisites unblock a PROJ. Keep the map in project state, without a separate roadmap.
 
-- **One sentence of user outcome, no feature list.** The sentence says when
-  the PROJ is done, not what is inside it. What is inside is
-  `1_concept/PROJ-<X>-concept.md`, and one list is enough.
-- **`Depends on` is the only mechanic.** It is what lets `beerfac_guide` (0)
-  say "PROJ-3 waits for PROJ-2" instead of that ordering living scattered
-  across concept documents.
-- **No estimates, no dates.** No skill reads them and they are wrong by the
-  time anyone does.
-- **Project status** (`.lifecycle`): `planned | concept | building | shipped | dropped`.
-  Set to `concept` by `beerfac_concept` when it opens the PROJ, to `building` by
-  the Checkpoint 1 seal (`beerfac_4-dev`, 4), to `shipped` by `beerfac_4-dev` (post-merge)
-  on merge. `dropped` is a manual product decision:
-  `factory state set <X> <theme> .lifecycle dropped`, with the reason in the seed.
-- **Deferred scope** ("not now") is a non-goal: one line under `## Non-Goals`
-  in `docs/PRODUCT.md`. An open product decision goes into the seed it
-  concerns, as an item of `## Open Questions` (format in `beerfac_concept`).
+## 5. Verify, confirm and commit
 
-### 4. Confirm and commit
+- Run `factory check caps` before committing. Keep `docs/PRODUCT.md` within 30 non-blank lines. If the check cannot run before setup, count the lines manually. Trim detail to meet the cap.
+- Run `factory projects list --check` again. Match the output against the approved map. Check for missing, dropped or circular prerequisites and confirm the recommended first PROJ has no outstanding dependencies.
+- Show the vision, PROJs and remaining questions to the owner. Resolve discrepancies and repeat checks after edits. If blocked, state the issue and owner and stop.
+- After confirmation, commit only the approved files in each Git repository. Use `git -C <projects> …` for a separate projects checkout. A suitable initial message is `docs: product vision — PRODUCT.md + N planned PROJs`. For revisions, commit each decision separately and name any retirements. Where Git is absent, report the saved paths.
 
-Play `docs/PRODUCT.md` and the list of PROJs back. Then commit if the workspace is a git repo (it may
-not be yet — the files are the durable artifact either way):
+## 6. Hand off
 
-`docs: product vision — PRODUCT.md + N planned PROJs` (the PROJ folders in
-the projects folder's own repository, when that is a different one)
+Provide one copyable prompt for a **new user-started session**. Replace placeholders with the exact workspace, vision path, PROJ identifier and seed path where applicable.
 
-Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory check caps`; where it cannot
-run yet (no repo), count: `docs/PRODUCT.md` must fit 30 non-blank lines. Over the cap means the
-vision is carrying feature detail — cut it, never raise the cap.
+| Situation | Next prompt |
+|---|---|
+| New code repository | `beerfac_bootstrap in <workspace> using <vision> for PROJ-<X>-<theme> (<seed>)` |
+| Existing codebase needing baseline reconciliation | `beerfac_intake in <workspace> preserving <vision> for PROJ-<X>-<theme> (<seed>)` |
+| Baseline ready or discovery-only Linear handoff | `beerfac_concept PROJ-<X>-<theme> in <workspace> using <vision> and <seed>` |
 
-→ NEXT ACTION: `beerfac_bootstrap` (0c) in the new repo — it decides the stack
-into `docs/ARCHITECTURE.md` § Stack, scaffolds, and seeds the rest of the
-baseline — then `beerfac_concept` (1) on the recommended first PROJ. When the
-product lands in an existing codebase instead, run `beerfac_intake` (0b) there.
-On the discovery track (no code, Linear handoff) skip both and go straight to
-`beerfac_concept`.
-
-## Revision Round
-
-When the product direction changes, re-run this skill instead of editing the
-PROJ folders by hand:
-
-- Only the changed part is re-interviewed; settled topics are not re-opened.
-- Every change is one commit whose message names it — a PROJ split, a
-  changed dependency, a dropped PROJ, a retired non-goal.
-- A PROJ already `building` or `shipped` is never rewritten. If it turns out
-  wrong, set it to `dropped` with the reason in its seed and open its
-  successor as a new PROJ. Numbers are never reused: a dropped PROJ keeps its
-  folder, which is what keeps its number taken.
-
-## Output
-
-- `docs/PRODUCT.md` — the curated product baseline (≤30 non-blank lines)
-- `<projects>/PROJ-<X>-<theme>/` per PROJ of the cut — `0_context/seed.md` and
-  `state.json` (project status `planned`, `depends_on`)
-
-Consumed by: `beerfac_concept` (1) takes one planned PROJ as its scope boundary
-and inherits its siblings and exclusions · `beerfac_guide` (0) routes by
-`Depends on` and the project status (`factory projects list`) · every context bundle carries `docs/PRODUCT.md`,
-so implementers know what the product is · `beerfac_bootstrap` (0c) builds the
-new repo's baseline on it · `beerfac_intake` (0b) merges rather than overwrites
-when it runs on an existing codebase.
-
-## Failure Behavior
-
-- Non-goals stay vague after two rounds of pushing → open the PROJs anyway,
-  and record the vagueness explicitly as an open question with an owner in
-  the seed it concerns. An unrecorded open scope is the expensive one.
-- The user wants to start building immediately → open the PROJs from what is
-  known, give each unsettled one a one-line open question in its seed, and
-  hand off. This skill must never become the blocker; it
-  must only make sure the question was asked once, in writing.
-
-## Rules
-
-- **Product level only** — technology, screens, and user stories belong to
-  other skills, and every one of them here is a future contradiction.
-- **Never overwrite** an existing `docs/PRODUCT.md` or PROJ seed —
-  merge, and name retirements in the commit message.
-- **Numbers are allocated once** and never reused.
-- **English** — all documentation in English.
+Stop here. Never invoke the next producing skill, use `/compact` for handoff or create a session-context file.

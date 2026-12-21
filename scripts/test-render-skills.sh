@@ -73,6 +73,22 @@ grep -qx 'codex or antigravity line' "$md" && grep -qx 'claude or antigravity li
 [ ! -e "$TMP/a/demo/claude-only.json" ] || fail "claude-only file rendered for antigravity"
 
 # --- --skills-home ---
+cat >>"$SRC/demo/SKILL.md" <<'EOF'
+F=@SKILLS_HOME@/beerfac_factory/scripts/factory
+bash @SKILLS_HOME@/beerfac_factory/scripts/factory --list
+EOF
+custom="$TMP/Pat's skills "'$local'
+mkdir -p "$custom/beerfac_factory/scripts"
+echo 'echo "$1"' >"$custom/beerfac_factory/scripts/factory"
+render codex "$TMP/spaces" --src "$SRC" --skills-home "$custom"
+example="$TMP/spaces/demo/SKILL.md"
+run="$(grep '^bash ' "$example" | bash -eu)"
+[ "$run" = --list ] || fail "custom dispatcher path split in command"
+assigned="$( { grep '^F=' "$example"; echo 'echo "$F"'; } | bash -eu)"
+[ "$assigned" = "$custom/beerfac_factory/scripts/factory" ] || fail "custom dispatcher path split in assignment"
+render codex "$TMP/default" --src "$SRC"
+assigned="$( { grep '^F=' "$TMP/default/demo/SKILL.md"; echo 'echo "$F"'; } | HOME="$TMP" bash -eu)"
+[ "$assigned" = "$TMP/.agents/skills/beerfac_factory/scripts/factory" ] || fail "default dispatcher path did not expand"
 render codex "$TMP/h" --src "$SRC" --skills-home /work/proj/.agents/skills
 grep -qxF 'Run /work/proj/.agents/skills/demo for Codex (codex).' "$TMP/h/demo/SKILL.md" || fail "--skills-home ignored"
 render claude "$TMP/h2" --skills-home /a/b --src "$SRC" # option order is free

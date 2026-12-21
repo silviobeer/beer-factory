@@ -1,33 +1,9 @@
-# Intake Bootstrap Reconcile
+# Intake reconciliation
 
-Reference for `beerfac_intake` step 2. This is the checkpoint loop
-(prepare / orchestrator / apply
-roles, point-by-point decisions, cascade) specialised for the intake
-drafts. The generated docs are HYPOTHESES, not truth — the loop turns
-them into a baseline the developer actually stands behind.
+Use this loop in step 3 for both initial intake and drift audits.
 
-- **Input:** the provenance-marked drafts in `<intake>/` (the intake
-  working space: `specs/intake/` in single repo, `<projects>/intake/<repo>/`
-  in multi-repo; all nine baseline files: PRODUCT, ARCHITECTURE, GUIDELINES,
-  DESIGN-SYSTEM, components, review-checklist, security-baseline,
-  test-conventions, root AGENTS.md; plus `system-docs-entry.md` when a
-  system docs folder is configured).
-- **Review queue:** every `[gap: ...]`, every `[assumed]`, every
-  inconsistency the scan flagged — plus anything the developer wants to
-  challenge in the `[extracted: ...]` statements. The prepare subagent
-  builds it (there is no Step 0 fast path); the orchestrator never sees
-  the scan output or the drafts, only the queue.
-- **Loop:** identical to CP1 — present point by point, each point ends
-  in exactly one of adopt / change (how) / reject (why) / defer,
-  recorded BEFORE the next point.
-- **Decision log:** `<intake>/decisions.md`, ids `D-BOOTSTRAP-<NN>`,
-  same `templates/decisions.md.tmpl` frame (checkpoint name:
-  `Bootstrap`).
-- **Cascade:** the apply subagent applies every decision to the affected
-  draft(s) — a GUIDELINES ruling may also touch ARCHITECTURE or add a
-  Known Debt note in the `review-checklist` draft in `<intake>/`; the seal
-  step promotes it to `docs/review-checklist.md`. No plan validator runs.
-- **Seal:** a git COMMIT of the curated baseline (done by the intake
-  skill after `factory check intake` passes) — explicitly NO
-  `factory state init` and NO phase transition. The bootstrap is pre-PROJ:
-  each PROJ's state.json is created later by beerfac_concept (1).
+1. **Present the evidence.** Walk the numbered queue once by topic. Include every gap, assumption, inconsistency and any extracted claim the developer challenges. Show enough evidence to decide each point.
+2. **Record the ruling.** Append to `<intake>/decisions.md` using the entry fields from `@SKILLS_HOME@/beerfac_4-dev/templates/decisions.md.tmpl`. Use checkpoint `Bootstrap` and unique IDs `D-BOOTSTRAP-<NN>`. Keep previous rounds intact. Record the point, one outcome (`adopt`, `change`, `reject` or `defer`), detail, rationale and pending cascade. For a deferral name the owner and follow-up. If the queue is empty, ask the developer to review the proposed baseline and record the actual response.
+3. **Apply the decision.** The apply role updates only affected drafts. Remove confirmed assumptions, rewrite corrected claims and omit rejected additions. Leave deferred proposals out of the sealed rules. Capture accepted intent in the relevant product, architecture or guidelines draft.
+4. **Track conflicting conventions.** Record the developer's preferred rule and document remaining exceptions under `## Known Debt` in the review checklist. Leave application behavior unchanged.
+5. **Complete the log.** Replace the pending cascade with the affected draft paths or `none`. Resolve any unanswered questions before sealing. Intake has no project state transition or plan validation.

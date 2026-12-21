@@ -33,7 +33,7 @@ While Wave 1 runs, execute a concise **local evidence pass**:
 
 ### Phase 3: Synthesize Candidate Opportunities
 
-Merge Wave 1 findings and local evidence into **3–5 buildable candidate opportunities** using the research baseline in [references/scouts.md](scouts.md):
+Merge Wave 1 findings and local evidence into **up to five buildable candidate opportunities** using the research baseline in [references/scouts.md](scouts.md):
 
 - Cluster overlapping smells into coherent structural themes rather than isolated nitpicks.
 - Drop speculative, taste-only, or unverifiable ideas.

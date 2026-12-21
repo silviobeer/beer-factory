@@ -38,29 +38,31 @@ In English, concept → PRD → architecture:
 ## Gates and one cross-review
 
 ```bash
-FACTORY=@SKILLS_HOME@/beerfac_factory/scripts/factory
-bash $FACTORY check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict
-bash $FACTORY check architecture <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md <projects>/PROJ-<X>-<theme>/2_PRDs
+F=@SKILLS_HOME@/beerfac_factory/scripts/factory
+P="$(bash "$F" projects)/PROJ-<X>-<theme>"
+C="$P/1_concept/PROJ-<X>-concept.md"
+A="$P/3-4_plan/PROJ-<X>-architecture.md"
+bash "$F" check concept "$C" --profile proj --strict-template
+bash "$F" check prds "$P/2_PRDs" --strict
+bash "$F" check architecture "$A" "$P/2_PRDs"
 ```
 
-Plus the concept cap from [Automatic Cross-Review](../SKILL.md#automatic-cross-review). Re-run after every change; a failure blocks review and handoff. This **replaces** beerfac_concept's own cross-review: in the same turn and without asking, run one review of the whole set with the installed `factory` (a project-local `scripts/factory` may predate `--also-focus`):
+Repeat all checks after every change. Stop on failure or a concept line-cap warning. Confirm exactly one PRD and set `PRD` to its full path, excluding any review-decisions file. Run this combined review instead of a separate concept review, immediately and without asking.
 
 ```bash
-bash $FACTORY review architecture <X> <theme> \
-  --artifacts <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
-    <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md \
-    <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-  --ground-truth docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md \
+truth=()
+for file in docs/PRODUCT.md docs/ARCHITECTURE.md docs/GUIDELINES.md; do
+  if [ -f "$file" ]; then truth+=("$file"); fi
+done
+args=()
+if [ "${#truth[@]}" -gt 0 ]; then args=(--ground-truth "${truth[@]}"); fi
+bash "$F" review architecture <X> <theme> \
+  --artifacts "$C" "${PRD:?Set the reviewed PRD path}" "$A" "${args[@]}" \
   --also-focus concept,requirements \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --persist --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --persist --round 1
-<!-- /only -->
+  --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
 ```
 
-Drop ground-truth paths that do not exist; add any stakeholder brief and the existing source files that support the architecture decisions (named extension points, reused components). Keep the mode `architecture` and `--persist`: the checkpoint needs the independent review evidence. Reconcile findings of any severity and re-review with `--round 2`, then `--round 3`, while findings remain. Remaining Critical/High findings after round 3, or exit `1`, block the handoff.
+Include available baseline docs from the configured checkout, any stakeholder brief and source files supporting extension points or component reuse in `truth`. Keep mode `architecture` and `--persist` for checkpoint evidence. Inspect architecture findings even on exit 0. Reconcile all severities and repeat through rounds 2 and 3 while findings remain. Failed reviews and unresolved Critical/High findings block handoff.
 
 ## Handoff
 

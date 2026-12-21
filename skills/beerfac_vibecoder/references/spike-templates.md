@@ -6,13 +6,16 @@
 # Spike Journal — VIBE-YYYYMMDD-HHMM-<slug>
 
 **Question:** <what we're exploring>
+**Repository:** <checkout path>
 **Base branch:** <branch>
+**Scratch branch:** <branch>
 **Start commit:** <sha>
 **Started:** <timestamp>
 
 ## Entries
 
 ### <timestamp> — <short label>
+- Evidence: <HEAD SHA, relevant paths and uncommitted changes>
 - Tried: <what>
 - Outcome: <worked | didn't | partial>
 - Kept/discarded because: <why>
@@ -28,9 +31,7 @@ intake.
 # Pipeline Input — VIBE-YYYYMMDD-HHMM-<slug>
 
 ## Recommended Next Action
-Feed this into `beerfac_concept` as the feature seed. This is raw input, not
-an approved concept — concept still owns scope, alternatives, and
-assumption playback.
+Feed this into `beerfac_concept` as the feature seed. Concept owns scope, alternatives and validation of assumptions.
 
 ## What Was Explored
 <the original question or hypothesis>
@@ -52,7 +53,8 @@ assumption playback.
 
 ## Evidence
 - `journal.md`
-- `git diff <base>...<spike-branch>` (<N> files changed)
+- <start SHA> to <final SHA>, with relevant paths and observed changes
+- <uncommitted work, missing evidence or reconstructed entries>
 
 ## Branch Disposition
 <kept as reference at <branch> | deleted | pending concept outcome>

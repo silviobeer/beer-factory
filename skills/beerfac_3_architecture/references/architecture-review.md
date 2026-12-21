@@ -1,33 +1,35 @@
-# Check architecture
+# Validate and review architecture
 
-After writing and after every edit, run the structure gate (failure blocks review and handoff):
-
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check architecture \
-  <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-  <projects>/PROJ-<X>-<theme>/2_PRDs
-```
-
-Technical soundness, baseline-override need, and the lens triage and answers (§ 5) remain review judgments: the lenses produce the content, cross-review checks it. Once it passes, run cross-review without asking:
+Replace the project placeholders and run from the code checkout. After writing and after every revision, run the structure check. Stop on failure.
 
 ```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory review architecture <X> <theme> \
-  --artifacts <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-architecture.md \
-    <projects>/PROJ-<X>-<theme>/3-4_plan/PROJ-<X>-migration-design.md \
-  --ground-truth <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md \
-    <projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-*.md docs/ARCHITECTURE.md docs/GUIDELINES.md \
-    <projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md \
-    <design-language file read as input, local or shared> \
-    <sibling PROJ files read as input> \
-    <system docs pages read in Step 1> \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --persist --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --persist --round 1
-<!-- /only -->
+F=@SKILLS_HOME@/beerfac_factory/scripts/factory
+P="$(bash "$F" projects)/PROJ-<X>-<theme>"
+A="$P/3-4_plan/PROJ-<X>-architecture.md"
+bash "$F" check architecture "$A" "$P/2_PRDs"
 ```
 
-- Drop nonexistent paths (missing files fail the call), never drop a PRD. If the context cap rejects the call, tell the user which non-PRD inputs you left out.
-- `--persist` is mandatory (Checkpoint 1 reads the persisted round and ledger).
-- Reconcile and re-review through round 3 while findings remain, keeping revised `**Summary:**` lines in sync and re-running the structure gate after edits. Further rounds only on user request.
+After the check passes, start independent review immediately. Include the migration design if applicable. Verify the list covers every PRD, excluding review decisions. Add any shared design language, blocking sibling evidence, touched repository baselines and relevant system pages to `truth` before invoking review.
+
+```bash
+artifacts=("$A")
+migration="$P/3-4_plan/PROJ-<X>-migration-design.md"
+if [ -f "$migration" ]; then artifacts+=("$migration"); fi
+truth=("$P/1_concept/PROJ-<X>-concept.md")
+for file in "$P"/2_PRDs/PROJ-<X>-PRD-*.md; do
+  case "$file" in *-review-decisions.md) continue ;; esac
+  if [ -f "$file" ]; then truth+=("$file"); fi
+done
+for file in docs/ARCHITECTURE.md docs/GUIDELINES.md \
+  "$P/1d_prototypes/implementation-handoff.md" \
+  "$P/1c_design/design-language.md" "$P/1c_design/design-delta.md"; do
+  if [ -f "$file" ]; then truth+=("$file"); fi
+done
+bash "$F" review architecture <X> <theme> \
+  --artifacts "${artifacts[@]}" --ground-truth "${truth[@]}" \
+  --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
+```
+
+- Keep `--persist` for checkpoint evidence. On context overflow, report which supporting inputs you omit before retrying. Never omit a PRD.
+- Inspect findings even on exit 0. Check technical soundness, baseline changes, quality lens decisions and release steps. Keep revised `**Summary:**` lines in sync.
+- Reconcile and repeat validation and review while findings remain, advancing `--round` through 3. Further rounds require a user request. A failed review, unresolved product question or remaining Critical/High finding blocks handoff.

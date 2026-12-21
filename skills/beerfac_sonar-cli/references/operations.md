@@ -2,21 +2,7 @@
 
 ## Authentication Workflow
 
-First check which CLI is authenticated:
-
-```bash
-sonar auth status
-env | awk -F= '/^SONAR/ { print $1 }'
-```
-
-Important: a successful `sonar auth status` does not mean `sonar-scanner` is authenticated. The scanner generally needs `SONAR_TOKEN` or `-Dsonar.token=...`.
-
-If `sonar` is authenticated and has permission, generate a short-lived scanner token without printing it:
-
-```bash
-TOKEN_JSON=$(sonar api post "/api/user_tokens/generate" --data "{\"name\":\"local-scanner-$(date +%Y%m%d%H%M%S)\"}")
-SONAR_TOKEN=$(TOKEN_JSON="$TOKEN_JSON" node -e 'const data=JSON.parse(process.env.TOKEN_JSON); if (!data.token) process.exit(2); process.stdout.write(data.token);') sonar-scanner
-```
+Check `sonar auth status` for the developer CLI. Verify the scanner's separate credentials in the intended worktree without printing values. For a token supplied through the environment use `test -n "${SONAR_TOKEN:-}"`. This checks presence only. If unavailable, obtain access through the approved secret source. Never generate tokens automatically or pass secrets as command arguments.
 
 If the organization from `sonar auth status` differs from `sonar.organization`, either log into the correct org/account or change the project config only if that matches the user's intent.
 
@@ -24,7 +10,7 @@ If the organization from `sonar auth status` differs from `sonar.organization`, 
 
 Measured project state and quality gate status are separate. A project can have clean measures while `/api/qualitygates/project_status` returns `NONE` because no gate is assigned or no new analysis has run since assignment.
 
-Use this workflow when a project needs an enforced gate:
+After explicit authorization choose only the necessary operations below. Inspect existing gates first. Create or copy one only if needed. The coverage threshold is an example. Confirm it before changing any condition.
 
 ```bash
 sonar api get "/api/qualitygates/list?organization=<org>"
@@ -33,7 +19,6 @@ sonar api post "/api/qualitygates/create" --data "name=<gate-name>&organization=
 sonar api post "/api/qualitygates/copy" --data "id=<source-gate-id>&name=<gate-name>&organization=<org>"
 sonar api post "/api/qualitygates/create_condition" --data "gateName=<gate-name>&metric=coverage&op=LT&error=80&organization=<org>"
 sonar api post "/api/qualitygates/select" --data "organization=<org>&projectKey=<project-key>&gateName=<gate-name>"
-sonar-scanner
 ```
 
 Gate assignment is not retroactive. After assigning or changing a gate, the previous analysis may still show `NONE`; run a fresh `sonar-scanner` analysis before expecting `project_status` to become `OK` or `ERROR`.
@@ -85,14 +70,12 @@ Use coverage exclusions sparingly. Exclude boundary wrappers only when justified
 
 Keep domain logic, repositories, services, validation, and UI components in coverage scope.
 
-For repos with separate unit and DB Jest configs, merge LCOV before scanning:
+For separate unit and DB Jest configs, use a clean output directory and the repository’s installed merger. Include only reports generated for the current revision. For example, with empty coverage directories and configured test scripts:
 
 ```bash
-rm -rf coverage
 npm run test:unit -- --coverage --coverageDirectory=coverage/unit
 npm run test:db -- --coverage --coverageDirectory=coverage/db
-npx lcov-result-merger "coverage/**/lcov.info" "coverage/lcov.info"
-sonar-scanner
+./node_modules/.bin/lcov-result-merger "coverage/**/lcov.info" "coverage/lcov.info"
 ```
 
 If the repo uses different scripts or reporters, preserve the same shape: produce one merged `coverage/lcov.info`, point `sonar.javascript.lcov.reportPaths` at it, then scan.

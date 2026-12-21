@@ -1,6 +1,6 @@
 # Package contents and templates
 
-### 3. Write `00-what-changed-since-last-handoff.md`
+## Write `00-what-changed-since-last-handoff.md`
 
 This is the first file in the reading order. It is a curated delta for repeat recipients, not a raw git diff and not the whole history.
 
@@ -39,15 +39,15 @@ Generated: YYYY-MM-DD
 
 If there are no material changes since the previous run, say that clearly and still point to the current package as the complete source of truth. For a first handoff, write a short "Initial package" delta that tells readers this is the first shareable baseline.
 
-### Package identity and prototype provenance
+## Package identity and prototype provenance
 
 Include the stable source/package identity and version, product decision owner, source revision when available, and exact SHA-256 values for packaged source artifacts in the manifest. Preserve source requirement IDs. Hash final payload files after package-relative links are finalized; do not attempt to hash the manifest inside itself. Record whether the package is approved, proposed or blocked and cite its actual readiness evidence; product discovery completion is distinct from engineering implementation readiness.
 
-Prefer a pinned prototype source revision or an already available runnable bundle with start instructions and a list of simulated behavior. The static export rules above remain the default for component mockups: do not build or copy an application just to satisfy packaging. A supplied runnable bundle is an additional reference included according to the user’s Step 1 decision, with its exact revision/hash and prerequisites, never production architecture. Static-only references may be sufficient; label their interaction limits honestly.
+Prefer a pinned prototype source revision or an already available runnable bundle with start instructions and a list of simulated behavior. Component mockups always need offline captures and flow descriptions. Do not build or copy an application just to satisfy packaging. A supplied runnable bundle is an additional reference included according to the user’s Step 1 decision, with its exact revision/hash and prerequisites, never production architecture. Static-only references may be sufficient; label their interaction limits honestly.
 
 Product-side `beerfac_review-reconcile` updates source artifacts; only a new `beerfac_handoff-package` run distributes those changes.
 
-### 4. Write `handoff-manifest.md`
+## Write `handoff-manifest.md`
 
 Record enough metadata for the next run to build a reliable delta:
 
@@ -81,7 +81,7 @@ Interactive prototype: included | excluded — user decision and actual format
 
 Use this file as an internal package index; keep `README.md` reader-facing.
 
-### 5. Write `README.md` (Index)
+## Write `README.md` (Index)
 
 This is the entry point. It must let an outside reader orient in one read:
 
@@ -120,13 +120,13 @@ This is the entry point. It must let an outside reader orient in one read:
 This folder is self-contained. Zip it and share it; no other repo access is required.
 ```
 
-### 6. Write `01-product-brief.md`
+## Write `01-product-brief.md`
 
 Product-level reading frame so PRDs are not read as prototype instructions: product summary, the primary product promise, in-scope vs. out-of-scope boundaries, product areas, and user groups (short — full personas go in the UI handoff).
 
 If `0_context/existing-state.md` exists (brownfield discovery), summarize the as-is starting point here and copy `0_context/references/` (screenshots, style-guide exports, saved links) into `06-mockups/references/` so external readers see what already exists. Feed the captured vocabulary into `02-scope-and-decisions.md` and the existing invariants into `05-developer-handoff.md` rather than restating them.
 
-### 7. Write `02-scope-and-decisions.md` (Single Source Of Truth)
+## Write `02-scope-and-decisions.md` (Single Source Of Truth)
 
 The one canonical file for cross-cutting facts:
 
@@ -147,12 +147,12 @@ Other package files reference these sections by name instead of restating them. 
 
 When review decision records exist, read them as source material but do not make external readers reconstruct the current state from them. Distill their outcomes into `02-scope-and-decisions.md`: resolved items become resolved decisions; deferred or still-open items become open decisions with owner, impact, and next decision point. `07-review-changelog.md` remains the reader-facing "what changed" narrative. `08-review-decisions/` is only the detailed audit trail for readers who need the full rationale.
 
-### 8. Write `04-ui-handoff.md` (UI/UX Expert)
+## Write `04-ui-handoff.md` (UI/UX Expert)
 
 For the external designer. Include: project context, personas, screen families and workflow contracts, mandatory states, **red lines** (product rules the design must preserve) vs. **design latitude** (UX, visuals, navigation, components the expert owns), the role of the existing mockups (explore-only, not the final direction unless stated), and the explicit assignment + expected deliverables.
 
 Be clear that the mockups communicate structure and flows, not final visual design — especially for greyscale wireframes.
 
-### 9. Write `05-developer-handoff.md` (Developers)
+## Write `05-developer-handoff.md` (Developers)
 
 For engineering. Include: the functional contract they must preserve (domain rules, multi-tenant/permission invariants, lifecycle rules), implementation phasing if any, and an explicit **out-of-scope** list so scope can't expand silently. State plainly that architecture, schema, framework, and sequencing are the developer's decisions; this package owns product behavior, not technical design.

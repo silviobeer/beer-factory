@@ -41,10 +41,18 @@ Ask: "Does this project split match your intent, or should any of these be merge
 
 **After approval.** Get the user's explicit approval for one PROJ or the multi-PROJ map before the question rounds. Only then:
 
-- **Number and theme.** A `planned` PROJ keeps its number and folder; otherwise `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects next` prints the next free number, read from the PROJ folders (pulled before the first item). Agree on a kebab-case theme.
-- **Folder and state.** Create `<projects>/PROJ-<X>-<theme>/1_concept/`, then run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme>`: every PROJ folder carries a `state.json`, and a new one starts with the project status `concept`. A PROJ that was `planned` has its file already: set `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .lifecycle concept`. Record the PROJs this one waits for, if any: `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-<N>"]'`. The run stays `CP1:pending`; only the Step 5 checkpoint subskill may approve it.
-- **The rest of a split.** Each PROJ of the approved map that is not written now gets its folder too, with `0_context/seed.md` (user outcome, boundaries) and `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <N> <theme> planned`. Ask whether to write only the first concept or all of them; they are written one at a time in dependency order ([handoff](../SKILL.md#user-review-and-transition)).
-- **Decomposition Context.** Each concept fills it: original seed, approved map, this PROJ's role, siblings and boundaries, dependencies and order, scope assigned elsewhere. If the user rejects decomposition, record why the broader scope is acceptable as one PROJ under `Risks And Trade-Offs`.
+1. **Choose the active project.** Ask whether to write only the first concept or all approved siblings in dependency order. Reuse each existing project's number, folder and dependencies. For each new project agree on a kebab-case theme and run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects next` immediately before initialization. Stop on failure or a number of 900 or higher.
+2. **Initialize before writing.** For a new project, create the empty folder with `mkdir "<projects>/PROJ-<X>-<theme>"`. Stop on a collision or any error. Immediately run the applicable command below and verify success. Never initialize an existing PROJ again.
+
+   | Project | Command |
+   |---|---|
+   | New, starting discovery now | `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> concept` |
+   | New, deferred sibling | `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state init <X> <theme> planned` |
+   | Existing planned project starting discovery | `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .lifecycle concept` |
+
+3. **Record dependencies.** Once all numbers exist, set the complete approved prerequisite list where needed with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory state set <X> <theme> .depends_on '["PROJ-<N>"]'`. Only the `beerfac_4-dev` checkpoint may approve CP1.
+4. **Write project files.** Create `1_concept/` inside the active project. For each newly deferred sibling write its user outcome and boundaries in `0_context/seed.md`. Keep each sibling's [handoff](../SKILL.md#user-review-and-transition) separate.
+5. **Decomposition Context.** Each concept fills it: original seed, approved map, this PROJ's role, siblings and boundaries, dependencies and order, scope assigned elsewhere. If the user rejects decomposition, record why the broader scope is acceptable as one PROJ under `Risks And Trade-Offs`.
 
 ## Draft Concept
 

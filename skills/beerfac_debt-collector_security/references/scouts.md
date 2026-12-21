@@ -107,7 +107,7 @@ Audit credential handling, cryptographic primitives, and sensitive/PII data life
 **Mission:**
 Inspect dependency posture, build integrity, and CI/CD pipeline trust boundaries:
 
-- **Known advisories & dependency hygiene:** inspect manifests, lockfiles, and read-only audit findings (`npm audit`, `pnpm audit`, `cargo audit`, `pip-audit`, etc.); identify reachable Critical/High CVEs, abandoned security-critical packages (auth, crypto, parsers, HTTP clients/servers), missing or out-of-sync lockfiles, and unpinned/wildcard version ranges.
+- **Known advisories & dependency hygiene:** inspect manifests, lockfiles, and existing offline audit findings (`npm audit`, `pnpm audit`, `cargo audit`, `pip-audit`, etc.); identify reachable Critical/High CVEs, abandoned security-critical packages (auth, crypto, parsers, HTTP clients/servers), missing or out-of-sync lockfiles, and unpinned/wildcard version ranges.
 - **Install & third-party supply-chain risks:** risky `postinstall`/`prepare` lifecycle scripts, unverified external script/CDN loads (missing Subresource Integrity `integrity=` or pinned versions), dependency-confusion risks on internal scopes, and unverified `curl | sh` installers in Dockerfiles or setup scripts.
 - **CI/CD workflow hardening:** overly broad job/token `permissions` (missing least-privilege `permissions: read-only`), unpinned third-party CI actions (floating `@main` or mutable tags instead of full commit SHAs), unsafe `pull_request_target` or `workflow_run` checking out untrusted fork code with secret access, shell/script injection via `${{ github.event.* }}` in `run:` blocks, and secrets exposed to logs or build artifacts.
 - **Build & artifact integrity:** non-frozen lockfile installs in CI (missing `--frozen-lockfile`/`npm ci`), debug/dev packages bundled into production images, or unsigned/unverified release outputs.
@@ -136,7 +136,7 @@ Audit HTTP/edge defenses, runtime/container/IaC posture, error handling, observa
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis, strong tier)
 
-Do **not** launch Wave 2 until Phase 3 has separated Urgent Active Findings from the 3–5 candidate security-debt opportunities. Pass both Wave 2 scouts the full **Phase 3 Urgent Findings & Candidate List**, the Phase 1 threat surface, and the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has separated Urgent Active Findings from any supported candidate security-debt opportunities. Pass both Wave 2 scouts the full **Phase 3 Urgent Findings & Candidate List**, the Phase 1 threat surface, and the Run Frame.
 
 ### 6. Exploitability, Blast-Radius & False-Positive Reviewer
 
