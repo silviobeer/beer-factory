@@ -44,7 +44,12 @@ export function next(project) {
   if (process.env.FACTORY_DEV_ACTIVE) throw new Error('Nested development supervisor refused');
   const match = /^PROJ-([0-9]+)-([a-zA-Z0-9]+(?:[-_][a-zA-Z0-9]+)*)$/.exec(project);
   if (!match) throw new Error('Specify the full PROJ-<X>-<theme> identifier');
-  const root = realpathSync(projectsRoot());
+  let root;
+  try { root = realpathSync(projectsRoot()); }
+  catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new Error('Missing or ambiguous project: ' + project);
+    throw error;
+  }
   const candidates = readdirSync(root, { withFileTypes: true }).filter(entry => {
     const id = /^PROJ-(\d+)-/.exec(entry.name)?.[1];
     return id && BigInt(id) === BigInt(match[1]) && (entry.isDirectory() || entry.isSymbolicLink());

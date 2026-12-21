@@ -55,19 +55,17 @@
 // A writer releases only a lock carrying its own token.
 //
 // Exit codes: 0 ok · 1 invalid input / unknown severity / lock timeout (nothing written) · 2 findings.json missing · 64 usage
-import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, statSync } from "node:fs";
 import { join, dirname, isAbsolute, basename } from "node:path";
-import { hostname } from "node:os";
-import { stageDirectory, readFindingLedgers } from "./findings-store.mjs";
-import { createHash, randomBytes } from "node:crypto";
-import { projectsRoot, projDir } from "./projects-root.mjs";
+import { STAGE_DIRS, stageDirectory, readFindingLedgers } from "./findings-store.mjs";
+import { createHash } from "node:crypto";
+import { projectsRoot } from "./projects-root.mjs";
 import { execFileSync } from "node:child_process";
-import { STAGE_DIRS } from "./findings-store.mjs";
 
-// The event writer sits next to this file in every layout; without it the ledger still works.
-const { emitEvent } = await import("./log.mjs").catch((error) => {
+// The event writer and lock helper sit next to this file in every layout; without log.mjs the ledger still works.
+const { emitEvent, withLock: logWithLock } = await import("./log.mjs").catch((error) => {
   if (process.env.FACTORY_LOG_STRICT === "1") throw error;
-  return { emitEvent: null };
+  return { emitEvent: null, withLock: null };
 });
 
 const SEVERITY_MAP = {
@@ -136,97 +134,31 @@ const now = new Date().toISOString();
 
 function fail(msg) { console.error(`findings.mjs: ${msg}`); process.exit(1); }
 
-const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// Mutations run under the project lock directory .findings.lock (atomic mkdir)
-// with its owner in .findings.lock/owner ({pid, host, token}), written right
-// after mkdir (tmp file + rename, so a reader never sees half of it). A waiter
-// takes the lock over only from a writer that is provably gone: an owner on
-// this host whose pid no longer exists (kill 0: ESRCH). A live owner is never
-// taken over, however long it holds the lock. Only where liveness cannot be
-// checked (no readable owner or another host) does lock age decide
-// (LOCK_ORPHAN_MS). Takeover uses atomic rename (one waiter wins); a writer
-// releases only a lock carrying its own token.
-const LOCK_ORPHAN_MS = 120000, LOCK_OWNER = "owner";
-const heldLocks = new Map(); // lock dir -> token
-let exitHookInstalled = false;
-function installExitHook() {
-  if (exitHookInstalled) return;
-  exitHookInstalled = true;
-  // process.exit() inside fn() (e.g. via fail()) skips finally blocks; release any lock this process still holds.
-  process.on("exit", () => { for (const [lock, token] of heldLocks) releaseLock(lock, token); });
-}
-
-function readOwner(lock) {
-  try {
-    const owner = JSON.parse(readFileSync(join(lock, LOCK_OWNER), "utf8"));
-    return isObject(owner) && Number.isInteger(owner.pid) && owner.pid > 0 && typeof owner.host === "string" && typeof owner.token === "string" ? owner : null;
-  } catch { return null; }
-}
-function ownerGone(owner, mtimeMs) {
-  if (!owner || owner.host !== hostname()) return Date.now() - mtimeMs > LOCK_ORPHAN_MS;
-  try { process.kill(owner.pid, 0); return false; } catch (error) { return error.code === "ESRCH"; } // EPERM: alive, not ours
-}
-// true: the lock is gone or was taken over (retry the mkdir at once); false: a live writer holds it (wait).
-function takeOverOrphan(lock) {
-  let before;
-  try { before = statSync(lock); } catch { return true; }
-  const owner = readOwner(lock);
-  if (!ownerGone(owner, before.mtimeMs)) return false;
-  const stale = `${lock}.stale-${process.pid}-${randomBytes(3).toString("hex")}`;
-  try { renameSync(lock, stale); } catch { return true; } // another waiter was first
-  // Between the check and the rename another waiter may have taken the orphan over and a new writer the lock: then the
-  // renamed directory is that live lock, handed back (should the path be taken again meanwhile, that writer's lock is
-  // lost, and its release, finding another token, leaves the new lock alone).
-  let after;
-  try { after = statSync(stale); } catch { return true; }
-  if (after.ino !== before.ino || readOwner(stale)?.token !== owner?.token) {
-    try { renameSync(stale, lock); return false; } catch { /* taken again */ }
-  }
-  try { rmSync(stale, { recursive: true, force: true }); } catch { /* someone else's leftovers */ }
-  return true;
-}
-function releaseLock(lock, token) {
-  heldLocks.delete(lock);
-  if (readOwner(lock)?.token !== token) return; // no longer ours: never remove another writer's lock
-  try { rmSync(lock, { recursive: true, force: true }); } catch { /* already released */ }
-}
-
 function withLock(fn) {
+  if (!logWithLock) {
+    if (!existsSync(base) || !statSync(base).isDirectory()) fail(`${base} does not exist — wrong proj/theme?`);
+    return fn();
+  }
   const lock = join(base, ".findings.lock");
   const rawTimeout = process.env.FACTORY_FINDINGS_LOCK_TIMEOUT_MS;
   const configured = rawTimeout === undefined || rawTimeout === "" ? 15000 : Number(rawTimeout);
   const waitMs = Number.isFinite(configured) && configured >= 0 ? configured : 15000;
-  const deadline = Date.now() + waitMs;
-  installExitHook();
-  for (;;) {
-    try { mkdirSync(lock); break; }
-    catch (e) {
-      if (e.code === "ENOENT") fail(`${base} does not exist — wrong proj/theme?`);
-      if (e.code !== "EEXIST") fail(`could not create ledger lock ${lock}: ${e.message}`);
-      if (takeOverOrphan(lock)) continue;
-      if (Date.now() > deadline) fail(`could not acquire ledger lock within ${waitMs}ms (held by a live writer?)`);
-      sleepMs(5 + Math.floor(Math.random() * 20));
-    }
-  }
-  const token = randomBytes(8).toString("hex");
   try {
-    const tmp = join(lock, `${LOCK_OWNER}.tmp`);
-    writeFileSync(tmp, JSON.stringify({ pid: process.pid, host: hostname(), token }));
-    renameSync(tmp, join(lock, LOCK_OWNER));
+    return logWithLock(lock, fn, {
+      waitMs,
+      timeoutMessage: `could not acquire ledger lock within ${waitMs}ms (held by a live writer?)`,
+    });
   } catch (error) {
-    try { rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ }
-    fail(`could not write lock owner in ${lock}: ${error.message}`);
+    if (error.code === "ENOENT") fail(`${base} does not exist — wrong proj/theme?`);
+    fail(error.message);
   }
-  heldLocks.set(lock, token);
-  try { return fn(); } finally { releaseLock(lock, token); }
 }
 
 function load({ mustExist = false } = {}) {
   let entries;
   try {
-    target = join(stageDirectory(base, stage ?? "implementation"), "findings.json");
     entries = readFindingLedgers(base);
   } catch (error) { fail(error.message); }
   if (mustExist && !entries.length) { console.error(`findings.mjs: no findings ledger in ${base}`); process.exit(2); }
@@ -247,7 +179,7 @@ function validateLedger(ledger) {
   for (const f of ledger.findings) {
     for (const req of ["id", "source", "severity", "status", "category", "summary", "created_at"])
       if (!f[req]) fail(`invalid record '${f.id ?? "?"}': missing ${req} — nothing written`);
-    if (!(f.severity in SEVERITY_ORDER)) fail(`invalid record '${f.id}': severity '${f.severity}' — nothing written`);
+    if (!Object.hasOwn(SEVERITY_ORDER, f.severity)) fail(`invalid record '${f.id}': severity '${f.severity}' — nothing written`);
     if (!STATUSES.includes(f.status)) fail(`invalid record '${f.id}': status '${f.status}' — nothing written`);
     for (const [field, [, check, what]] of Object.entries(ATTRIBUTION))
       if (f[field] != null && (typeof f[field] !== "string" || !check(f[field]))) fail(`invalid record '${f.id}': ${field} must be ${what} — nothing written`);
@@ -331,7 +263,13 @@ function findOrFail(ledger, id) {
 
 function defaultHarvestRoot() {
   const config = join(base, "3-4_plan", "wave-gate-config.json");
-  const appRoot = existsSync(config) ? JSON.parse(readFileSync(config, "utf8")).app_root ?? "." : ".";
+  let parsed = {};
+  if (existsSync(config)) {
+    try { parsed = JSON.parse(readFileSync(config, "utf8")); }
+    catch (error) { fail(`invalid JSON in ${config}: ${error.message}`); }
+    if (!isObject(parsed)) fail(`invalid ${config}: expected a JSON object`);
+  }
+  const appRoot = parsed.app_root ?? ".";
   if (typeof appRoot !== "string" || !appRoot.trim() || isAbsolute(appRoot) || appRoot.split(/[\\/]/).includes("..")) {
     fail("app_root must be a relative path without '..'");
   }
@@ -344,14 +282,14 @@ function harvestLines(root) {
   if (!(existsSync(root) && statSync(root).isDirectory())) { console.log(`findings.mjs: search root '${root}' does not exist — nothing to harvest`); process.exit(0); }
   let matches = "";
   try {
-    matches = execFileSync("grep", ["-R", "-n", "-I", "-E", "debt:", root, "--exclude-dir=.git", "--exclude-dir=node_modules", "--exclude-dir=specs"],
+    matches = execFileSync("grep", ["-R", "-n", "-I", "-E", "--exclude-dir=.git", "--exclude-dir=node_modules", "--exclude-dir=specs", "debt:", "--", root],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     // grep exits 1 without a match, 2 on unreadable files: use what it found; but never a truncated scan
     if (error.code === "ENOBUFS" || error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") fail("harvest found more than 64 MiB of markers — narrow the search root");
     matches = error.stdout ?? "";
   }
-  const found = matches.split("\n").map((l) => /^(.+):(\d+):(.*)$/.exec(l)).filter(Boolean);
+  const found = matches.split("\n").map((l) => /^([^:]+):(\d+):(.*)$/.exec(l)).filter(Boolean);
   if (found.length === 0) { console.log(`findings.mjs: no debt: markers under ${root}`); process.exit(0); }
   return found.map(([, file, line, text]) => {
     const note = /debt:\s*(.*)/.exec(text)?.[1] ?? text;
@@ -363,9 +301,20 @@ function harvestLines(root) {
 }
 
 if (cmd === "add" || cmd === "harvest") {
-  const waveIdx = cmd === "add" ? rest.indexOf("--wave") : -1;
-  const wave = waveIdx >= 0 ? Number(rest[waveIdx + 1]) : undefined;
-  if (waveIdx >= 0 && !Number.isInteger(wave)) fail("--wave must be an integer — nothing written");
+  let wave;
+  if (cmd === "add") {
+    const waveIdx = rest.indexOf("--wave");
+    if (waveIdx >= 0) {
+      const rawWave = rest[waveIdx + 1];
+      if (rawWave === undefined || rawWave.startsWith("--")) usage();
+      if (!/^[1-9][0-9]*$/.test(rawWave)) fail("--wave must be a positive integer (>= 1) — nothing written");
+      wave = Number(rawWave);
+      rest.splice(waveIdx, 2);
+    }
+    if (rest.length) usage();
+  } else {
+    if (rest.some((a) => a.startsWith("--")) || rest.length > 1) usage();
+  }
   const lines = cmd === "harvest"
     ? harvestLines(rest[0] ?? defaultHarvestRoot())
     : readFileSync(0, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -388,7 +337,8 @@ if (cmd === "add" || cmd === "harvest") {
     }
     if (rec.line != null && !Number.isInteger(rec.line)) fail(`optional field 'line' must be an integer or null: ${line}`);
     if (!SOURCES.includes(rec.source)) fail(`unknown source '${rec.source}' (known: ${SOURCES.join(", ")})`);
-    const severity = SEVERITY_MAP[String(rec.severity).toLowerCase()];
+    const sevKey = String(rec.severity).toLowerCase();
+    const severity = Object.hasOwn(SEVERITY_MAP, sevKey) ? SEVERITY_MAP[sevKey] : undefined;
     if (!severity) fail(`unknown severity '${rec.severity}' (mapping table in findings.mjs)`);
     const status = rec.status ?? "open";
     if (!STATUSES.includes(status)) fail(`unknown status '${rec.status}'`);
@@ -400,6 +350,7 @@ if (cmd === "add" || cmd === "harvest") {
       if (typeof value !== "string" || !check(value)) fail(`optional field '${field}' must be ${what}: ${line}`);
       attribution[field] = value;
     }
+    const recordWave = wave ?? (Number.isInteger(rec.wave) && rec.wave >= 1 ? rec.wave : undefined);
     return {
       source: rec.source, severity, status,
       category: rec.category ?? "general", summary: rec.summary,
@@ -408,14 +359,14 @@ if (cmd === "add" || cmd === "harvest") {
       ...(rec.anchor && { anchor: rec.anchor }),
       ...(rec.provider && { provider: rec.provider }),
       ...(rec.debt_marker && { debt_marker: rec.debt_marker }),
-      ...(wave != null && { wave }),
+      ...(recordWave != null && { wave: recordWave }),
       ...attribution,
     };
   });
 
   withLock(() => {
     const ledger = load();
-    const byKey = new Map(ledger.findings.filter(f => (origins.get(f.id) ?? target) === target || (!stage && origins.get(f.id) === join(base, "findings.json"))).map((f) => [dedupeKey(f), f]));
+    const byKey = new Map(ledger.findings.filter((f) => (origins.get(f.id) ?? target) === target).map((f) => [dedupeKey(f), f]));
     let added = 0, merged = 0, reopened = 0, changed = false;
 
     for (const incoming of incomingRecords) {
@@ -466,6 +417,7 @@ if (cmd === "add" || cmd === "harvest") {
   });
   flushEvents();
 } else if (cmd === "set-status") {
+  if (rest.some((a) => a.startsWith("--")) || rest.length < 2 || rest.length > 3) usage();
   const [id, status, fixCommit] = rest;
   if (!id || !STATUSES.includes(status)) usage();
   withLock(() => {
@@ -483,8 +435,8 @@ if (cmd === "add" || cmd === "harvest") {
   });
   flushEvents();
 } else if (cmd === "record-attempt") {
+  if (rest.length !== 1 || rest[0].startsWith("--")) usage();
   const [id] = rest;
-  if (!id) usage();
   withLock(() => {
     const ledger = load({ mustExist: true });
     const f = findOrFail(ledger, id);
@@ -496,6 +448,7 @@ if (cmd === "add" || cmd === "harvest") {
   });
   flushEvents();
 } else if (cmd === "auto-defer") {
+  if (rest.length) usage();
   withLock(() => {
     const ledger = load({ mustExist: true });
     let n = 0;
@@ -512,10 +465,12 @@ if (cmd === "add" || cmd === "harvest") {
   });
   flushEvents();
 } else if (cmd === "list") {
+  if (rest.length) usage();
   const ledger = load();
   if (stage) ledger.findings = ledger.findings.filter(f => origins.get(f.id) === target);
   console.log(JSON.stringify(ledger, null, 2));
 } else if (cmd === "queue") {
+  if (rest.length) usage();
   const ledger = load({ mustExist: true });
   const open = ledger.findings.filter(
     (f) => f.status === "open" && (f.severity === "critical" || f.severity === "high"),
@@ -535,6 +490,7 @@ if (cmd === "add" || cmd === "harvest") {
     .sort((a, b) => SEVERITY_ORDER[a.max_severity] - SEVERITY_ORDER[b.max_severity] || a.file.localeCompare(b.file));
   console.log(JSON.stringify(queue, null, 2));
 } else if (cmd === "stats") {
+  if (rest.length) usage();
   const ledger = load({ mustExist: true });
   const count = (fn) =>
     ledger.findings.reduce((acc, f) => { const k = fn(f); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});

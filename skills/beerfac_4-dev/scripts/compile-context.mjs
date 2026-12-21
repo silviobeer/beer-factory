@@ -8,10 +8,10 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync, rmSync, realpathSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { projectsRoot, projDir } from "./projects-root.mjs";
+import { projDir } from "./projects-root.mjs";
 import { fileURLToPath } from "node:url";
 
-import { slice, resolveStories } from "./document-parser.mjs";
+import { slice, resolveStories, fenceMask } from "./document-parser.mjs";
 import { parseArchitecture, validateArchitectureItems, ITEM_SECTIONS } from "./architecture-parser.mjs";
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 function context(argv) {
@@ -34,8 +34,10 @@ let waveArg = null, rolesDirArg = null;
 const positional = [];
 for (let i = 0; i < rest.length; i++) {
   if (rest[i] === "--wave") waveArg = rest[++i];
-  else if (rest[i] === "--roles-dir") rolesDirArg = rest[++i];
-  else if (rest[i].startsWith("--")) usage();
+  else if (rest[i] === "--roles-dir") {
+    rolesDirArg = rest[++i];
+    if (!rolesDirArg || rolesDirArg.startsWith("--")) usage();
+  } else if (rest[i].startsWith("--")) usage();
   else positional.push(rest[i]);
 }
 if (waveArg !== null && waveArg !== "all" && !/^\d+$/.test(waveArg ?? "")) usage();
@@ -53,7 +55,8 @@ if (!existsSync(BASE)) fail(`${BASE} not found — run from the repo root of an 
 // The one plan-folder resolution every plan read uses.
 const PLAN_DIR = join(BASE, "3-4_plan");
 if (!existsSync(PLAN_DIR)) fail(`${BASE} has no 3-4_plan/`, 2);
-const PLAN_RE = new RegExp(`^PROJ-${projX}-wave-(\\d+)-plan\\.md$`);
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const PLAN_RE = new RegExp(`^PROJ-${escapeRe(projX)}-wave-(\\d+)-plan\\.md$`);
 const PLAN_WAVES = readdirSync(PLAN_DIR).map((f) => f.match(PLAN_RE)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
 const planPath = (w) => join(PLAN_DIR, `PROJ-${projX}-wave-${w}-plan.md`);
 
@@ -67,12 +70,12 @@ function rolesDir() {
 // Minimal YAML subset for the manifest frontmatter: flat `key: value`,
 // string lists (`- item`), one-level nested maps under `claude:`.
 function parseFrontmatter(text, file) {
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!m) fail(`${file}: missing frontmatter`);
   const [, fm, body] = m;
   const out = {};
   let currentKey = null, currentMap = null;
-  for (const raw of fm.split("\n")) {
+  for (const raw of fm.split(/\r?\n/)) {
     if (!raw.trim() || raw.trim().startsWith("#")) continue;
     const indent = raw.match(/^\s*/)[0].length;
     const line = raw.trim();
@@ -99,8 +102,12 @@ function parseFrontmatter(text, file) {
   return { fm: out, body: body.trim() };
 }
 function coerce(v) {
+  v = v.trim();
+  const dq = v.match(/^"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$/);
+  if (dq) return dq[1];
+  const sq = v.match(/^'((?:[^']|'')*)'(?:\s+#.*)?$/);
+  if (sq) return sq[1].replace(/''/g, "'");
   v = v.replace(/\s+#.*$/, "").trim();
-  if (/^".*"$/.test(v) || /^'.*'$/.test(v)) return v.slice(1, -1);
   if (v === "true") return true;
   if (v === "false") return false;
   if (/^-?\d+$/.test(v)) return parseInt(v, 10);
@@ -123,6 +130,9 @@ function loadManifests() {
       if (fm[req] === undefined) fail(`${f}: missing required manifest field '${req}'`);
     // the name becomes a file name (roles/wave-N/<name>.md, .claude/agents/factory-<name>.md)
     if (typeof fm.name !== "string" || !/^[a-z][a-z0-9-]*$/.test(fm.name)) fail(`${f}: manifest name '${fm.name}' must match ^[a-z][a-z0-9-]*$`);
+    if (!Array.isArray(fm.inject)) fail(`${f}: manifest inject must be a list`);
+    if (typeof fm.budget_tokens !== "number" || !Number.isFinite(fm.budget_tokens) || fm.budget_tokens <= 0)
+      fail(`${f}: manifest budget_tokens must be a positive finite number`);
     for (const id of fm.inject)
       if (!SOURCE_IDS.includes(id)) fail(`${f}: unknown inject source id '${id}' (closed vocabulary: ${SOURCE_IDS.join(", ")})`);
     manifests.push({ ...fm, preamble: body, file: join(dir, f) });
@@ -157,10 +167,23 @@ function apiContractsOwnWave(wave) {
   const path = join(BASE, "api-contracts.md");
   if (!existsSync(path)) return `_(source missing: ${path} — no contracts yet)_`;
   // Keep ## sections whose heading names this wave; heuristic, documented.
-  const sections = readFileSync(path, "utf8").split(/^(?=## )/m);
-  const kept = sections.filter((s) => new RegExp(`wave\\s*${wave}\\b`, "i").test(s.split("\n")[0]));
+  const lines = readFileSync(path, "utf8").split(/\r?\n/);
+  const fenced = fenceMask(lines);
+  const sections = [];
+  let cur = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!fenced[i] && lines[i].startsWith("## ")) {
+      if (cur.length) sections.push(cur.join("\n"));
+      cur = [lines[i]];
+    } else if (cur.length) {
+      cur.push(lines[i]);
+    }
+  }
+  if (cur.length) sections.push(cur.join("\n"));
+  const waveRe = new RegExp(`wave\\s*${wave}\\b`, "i");
+  const kept = sections.filter((s) => waveRe.test(s.split("\n", 1)[0]));
   if (kept.length === 0) return `_(no api-contracts sections matched wave ${wave} — check ${path} headings)_`;
-  return kept.join("").trim();
+  return kept.join("\n").trim();
 }
 
 // The PROJ architecture (skill 3) is ONE document. Workers get its implementer
@@ -188,7 +211,7 @@ function wavePrds(text, plan) {
   }
   const header = lines.find((line) => /^\*\*PRDs involved:\*\*/.test(line));
   const ids = new Set([...((header ?? "").matchAll(/PRD-(\d+)/g))].map((m) => m[1]));
-  const story = new RegExp(`^## PROJ-${projX}-PRD-(\\d+)-US-\\d+(?::|\\s|$)`);
+  const story = new RegExp(`^## PROJ-${escapeRe(projX)}-PRD-(\\d+)-US-\\d+(?::|\\s|$)`);
   const missing = new Set(lines.map((line) => line.match(story)?.[1]).filter((id) => id && !ids.has(id)));
   if (missing.size) fail(`${plan}: **PRDs involved:** is missing ${[...missing].map((id) => `PRD-${id}`).join(", ")} from story sections`);
   return ids.size ? ids : null;

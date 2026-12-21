@@ -31,14 +31,6 @@ if [ -z "$PROJ" ] || [ -z "$THEME" ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STATE_SH="$SCRIPT_DIR/state.sh"
-# The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
-_factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
-[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_factory/scripts/factory-env.sh"
-if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
-PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
-BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
-GATE_CFG="$BASE/3-4_plan/wave-gate-config.json"
 
 # Sibling Stage 2 helpers may not be next to this script yet (preflight runs
 # BEFORE the framework copy step on a fresh target): fall back to the
@@ -46,14 +38,32 @@ GATE_CFG="$BASE/3-4_plan/wave-gate-config.json"
 resolve_helper() { # <name> -> path on stdout, or return 1
   local n="$1" p
   for p in "$SCRIPT_DIR/$n" \
+           "${CLAUDE_HOME:+$CLAUDE_HOME/skills/beerfac_4-dev/scripts/$n}" \
            "$HOME/.claude/skills/beerfac_4-dev/scripts/$n" \
+           "${AGENTS_HOME:+$AGENTS_HOME/skills/beerfac_4-dev/scripts/$n}" \
            "$HOME/.agents/skills/beerfac_4-dev/scripts/$n" \
-           "$HOME/.codex/skills/beerfac_4-dev/scripts/$n" \
            "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills/beerfac_4-dev/scripts/$n"; do
-    [ -f "$p" ] && { echo "$p"; return 0; }
+    [ -n "$p" ] && [ -f "$p" ] && { echo "$p"; return 0; }
   done
   return 1
 }
+
+STATE_SH="$(resolve_helper state.sh || echo "$SCRIPT_DIR/state.sh")"
+# The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
+_factory_env=""
+for _p in "$SCRIPT_DIR/factory-env.sh" \
+          "$SCRIPT_DIR/../../beerfac_factory/scripts/factory-env.sh" \
+          "${CLAUDE_HOME:+$CLAUDE_HOME/skills/beerfac_factory/scripts/factory-env.sh}" \
+          "$HOME/.claude/skills/beerfac_factory/scripts/factory-env.sh" \
+          "${AGENTS_HOME:+$AGENTS_HOME/skills/beerfac_factory/scripts/factory-env.sh}" \
+          "$HOME/.agents/skills/beerfac_factory/scripts/factory-env.sh" \
+          "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/skills/beerfac_factory/scripts/factory-env.sh"; do
+  [ -n "$_p" ] && [ -f "$_p" ] && { _factory_env="$_p"; break; }
+done
+if [ -n "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
+PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
+BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
+GATE_CFG="$BASE/3-4_plan/wave-gate-config.json"
 
 HARD_MISSING=()
 SKIPPED=()
@@ -65,8 +75,10 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 # Preflight runs in the control checkout's shell, which may not be the same
 # session any secret (SONAR_TOKEN or otherwise) was exported into.
-source "$SCRIPT_DIR/compat.sh"
-source "$SCRIPT_DIR/env-local.sh"
+_compat_sh="$(resolve_helper compat.sh)" || { echo "preflight: compat.sh not found" >&2; exit 1; }
+source "$_compat_sh"
+_env_local_sh="$(resolve_helper env-local.sh)" || { echo "preflight: env-local.sh not found" >&2; exit 1; }
+source "$_env_local_sh"
 resource_exit() {
   local rc="$1"
   if [ "$rc" -eq 64 ] || [ "$rc" -eq 77 ]; then
@@ -153,7 +165,7 @@ have flock || say "– flock absent: exclusive mkdir-lock fallback in use (optio
 
 # npm or pnpm — hard when the project builds with node (package.json present)
 APP_ROOT="."
-[ -f "$GATE_CFG" ] && APP_ROOT=$(jq -r 'if (.app_root | type) == "string" then .app_root else "." end' "$GATE_CFG" 2>/dev/null || echo .)
+[ -f "$GATE_CFG" ] && have jq && APP_ROOT=$(jq -r 'if (.app_root | type) == "string" then .app_root else "." end' "$GATE_CFG" 2>/dev/null || echo .)
 case "$APP_ROOT" in ''|/*|..|../*|*/..|*/../*) APP_ROOT="." ;; esac # an invalid app_root is the plan validator's and worktree.sh's job to refuse
 if [ -f "$APP_ROOT/package.json" ]; then
   if have pnpm || have npm; then say "✓ npm/pnpm"; else say "❌ npm/pnpm MISSING (hard — package.json present)"; HARD_MISSING+=("npm/pnpm"); fi
@@ -162,7 +174,7 @@ else
 fi
 
 # agent-browser — hard when frontend routes are planned
-if [ -f "$GATE_CFG" ] && jq -e '[.frontend.routes[]?] | length > 0' "$GATE_CFG" >/dev/null 2>&1; then
+if [ -f "$GATE_CFG" ] && have jq && jq -e '[.frontend.routes[]?] | length > 0' "$GATE_CFG" >/dev/null 2>&1; then
   if have agent-browser && agent_browser_contract; then
     say "✓ agent-browser (frontend waves planned; open/snapshot/errors contract)"
   else
@@ -251,7 +263,7 @@ done
 SUPABASE_AVAILABLE=false
 if have supabase; then
   say "✓ supabase"; SUPABASE_AVAILABLE=true
-elif have npx && npx supabase --version >/dev/null 2>&1; then
+elif have npx && npx --no-install supabase --version </dev/null >/dev/null 2>&1; then
   say "✓ supabase (via npx)"; SUPABASE_AVAILABLE=true
 else
   say "– supabase missing: skip (logged)"; SKIPPED+=("supabase")
@@ -284,47 +296,75 @@ if have sonar; then
   fi
 fi
 
+_env_has_sonar_token() {
+  local f="$1" line val found=1
+  [ -f "$f" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in SONAR_TOKEN=*)
+      val="${line#SONAR_TOKEN=}"
+      val="${val%\"}"; val="${val#\"}"; val="${val%\'}"; val="${val#\'}"
+      case "$val" in
+        *[!$' \t']*) found=0 ;;
+        *) found=1 ;;
+      esac
+    ;; esac
+  done < "$f"
+  return "$found"
+}
+
 # --- Sonar policy: only configured or explicitly required analysis is mandatory ---
 # sonar_cmd remains required plan metadata; it alone does not require analysis.
 # A wrapped scanner still needs an engine and scanner auth when analysis is required.
-if [ -f "$GATE_CFG" ] && ! jq -e 'type == "object" and (if has("sonar_required") then (.sonar_required | type == "boolean") else true end)' "$GATE_CFG" >/dev/null 2>&1; then
+if [ -f "$GATE_CFG" ] && ! have jq; then
+  say "– Sonar policy check skipped: jq missing"
+elif [ -f "$GATE_CFG" ] && ! jq -e 'type == "object" and (if has("sonar_required") then (.sonar_required | type == "boolean") else true end)' "$GATE_CFG" >/dev/null 2>&1; then
   say "❌ sonar_required must be boolean when present (hard — invalid Sonar policy)"
   HARD_MISSING+=("sonar_required")
-elif [ -e sonar-project.properties ] || { [ -f "$GATE_CFG" ] && jq -e '.sonar_required == true' "$GATE_CFG" >/dev/null 2>&1; }; then
-  if [ ! -f "$GATE_CFG" ] || ! jq -e '.sonar_cmd | select(type=="string" and test("\\S"))' "$GATE_CFG" >/dev/null 2>&1; then
+elif [ -e sonar-project.properties ] || { [ -f "$GATE_CFG" ] && have jq && jq -e '.sonar_required == true' "$GATE_CFG" >/dev/null 2>&1; }; then
+  if [ -f "$GATE_CFG" ] && ! have jq; then
+    say "– Sonar command check skipped: jq missing"
+  elif [ ! -f "$GATE_CFG" ] || ! jq -e '.sonar_cmd | select(type=="string" and test("\\S"))' "$GATE_CFG" >/dev/null 2>&1; then
     say "❌ required Sonar analysis needs a non-empty sonar_cmd"
     HARD_MISSING+=("sonar_cmd")
   else
     sonar_cmd=$(jq -r '.sonar_cmd' "$GATE_CFG")
     sonar_def="$sonar_cmd"
     sonar_script=$(printf '%s' "$sonar_cmd" | sed -nE 's/^(npm run|pnpm run|pnpm|yarn) ([A-Za-z0-9:._-]+)$/\2/p')
-    if [ -n "$sonar_script" ] && [ -f package.json ]; then
-      sonar_def=$(jq -r --arg s "$sonar_script" '.scripts[$s] // ""' package.json)
+    pkg_ok=true
+    if [ -n "$sonar_script" ] && [ -f "$APP_ROOT/package.json" ]; then
+      if ! sonar_def=$(jq -r --arg s "$sonar_script" '.scripts[$s] // ""' "$APP_ROOT/package.json" 2>/dev/null); then
+        say "❌ $APP_ROOT/package.json is not valid JSON (hard)"
+        HARD_MISSING+=("package-json")
+        pkg_ok=false
+      fi
     fi
 
-    sonar_engine=""
-    if have sonar-scanner; then
-      sonar_engine="sonar-scanner on PATH"
-    elif printf '%s' "$sonar_def" | grep -qE '@sonar/scan|sonarqube-scanner|sonar-scanner'; then
-      sonar_engine="npm-wrapped scanner engine"
-    fi
+    if [ "$pkg_ok" = true ]; then
+      sonar_engine=""
+      if have sonar-scanner; then
+        sonar_engine="sonar-scanner on PATH"
+      elif printf '%s' "$sonar_def" | grep -qE '@sonar/scan|sonarqube-scanner|sonar-scanner'; then
+        sonar_engine="npm-wrapped scanner engine"
+      fi
 
-    sonar_auth=""
-    if [ -n "${SONAR_TOKEN:-}" ]; then
-      sonar_auth="SONAR_TOKEN in env"
-    elif printf '%s' "$sonar_def" | grep -q '\.env\.local' \
-      && [ -f .env.local ] && grep -q '^SONAR_TOKEN=' .env.local; then
-      sonar_auth="SONAR_TOKEN sourced from .env.local by sonar_cmd"
-    fi
+      sonar_auth=""
+      if [ -n "${SONAR_TOKEN:-}" ]; then
+        sonar_auth="SONAR_TOKEN in env"
+      elif printf '%s' "$sonar_def" | grep -q '\.env\.local' \
+        && _env_has_sonar_token .env.local; then
+        sonar_auth="SONAR_TOKEN sourced from .env.local by sonar_cmd"
+      fi
 
-    if [ -z "$sonar_engine" ]; then
-      say "❌ no scanner engine for sonar_cmd '$sonar_cmd' (hard — no sonar-scanner on PATH and no npm-wrapped scanner in its definition)"
-      HARD_MISSING+=("sonar-scanner")
-    elif [ -z "$sonar_auth" ]; then
-      say "❌ SONAR_TOKEN not reachable by sonar_cmd (hard — not in env and not in an .env.local the command sources; \`sonar auth status\` alone does not authenticate the scanner, see sonar-cli skill)"
-      HARD_MISSING+=("sonar-scanner-auth")
-    else
-      say "✓ scanner engine ($sonar_engine), auth ($sonar_auth) for required Sonar analysis"
+      if [ -z "$sonar_engine" ]; then
+        say "❌ no scanner engine for sonar_cmd '$sonar_cmd' (hard — no sonar-scanner on PATH and no npm-wrapped scanner in its definition)"
+        HARD_MISSING+=("sonar-scanner")
+      elif [ -z "$sonar_auth" ]; then
+        say "❌ SONAR_TOKEN not reachable by sonar_cmd (hard — not in env and not in an .env.local the command sources; \`sonar auth status\` alone does not authenticate the scanner, see sonar-cli skill)"
+        HARD_MISSING+=("sonar-scanner-auth")
+      else
+        say "✓ scanner engine ($sonar_engine), auth ($sonar_auth) for required Sonar analysis"
+      fi
     fi
   fi
 elif [ -f "$GATE_CFG" ]; then
@@ -335,49 +375,124 @@ fi
 # Framework-owned files are versioned for the run but must not inherit the
 # target repo's formatting policy. Keep the lock out of git as well.
 if [ -f biome.json ]; then
-  node - <<'NODE'
+  if ! have node; then
+    say "❌ node missing — cannot merge Biome ignores into biome.json (hard)"
+    HARD_MISSING+=("biome-config")
+  elif node - <<'NODE'
 const fs = require("fs");
 const { execFileSync } = require("child_process");
 const path = "biome.json";
-const raw = fs.readFileSync(path, "utf8");
-const config = JSON.parse(raw);
-const ignored = [".claude/settings.json", "scripts/compile-context.mjs", "scripts/story-slice.mjs", "scripts/validate-wave-plan.mjs", "scripts/validate-prds.mjs", "scripts/validate-architecture.mjs", "scripts/document-parser.mjs", "scripts/architecture-parser.mjs", "scripts/validate-concept.mjs", "scripts/proj-questions.mjs", "scripts/gen-component-registry.mjs", "scripts/findings.mjs", "scripts/findings-store.mjs", "scripts/log.mjs", "scripts/render.mjs", "scripts/sync-framework.mjs", "scripts/quality.mjs", ".factory-helpers.json"];
-config.files ??= {};
-// Biome 2 removed `files.ignore` in favour of negated patterns in
-// `files.includes`, and rejects the old key outright — writing it makes
-// `biome check` exit non-zero on configuration alone. Follow whichever form
-// the target repo already uses; otherwise use the installed Biome major.
-if (Array.isArray(config.files.includes)) {
-  const negations = ignored.map((f) => `!${f}`);
-  config.files.includes = [...new Set([...config.files.includes, ...negations])];
-} else if (Array.isArray(config.files.ignore)) {
-  config.files.ignore = [...new Set([...(config.files.ignore ?? []), ...ignored])];
-} else {
-  let major = config.$schema?.match(/\/schemas\/(\d+)(?:\.|\/)/)?.[1];
-  for (const command of ["biome", "./node_modules/.bin/biome"]) {
-    if (major) break;
-    try {
-      major = execFileSync(command, ["--version"], { encoding: "utf8" }).match(/\b(\d+)\./)?.[1];
-    } catch {}
+try {
+  const raw = fs.readFileSync(path, "utf8");
+  const config = JSON.parse(raw);
+  const ignored = [
+    ".claude/settings.json",
+    "scripts/dev-status.mjs",
+    "scripts/dev-browser.mjs",
+    "scripts/dev-delivery.mjs",
+    "scripts/dev-evidence.mjs",
+    "scripts/dev-gate.mjs",
+    "scripts/dev-next.mjs",
+    "scripts/dev-plan-check.mjs",
+    "scripts/dev-run.mjs",
+    "scripts/dev-worker.mjs",
+    "scripts/dev-worktree.mjs",
+    "scripts/validate-prds.mjs",
+    "scripts/validate-architecture.mjs",
+    "scripts/validate-wave-plan.mjs",
+    "scripts/document-parser.mjs",
+    "scripts/architecture-parser.mjs",
+    "scripts/validate-concept.mjs",
+    "scripts/proj-questions.mjs",
+    "scripts/render.mjs",
+    "scripts/compile-context.mjs",
+    "scripts/story-slice.mjs",
+    "scripts/projects-root.mjs",
+    "scripts/sync-framework.mjs",
+    "scripts/log.mjs",
+    "scripts/findings.mjs",
+    "scripts/findings-store.mjs",
+    "scripts/quality.mjs",
+    "scripts/gen-component-registry.mjs",
+    "scripts/timeline.mjs",
+    ".factory-helpers.json"
+  ];
+  config.files ??= {};
+  // Biome 2 removed `files.ignore` in favour of negated patterns in
+  // `files.includes`, and rejects the old key outright — writing it makes
+  // `biome check` exit non-zero on configuration alone. Follow whichever form
+  // the target repo already uses; otherwise use the installed Biome major.
+  if (Array.isArray(config.files.includes)) {
+    const negations = ignored.map((f) => `!${f}`);
+    config.files.includes = [...new Set([...config.files.includes, ...negations])];
+  } else if (Array.isArray(config.files.ignore)) {
+    config.files.ignore = [...new Set([...(config.files.ignore ?? []), ...ignored])];
+  } else {
+    let major = config.$schema?.match(/\/schemas\/(\d+)(?:\.|\/)/)?.[1];
+    for (const command of ["biome", "./node_modules/.bin/biome"]) {
+      if (major) break;
+      try {
+        major = execFileSync(command, ["--version"], { encoding: "utf8" }).match(/\b(\d+)\./)?.[1];
+      } catch {}
+    }
+    if (!major) throw new Error("Cannot determine Biome major version; add $schema to biome.json");
+    if (Number(major) >= 2) config.files.includes = ["**", ...ignored.map((f) => `!${f}`)];
+    else config.files.ignore = ignored;
   }
-  if (!major) throw new Error("Cannot determine Biome major version; add $schema to biome.json");
-  if (Number(major) >= 2) config.files.includes = ["**", ...ignored.map((f) => `!${f}`)];
-  else config.files.ignore = ignored;
+  // Keep the target's own indentation: this file is linted by the formatter it
+  // configures, so reflowing it to two spaces fails a tab-indented repo's lint.
+  const indent = /^\t/m.test(raw) ? "\t" : 2;
+  fs.writeFileSync(path, JSON.stringify(config, null, indent) + "\n");
+} catch (error) {
+  console.error(`biome.json: ${error.message}`);
+  process.exit(1);
 }
-// Keep the target's own indentation: this file is linted by the formatter it
-// configures, so reflowing it to two spaces fails a tab-indented repo's lint.
-const indent = /^\t/m.test(raw) ? "\t" : 2;
-fs.writeFileSync(path, JSON.stringify(config, null, indent) + "\n");
 NODE
-  say "✓ Biome ignores merged for framework-owned files"
+  then
+    say "✓ Biome ignores merged for framework-owned files"
+  else
+    say "❌ failed to merge Biome ignores into biome.json (hard — JSONC/invalid JSON or missing \$schema)"
+    HARD_MISSING+=("biome-config")
+  fi
 elif [ ! -f biome.jsonc ]; then
-  printf '%b\n' '{' '\t"files": {' '\t\t"includes": [' '\t\t\t"**",' '\t\t\t"!.claude/settings.json",' '\t\t\t"!scripts/compile-context.mjs",' '\t\t\t"!scripts/story-slice.mjs",' '\t\t\t"!scripts/validate-wave-plan.mjs",' '\t\t\t"!scripts/validate-prds.mjs",' '\t\t\t"!scripts/validate-architecture.mjs",' '\t\t\t"!scripts/document-parser.mjs",' '\t\t\t"!scripts/architecture-parser.mjs",' '\t\t\t"!scripts/validate-concept.mjs",' '\t\t\t"!scripts/proj-questions.mjs",' '\t\t\t"!scripts/gen-component-registry.mjs",' '\t\t\t"!scripts/findings.mjs",' '\t\t\t"!scripts/findings-store.mjs",' '\t\t\t"!scripts/log.mjs",' '\t\t\t"!scripts/render.mjs"' '\t\t]' '\t}' '}' > biome.json
+  printf '%b\n' '{' '\t"files": {' '\t\t"includes": [' '\t\t\t"**",' \
+    '\t\t\t"!.claude/settings.json",' \
+    '\t\t\t"!scripts/dev-status.mjs",' \
+    '\t\t\t"!scripts/dev-browser.mjs",' \
+    '\t\t\t"!scripts/dev-delivery.mjs",' \
+    '\t\t\t"!scripts/dev-evidence.mjs",' \
+    '\t\t\t"!scripts/dev-gate.mjs",' \
+    '\t\t\t"!scripts/dev-next.mjs",' \
+    '\t\t\t"!scripts/dev-plan-check.mjs",' \
+    '\t\t\t"!scripts/dev-run.mjs",' \
+    '\t\t\t"!scripts/dev-worker.mjs",' \
+    '\t\t\t"!scripts/dev-worktree.mjs",' \
+    '\t\t\t"!scripts/validate-prds.mjs",' \
+    '\t\t\t"!scripts/validate-architecture.mjs",' \
+    '\t\t\t"!scripts/validate-wave-plan.mjs",' \
+    '\t\t\t"!scripts/document-parser.mjs",' \
+    '\t\t\t"!scripts/architecture-parser.mjs",' \
+    '\t\t\t"!scripts/validate-concept.mjs",' \
+    '\t\t\t"!scripts/proj-questions.mjs",' \
+    '\t\t\t"!scripts/render.mjs",' \
+    '\t\t\t"!scripts/compile-context.mjs",' \
+    '\t\t\t"!scripts/story-slice.mjs",' \
+    '\t\t\t"!scripts/projects-root.mjs",' \
+    '\t\t\t"!scripts/sync-framework.mjs",' \
+    '\t\t\t"!scripts/log.mjs",' \
+    '\t\t\t"!scripts/findings.mjs",' \
+    '\t\t\t"!scripts/findings-store.mjs",' \
+    '\t\t\t"!scripts/quality.mjs",' \
+    '\t\t\t"!scripts/gen-component-registry.mjs",' \
+    '\t\t\t"!scripts/timeline.mjs",' \
+    '\t\t\t"!.factory-helpers.json"' \
+    '\t\t]' '\t}' '}' > biome.json
   say "✓ Biome ignores created for framework-owned files"
 else
-  say "⚠ biome.jsonc detected — add framework-owned scripts + .claude/settings.json to files.ignore before the setup commit"
+  say "⚠ biome.jsonc detected — add framework-owned scripts + .claude/settings.json + .factory-helpers.json to files.ignore before the setup commit"
 fi
 if ! grep -qxF '.state.lock' .gitignore 2>/dev/null; then
-  [ -s .gitignore ] && [ -z "$(tail -c1 .gitignore)" ] || printf '\n' >> .gitignore
+  if [ -s .gitignore ] && [ -n "$(tail -c1 .gitignore)" ]; then printf '\n' >> .gitignore; fi
   printf '.state.lock\n' >> .gitignore
 fi
 
@@ -454,6 +569,9 @@ if [ -f "$BASE/state.json" ]; then
   if [ "$CODEX_STATE" != "ok" ]; then
     "$STATE_SH" set "$PROJ" "$THEME" .degraded true >/dev/null
     "$STATE_SH" set "$PROJ" "$THEME" .degraded_reason "$DEGRADED_REASON" >/dev/null
+  else
+    "$STATE_SH" set "$PROJ" "$THEME" .degraded false >/dev/null
+    "$STATE_SH" set "$PROJ" "$THEME" .degraded_reason null >/dev/null
   fi
   say "✓ preflight block written to $BASE/state.json"
 else

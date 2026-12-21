@@ -12,10 +12,11 @@
 #                                                         create minimal state.json (phase CP1, pending; .lifecycle as
 #                                                         given, default concept); idempotent
 #   state.sh get        <proj-x> <theme> <jq-path>        print a value, e.g. state.sh get 3 payments .phase
-#   state.sh set        <proj-x> <theme> <jq-path> <json> set a value (JSON or bare string); .phase/.status refused — use transition
+#   state.sh set        <proj-x> <theme> <jq-path> <json> set a value (JSON or bare string); .phase/.status/.history/.stops/.updated_at refused
 #   state.sh append     <proj-x> <theme> <jq-path> <json> append one element to an array (created when absent), atomically; refuses
 #                                                         .phase/.status/.history/.stops (those move only via transition)
-#   state.sh transition <proj-x> <theme> <phase> <status> [--reason <text>]
+#   state.sh dev-save   <proj-x> <theme>                  save .dev cursor from stdin JSON (version: 1)
+#   state.sh transition <proj-x> <theme> <phase> <status> [--reason <text>] [--dev]
 #                                                         legal phase/status transition; appends to .history.
 #                                                         A transition to 'blocked' also appends to .stops (phase, at,
 #                                                         reason) and, with --reason, sets .stop.reason/.stop.at — so every
@@ -54,7 +55,8 @@ Usage:
   state.sh get        <proj-x> <theme> <jq-path>
   state.sh set        <proj-x> <theme> <jq-path> <json-value>
   state.sh append     <proj-x> <theme> <jq-path> <json-element>
-  state.sh transition <proj-x> <theme> <phase> <status> [--reason <text>]   (--reason only with status blocked)
+  state.sh dev-save   <proj-x> <theme>
+  state.sh transition <proj-x> <theme> <phase> <status> [--reason <text>] [--dev]   (--reason only with status blocked)
   state.sh show       <proj-x> <theme>
 Phases: CP1 P0 P5 P6 P7 P8 done · Status: pending running approved blocked done
 Project status (.lifecycle, via set): planned concept building shipped dropped
@@ -131,6 +133,7 @@ validate() {
     | ($s | type == "object")
     and ($s | has("proj") and has("theme") and has("phase") and has("status") and has("updated_at"))
     and ($s.proj | type == "string" and test("^PROJ-[0-9]+$"))
+    and ($s.theme | type == "string")
     and (["CP1","P0","P5","P6","P7","P8","done"] | index($s.phase) != null)
     and (["pending","running","approved","blocked","done"] | index($s.status) != null)
     and (($s.status != "approved") or ($s.phase == "CP1"))
@@ -175,6 +178,17 @@ validate() {
       and (["pending","retained","removed"] | index($s.worktree.cleanup_status) != null)
       and (($s.worktree.cleanup_reason == null) or ($s.worktree.cleanup_reason | type == "string"))
     ))
+    and ((($s | has("dev")) | not) or (
+      ($s.dev | type == "object")
+      and ($s.dev.version == 1)
+      and (["checkpoint","plan","setup","implement","gate","integrate","validate","document","delivery","cleanup","done"] | index($s.dev.action) != null)
+      and ((($s.dev | has("approval")) | not) or ($s.dev.approval | type == "string" and test("^[a-f0-9]{64}$")))
+      and ((($s.dev | has("wave")) | not) or ($s.dev.wave | type == "number" and floor == . and . >= 0))
+      and ((($s.dev | has("attempts")) | not) or (
+        ($s.dev.attempts | type == "object")
+        and all($s.dev.attempts[]; type == "number" and floor == . and . >= 0 and . <= 3)
+      ))
+    ))
     and ([($s.lanes // [])[] | select((.provider? // "") as $p | ["claude","codex"] | index($p) | not)] | length == 0)
   ' "$1" >/dev/null 2>&1
 }
@@ -210,6 +224,8 @@ write() {
 
 require_state() { [ -f "$STATE" ] || { echo "state.sh: $STATE missing (create it via 'state.sh init' — owned by the checkpoint subskill of beerfac_4-dev)" >&2; exit 2; }; }
 
+DEV_UPDATE_FILTER='if ($dev | length) == 1 and $dev[0].version == 1 then .dev = $dev[0] | (if .dev.action == "done" then .lifecycle = "shipped" else . end) else error("invalid cursor") end'
+
 dev_input() {
   DEV_INPUT="$(mktemp "${BASE}/.dev.XXXXXX")"
   trap 'rm -f "$DEV_INPUT"' EXIT
@@ -227,15 +243,19 @@ case "$CMD" in
       echo "state.sh: $STATE already exists — init is a no-op"
       exit 0
     fi
-    jq -n --arg proj "PROJ-${PROJ}" --arg theme "$THEME" --arg now "$NOW" --arg lifecycle "$LIFECYCLE" '{
+    tmp="$(mktemp "${BASE}/.state.XXXXXX")"
+    if ! jq -n --arg proj "PROJ-${PROJ}" --arg theme "$THEME" --arg now "$NOW" --arg lifecycle "$LIFECYCLE" '{
       proj: $proj, theme: $theme,
       lifecycle: $lifecycle,
       phase: "CP1", status: "pending",
       updated_at: $now,
       degraded: false,
       lanes: [], authorship: {}, history: []
-    }' >"$STATE"
-    validate "$STATE" || { rm -f "$STATE"; fail "initial state invalid (bug)"; }
+    }' >"$tmp"; then
+      rm -f "$tmp"; fail "initial state generation failed"
+    fi
+    validate "$tmp" || { rm -f "$tmp"; fail "initial state invalid (bug)"; }
+    mv "$tmp" "$STATE"
     echo "state.sh: created $STATE ($LIFECYCLE, CP1:pending)"
     ;;
 
@@ -251,10 +271,11 @@ case "$CMD" in
     lock_state
     PATH_EXPR="$1"; VALUE="$2"
     case "$PATH_EXPR" in
-      .phase|.status) fail ".phase/.status are changed via 'transition', not 'set'" ;;
+      .phase|.status|.history|.stops) fail "$PATH_EXPR changes only via 'transition', not 'set'" ;;
+      .updated_at) fail ".updated_at is managed by state.sh" ;;
     esac
-    # jq empty (not -e): 'false' and 'null' are valid JSON but exit 1 under -e
-    if jq empty >/dev/null 2>&1 <<<"$VALUE"; then
+    # jq -s -e 'length == 1': accepts false/null/0, rejects "", whitespace, and multi-token strings like "123 456"
+    if jq -s -e 'length == 1' >/dev/null 2>&1 <<<"$VALUE"; then
       write "${PATH_EXPR} = \$v" --argjson v "$VALUE"
     else
       write "${PATH_EXPR} = \$v" --arg v "$VALUE"
@@ -268,37 +289,49 @@ case "$CMD" in
     case "$1" in
       .phase|.status|.history|.stops) fail "$1 changes only via 'transition'" ;;
     esac
-    jq -e . >/dev/null 2>&1 <<<"$2" || fail "append value is not valid JSON"
+    jq -s -e 'length == 1' >/dev/null 2>&1 <<<"$2" || fail "append value is not valid JSON"
     write "(${1} // []) as \$cur | if (\$cur | type) == \"array\" then ${1} = (\$cur + [\$v]) else error(\"not an array\") end" --argjson v "$2"
     ;;
 
   dev-save)
-    dev_input
+    [ $# -eq 0 ] || usage
+    require_state
     # Keep large receipts off the command line. A phase change and its resume
     # cursor must survive interruption together.
-    require_state
+    dev_input
     lock_state
-    write 'if ($dev | length) == 1 and $dev[0].version == 1 then .dev = $dev[0] | (if .dev.action == "done" then .lifecycle = "shipped" else . end) else error("invalid cursor") end' --slurpfile dev "$DEV_INPUT"
+    write "$DEV_UPDATE_FILTER" --slurpfile dev "$DEV_INPUT"
     ;;
 
   transition)
-    DEV_FILTER='.'
-    DEV_ARGS=()
-    if [ "${3:-}" = --dev ] && [ $# -eq 3 ]; then
-      dev_input
-      DEV_FILTER='if ($dev | length) == 1 and $dev[0].version == 1 then .dev = $dev[0] | (if .dev.action == "done" then .lifecycle = "shipped" else . end) else error("invalid cursor") end'
-      DEV_ARGS=(--slurpfile dev "$DEV_INPUT")
-      set -- "$1" "$2"
-    fi
     [ $# -ge 2 ] || usage
     TO_PHASE="$1"; TO_STATUS="$2"; shift 2
-    HAS_REASON=false; REASON=""
-    if [ $# -gt 0 ]; then
-      [ $# -eq 2 ] && [ "$1" = "--reason" ] && [ -n "$2" ] || usage
-      HAS_REASON=true; REASON="$2"
-      [ "$TO_STATUS" = "blocked" ] || fail "--reason is only valid for a transition to blocked"
-    fi
+    HAS_REASON=false; REASON=""; HAS_DEV=false
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --reason)
+          [ $# -ge 2 ] && [ -n "$2" ] || usage
+          [ "$HAS_REASON" = false ] || usage
+          HAS_REASON=true; REASON="$2"; shift 2
+          ;;
+        --dev)
+          [ "$HAS_DEV" = false ] || usage
+          HAS_DEV=true; shift
+          ;;
+        *)
+          usage
+          ;;
+      esac
+    done
+    [ "$HAS_REASON" = false ] || [ "$TO_STATUS" = "blocked" ] || fail "--reason is only valid for a transition to blocked"
     require_state
+    DEV_FILTER='.'
+    DEV_ARGS=()
+    if [ "$HAS_DEV" = true ]; then
+      dev_input
+      DEV_FILTER="$DEV_UPDATE_FILTER"
+      DEV_ARGS=(--slurpfile dev "$DEV_INPUT")
+    fi
     lock_state
     FROM_PHASE="$(jq -r '.phase' "$STATE")"
     FROM_STATUS="$(jq -r '.status' "$STATE")"
@@ -334,9 +367,11 @@ case "$CMD" in
     if [ "$TO_STATUS" = "blocked" ]; then
       STOPS_FILTER='(if $has then .stop = ((.stop // {}) + {reason: $reason, at: $now}) else . end)
         | (.stop // {}) as $st
-        | ((($st.reason // null) != null) and (((.stops // []) | map(.stop_at) | index($st.at // "")) == null)) as $fresh
+        | ($has or ((($st.reason // null) != null) and ((($st.at // null) == null) or (((.stops // []) | map(.stop_at) | index($st.at)) == null)))) as $fresh
+        | (if $fresh and (($st.at // null) == null) then .stop.at = $now else . end)
         | .stops = ((.stops // []) + [{phase: $tp, from: ($fp + ":" + $fs), at: $now,
-            reason: (if $fresh then $st.reason else null end), stop_at: (if $fresh then ($st.at // null) else null end)}])'
+            reason: (if $fresh then $st.reason else null end),
+            stop_at: (if $fresh then ($st.at // $now) else null end)}])'
     fi
     write ".phase = \$tp | .status = \$ts
            | .history += [{from: (\$fp + \":\" + \$fs), to: (\$tp + \":\" + \$ts), at: \$now}]

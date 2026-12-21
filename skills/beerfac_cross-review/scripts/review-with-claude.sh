@@ -27,8 +27,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$PROMPT" ] && [ -f "$PROMPT" ] || { echo "review-with-claude.sh: --prompt <file> required" >&2; exit 64; }
-case "$MAX_TURNS" in ''|*[!0-9]*) echo "review-with-claude.sh: --max-turns must be a positive integer" >&2; exit 64 ;; esac
-[ "$MAX_TURNS" -gt 0 ] || { echo "review-with-claude.sh: --max-turns must be a positive integer" >&2; exit 64; }
+[[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo "review-with-claude.sh: --timeout must be a positive integer" >&2; exit 64; }
+[[ "$MAX_TURNS" =~ ^[1-9][0-9]*$ ]] || { echo "review-with-claude.sh: --max-turns must be a positive integer" >&2; exit 64; }
 command -v claude >/dev/null 2>&1 || { echo "review-with-claude.sh: claude CLI not found" >&2; exit 1; }
 
 # Claude Code's documented stdin ceiling is 10 MB. Detect it here so callers
@@ -45,10 +45,22 @@ RAW="$(mktemp)"
 RESOURCE_LOG="$(mktemp)"
 trap 'rm -f "$RAW" "$RESOURCE_LOG"' EXIT
 
-kill_tree() { # whole process group, TERM then KILL (mirrors run-phase.sh kill_group)
-  kill -TERM -- "-$1" 2>/dev/null || true
-  sleep 2
-  kill -KILL -- "-$1" 2>/dev/null || true
+kill_tree() { # whole process group (or pid when SETSID_GROUP=false), TERM then KILL
+  local pid="$1" target="$1" until
+  if [ "${SETSID_GROUP:-true}" = true ]; then
+    target="-$1"
+  else
+    pkill -TERM -P "$pid" 2>/dev/null || true
+  fi
+  kill -TERM -- "$target" 2>/dev/null || true
+  # Allow resource_run's _resource_cancel (2s grace + cleanup) to finish before SIGKILL.
+  until=$((SECONDS + 4))
+  while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$until" ]; do sleep 0.1; done
+  if kill -0 "$pid" 2>/dev/null; then
+    [ "${SETSID_GROUP:-true}" = true ] || pkill -KILL -P "$pid" 2>/dev/null || true
+    kill -KILL -- "$target" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true
 }
 
 MODEL_ARGS=()
@@ -89,7 +101,7 @@ trap 'rm -f "$RAW" "$RESOURCE_LOG"' EXIT
 cat "$RESOURCE_LOG" >&2
 # Inspect error envelopes only: a finding about rate limits is not provider failure.
 PROVIDER_ERRORS="$(jq -Rsc '. as $raw | [(try ($raw | fromjson) catch ($raw | split("\n")[] | fromjson?)) | select(type == "object" and (.is_error == true or .type == "error" or .type == "turn.failed" or .error? != null))]' "$RAW" 2>/dev/null || true)"
-if [ "$RC" -ne 0 ] && [ -n "$PROVIDER_ERRORS" ] && grep -Eqi 'usage_limit_reached|insufficient_quota|rate_limit_exceeded|overloaded_error|quota[ _-]*(exhausted|exceeded)|usage limit|rate limit|HTTP[ /:_-]*429' <<<"$PROVIDER_ERRORS"; then
+if [ "$RC" -ne 0 ] && [ -n "$PROVIDER_ERRORS" ] && grep -Eqi 'usage_limit_reached|insufficient_quota|rate_limit_exceeded|overloaded_error|quota[ _-]*(exhausted|exceeded)|usage limit|rate limit|(HTTP|Error)[ /:_-]*429|"status(Code)?"[[:space:]]*:[[:space:]]*429' <<<"$PROVIDER_ERRORS"; then
   echo "review-with-claude.sh: provider-unavailable (quota/rate limit/capacity); no review completed" >&2
   exit 75
 fi
@@ -104,8 +116,15 @@ if [ "$RC" -ne 0 ]; then
 fi
 
 # A nominally successful CLI process can still return a structured API/auth
-# failure. Infrastructure markers must never coexist with a finding and pass.
-if grep -Eqi 'review-blocked|bubblewrap|user namespaces|sandbox[[:space:]]+(error|failed)|failed[[:space:]]+to.*sandbox' "$RAW"; then
+# failure. Infrastructure markers must never coexist with a finding and pass,
+# but finding summaries mentioning sandbox/rate-limit topics must not trigger.
+SANDBOX_TEXT="$(jq -Rsc '
+  . as $raw
+  | (try [$raw | fromjson] catch [$raw | split("\n")[] | (try fromjson catch .)])
+  | map(if type == "object" then del(.structured_output) | tojson else tostring end)
+  | join("\n")
+' "$RAW" 2>/dev/null || cat "$RAW")"
+if grep -Eqi 'review-blocked|bubblewrap|user namespaces|sandbox[[:space:]]+(error|failed)|failed[[:space:]]+to.*sandbox' <<<"$SANDBOX_TEXT"; then
   echo "review-with-claude.sh: sandbox/infrastructure failure — reviewer did not reliably read the embedded material" >&2
   tail -n 5 "$RAW" >&2 || true
   exit 1

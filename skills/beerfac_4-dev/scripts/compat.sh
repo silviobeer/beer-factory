@@ -31,7 +31,7 @@ else
     while [ ! -d "$p" ]; do rest="/${p##*/}$rest"; p="${p%/*}"; [ -n "$p" ] || p=/; done
     node -p 'require("path").resolve(process.argv[1])' "$(cd -P "$p" && pwd)$rest"
   }
-  relpath() { node -p 'require("path").relative(process.argv[1], process.argv[2])' "$(abspath "$1")" "$(abspath "$2")"; }
+  relpath() { node -p 'require("path").relative(process.argv[1], process.argv[2]) || "."' "$(abspath "$1")" "$(abspath "$2")"; }
 fi
 
 # timeout: GNU timeout, then coreutils' gtimeout, else a perl shim with GNU semantics
@@ -53,12 +53,12 @@ else
     setpgrp(0, 0) unless $fg;
     my $pid = fork(); defined $pid or die "timeout: fork: $!\n";
     if (!$pid) { exec @ARGV or do { print STDERR "timeout: $ARGV[0]: $!\n"; POSIX::_exit($!{ENOENT} ? 127 : 126) } }
-    my ($timed_out, $target) = (0, $fg ? $pid : -$pid);
+    my ($timed_out, $target) = (0, $fg ? $pid : -$$);
     $SIG{ALRM} = sub {
       if (!$timed_out) { $timed_out = 1; local $SIG{TERM} = "IGNORE"; kill "TERM", $target; alarm($ka) if $ka }
-      else { local $SIG{TERM} = "IGNORE"; kill "KILL", $target }
+      else { kill "KILL", $target }
     };
-    $SIG{$_} = sub { local $SIG{TERM} = "IGNORE"; kill $_[0], $target } for qw(TERM INT HUP);
+    $SIG{$_} = sub { local $SIG{$_[0]} = "IGNORE"; kill $_[0], $target } for qw(TERM INT HUP);
     alarm $secs;
     my $r; do { $r = waitpid($pid, 0) } while ($r == -1 && $!{EINTR});
     my $st = $?;
@@ -139,7 +139,7 @@ _resource_path_safe() { # <d|f> <path>: real (non-symlink) dir/file owned by cur
 
 # Memory headroom in MiB: MemAvailable, capped by a cgroup v2 limit (Linux), or vm_stat (macOS). The *_FILE/_DIR overrides let tests mock telemetry.
 available_mem_mb() {
-  local meminfo="${FACTORY_MEMINFO_FILE:-/proc/meminfo}" key kb rest max cur dir root group avail line
+  local meminfo="${FACTORY_MEMINFO_FILE:-/proc/meminfo}" key kb rest max cur dir root group avail
   if [[ -n "${FACTORY_VMSTAT_FILE:-}" || ! -r "$meminfo" ]]; then vm_stat_available_mb; return; fi
   kb=""
   while read -r key rest; do
@@ -183,6 +183,7 @@ memory_psi_full() {
         done ;;
     esac
   done <"$psi_file"
+  return 0
 }
 
 _resource_owner_identity() {
@@ -220,7 +221,7 @@ _resource_cancel() {
 # Missing config uses defaults; missing telemetry warns (never invents an OOM diagnosis).
 # Nested calls share the outer slot. Limits cover participating commands, not unrelated processes.
 resource_run() (
-  local cfg="$1" label="$2" policy min psi_limit wait workers cap deadline avail psi problem slot rc child="" receipt="" identity
+  local cfg="$1" label="$2" min psi_limit wait workers cap deadline avail psi problem slot rc child="" receipt="" identity
   shift 2
   if [[ -f "$cfg" ]]; then
     local parsed
@@ -384,7 +385,8 @@ forge_runs() {
             status: (if .state == "success" then "success" elif .state == "pending" then "pending" else "failed" end) } ] )
         | group_by(.source) | map(max_by(.id))' ;;
     *)
-      all="$(glab api "projects/:id/merge_requests/${pr}/pipelines" 2>/dev/null)" || { echo '[]'; return 0; }
+      all="$(glab api "projects/:id/merge_requests/${pr}/pipelines" 2>/dev/null)" || { [ "${FACTORY_DEV_STRICT_CI:-}" != 1 ] || return 1; echo '[]'; return 0; }
+      [ -n "$all" ] || { [ "${FACTORY_DEV_STRICT_CI:-}" != 1 ] || return 1; echo '[]'; return 0; }
       for sha in $(jq -r '[.[].sha] | unique | .[]' <<<"$all"); do
         case "$ours$not_ours" in *" $sha "*) continue ;; esac
         commit="$(glab api "projects/:id/repository/commits/${sha}" 2>/dev/null)" || { [ "${FACTORY_DEV_STRICT_CI:-}" != 1 ] || return 1; continue; }
@@ -396,7 +398,7 @@ forge_runs() {
 
 # forge_failed_logs <number> <run-id> <head7>: verbatim tails of the failed jobs of one red run.
 forge_failed_logs() {
-  local pr="$1" run="$2" head7="$3" jobs job
+  local pr="$1" run="$2" head7="$3" jobs job_id job_name
   case "$(forge_kind)" in
     github)
       echo "── failed check ${run} on ${head7} (last 200 log lines, verbatim) ──" >&2
@@ -405,9 +407,10 @@ forge_failed_logs() {
         | tail -n 200 >&2 || true ;;
     *)
       jobs="$(glab api "projects/:id/pipelines/${run}/jobs" 2>/dev/null || echo '[]')"
-      for job in $(jq -r '.[] | select(.status == "failed" and (.allow_failure | not)) | "\(.id):\(.name)"' <<<"$jobs"); do
-        echo "── failed job ${job#*:} (${job%%:*}) of pipeline ${run} on ${head7} (last 200 log lines, verbatim) ──" >&2
-        glab api "projects/:id/jobs/${job%%:*}/trace" 2>/dev/null | tail -n 200 >&2 || true
-      done ;;
+      while IFS=: read -r job_id job_name; do
+        [ -n "$job_id" ] || continue
+        echo "── failed job ${job_name} (${job_id}) of pipeline ${run} on ${head7} (last 200 log lines, verbatim) ──" >&2
+        glab api "projects/:id/jobs/${job_id}/trace" 2>/dev/null | tail -n 200 >&2 || true
+      done < <(jq -r '.[] | select(.status == "failed" and (.allow_failure | not)) | "\(.id):\(.name)"' <<<"$jobs") ;;
   esac
 }

@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { dirtyWorktree } from "./dev-evidence.mjs";
 
 function ensure(ok, reason) {
   if (!ok) throw new Error(reason);
@@ -11,7 +12,9 @@ function ensure(ok, reason) {
 
 export async function deliver({project, dir, workspace, mode = "local", factory, head, draftOnly = false}) {
   const {id, path, branch, base} = workspace;
-  const [, x, theme] = project.match(/^PROJ-(\d+)-(.+)$/);
+  const match = project.match(/^PROJ-(\d+)-(.+)$/);
+  ensure(match, "Invalid project identifier: " + project);
+  const [, x, theme] = match;
   const env = {...process.env, FACTORY_PROJECTS_DIR: dirname(dir), FACTORY_FORGE: mode,
     FACTORY_DEV_STRICT_CI: "1", GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1"};
   const run = (bin, ...args) => execFileSync(bin, args, {
@@ -24,9 +27,7 @@ export async function deliver({project, dir, workspace, mode = "local", factory,
     ensure(head && git("rev-parse", "HEAD") === head && git("symbolic-ref", "--short", "HEAD") === branch,
       "Delivery branch or head changed");
     git("merge-base", "--is-ancestor", base, head);
-    const dirty = git("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none")
-      .split("\0").filter(line => line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
-    ensure(!dirty.length, "Uncommitted delivery changes");
+    ensure(!dirtyWorktree(path, env).length, "Uncommitted delivery changes");
   }
   verifyHead();
   const hosted = mode !== "local";
@@ -43,11 +44,13 @@ export async function deliver({project, dir, workspace, mode = "local", factory,
   if (!hosted) return {mode, head, report, ready: false, ci: "not-run"};
 
   const plan = JSON.parse(readFileSync(join(dir, "3-4_plan", "dev.json"), "utf8"));
-  const repo = plan.repos.find(repo => repo.id === id);
+  const repo = plan.repos?.find(repo => repo.id === id);
+  ensure(repo, "Repository missing from plan: " + id);
   ensure(repo.origin && git("remote","get-url","--all","origin") === repo.origin &&
     git("remote","get-url","--push","--all","origin") === repo.origin, "Unreviewed origin or push destination");
-  const destination = repo.origin.replace(/^(?:https:\/\/|ssh:\/\/git@|git@)/,"").replace(/\.git$/,"").replace(":", "/");
-  ensure(/^[a-zA-Z0-9.-]+\/[a-zA-Z0-9_.\/-]+$/.test(destination), "Use a credential-free hosted origin");
+  const originMatch = /^(?:(?:https:\/\/|ssh:\/\/git@)([a-zA-Z0-9.-]+)(?::\d+)?\/|git@([a-zA-Z0-9.-]+):)([a-zA-Z0-9_.\/-]+)$/.exec(repo.origin.replace(/\.git$/, ""));
+  ensure(originMatch && !originMatch[3].includes("..") && !originMatch[3].startsWith("/") && !originMatch[3].endsWith("/"), "Use a credential-free hosted origin");
+  const destination = (originMatch[1] ?? originMatch[2]) + "/" + originMatch[3];
   env.GH_REPO = destination;
   env.GITLAB_REPO = destination;
   const target = repo.base.replace(/^(refs\/heads\/|refs\/remotes\/origin\/|origin\/)/, "");
@@ -93,7 +96,7 @@ export async function deliver({project, dir, workspace, mode = "local", factory,
   ensure(pr?.sha === head && (!existing || existing.number === pr.number), "Draft revision changed or unavailable");
   const number = String(pr.number);
   // Refresh changed evidence after a repair, ignoring only the render clock.
-  const stable = text => (text ?? "").trimEnd().replace(/ at [0-9T:.Z-]+ — do not edit by hand\._$/, "");
+  const stable = text => (text ?? "").replace(/\r\n/g, "\n").trimEnd().replace(/ at [0-9T:.Z-]+ — do not edit by hand\._$/, "");
   if (existing && stable(pr.body) !== stable(body)) {
     ensure(pr.draft, "Ready request body is stale. Return it to draft before refreshing evidence.");
     if (github) run("gh", "pr", "edit", number, "--body-file", report);

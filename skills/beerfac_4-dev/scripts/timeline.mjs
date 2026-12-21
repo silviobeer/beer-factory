@@ -25,8 +25,8 @@
 // reason of every stop. Anything the run never recorded is shown as such ("not recorded", "n/a"),
 // never estimated. --now fixes the end of open intervals (reproducible output).
 // Exit: 0 ok · 2 state.json / specs dir missing · 64 usage
-import { readFileSync, existsSync, readdirSync, lstatSync } from "node:fs";
-import { join, basename, resolve } from "node:path";
+import { readFileSync, existsSync, readdirSync, lstatSync, realpathSync } from "node:fs";
+import { join, basename, resolve, relative, isAbsolute } from "node:path";
 import { execFileSync } from "node:child_process";
 import { readFindings } from "./findings-store.mjs";
 import { eventsFile, projectsRoot, projDir } from "./projects-root.mjs";
@@ -48,7 +48,7 @@ for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (VALUED.includes(a)) { if (a in flags || i + 1 >= argv.length) usage(); flags[a] = argv[++i]; }
   else if (a === "--json" || a === "--all") flags[a] = true;
-  else if (a.startsWith("--")) continue; // unknown flags were always ignored
+  else if (a.startsWith("--")) usage();
   else positional.push(a);
 }
 const all = flags["--all"] === true;
@@ -70,7 +70,42 @@ const median = (xs) => {
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
-const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+const git = (args, cwd) => execFileSync("git", cwd ? ["-C", cwd, ...args] : args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+const realpathOr = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
+function readRangeCommits(cwd, baseSha, branch, base, allowHeadFallback = true) {
+  const ref = (name) => { try { git(["rev-parse", "--verify", "--quiet", `${name}^{commit}`], cwd); return true; } catch { return false; } };
+  const tip = branch && ref(branch) ? branch : (allowHeadFallback ? "HEAD" : null);
+  if (!tip || !baseSha || !ref(baseSha)) return null;
+  let specDirs = [];
+  try {
+    const repoRoot = realpathOr(git(["rev-parse", "--show-toplevel"], cwd).trim());
+    const relBase = relative(repoRoot, realpathOr(base)).replaceAll("\\", "/").replace(/\/+$/, "");
+    if (relBase === "") specDirs = ["1_concept/", "2_PRDs/", "3-4_plan/"];
+    else if (!relBase.startsWith("..") && !isAbsolute(relBase)) specDirs = ["1_concept/", "2_PRDs/", "3-4_plan/"].map((d) => `${relBase}/${d}`);
+  } catch { /* outside git repo */ }
+  const raw = git(["log", "-z", "--format=%x1e%H%x00%at%x00%s", "--name-only", `${baseSha}..${tip}`], cwd);
+  return raw.split("\x1e").filter(Boolean).map((block) => {
+    const [sha, at, subject, ...rawFiles] = block.split("\0");
+    const files = rawFiles.map((f, i) => (i === 0 ? f.replace(/^\n/, "") : f)).filter(Boolean);
+    return { sha, at: Number(at) * 1000, subject, files, specDirs };
+  });
+}
+
+function devWaves(base, state) {
+  try {
+    const plan = readJson(join(base, "3-4_plan", "dev.json"));
+    const waves = Array.isArray(plan?.waves) ? plan.waves : [];
+    return {
+      current: Math.min((state.dev.wave ?? 0) + 1, waves.length),
+      total: waves.length,
+      stories: Object.fromEntries(waves.flatMap((w, i) => (w.stories ?? []).map((s) => [
+        s.id,
+        { wave: i + 1, status: state.dev.qa ? "verified" : (state.dev.finished?.includes(s.id) ? "done" : "pending") },
+      ]))),
+    };
+  } catch { return null; }
+}
 
 // Outer Ralph rounds per wave (the gate's ralph-wave-N.json .rounds): how many ac-only and full rounds a wave needed, how long
 // each took and how the AC counts moved. Rounds are shown as recorded; nothing is derived for evidence that has none.
@@ -98,6 +133,10 @@ function outerRalphSummary(perWave) {
 // Everything measured for one PROJ.
 function analyze(base) {
   const state = readJson(join(base, "state.json"));
+  if (state.dev?.version === 1 && !state.waves) {
+    const synthesized = devWaves(base, state);
+    if (synthesized) state.waves = synthesized;
+  }
 
   // ---- phase intervals from history ---------------------------------------
   // Each history entry opens a (phase,status) segment that lasts until the next entry; the last
@@ -139,7 +178,7 @@ function analyze(base) {
     const row = rows.find((x) => x.phase === l.phase);
     if (!row) continue;
     row.lanes++;
-    if (l.started_at && l.ended_at) row.laneMs += ms(l.ended_at) - ms(l.started_at);
+    if (l.started_at && l.ended_at) { const d = ms(l.ended_at) - ms(l.started_at); if (isNum(d)) row.laneMs += d; }
     if (typeof l.exit_code === "number" && l.exit_code !== 0) row.failedLanes++;
     if (typeof l.tokens === "number") { row.tokens += l.tokens; row.laneTokens++; }
   }
@@ -166,20 +205,29 @@ function analyze(base) {
   const cp1 = [...history].reverse().find((h) => h.to === "CP1:approved");
   let commits = null;
   try {
-    const ref = (name) => { try { git(["rev-parse", "--verify", "--quiet", `${name}^{commit}`]); return true; } catch { return false; } };
-    const tip = state.branch && ref(state.branch) ? state.branch : "HEAD";
-    if (!state.base_sha || !ref(state.base_sha)) throw new Error("no base_sha");
-    commits = git(["log", "--format=@@%H%x09%at%x09%s", "--name-only", `${state.base_sha}..${tip}`]).split("@@").filter(Boolean).map((block) => {
-      const [head, ...files] = block.split("\n");
-      const [sha, at, ...subject] = head.split("\t");
-      return { sha, at: Number(at) * 1000, subject: subject.join("\t"), files: files.filter(Boolean) };
-    });
+    if (state.base_sha) {
+      commits = readRangeCommits(null, state.base_sha, state.branch, base, true);
+    } else if (state.dev?.version === 1 && Array.isArray(state.dev.spaces) && state.dev.spaces.length) {
+      const seen = new Set(), collected = [];
+      let anyRange = false;
+      for (const space of state.dev.spaces) {
+        if (!space?.base) continue;
+        const cwd = space.path && existsSync(space.path) ? space.path : (space.control && existsSync(space.control) ? space.control : null);
+        if (!cwd) continue;
+        try {
+          const part = readRangeCommits(cwd, space.base, space.branch, base, cwd === space.path);
+          if (!part) continue;
+          anyRange = true;
+          for (const c of part) if (!seen.has(c.sha)) { seen.add(c.sha); collected.push(c); }
+        } catch { /* unreadable space range */ }
+      }
+      if (anyRange) commits = collected;
+    }
   } catch { /* no usable git range: commit metrics are reported as unavailable */ }
   // Rework = work redone after the plan was approved: a fix/revert commit, or one that edits the
   // approved spec artifacts (concept, PRDs, architecture, plan). Evidence dirs are not rework.
-  const SPEC_DIRS = ["1_concept/", "2_PRDs/", "3-4_plan/"].map((d) => `${base}/${d}`);
   const afterCp1 = commits && cp1 ? commits.filter((c) => c.at >= ms(cp1.at)) : [];
-  const rework = afterCp1.filter((c) => /^(fix|revert)(\(|:|!)/.test(c.subject) || c.files.some((f) => SPEC_DIRS.some((d) => f.startsWith(d))));
+  const rework = afterCp1.filter((c) => /^(fix|revert)(\(|:|!)/.test(c.subject) || c.files.some((f) => c.specDirs.some((d) => f.startsWith(d))));
   for (const c of commits ?? []) { const row = phaseAt(c.at); if (row) row.commits++; }
 
   // ---- findings: by source and lifecycle -----------------------------------------
@@ -195,7 +243,7 @@ function analyze(base) {
   const fixedWithTime = findings.filter((f) => f.status === "fixed" && f.fixed_at && f.created_at);
   const lifecycle = {
     fixed: findings.filter((f) => f.status === "fixed").length,
-    time_to_fix_median_ms: median(fixedWithTime.map((f) => ms(f.fixed_at) - ms(f.created_at))),
+    time_to_fix_median_ms: median(fixedWithTime.map((f) => ms(f.fixed_at) - ms(f.created_at)).filter(isNum)),
     time_to_fix_known: fixedWithTime.length,
     reopened: findings.reduce((t, f) => t + (f.reopen_count ?? 0), 0),
   };
@@ -206,58 +254,8 @@ function analyze(base) {
   // With round evidence (.rounds, one record per gate invocation) an AC passed first time when it passed in the first round
   // that reached a verdict (an infrastructure stop or an interruption says nothing about the code and is skipped). Older
   // evidence has no rounds: there an AC passed first time when its command passed on attempt 1; later attempts are recovery.
-  const progress = join(base, "5_progress");
-  // The same files carry duration_seconds / reused per command and regression (absent in older evidence).
-  const gateRuns = [];
-  const outerRalph = []; // per wave: its gate rounds, in order
-  const waves = existsSync(progress) ? readdirSync(progress).flatMap((n) => {
-    const m = /^ralph-wave-(\d+)\.json$/.exec(n);
-    if (!m) return [];
-    try {
-      const evidence = readJson(join(progress, n));
-      const cmds = evidence.commands ?? [];
-      for (const [list, kind, key] of [[cmds, "ac", "id"], [evidence.regressions ?? [], "regression", "label"]]) {
-        for (const c of list) {
-          if (typeof c?.duration_seconds !== "number") continue;
-          gateRuns.push({ kind, name: String(c[key] ?? "?"), wave: Number(m[1]), duration_seconds: c.duration_seconds, reused: c.reused === true });
-        }
-      }
-      const passed = cmds.filter((c) => c.status === "passed");
-      const rounds = Array.isArray(evidence.rounds) ? evidence.rounds.filter((r) => r && typeof r === "object") : [];
-      if (rounds.length) outerRalph.push({ wave: Number(m[1]), rounds });
-      const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number" && (Array.isArray(r.acs?.passed) || Array.isArray(r.acs?.runs)));
-      if (verdict) {
-        const inRound = Array.isArray(verdict.acs.passed)
-          ? verdict.acs.passed.length
-          : verdict.acs.runs.filter((x) => x.status === "passed").length + (typeof verdict.acs.reused === "number" ? verdict.acs.reused : 0);
-        return [{ wave: Number(m[1]), acs: verdict.acs.total, passed: passed.length, first_pass: inRound, basis: "round", round: verdict.round ?? null }];
-      }
-      const first = passed.filter((c) => (c.attempts ?? 1) <= 1).length;
-      return [{ wave: Number(m[1]), acs: cmds.length, passed: passed.length, first_pass: first, basis: "attempt", round: null }];
-    } catch { return []; }
-  }).sort((a, b) => a.wave - b.wave) : [];
-  // A wave without ralph-wave evidence (pruned 5_progress, another checkout) is read from its gate.round events: the same
-  // round records, with the AC counts only. First pass = the ACs that went green in the first round with a verdict:
-  // acs.run counts the executed ACs (red ones included; reused and blocked_external ones not), acs.reused the reused
-  // greens, acs.failed every red AC (executed ones and the shared_failed reused reds), so the executed reds are
-  // failed - shared_failed and blocked_external ACs were never part of run.
   const events = loadEvents(base);
-  const covered = new Set([...waves.map((w) => w.wave), ...outerRalph.map((o) => o.wave)]);
-  const eventRounds = new Map();
-  for (const e of events) {
-    if (e.type !== "gate.round" || !Number.isInteger(e.wave) || covered.has(e.wave) || !isObj(e.data) || !Number.isInteger(e.data.round)) continue;
-    eventRounds.set(e.wave, [...(eventRounds.get(e.wave) ?? []), { ...e.data, duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : undefined }]);
-  }
-  for (const [wave, rounds] of eventRounds) {
-    outerRalph.push({ wave, rounds });
-    const verdict = rounds.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome) && typeof r.acs?.total === "number");
-    if (!verdict) continue;
-    const firstPass = Array.isArray(verdict.acs?.passed)
-      ? verdict.acs.passed.length
-      : Math.max(0, countOf(verdict.acs.run) - Math.max(0, countOf(verdict.acs.failed) - countOf(verdict.acs.shared_failed))) + countOf(verdict.acs.reused);
-    waves.push({ wave, acs: verdict.acs.total, passed: null, first_pass: firstPass, basis: "round", round: verdict.round });
-  }
-  waves.sort((a, b) => a.wave - b.wave);
+  const { gateRuns, outerRalphInput, fpyWaves: waves, mergedRounds, verdicts } = collectWaveRounds(base, events);
   const fpy = {
     waves,
     // Round evidence counts every AC of the wave (one that never went green is a miss); attempt evidence counts passed ACs only.
@@ -275,16 +273,27 @@ function analyze(base) {
   // ---- CI cycles (P8) --------------------------------------------------------------
   const ciRounds = [...(state.pr?.ci_rounds ?? [])].sort((a, b) => ms(a.at) - ms(b.at));
   const firstGreen = ciRounds.find((r) => r.result === "green");
+  const ciGreenMs = ciRounds.length && firstGreen ? ms(firstGreen.at) - ms(ciRounds[0].at) : null;
   const ci = {
     polls: ciRounds.length,
     red: ciRounds.filter((r) => r.result === "red").length,
-    to_green_ms: ciRounds.length && firstGreen ? ms(firstGreen.at) - ms(ciRounds[0].at) : null,
+    to_green_ms: isNum(ciGreenMs) ? ciGreenMs : null,
     recorded: ciRounds.length > 0,
   };
 
   // ---- human attention events ------------------------------------------------------
   let decisions = null;
-  if (state.decision_log && existsSync(state.decision_log)) decisions = (readFileSync(state.decision_log, "utf8").match(/^### D-/gm) ?? []).length;
+  if (typeof state.decision_log === "string" && state.decision_log) {
+    let repoRoot = null;
+    try { repoRoot = realpathOr(git(["rev-parse", "--show-toplevel"]).trim()); } catch { /* not in a git repo */ }
+    const candidates = isAbsolute(state.decision_log)
+      ? [state.decision_log]
+      : [join(base, state.decision_log), state.decision_log, ...(repoRoot ? [join(repoRoot, state.decision_log)] : [])];
+    const logPath = candidates.find((p) => existsSync(p));
+    if (logPath) {
+      try { decisions = (readFileSync(logPath, "utf8").match(/^### D-/gm) ?? []).length; } catch { /* unreadable decision log */ }
+    }
+  }
   const attention = {
     stops: stops.length,
     resumes: history.filter((h) => h.from.endsWith(":blocked") && h.to.endsWith(":running")).length,
@@ -292,13 +301,105 @@ function analyze(base) {
     manual_review_rounds: reviews.filter((r) => r.round > 3).length, // rounds beyond the 3 automatic ones were requested by a person
   };
 
-  const orl = outerRalphSummary(outerRalph);
+  const orl = outerRalphSummary(outerRalphInput);
   return {
     state, rows, totals, reviews, stops, commits, cp1, rework, bySource, lifecycle, stories, qa, fpy, gateCommands, outerRalph: orl, ci, attention,
     degraded: reviews.filter((r) => r.degraded_fallback).length,
     laneTotal: (state.lanes ?? []).length, laneWithTokens: (state.lanes ?? []).filter((l) => typeof l.tokens === "number").length,
-    findings, tele: telemetry(base, state, events, findings, orl.waves.filter((w) => !eventRounds.has(w.wave))),
+    findings, tele: telemetry(base, state, events, findings, mergedRounds, verdicts),
   };
+}
+
+// Unified wave-round and first-verdict resolution across ralph-wave-N.json files and gate.round events.
+// Event rounds override file rounds with the same (wave, round) without hiding other rounds of that wave.
+function collectWaveRounds(base, events) {
+  const progress = join(base, "5_progress");
+  const gateRuns = [];
+  const fileWaves = new Map();
+  if (existsSync(progress)) {
+    for (const n of readdirSync(progress)) {
+      const m = /^ralph-wave-(\d+)\.json$/.exec(n);
+      if (!m) continue;
+      const wave = Number(m[1]);
+      try {
+        const evidence = readJson(join(progress, n));
+        const cmds = evidence.commands ?? [];
+        for (const [list, kind, key] of [[cmds, "ac", "id"], [evidence.regressions ?? [], "regression", "label"]]) {
+          for (const c of list) {
+            if (typeof c?.duration_seconds !== "number") continue;
+            gateRuns.push({ kind, name: String(c[key] ?? "?"), wave, duration_seconds: c.duration_seconds, reused: c.reused === true });
+          }
+        }
+        const rounds = Array.isArray(evidence.rounds) ? evidence.rounds.filter(isObj) : [];
+        fileWaves.set(wave, { wave, cmds, rounds });
+      } catch { /* unreadable wave file */ }
+    }
+  }
+  const eventWaves = new Map();
+  for (const e of events) {
+    if (e.type !== "gate.round" || !Number.isInteger(e.wave) || !isObj(e.data) || !Number.isInteger(e.data.round)) continue;
+    const durSec = isNum(e.data.duration_s) ? e.data.duration_s : (isNum(e.data.duration_seconds) ? e.data.duration_seconds : null);
+    const rec = {
+      wave: e.wave,
+      round: e.data.round,
+      round_id: typeof e.data.round_id === "string" ? e.data.round_id : (typeof e.refs?.round_id === "string" ? e.refs.round_id : null),
+      span_id: typeof e.span_id === "string" ? e.span_id : null,
+      duration_seconds: durSec,
+      source: "event",
+      raw: { ...e.data, duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : undefined },
+    };
+    if (!eventWaves.has(e.wave)) eventWaves.set(e.wave, []);
+    eventWaves.get(e.wave).push(rec);
+  }
+  const isVerdict = (r) =>
+    ["passed", "failed", "blocked_external"].includes(r.raw.outcome)
+    && typeof r.raw.acs?.total === "number"
+    && (r.source === "event" || Array.isArray(r.raw.acs?.passed) || Array.isArray(r.raw.acs?.runs));
+  const fpyWaves = [], outerRalphInput = [], mergedRounds = [], verdicts = new Map();
+  for (const wave of [...new Set([...fileWaves.keys(), ...eventWaves.keys()])].sort((a, b) => a - b)) {
+    const fw = fileWaves.get(wave), evList = eventWaves.get(wave) ?? [];
+    const evRoundNums = new Set(evList.map((r) => r.round));
+    const fileList = (fw?.rounds ?? [])
+      .filter((r) => !Number.isInteger(r.round) || !evRoundNums.has(r.round))
+      .map((r) => ({
+        wave,
+        round: Number.isInteger(r.round) ? r.round : null,
+        round_id: typeof r.round_id === "string" ? r.round_id : null,
+        span_id: null,
+        duration_seconds: isNum(r.duration_seconds) ? r.duration_seconds : null,
+        source: "file",
+        raw: r,
+      }));
+    const combined = [...fileList, ...evList].sort((a, b) => (a.round ?? Infinity) - (b.round ?? Infinity));
+    if (combined.length) outerRalphInput.push({ wave, rounds: combined.map((r) => r.raw) });
+    mergedRounds.push(...combined);
+    const passedCmds = fw ? fw.cmds.filter((c) => c.status === "passed") : [];
+    const v = combined.find(isVerdict);
+    if (v) {
+      const acs = v.raw.acs;
+      const firstPass = Array.isArray(acs.passed)
+        ? acs.passed.length
+        : Array.isArray(acs.runs)
+          ? acs.runs.filter((x) => x.status === "passed").length + (typeof acs.reused === "number" ? acs.reused : 0)
+          : Math.max(0, countOf(acs.run) - Math.max(0, countOf(acs.failed) - countOf(acs.shared_failed))) + countOf(acs.reused);
+      fpyWaves.push({ wave, acs: acs.total, passed: fw ? passedCmds.length : null, first_pass: firstPass, basis: "round", round: v.round });
+      const failed = Array.isArray(acs.failed) ? acs.failed : [];
+      const blocked = Array.isArray(acs.blocked_external) ? acs.blocked_external : [];
+      const passedList = Array.isArray(acs.passed) ? acs.passed : null;
+      const untested = Array.isArray(acs.untested) ? acs.untested : null;
+      const runs = Array.isArray(acs.runs) ? acs.runs.filter(isObj).map((x) => x.id) : [];
+      const red = [...failed, ...blocked];
+      verdicts.set(wave, {
+        passed: passedList, failed, blocked, untested, red,
+        results: [...runs, ...(passedList ?? []), ...red],
+        explicit: passedList !== null || untested !== null,
+      });
+    } else if (fw) {
+      const first = passedCmds.filter((c) => (c.attempts ?? 1) <= 1).length;
+      fpyWaves.push({ wave, acs: fw.cmds.length, passed: passedCmds.length, first_pass: first, basis: "attempt", round: null });
+    }
+  }
+  return { gateRuns, outerRalphInput, fpyWaves, mergedRounds, verdicts };
 }
 
 // ==== telemetry (the PROJ event log; the evidence files only where they carry the same new fields) ====================
@@ -350,7 +451,7 @@ function workerRows(base, events) {
   const row = (wave, id) => {
     const key = `${wave ?? ""}\u0000${id}`;
     if (!rows.has(key)) rows.set(key, { wave, worker_id: id, story_id: storyOf(id), role: null, tier: null, model: null, kind: null, complexity: null, outcome: null,
-      started: false, replaced: false, attempt_id: null, session_id: null, _attempts: new Set(),
+      started: false, replaced: false, local_fallback: false, attempt_id: null, session_id: null, _attempts: new Set(),
       compiled_tokens: null, effective_tokens: null, preamble_duplicated_tokens: null, top_source: null, top_source_tokens: null, provider: null, transcripts: 0,
       turn1_context_tokens: null, post_brief_context_tokens: null, peak_context_tokens: null,
       totals: { input: null, cache_read: null, cache_creation: null, output: null, turns: null, cost_usd: null }, sources: null });
@@ -383,7 +484,7 @@ function workerRows(base, events) {
     const d = e.data, r = row(Number.isInteger(e.wave) ? e.wave : null, d.worker_id);
     for (const k of ["role", "tier", "model", "kind"]) if (typeof d[k] === "string") r[k] = d[k];
     if (typeof d.provider === "string") r.provider = d.provider;
-    else if (!r.provider && typeof e.actor?.provider === "string" && e.actor.provider !== "local") r.provider = e.actor.provider;
+    else if (d.event !== "local-fallback" && !r.provider && typeof e.actor?.provider === "string" && e.actor.provider !== "local") r.provider = e.actor.provider;
     const aid = strId(d.attempt_id, e.refs?.attempt_id);
     if (aid) { r.attempt_id = aid; r._attempts.add(aid); }
     const sid = strId(d.session_id, e.refs?.session_id);
@@ -391,6 +492,7 @@ function workerRows(base, events) {
     if (d.event === "start") r.started = true;
     if (d.event === "end" && typeof d.outcome === "string") r.outcome = d.outcome;
     if (d.event === "replaced") r.replaced = true;
+    if (d.event === "local-fallback") r.local_fallback = true;
   }
   for (const e of events) {
     if (e.type !== "worker.usage" || !isObj(e.data) || typeof e.data.worker_id !== "string") continue;
@@ -414,45 +516,48 @@ function workerRows(base, events) {
   }
   const list = [...rows.values()].map(({ _attempts, ...r }) => {
     const t = r.totals, parts = [t.input, t.cache_read, t.cache_creation, t.output].filter(isNum);
-    const context = [t.input, t.cache_read, t.cache_creation];
     const total = parts.length ? parts.reduce((s, x) => s + x, 0) : null;
-    const denominator = context.every(isNum) ? context.reduce((s, x) => s + x, 0) : 0;
+    const denominator = isNum(t.input) && isNum(t.cache_read) ? t.input + t.cache_read + (t.cache_creation ?? 0) : 0;
     return { ...r, attempts: _attempts.size, total_tokens: total, cache_hit: denominator ? Number((t.cache_read / denominator).toFixed(4)) : null,
       cost_usd: isNum(t.cost_usd) ? Number(t.cost_usd.toFixed(4)) : null };
   }).sort((x, y) => (x.wave ?? Infinity) - (y.wave ?? Infinity) || byStr(x.worker_id, y.worker_id));
   return { rows: list, compiledSource };
 }
 
-// Token and cost totals over the workers that reported them, always with their coverage: a sum over 3 of 4 workers is
-// never shown as the PROJ total. Codex rollouts report no cost: such a worker's cost is unavailable, never 0.
-function workerTotals(workers) {
-  const withTokens = workers.filter((w) => isNum(w.total_tokens)), withCost = workers.filter((w) => isNum(w.cost_usd));
+function groupByProvider(items, countKey, tokenKey) {
   const groups = new Map();
-  for (const w of workers) {
-    const p = w.provider ?? "unknown";
+  for (const item of items) {
+    const p = typeof item.provider === "string" && item.provider ? item.provider : "unknown";
     if (!groups.has(p)) groups.set(p, []);
-    groups.get(p).push(w);
+    groups.get(p).push(item);
   }
   const by_provider = {};
   for (const p of [...groups.keys()].sort(byStr)) {
     const list = groups.get(p);
-    const wt = list.filter((w) => isNum(w.total_tokens)), wc = list.filter((w) => isNum(w.cost_usd));
+    const wt = list.filter((x) => isNum(x[tokenKey])), wc = list.filter((x) => isNum(x.cost_usd));
     by_provider[p] = {
-      workers: list.length,
-      matched: list.filter((w) => isNum(w.total_tokens) && isNum(w.cost_usd)).length,
-      partial: list.filter((w) => isNum(w.total_tokens) && !isNum(w.cost_usd)).length,
-      missing: list.filter((w) => !isNum(w.total_tokens)).length,
-      tokens: wt.length ? wt.reduce((t, w) => t + w.total_tokens, 0) : null,
-      cost_usd: wc.length ? Number(wc.reduce((t, w) => t + w.cost_usd, 0).toFixed(4)) : null,
+      [countKey]: list.length,
+      matched: list.filter((x) => isNum(x[tokenKey]) && isNum(x.cost_usd)).length,
+      partial: list.filter((x) => isNum(x[tokenKey]) && !isNum(x.cost_usd)).length,
+      missing: list.filter((x) => !isNum(x[tokenKey])).length,
+      tokens: wt.length ? wt.reduce((t, x) => t + x[tokenKey], 0) : null,
+      cost_usd: wc.length ? Number(wc.reduce((t, x) => t + x.cost_usd, 0).toFixed(4)) : null,
     };
   }
+  return by_provider;
+}
+
+// Token and cost totals over the workers that reported them, always with their coverage: a sum over 3 of 4 workers is
+// never shown as the PROJ total. Codex rollouts report no cost: such a worker's cost is unavailable, never 0.
+function workerTotals(workers) {
+  const withTokens = workers.filter((w) => isNum(w.total_tokens)), withCost = workers.filter((w) => isNum(w.cost_usd));
   const dup = workers.filter((w) => isNum(w.preamble_duplicated_tokens) && w.preamble_duplicated_tokens > 0);
   return {
     workers: workers.length,
     tokens: { total: withTokens.length ? withTokens.reduce((t, w) => t + w.total_tokens, 0) : null, workers_reporting: withTokens.length },
     cost_usd: { total: withCost.length ? Number(withCost.reduce((t, w) => t + w.cost_usd, 0).toFixed(4)) : null, workers_reporting: withCost.length,
       codex_unavailable: workers.filter((w) => w.provider === "codex" && !isNum(w.cost_usd)).length },
-    by_provider,
+    by_provider: groupByProvider(workers, "workers", "total_tokens"),
     duplicated_preamble: {
       workers_with_agent_file: dup.length,
       tokens_per_worker_max: dup.length ? Math.max(...dup.map((w) => w.preamble_duplicated_tokens)) : 0,
@@ -472,25 +577,6 @@ function usageScope(state, events, wt) {
           ?? (typeof e.actor?.provider === "string" && e.actor.provider !== "local" ? e.actor.provider : null);
         return { ...d, provider };
       });
-  const laneGroups = new Map();
-  for (const l of lanes) {
-    const p = typeof l.provider === "string" && l.provider ? l.provider : "unknown";
-    if (!laneGroups.has(p)) laneGroups.set(p, []);
-    laneGroups.get(p).push(l);
-  }
-  const by_provider = {};
-  for (const p of [...laneGroups.keys()].sort(byStr)) {
-    const list = laneGroups.get(p);
-    const lt = list.filter((l) => isNum(l.tokens)), lc = list.filter((l) => isNum(l.cost_usd));
-    by_provider[p] = {
-      lanes: list.length,
-      matched: list.filter((l) => isNum(l.tokens) && isNum(l.cost_usd)).length,
-      partial: list.filter((l) => isNum(l.tokens) && !isNum(l.cost_usd)).length,
-      missing: list.filter((l) => !isNum(l.tokens)).length,
-      tokens: lt.length ? lt.reduce((t, l) => t + l.tokens, 0) : null,
-      cost_usd: lc.length ? Number(lc.reduce((t, l) => t + l.cost_usd, 0).toFixed(4)) : null,
-    };
-  }
   const lt = lanes.filter((l) => isNum(l.tokens)), lc = lanes.filter((l) => isNum(l.cost_usd));
   return {
     reconciliation: "separate_scopes_not_summed",
@@ -498,7 +584,7 @@ function usageScope(state, events, wt) {
       total: lanes.length, tokens_reporting: lt.length, cost_reporting: lc.length,
       tokens: lt.length ? lt.reduce((t, l) => t + l.tokens, 0) : null,
       cost_usd: lc.length ? Number(lc.reduce((t, l) => t + l.cost_usd, 0).toFixed(4)) : null,
-      by_provider,
+      by_provider: groupByProvider(lanes, "lanes", "tokens"),
     },
     workers: {
       total: wt.workers, tokens_reporting: wt.tokens.workers_reporting, cost_reporting: wt.cost_usd.workers_reporting,
@@ -525,24 +611,15 @@ function loopRows(events) {
 
 // Gate rounds: gate.round events; a round without one (a missed emit, or a run older than the event log) falls back to
 // the ralph-wave-N.json round of the same wave and number when that carries `stages`.
-function gateRounds(events, fileWaves) {
+function gateRounds(events, mergedRounds) {
   const lockWaits = events.filter((e) => e.type === "gate.friction" && isObj(e.data) && e.data.kind === "lock_wait");
-  const fromEvents = events.filter((e) => e.type === "gate.round" && isObj(e.data) && Number.isInteger(e.data.round))
-    .map((e) => ({
-      wave: Number.isInteger(e.wave) ? e.wave : null, ...e.data,
-      round_id: typeof e.data.round_id === "string" ? e.data.round_id : (typeof e.refs?.round_id === "string" ? e.refs.round_id : null),
-      _span_id: typeof e.span_id === "string" ? e.span_id : null,
-      duration_seconds: isNum(e.data.duration_s) ? e.data.duration_s : null, source: "event",
-    }));
-  const covered = new Set(fromEvents.map((r) => `${r.wave}:${r.round}`));
-  const fromFiles = fileWaves.flatMap((w) => w.rounds.filter((r) => isObj(r.stages) && !covered.has(`${w.wave}:${r.round ?? null}`))
-    .map((r) => ({ wave: w.wave, ...r, round_id: typeof r.round_id === "string" ? r.round_id : null, _span_id: null, duration_seconds: isNum(r.duration_seconds) ? r.duration_seconds : null, source: "file" })));
-  return [...fromEvents, ...fromFiles].map((r) => {
+  return mergedRounds.filter((m) => m.source === "event" || isObj(m.raw.stages)).map((m) => {
+    const r = m.raw;
     const failed = Array.isArray(r.acs?.failed) ? r.acs.failed : [];
     const blocked = Array.isArray(r.acs?.blocked_external) ? r.acs.blocked_external : [];
     const passed = Array.isArray(r.acs?.passed) ? r.acs.passed : null;
     const untested = Array.isArray(r.acs?.untested) ? r.acs.untested : null;
-    const matchIds = new Set([r.round_id, r._span_id].filter((x) => typeof x === "string" && x));
+    const matchIds = new Set([m.round_id, m.span_id].filter((x) => typeof x === "string" && x));
     const linkedLockMs = matchIds.size
       ? lockWaits.filter((e) => matchIds.has(e.data.round_id) || matchIds.has(e.refs?.round_id) || matchIds.has(e.parent_span_id))
           .reduce((t, e) => t + (isNum(e.data.wait_ms) ? e.data.wait_ms : 0), 0)
@@ -551,7 +628,7 @@ function gateRounds(events, fileWaves) {
       + (isNum(r.friction?.rate_limit_backoff_s) ? r.friction.rate_limit_backoff_s : 0)
       + Math.round(linkedLockMs / 1000);
     return {
-      wave: r.wave, round: r.round ?? null, round_id: r.round_id ?? null, mode: r.mode ?? null, outcome: r.outcome ?? null, duration_seconds: r.duration_seconds, source: r.source,
+      wave: m.wave, round: m.round, round_id: m.round_id, mode: r.mode ?? null, outcome: r.outcome ?? null, duration_seconds: m.duration_seconds, source: m.source,
       stages: Object.fromEntries(TOP_STAGES.map(([k]) => [k, isNum(r.stages?.[k]) ? r.stages[k] : null])),
       nested_stages: Object.fromEntries(NESTED_STAGES.map(([k]) => [k, isNum(r.stages?.[k]) ? r.stages[k] : null])),
       waits_s,
@@ -561,13 +638,13 @@ function gateRounds(events, fileWaves) {
       coderabbit: isObj(r.coderabbit) && r.coderabbit.enabled === true ? r.coderabbit : null,
       friction: isObj(r.friction) ? r.friction : null,
     };
-  }).sort((x, y) => (x.wave ?? 0) - (y.wave ?? 0) || (x.round ?? 0) - (y.round ?? 0));
+  });
 }
 
 // Quality Gate streams: quality.run events; without any, the timed quality-<key>.json records (one run each).
 function qualityRuns(base, events) {
   const runs = events.filter((e) => e.type === "quality.run" && isObj(e.data) && typeof e.data.stream === "string")
-    .map((e) => ({ key: String(e.data.key || e.data.stream), status: e.status, ...e.data, source: "event" }));
+    .map((e) => ({ ...e.data, key: String(e.data.key || e.data.stream), status: e.status, source: "event" }));
   if (runs.length) return runs;
   const progress = join(base, "5_progress");
   if (!existsSync(progress)) return [];
@@ -665,35 +742,10 @@ function attributionCases(list, events) {
   };
 }
 
-// The first gate round of a wave that reached a verdict: explicit passed/failed/blocked/untested AC lists decide a
-// story's first pass when present; older rounds without acs.passed/acs.untested fall back to red + results.
-function firstVerdicts(rounds, fileWaves) {
-  const verdict = (list) => list.find((r) => ["passed", "failed", "blocked_external"].includes(r.outcome));
-  const build = (acs, runs = []) => {
-    const passed = Array.isArray(acs?.passed) ? acs.passed : null;
-    const failed = Array.isArray(acs?.failed) ? acs.failed : [];
-    const blocked = Array.isArray(acs?.blocked_external) ? acs.blocked_external : [];
-    const untested = Array.isArray(acs?.untested) ? acs.untested : null;
-    const red = [...failed, ...blocked];
-    return { passed, failed, blocked, untested, red, results: [...runs, ...(passed ?? []), ...red], explicit: passed !== null || untested !== null };
-  };
-  const out = new Map();
-  const eventWaves = new Set(rounds.filter((r) => r.source === "event").map((r) => r.wave));
-  for (const w of eventWaves) { const v = verdict(rounds.filter((r) => r.wave === w && r.source === "event")); if (v) out.set(w, build(v.acs)); }
-  for (const w of fileWaves) {
-    if (out.has(w.wave) || eventWaves.has(w.wave)) continue;
-    const v = verdict(w.rounds);
-    if (!v) continue;
-    const runs = Array.isArray(v.acs?.runs) ? v.acs.runs.filter(isObj).map((x) => x.id) : [];
-    out.set(w.wave, build(v.acs, runs));
-  }
-  return out;
-}
-
-function telemetry(base, state, events, findings, fileWaves) {
+function telemetry(base, state, events, findings, mergedRounds, verdicts) {
   const { rows: workers, compiledSource } = workerRows(base, events);
   const loops = loopRows(events);
-  const rounds = gateRounds(events, fileWaves);
+  const rounds = gateRounds(events, mergedRounds);
   const runs = qualityRuns(base, events);
   const friction = frictionItems(events, rounds);
   const attributed = attributedFindings(findings, events);
@@ -703,7 +755,6 @@ function telemetry(base, state, events, findings, fileWaves) {
   // A story's first-pass verdict (story_verdict): "blocked" on blocked_external/escalated, "fail" on failed/recovery/replaced,
   // "pass" when explicit script evidence proves pass (or legacy wave verdict had it green), "untested" otherwise; null without
   // round evidence for the wave. first_pass is true for pass, false for fail/blocked, null otherwise.
-  const verdicts = firstVerdicts(rounds, fileWaves);
   const recoveryIds = recoveries.flatMap((e) => (Array.isArray(e.data.failed) ? e.data.failed : []));
   const names = (story, ids) => ids.some((id) => id === story || String(id).startsWith(`${story}-AC-`));
   for (const w of workers) {
@@ -712,13 +763,13 @@ function telemetry(base, state, events, findings, fileWaves) {
     else if (names(w.story_id, v.blocked) || w.outcome === "escalated") w.story_verdict = "blocked";
     else if (names(w.story_id, v.failed) || names(w.story_id, recoveryIds) || w.replaced || w.outcome === "failed") w.story_verdict = "fail";
     else if (v.explicit) w.story_verdict = names(w.story_id, v.passed ?? []) && !names(w.story_id, v.untested ?? []) ? "pass" : "untested";
-    else w.story_verdict = !w.started && !names(w.story_id, v.results) ? "untested" : "pass";
+    else w.story_verdict = !w.started && !w.local_fallback && !names(w.story_id, v.results) ? "untested" : "pass";
     w.first_pass = w.story_verdict === "pass" ? true : ["fail", "blocked"].includes(w.story_verdict) ? false : null;
   }
   const wt = workerTotals(workers);
   return {
     events: events.length,
-    workers, loops, rounds, runs, friction, attributed, recoveries,
+    workers, loops, rounds,
     has: { workers: workers.length > 0, loops: loops.length > 0, gate: rounds.length > 0 || runs.length > 0 || friction.length > 0, attribution: hasAttribution },
     // Where each section's records came from: the event log, or the evidence files when the log has none.
     record_sources: { workers: compiledSource, quality: runs.length ? (runs[0].source === "file" ? "evidence_files" : "events") : null },
@@ -732,14 +783,20 @@ function telemetry(base, state, events, findings, fileWaves) {
 
 // ---- formatting ---------------------------------------------------------------------
 const dur = (t) => {
-  if (t === null || t === undefined) return "n/a";
-  if (!t) return "0m";
-  const m = Math.round(t / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-  return [d && `${d}d`, (d || h) && `${h}h`, `${m % 60}m`].filter(Boolean).join(" ");
+  if (!isNum(t)) return "n/a";
+  const sign = t < 0 ? "-" : "";
+  const m = Math.round(Math.abs(t) / 60000);
+  if (!m) return "0m";
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return sign + [d && `${d}d`, (d || h) && `${h}h`, `${m % 60}m`].filter(Boolean).join(" ");
 };
 // Gate command durations are recorded in whole seconds ("45s", "13m02s"), the same format the gate prints.
-const secs = (t) => { const r = Math.round(t); return r < 60 ? `${r}s` : `${Math.floor(r / 60)}m${String(r % 60).padStart(2, "0")}s`; };
-const stamp = (t) => (t === null ? "—" : new Date(t).toISOString().slice(0, 16).replace("T", " "));
+const secs = (t) => {
+  if (!isNum(t)) return "n/a";
+  const sign = t < 0 ? "-" : "", r = Math.round(Math.abs(t));
+  return sign + (r < 60 ? `${r}s` : `${Math.floor(r / 60)}m${String(r % 60).padStart(2, "0")}s`);
+};
+const stamp = (t) => (!isNum(t) ? "—" : new Date(t).toISOString().slice(0, 16).replace("T", " "));
 const cell = (s) => String(s).replaceAll("|", "\\|").replace(/\r\n|\r|\n/g, " ");
 const perRound = (rounds) => (rounds.length ? rounds.map((r) => `${r.mode ?? "?"} r${r.round}: +${r.findings_added ?? "?"}`).join(", ") : "—");
 const pct = (x) => (x === null ? "n/a" : `${Math.round(x * 100)}%`);
@@ -762,7 +819,7 @@ function model(a) {
   return {
     proj: state.proj, theme: state.theme, status: `${state.phase}:${state.status}`, ...a.totals,
     phases: a.rows.map((r) => ({
-      phase: r.phase, started: r.started === null ? null : new Date(r.started).toISOString(), wall_ms: r.wall, running_ms: r.running, blocked_ms: r.blocked, idle_ms: r.idle,
+      phase: r.phase, started: isNum(r.started) ? new Date(r.started).toISOString() : null, wall_ms: r.wall, running_ms: r.running, blocked_ms: r.blocked, idle_ms: r.idle,
       open: r.open, review_rounds: r.rounds.map((x) => ({ mode: x.mode, round: x.round, findings_added: x.findings_added ?? null, degraded_fallback: !!x.degraded_fallback })),
       commits: r.commits, lanes: r.lanes, lane_ms: r.laneMs, failed_lanes: r.failedLanes, tokens: r.laneTokens ? r.tokens : null, stops: r.stops,
     })),
@@ -884,10 +941,11 @@ function gateSection(t) {
   const out = ["", "## Gate & Quality Gate Breakdown"];
   if (t.rounds.length) {
     const cols = TOP_STAGES.filter(([k]) => t.rounds.some((r) => r.stages[k] !== null));
-    out.push("", "| Wave | Round | Mode | Outcome | Total | " + cols.map(([, l]) => l).join(" | ") + " |", "|---|---|---|---|---|" + cols.map(() => "---|").join(""));
-    for (const r of t.rounds) out.push(`| ${r.wave ?? "–"} | ${r.round ?? "–"} | ${r.mode ?? "–"} | ${r.outcome ?? "–"} | ${secsOr(r.duration_seconds)} | ${cols.map(([k]) => secsOr(r.stages[k])).join(" | ")} |`);
+    const tail = (cells) => (cells.length ? ` ${cells.join(" | ")} |` : "");
+    out.push("", `| Wave | Round | Mode | Outcome | Total |${tail(cols.map(([, l]) => l))}`, `|---|---|---|---|---|${cols.map(() => "---|").join("")}`);
+    for (const r of t.rounds) out.push(`| ${r.wave ?? "–"} | ${r.round ?? "–"} | ${r.mode ?? "–"} | ${r.outcome ?? "–"} | ${secsOr(r.duration_seconds)} |${tail(cols.map(([k]) => secsOr(r.stages[k])))}`);
     const total = (k) => t.rounds.reduce((s, r) => s + (r.stages[k] ?? 0), 0);
-    out.push(`| all | ${t.rounds.length} | | | ${secs(t.rounds.reduce((s, r) => s + (r.duration_seconds ?? 0), 0))} | ${cols.map(([k]) => secs(total(k))).join(" | ")} |`);
+    out.push(`| all | ${t.rounds.length} | | | ${secs(t.rounds.reduce((s, r) => s + (r.duration_seconds ?? 0), 0))} |${tail(cols.map(([k]) => secs(total(k))))}`);
     const nestedLines = t.rounds.flatMap((r) => {
       const byParent = new Map();
       for (const [k, label, parent] of NESTED_STAGES) {

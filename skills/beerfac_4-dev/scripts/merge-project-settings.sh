@@ -9,24 +9,39 @@
 
 set -euo pipefail
 
+usage() {
+  echo "Usage: bash scripts/merge-project-settings.sh [--dry-run]"
+}
+
 DRY_RUN=0
-[[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 64 ;;
+  esac
+done
 
 PROJECT_SETTINGS=".claude/settings.json"
-TEMPLATE="${CLAUDE_EXEC_TEMPLATE:-$HOME/.claude/skills/beerfac_4-dev/references/project-settings-template.json}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOCAL_TEMPLATE="$SCRIPT_DIR/../references/project-settings-template.json"
+CLAUDE_DIR="${CLAUDE_HOME:-$HOME/.claude}"
+if [[ -n "${CLAUDE_EXEC_TEMPLATE:-}" ]]; then
+  TEMPLATE="$CLAUDE_EXEC_TEMPLATE"
+elif [[ -f "$LOCAL_TEMPLATE" ]]; then
+  TEMPLATE="$LOCAL_TEMPLATE"
+else
+  TEMPLATE="$CLAUDE_DIR/skills/beerfac_4-dev/references/project-settings-template.json"
+fi
 
 command -v jq >/dev/null 2>&1 || { echo "merge-project-settings: jq not installed" >&2; exit 2; }
 [[ -f "$TEMPLATE" ]] || { echo "merge-project-settings: template not found at $TEMPLATE" >&2; exit 2; }
-
-mkdir -p "$(dirname "$PROJECT_SETTINGS")"
-[[ -f "$PROJECT_SETTINGS" ]] || echo '{}' > "$PROJECT_SETTINGS"
 
 # Strip "_comment" + "$schema" from template, then union allow/deny arrays.
 # defaultMode: project wins if explicitly set, otherwise template supplies it.
 # hooks: per event, template entries are appended once (structural dedupe) —
 # existing project hooks are never removed. env: project values win.
-MERGED=$(jq -s '
-  def union_unique: (.[0] // []) + (.[1] // []) | unique;
+JQ_FILTER='
   (.[0] | del(._comment, ."$schema")) as $tpl
   | .[1] as $proj
   | $proj
@@ -42,14 +57,27 @@ MERGED=$(jq -s '
     | .env = (($tpl.env // {}) + ($proj.env // {}))
     | (if .hooks == {} then del(.hooks) else . end)
     | (if .env == {} then del(.env) else . end)
-' "$TEMPLATE" "$PROJECT_SETTINGS")
+'
+
+if [[ -f "$PROJECT_SETTINGS" ]]; then
+  MERGED=$(jq -s "$JQ_FILTER" "$TEMPLATE" "$PROJECT_SETTINGS")
+else
+  MERGED=$(printf '{}\n' | jq -s "$JQ_FILTER" "$TEMPLATE" -)
+fi
 
 if [[ "$DRY_RUN" == "1" ]]; then
-  echo "$MERGED" | jq .
+  printf '%s\n' "$MERGED"
   exit 0
 fi
 
-TMP=$(mktemp)
-echo "$MERGED" | jq . > "$TMP"
+mkdir -p "$(dirname "$PROJECT_SETTINGS")"
+TMP=$(mktemp "${PROJECT_SETTINGS}.tmp.XXXXXX")
+trap 'rm -f "${TMP:-}"' EXIT
+if [[ -f "$PROJECT_SETTINGS" ]]; then
+  cp -p "$PROJECT_SETTINGS" "$TMP"
+else
+  chmod 0644 "$TMP"
+fi
+printf '%s\n' "$MERGED" > "$TMP"
 mv "$TMP" "$PROJECT_SETTINGS"
 echo "merge-project-settings: .claude/settings.json updated ($(jq '.permissions.allow | length' "$PROJECT_SETTINGS") allow, $(jq '.permissions.deny | length' "$PROJECT_SETTINGS") deny)"

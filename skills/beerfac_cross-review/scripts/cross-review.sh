@@ -58,7 +58,10 @@ while [ $# -gt 0 ]; do
     --artifacts) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do ARTIFACTS+=("$1"); shift; done ;;
     --ground-truth) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do GROUND_TRUTH+=("$1"); shift; done ;;
     --author-key) AUTHOR_KEY="${2:?}"; shift 2 ;;
-    --also-focus) IFS=, read -r -a ALSO_FOCUS <<<"${2:?}"; shift 2 ;;
+    --also-focus)
+      [ $# -ge 2 ] && [ -n "$2" ] || { echo "cross-review.sh: --also-focus requires a non-empty list" >&2; exit 64; }
+      case ",$2," in *,,*) echo "cross-review.sh: --also-focus list has an empty entry: '$2'" >&2; exit 64 ;; esac
+      IFS=, read -r -a ALSO_FOCUS <<<"$2"; shift 2 ;;
     --author-provider) AUTHOR_PROVIDER="${2:?}"; EXPLICIT_AUTHOR=1; shift 2 ;;
     --author-model) AUTHOR_MODEL="${2:?}"; shift 2 ;;
     --joint) JOINT=1; shift ;;
@@ -82,7 +85,10 @@ while [ $# -gt 0 ]; do
 done
 [ ${#ARTIFACTS[@]} -gt 0 ] || { echo "cross-review.sh: --artifacts required" >&2; usage; }
 [ ${#DIFF_PATHS[@]} -eq 0 ] || [ -n "$DIFF_BASE" ] || { echo "cross-review.sh: --diff-paths requires --diff-base" >&2; exit 64; }
+DIFF_PATH_ARGS=()
+[ ${#DIFF_PATHS[@]} -eq 0 ] || DIFF_PATH_ARGS=(-- "${DIFF_PATHS[@]}")
 [[ "$ROUND" =~ ^[1-9][0-9]*$ ]] || { echo "cross-review.sh: --round must be a positive integer" >&2; exit 64; }
+[[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo "cross-review.sh: --timeout must be a positive integer" >&2; exit 64; }
 [[ "$MAX_CONTEXT_BYTES" =~ ^[0-9]+$ ]] || { echo "cross-review.sh: CROSS_REVIEW_MAX_CONTEXT_BYTES must be a non-negative integer" >&2; exit 64; }
 [ "$QA_PERSONAS" -eq 0 ] || { [ "$MODE" = qa ] && [ "$JOINT" -eq 0 ]; } || { echo "cross-review.sh: --personas is only valid for qa without --joint" >&2; exit 64; }
 [ ${#ALSO_FOCUS[@]} -eq 0 ] || case "$MODE" in qa|docs) echo "cross-review.sh: --also-focus is not valid for $MODE" >&2; exit 64 ;; esac
@@ -94,7 +100,7 @@ case "$REQUIRED_PROVIDER" in ""|claude|codex) ;; *) echo "cross-review.sh: --req
 # The persona panel reviews a diff: a bad base or an empty diff fails here, before any provider probe or worker.
 if [ "$QA_PERSONAS" -eq 1 ] && [ -n "$DIFF_BASE" ]; then
   git rev-parse --verify "$DIFF_BASE^{commit}" >/dev/null 2>&1 || { echo "cross-review.sh: invalid --diff-base $DIFF_BASE" >&2; exit 1; }
-  ! git diff --quiet --no-ext-diff "$DIFF_BASE..HEAD" ${DIFF_PATHS:+--} "${DIFF_PATHS[@]}" \
+  ! git diff --quiet --no-ext-diff "$DIFF_BASE..HEAD" ${DIFF_PATH_ARGS[@]+"${DIFF_PATH_ARGS[@]}"} \
     || { echo "cross-review.sh: no changes between --diff-base $DIFF_BASE and HEAD${DIFF_PATHS:+ in the --diff-paths}; nothing for the persona panel to review (check .base_sha)" >&2; exit 1; }
 fi
 
@@ -138,7 +144,10 @@ pick_review_model() { # strongest Claude model that is not the author's (alias o
   done
   echo "cross-review.sh: no Claude model left after excluding author model '${1:-}'" >&2; return 1
 }
-REVIEW_MODEL="${CLAUDE_REVIEW_MODEL:-$(pick_review_model "$AUTHOR_MODEL")}"; REVIEWERS=(); DEGRADED_FALLBACK=false
+REVIEW_MODEL=""; REVIEWERS=(); DEGRADED_FALLBACK=false; REVIEWER_PROVIDER=""; REVIEWER_MODEL=""
+resolve_claude_model() {
+  [ -n "$REVIEW_MODEL" ] || REVIEW_MODEL="${CLAUDE_REVIEW_MODEL:-$(pick_review_model "$AUTHOR_MODEL")}"
+}
 # The author's model vendor: Antigravity runs Gemini and Claude models, so its author routes like a Claude
 # author when the model names a Claude model, else as a third vendor (Gemini) that both Claude and Codex oppose.
 AUTHOR_VENDOR="$AUTHOR_PROVIDER"
@@ -150,14 +159,24 @@ if [ "$REQUIRED_PROVIDER" = codex ] && ! codex_available; then
   exit 1
 fi
 if [ "$JOINT" -eq 1 ]; then
+  resolve_claude_model
   if codex_available; then REVIEWERS=("claude:${REVIEW_MODEL}" "codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); DEGRADED_FALLBACK=true; fi
 elif [ "$AUTHOR_VENDOR" = claude ]; then
-  if codex_available; then REVIEWERS=("codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); DEGRADED_FALLBACK=true; fi
+  if codex_available; then REVIEWERS=("codex:"); else resolve_claude_model; REVIEWERS=("claude:${REVIEW_MODEL}"); DEGRADED_FALLBACK=true; fi
 elif [ "$AUTHOR_VENDOR" = gemini ]; then # either reviewer is another vendor: Claude first, Codex when Claude is out (not degraded)
-  if [ "$REQUIRED_PROVIDER" = codex ] || { [ -z "$REQUIRED_PROVIDER" ] && ! claude_available && codex_available; }; then REVIEWERS=("codex:"); else REVIEWERS=("claude:${REVIEW_MODEL}"); fi
+  if [ "$REQUIRED_PROVIDER" = codex ] || { [ -z "$REQUIRED_PROVIDER" ] && ! claude_available && codex_available; }; then
+    REVIEWERS=("codex:")
+  else
+    resolve_claude_model
+    REVIEWERS=("claude:${REVIEW_MODEL}")
+  fi
   [ "${REVIEWERS[0]}" != "codex:" ] || [ -n "$REQUIRED_PROVIDER" ] || echo "cross-review (${MODE}): Claude unavailable; the Gemini-authored artifact goes to Codex (another vendor, not degraded)" >&2
-elif ! claude_available && [ "$MODE" = qa ] && [ "$QA_PERSONAS" -eq 1 ] && codex_available; then REVIEWERS=("codex:"); DEGRADED_FALLBACK=true
-else REVIEWERS=("claude:${REVIEW_MODEL}"); fi
+elif ! claude_available && [ "$MODE" = qa ] && [ "$QA_PERSONAS" -eq 1 ] && codex_available; then
+  REVIEWERS=("codex:"); DEGRADED_FALLBACK=true
+else
+  resolve_claude_model
+  REVIEWERS=("claude:${REVIEW_MODEL}")
+fi
 [ -z "$REQUIRED_PROVIDER" ] || [ "${REVIEWERS[0]%%:*}" = "$REQUIRED_PROVIDER" ] || { echo "cross-review.sh: required reviewer $REQUIRED_PROVIDER was not selected" >&2; exit 1; }
 for reviewer in "${REVIEWERS[@]}"; do
   if [ "${reviewer%%:*}" = claude ] && ! claude_available; then
@@ -165,7 +184,7 @@ for reviewer in "${REVIEWERS[@]}"; do
     exit 1
   fi
 done
-if [ "$DEGRADED_FALLBACK" = true ] && [ "$QA_PERSONAS" -eq 0 ] && [ -n "$AUTHOR_MODEL" ]; then
+if [ "$DEGRADED_FALLBACK" = true ] && [ "$QA_PERSONAS" -eq 0 ] && [ -n "$AUTHOR_MODEL" ] && [ "${REVIEWERS[0]%%:*}" = claude ]; then
   _am_lc="$(printf '%s' "$AUTHOR_MODEL" | tr '[:upper:]' '[:lower:]')"
   _rm_lc="$(printf '%s' "$REVIEW_MODEL" | tr '[:upper:]' '[:lower:]')"
   case "$_am_lc" in *"$_rm_lc"*) echo "cross-review.sh: fallback reviewer equals author model" >&2; exit 1 ;; esac
@@ -214,7 +233,7 @@ if [ -n "$DIFF_BASE" ]; then
     MATERIAL+=$'\n```\n'
   fi
   if [ "$MODE" = qa ]; then
-    SNAPSHOT_PATHS=("${DIFF_PATHS[@]}"); [ ${#SNAPSHOT_PATHS[@]} -gt 0 ] || SNAPSHOT_PATHS=(.)
+    if [ ${#DIFF_PATHS[@]} -gt 0 ]; then SNAPSHOT_PATHS=("${DIFF_PATHS[@]}"); else SNAPSHOT_PATHS=(.); fi
     MATCHED_PATHS="$(git ls-files -z -- "${SNAPSHOT_PATHS[@]}" | tr -cd '\0' | wc -c | tr -d ' ')"
     MATERIAL+=$'\n## Worktree change-stream snapshot (review invocation only)\n'
     MATERIAL+="Matched tracked paths: $MATCHED_PATHS"$'\n'
@@ -224,7 +243,7 @@ if [ -n "$DIFF_BASE" ]; then
     MATERIAL+=$'\nA clean change stream is valid when tracked paths match; zero matched paths does not establish coverage. This records the current endpoint, not historical before/after snapshots. Matching endpoint hashes establish only no net selected status/diff change, not absence of transient reverted writes, untracked-file content changes, ignored/excluded changes or HEAD movement.\n'
   fi
   MATERIAL+=$'\n## Ground truth: git diff '"$DIFF_BASE"$'..HEAD\n```diff\n'
-  MATERIAL+="$(git diff --no-ext-diff "$DIFF_BASE..HEAD" ${DIFF_PATHS:+--} "${DIFF_PATHS[@]}")"
+  MATERIAL+="$(git diff --no-ext-diff "$DIFF_BASE..HEAD" ${DIFF_PATH_ARGS[@]+"${DIFF_PATH_ARGS[@]}"})"
   MATERIAL+=$'\n```\n'
 fi
 CONTEXT_BYTES="$(printf '%s' "$MATERIAL" | wc -c | tr -d ' ')"
@@ -249,15 +268,25 @@ review_envelope() {
   [ -f "$BASE/state.json" ] || printf '%s\n' --step "$step"
   printf '%s\n' --refs "$(jq -cn --arg m "$MODE" '{review_mode: $m}')" --actor '{"kind":"script","provider":"local"}'
 }
+set_reviewer_attribution() {
+  REVIEWER_PROVIDER="${REVIEWERS[0]%%:*}"
+  REVIEWER_MODEL="${REVIEWERS[0]#*:}"
+  if [ "${#REVIEWERS[@]}" -eq 2 ]; then
+    REVIEWER_PROVIDER="claude+codex"
+  elif [ "$REVIEWER_PROVIDER" = codex ]; then
+    REVIEWER_MODEL="${CODEX_MODEL:-codex-default}"
+  fi
+}
 # review_event <ok|blocked|failed> [exit-code]: review.completed for this call.
 review_event() {
   [ -d "$BASE" ] || return 0
+  set_reviewer_attribution
   local status="$1" exit_code="${2:-}" envelope omitted personas prompt_bytes=0 reviewer_provider reviewer_model
   mapfile -t envelope < <(review_envelope)
   omitted="$(printf '%s\n' "${OMITTED_PATHS:-}" | jq -Rcs 'split("\n") | map(select(. != ""))')"
   personas=0; [ "$QA_PERSONAS" -eq 0 ] || personas="${#PERSONA_IDX[@]}"
   [ ! -f "${PROMPT_FILE:-}" ] || prompt_bytes="$(wc -c <"$PROMPT_FILE" | tr -d ' ')"
-  reviewer_provider="${REVIEWER_PROVIDER:-${REVIEWERS[0]%%:*}}"; reviewer_model="${REVIEWER_MODEL:-${REVIEWERS[0]#*:}}"
+  reviewer_provider="$REVIEWER_PROVIDER"; reviewer_model="$REVIEWER_MODEL"
   log_event emit "$PROJ" "$THEME" review.completed "${envelope[@]}" --status "$status" --duration-ms "$(( $(now_ms) - START_MS ))" \
     --data "$(jq -cn --arg mode "$MODE" --argjson round "$ROUND" --arg rp "$reviewer_provider" --arg rm "$reviewer_model" \
       --arg ap "$AUTHOR_PROVIDER" --arg am "$AUTHOR_MODEL" --argjson joint "$JOINT" --argjson deg "$DEGRADED_FALLBACK" --argjson personas "$personas" \
@@ -276,8 +305,24 @@ review_event() {
       + (if $rc != "" then {exit_code: ($rc | tonumber)} else {} end)')"
 }
 
-PROMPT_FILE="$(mktemp)"; OUT_A="$(mktemp)"; OUT_B="$(mktemp)"; QA_PERSONA_DIR="$(mktemp -d)"
-trap 'rm -rf "$PROMPT_FILE" "$OUT_A" "$OUT_B" "$QA_PERSONA_DIR"' EXIT
+PROMPT_FILE="$(mktemp)"; OUT_A="$(mktemp)"; OUT_B=""; QA_PERSONA_DIR=""
+ACTIVE_PIDS=()
+cleanup_temps() {
+  rm -rf ${PROMPT_FILE:+"$PROMPT_FILE"} ${OUT_A:+"$OUT_A"} ${OUT_B:+"$OUT_B"} ${QA_PERSONA_DIR:+"$QA_PERSONA_DIR"}
+}
+on_signal() {
+  local pid
+  trap '' INT TERM
+  for pid in ${ACTIVE_PIDS[@]+"${ACTIVE_PIDS[@]}"}; do
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+  cleanup_temps
+  exit 1
+}
+trap cleanup_temps EXIT
+trap on_signal INT TERM
 FOCUS_RENDERED="$(printf '%b' "$FOCUS")"
 # Do not use Bash's pattern replacement for embedded text: an artifact can
 # contain `&`, which some shell configurations expand to the matched token.
@@ -305,8 +350,9 @@ run_checked_adapter() {
   fi
   return "$rc"
 }
-RCS=(); OUT_FILES=("$OUT_A" "$OUT_B")
+RCS=(); OUT_FILES=("$OUT_A")
 if [ "$QA_PERSONAS" -eq 1 ]; then
+  QA_PERSONA_DIR="$(mktemp -d)"
   # Tool-measured concerns leave the persona focus only when the project configured the tool.
   GATE_CFG="$BASE/3-4_plan/wave-gate-config.json"
   cfg_has() { [ -f "$GATE_CFG" ] && jq -e --arg k "$1" '(.[$k] // "") | type == "string" and test("\\S")' "$GATE_CFG" >/dev/null 2>&1; }
@@ -348,20 +394,24 @@ if [ "$QA_PERSONAS" -eq 1 ]; then
     cap="$(jq -r '.resources.max_parallel_commands // 2' "$RESOURCE_CONFIG" 2>/dev/null || echo 2)"
     case "$cap" in ''|*[!0-9]*|0) cap=2 ;; esac
     for ((n=1; panel_rc == 0 && n < ${#PERSONA_IDX[@]}; n+=cap)); do
-      PERSONA_PIDS=()
-      for i in "${PERSONA_IDX[@]:n:cap}"; do run_persona "$i" & PERSONA_PIDS+=($!); done
+      PERSONA_PIDS=(); ACTIVE_PIDS=()
+      for i in "${PERSONA_IDX[@]:n:cap}"; do
+        run_persona "$i" &
+        PERSONA_PIDS+=($!); ACTIVE_PIDS+=($!)
+      done
       for pid in "${PERSONA_PIDS[@]}"; do
         rc=0; wait "$pid" || rc=$?
         # Keep the first failure, but infrastructure failures (64/77) always win.
         if [ "$rc" -ne 0 ] && { [ "$panel_rc" -eq 0 ] || [ "$rc" -eq 64 ] || [ "$rc" -eq 77 ]; }; then panel_rc=$rc; fi
       done
+      ACTIVE_PIDS=()
     done
     [ "$panel_rc" -ne 0 ] || for i in "${PERSONA_IDX[@]}"; do OUT_FILES+=("$QA_PERSONA_DIR/$i.out"); done
     [ "$panel_rc" -ne 0 ] || break
     if [ "$panel_rc" -eq 75 ] && [ "$panel_attempt" -eq 1 ] && [ -z "$REQUIRED_PROVIDER" ] && [ "$DEGRADED_FALLBACK" = false ]; then
       alternative=codex; [ "${REVIEWERS[0]%%:*}" != codex ] || alternative=claude
       if "${alternative}_available"; then
-        REVIEWERS=("$alternative:"); [ "$alternative" != claude ] || REVIEWERS=("claude:$REVIEW_MODEL")
+        if [ "$alternative" = claude ]; then resolve_claude_model; REVIEWERS=("claude:$REVIEW_MODEL"); else REVIEWERS=("$alternative:"); fi
         # For a Gemini author the other reviewer is still another vendor: not degraded.
         fallback_note="another vendor, not degraded"; [ "$AUTHOR_VENDOR" = gemini ] || { fallback_note=degraded; DEGRADED_FALLBACK=true; }
         echo "cross-review (qa): runtime provider unavailable; restarting all ${PANEL_LABEL} personas with $alternative ($fallback_note); failed partial outputs are discarded" >&2
@@ -371,28 +421,40 @@ if [ "$QA_PERSONAS" -eq 1 ]; then
     echo "cross-review.sh: adapter failed (exit $panel_rc) — review did not complete; no round recorded" >&2; review_event failed "$panel_rc"; if [ "$panel_rc" -eq 64 ] || [ "$panel_rc" -eq 77 ]; then exit "$panel_rc"; fi; exit 1
   done
 elif [ ${#REVIEWERS[@]} -eq 2 ]; then
-  run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" & PID_A=$!
-  run_checked_adapter "${REVIEWERS[1]}" "$OUT_B" & PID_B=$!
+  OUT_B="$(mktemp)"
+  OUT_FILES=("$OUT_A" "$OUT_B")
+  run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" & PID_A=$!; ACTIVE_PIDS+=("$PID_A")
+  run_checked_adapter "${REVIEWERS[1]}" "$OUT_B" & PID_B=$!; ACTIVE_PIDS+=("$PID_B")
   set +e; wait "$PID_A"; RCS+=($?); wait "$PID_B"; RCS+=($?); set -e
+  ACTIVE_PIDS=()
 else
   rc=0; run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" || rc=$?
   if [ "$rc" -eq 75 ] && [ "$AUTHOR_VENDOR" = gemini ] && [ -z "$REQUIRED_PROVIDER" ]; then
     alternative=codex; [ "${REVIEWERS[0]%%:*}" != codex ] || alternative=claude
     if "${alternative}_available"; then
-      REVIEWERS=("$alternative:"); [ "$alternative" != claude ] || REVIEWERS=("claude:$REVIEW_MODEL")
+      if [ "$alternative" = claude ]; then resolve_claude_model; REVIEWERS=("claude:$REVIEW_MODEL"); else REVIEWERS=("$alternative:"); fi
       echo "cross-review (${MODE}): runtime provider unavailable; retrying with $alternative (another vendor, not degraded)" >&2
       rc=0; run_checked_adapter "${REVIEWERS[0]}" "$OUT_A" || rc=$?
     fi
   fi
   RCS+=("$rc")
 fi
-for rc in "${RCS[@]}"; do [ "$rc" -eq 0 ] || { echo "cross-review.sh: adapter failed (exit $rc) — review did not complete; no round recorded" >&2; review_event failed "$rc"; if [ "$rc" -eq 64 ] || [ "$rc" -eq 77 ]; then exit "$rc"; fi; exit 1; }; done
+fail_rc=0
+for rc in "${RCS[@]}"; do
+  if [ "$rc" -ne 0 ] && { [ "$fail_rc" -eq 0 ] || [ "$rc" -eq 64 ] || [ "$rc" -eq 77 ]; }; then fail_rc="$rc"; fi
+done
+if [ "$fail_rc" -ne 0 ]; then
+  echo "cross-review.sh: adapter failed (exit $fail_rc) — review did not complete; no round recorded" >&2
+  review_event failed "$fail_rc"
+  if [ "$fail_rc" -eq 64 ] || [ "$fail_rc" -eq 77 ]; then exit "$fail_rc"; fi
+  exit 1
+fi
 
 ALL_LINES="$(cat "${OUT_FILES[@]}" 2>/dev/null | jq -cs 'map(select(type == "object") | .source = "cross-review") | unique_by([(.category // ""), (.file // ""), (.line // 0), .summary])[]' 2>/dev/null || true)"
 FINDING_LINES="$(printf '%s\n' "$ALL_LINES" | jq -c 'select(.category != "review-clean")' 2>/dev/null || true)"
 FINDINGS_ADDED="$(printf '%s\n' "$FINDING_LINES" | grep -c '^{' || true)"
 ROUND_BLOCKING="$(printf '%s\n' "$FINDING_LINES" | jq -s '[.[] | select(.severity == "critical" or .severity == "high")] | length' 2>/dev/null || echo 0)"
-REVIEWER_PROVIDER="${REVIEWERS[0]%%:*}"; REVIEWER_MODEL="${REVIEWERS[0]#*:}"; [ ${#REVIEWERS[@]} -eq 2 ] && { REVIEWER_PROVIDER="claude+codex"; REVIEWER_MODEL="$REVIEW_MODEL"; }; [ "$REVIEWER_PROVIDER" = codex ] && REVIEWER_MODEL="codex-default"
+set_reviewer_attribution
 
 # Free-standing reviews have no PROJ directory and must not create one.
 if [ ! -d "$BASE" ]; then

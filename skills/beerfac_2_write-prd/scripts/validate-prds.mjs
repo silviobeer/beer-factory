@@ -40,7 +40,8 @@ export function validatePrd(text, file, strict = false) {
     const end = live.findIndex((line, i) => i >= story.line && /^(#+)\s/.test(line) && line.match(/^(#+)/)[1].length <= story.level);
     const body = live.slice(story.line, end < 0 ? live.length : end);
     for (const field of ["Given", "When", "Then"]) {
-      const values = body.filter(line => new RegExp(`^\\*\\*${field}:?\\*\\*`).test(line)).map(line => line.replace(new RegExp(`^\\*\\*${field}:?\\*\\*\\s*:?\\s*`), "").trim());
+      const pattern = new RegExp(`^\\*\\*${field}(?::\\*\\*\\s*|\\*\\*:\\s*|\\*\\*(?:\\s+|$))(.*)$`);
+      const values = body.map(line => line.match(pattern)?.[1]?.trim()).filter(v => v !== undefined);
       if (!values.length || values.some(v => !v)) fail(story.line, `${story.id} needs a nonempty **${field}** field`);
     }
     if (!story.acs.length) fail(story.line, `${story.id} needs its own acceptance criteria`);
@@ -65,10 +66,13 @@ export function validatePrd(text, file, strict = false) {
 }
 
 function main(args) {
-  const strict = args.at(-1) === "--strict";
-  if (strict) args.pop();
-  if (args.length !== 1) { console.error("usage: validate-prds.mjs <prd-directory> [--strict]"); return 64; }
-  const directory = args[0];
+  let directory = null, strict = false;
+  for (const arg of args) {
+    if (arg === "--strict") strict = true;
+    else if (arg.startsWith("--") || directory) { console.error("usage: validate-prds.mjs <prd-directory> [--strict]"); return 64; }
+    else directory = arg;
+  }
+  if (!directory) { console.error("usage: validate-prds.mjs <prd-directory> [--strict]"); return 64; }
   checked.target = directory;
   let entries;
   try { entries = fs.readdirSync(directory).filter(isPrdFile).sort().map(name => ({ file: path.join(directory, name), text: fs.readFileSync(path.join(directory, name), "utf8") })); }

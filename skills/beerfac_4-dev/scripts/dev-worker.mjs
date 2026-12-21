@@ -11,30 +11,55 @@ export function lease(dir) {
   const temp = file + "." + identity.id;
   const read = () => JSON.parse(fs.readFileSync(file));
   const write = () => fs.writeFileSync(temp, JSON.stringify(identity), { flag: "wx", mode: 0o600 });
+  const pruneRecover = keepId => {
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.startsWith(".dev-lease.recover-") || name === ".dev-lease.recover-" + keepId) continue;
+      try { fs.unlinkSync(path.join(dir, name)); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    }
+  };
   write();
   try {
     try { fs.linkSync(temp, file); }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      const old = read();
+      let old;
+      try { old = read(); }
+      catch (e) {
+        if (e.code === "ENOENT") throw Error("Development lease changed");
+        throw e;
+      }
       if (old.host !== identity.host) throw Error("Verify the supervisor on " + old.host);
       for (const pid of [old.pid, old.worker && -old.worker].filter(Boolean)) {
         try { process.kill(pid, 0); throw Error("Active development lease " + pid); }
         catch (e) { if (e.code !== "ESRCH") throw e; }
       }
+      pruneRecover(old.id);
       // Serialize contenders for this particular abandoned lease.
       const claim = file + ".recover-" + old.id;
-      fs.linkSync(file, claim);
+      try { fs.linkSync(file, claim); }
+      catch (e) {
+        if (e.code === "EEXIST" || e.code === "ENOENT") throw Error("Development lease changed");
+        throw e;
+      }
       try {
         if (read().id !== old.id) throw Error("Development lease changed");
         fs.unlinkSync(file);
         fs.linkSync(temp, file);
-      } finally { fs.unlinkSync(claim); }
+      } catch (e) {
+        if (e.code === "ENOENT") throw Error("Development lease changed");
+        throw e;
+      } finally {
+        try { fs.unlinkSync(claim); } catch (e) { if (e.code !== "ENOENT") throw e; }
+      }
     }
+    pruneRecover(identity.id);
   } finally { fs.unlinkSync(temp); }
   return {
     worker(pid) { identity.worker = pid; write(); fs.renameSync(temp, file); },
-    release() { if (read().id === identity.id) fs.unlinkSync(file); }
+    release() {
+      try { if (read().id === identity.id) fs.unlinkSync(file); }
+      catch (e) { if (e.code !== "ENOENT") throw e; }
+    }
   };
 }
 
@@ -54,24 +79,33 @@ export async function worker(lock, cwd, task, review = false, timeout = 1800) {
   const child = spawn(provider, args, { cwd, detached: true, stdio: ["pipe","pipe","inherit"],
     env: { ...process.env, FACTORY_DEV_ACTIVE: session } });
   if (child.pid) lock.worker(child.pid);
-  let output = "", failure;
+  const chunks = [];
+  let size = 0, failure;
   const stop = () => {
-    failure = Error("Worker cancelled, timed out or exceeded output limit");
+    failure ??= Error("Worker cancelled, timed out or exceeded output limit");
     if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch {} }
+    child.stdout.destroy();
   };
   const timer = setTimeout(stop, timeout * 1000);
   for (const signal of ["SIGTERM","SIGINT"]) process.on(signal, stop);
   try {
     child.stdin.on("error", () => {});
     child.stdin.end(JSON.stringify(request));
-    child.stdout.on("data", chunk => { output += chunk; if (output.length > 1048576) stop(); });
+    child.stdout.on("data", chunk => {
+      size += chunk.length;
+      if (size > 1048576) stop();
+      else chunks.push(chunk);
+    });
     const code = await new Promise((resolve, reject) => child.once("error", reject).once("close", resolve));
     if (failure) throw failure;
     if (code !== 0) throw Error(task.action + " worker failed " + code);
+    const output = Buffer.concat(chunks).toString("utf8").trim()
+      .replace(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i, "$1").trim();
     const result = JSON.parse(output);
-    if (result.session === session && review && Array.isArray(result.findings) && result.findings.length)
+    if (result?.session === session && review && Array.isArray(result.findings) && result.findings.length)
       throw Object.assign(Error(task.action+" reported findings"), {findings:result.findings});
-    if (result.session !== session || result.ok !== true || !result.summary?.trim() ||
+    if (!result || typeof result !== "object" || Array.isArray(result) || result.session !== session ||
+        result.ok !== true || typeof result.summary !== "string" || !result.summary.trim() ||
         (review && (!Array.isArray(result.findings) || result.findings.length)))
       throw Error(task.action + " blocked: " + JSON.stringify(result).slice(0, 2048));
     return { session, provider, summary: result.summary };

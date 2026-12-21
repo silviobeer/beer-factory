@@ -131,12 +131,12 @@ const kebab = (name) =>
 
 function findFile(dir, name, depth = 6) {
   if (depth < 0 || !existsSync(dir)) return null;
-  for (const entry of readdirSync(dir)) {
-    const p = join(dir, entry);
-    if (statSync(p).isDirectory()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) {
       const hit = findFile(p, name, depth - 1);
       if (hit) return hit;
-    } else if (entry === name) return p;
+    } else if (entry.name === name && existsSync(p)) return p;
   }
   return null;
 }
@@ -148,24 +148,48 @@ function findShowcase(root) {
 }
 
 // The doc block directly above an export, if any.
+const JSDOC_TAG_RE = /(?:^|\s)@(?:variants|sizes|states|example|param|returns?|deprecated|see|remarks|since|default)(?:\s|$)/;
 function parseDoc(block) {
   if (!block) return null;
-  const body = block
+  const rawLines = block
     .replace(/^\s*\/\*\*/, "")
     .replace(/\*\/\s*$/, "")
-    .split("\n")
-    .map((l) => l.replace(/^\s*\*\s?/, "").trim())
-    .join(" ")
-    .trim();
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*\*\s?/, "").trim());
+  const body = rawLines.join(" ").trim();
   const tag = (name) => {
-    const m = body.match(new RegExp(`@${name}\\s+(\\S+)`));
+    const m = body.match(new RegExp(`(?:^|\\s)@${name}\\s+(?!@)(\\S+)`));
     return m ? m[1] : "—";
   };
   // An inline `{@link X}` (or `{@link X label}`) is prose, not a block tag:
   // render it as code before the split, or the purpose ends at the link.
-  const prose = body.replace(/\{@link(?:code|plain)?\s+([^\s|}]+)[^}]*\}/g, "`$1`");
-  const purpose = prose.split(/@\w+/)[0].trim().replace(/\s+/g, " ");
+  const proseLines = [];
+  for (const line of rawLines) {
+    if (/^@[A-Za-z_]\w*(?:\s|$)/.test(line)) break;
+    const inline = line.replace(/\{@link(?:code|plain)?\s+([^\s|}]+)[^}]*\}/g, "`$1`");
+    const hit = inline.search(JSDOC_TAG_RE);
+    if (hit >= 0) {
+      if (hit > 0) proseLines.push(inline.slice(0, hit));
+      break;
+    }
+    proseLines.push(inline);
+  }
+  const purpose = proseLines.join(" ").trim().replace(/\s+/g, " ");
   return { purpose, variants: tag("variants"), sizes: tag("sizes"), states: tag("states") };
+}
+
+function stripCommentsWithJsdoc(src) {
+  const jsdocs = [];
+  const TOKEN_RE = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+  const codeOnly = src.replace(TOKEN_RE, (m, offset) => {
+    if (m.startsWith("//")) return " ".repeat(m.length);
+    if (m.startsWith("/*")) {
+      if (m.startsWith("/**") && m !== "/**/") jsdocs.push({ end: offset + m.length, text: m });
+      return m.replace(/[^\n]/g, " ");
+    }
+    return m;
+  });
+  return { codeOnly, jsdocs };
 }
 
 function collect(root) {
@@ -173,26 +197,38 @@ function collect(root) {
   for (const dir of componentDirs(root)) {
     for (const file of walk(dir)) {
       const src = readFileSync(file, "utf8");
-      // Supports `export function Button`, shadcn's `function Button` ...
-      // `export { Button }` and the bottom `export default Button;` form.
+      const { codeOnly, jsdocs } = stripCommentsWithJsdoc(src);
+      // Supports `export [async] function Button`, `export default [async] function`,
+      // shadcn's `function Button ... export { Button }` and `export default Button;`.
       const exported = new Set();
-      for (const m of src.matchAll(/export\s+(?:default\s+)?(?:function|const)\s+([A-Z]\w*)|export\s*\{([^}]+)\}|export\s+default\s+([A-Z]\w*)\s*;?\s*$/gm)) {
+      for (const m of codeOnly.matchAll(/\bexport\s+(?:default\s+)?(?:(?:async\s+)?function|const)\s+([A-Z]\w*)|\bexport\s*\{([^}]+)\}(?!\s*from\b)|\bexport\s+default\s+([A-Z]\w*)\s*;?\s*$/gm)) {
         if (m[1]) exported.add(m[1]);
         if (m[3]) exported.add(m[3]);
-        for (const name of m[2]?.matchAll(/\b([A-Z]\w*)\b/g) ?? []) exported.add(name[1]);
+        if (m[2]) {
+          for (const rawSpec of m[2].split(",")) {
+            const spec = rawSpec.trim();
+            if (!spec || /^type\s+/.test(spec)) continue;
+            const asMatch = spec.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+            if (asMatch) {
+              const name = asMatch[2] === "default" ? asMatch[1] : asMatch[2];
+              if (/^[A-Z]\w*$/.test(name)) exported.add(name);
+            } else if (/^[A-Z]\w*$/.test(spec)) {
+              exported.add(spec);
+            }
+          }
+        }
       }
-      // The doc block may not span its own `*/`. With a plain lazy `[\s\S]*?`
-      // the engine backtracks past the first block's end whenever what follows
-      // is not a component — a `const buttonVariants = cva(…)` between a type's
-      // doc block and the component's own — and the capture then swallows both
-      // comments and the source between them into the purpose text.
-      const re = /(\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?(?:export\s+(?:default\s+)?)?(?:function|const)\s+([A-Z]\w*)/g;
-      let m;
-      while ((m = re.exec(src)) !== null) {
+      const re = /(?:export\s+(?:default\s+)?)?(?:(?:async\s+)?function|const)\s+([A-Z]\w*)/g;
+      let m, jIdx = 0;
+      while ((m = re.exec(codeOnly)) !== null) {
         // `export const X = memo(function X …)` matches twice: once with the
         // doc block, once at the inner `function X` without it.
-        if (!exported.has(m[2]) || found.some((f) => f.name === m[2] && f.file === file)) continue;
-        found.push({ name: m[2], import: importPath(root, file), file, ...(parseDoc(m[1]) ?? { purpose: "", variants: "—", sizes: "—", states: "—" }) });
+        if (!exported.has(m[1]) || found.some((f) => f.name === m[1] && f.file === file)) continue;
+        while (jIdx + 1 < jsdocs.length && jsdocs[jIdx + 1].end <= m.index) jIdx++;
+        const doc = jIdx < jsdocs.length && jsdocs[jIdx].end <= m.index && /^\s*$/.test(codeOnly.slice(jsdocs[jIdx].end, m.index))
+          ? jsdocs[jIdx].text
+          : null;
+        found.push({ name: m[1], import: importPath(root, file), file, ...(parseDoc(doc) ?? { purpose: "", variants: "—", sizes: "—", states: "—" }) });
       }
     }
   }
@@ -446,16 +482,37 @@ function selftest() {
 }
 
 const args = process.argv.slice(2);
-if (args.includes("--selftest")) process.exit(selftest());
-const outAt = args.indexOf("--out");
-const out = outAt < 0 ? undefined : args[outAt + 1];
-if (outAt >= 0 && (!out || out.startsWith("--"))) {
-  console.error("--out needs a path, e.g. --out docs/components.md");
+if (args.length === 1 && args[0] === "--selftest") process.exit(selftest());
+let check = false, force = false, json = false, out;
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === "--selftest") {
+    console.error("--selftest takes no other arguments");
+    process.exit(2);
+  } else if (a === "--check") check = true;
+  else if (a === "--force") force = true;
+  else if (a === "--json") json = true;
+  else if (a === "--out") {
+    out = args[++i];
+    if (!out || out.startsWith("--")) {
+      console.error("--out needs a path, e.g. --out docs/components.md");
+      process.exit(2);
+    }
+  } else if (a.startsWith("--")) {
+    console.error(`unknown flag: ${a}`);
+    process.exit(2);
+  } else {
+    positional.push(a);
+  }
+}
+if (positional.length > 1) {
+  console.error(`unexpected extra argument: ${positional.slice(1).join(" ")}`);
   process.exit(2);
 }
-const rootArg = args.find((a, i) => !a.startsWith("--") && (outAt < 0 || i !== outAt + 1)) ?? ".";
+const rootArg = positional[0] ?? ".";
 if (!existsSync(rootArg)) {
   console.error(`root not found: ${rootArg}`);
   process.exit(2);
 }
-process.exit(run(rootArg, args.includes("--check"), args.includes("--force"), out, args.includes("--json")));
+process.exit(run(rootArg, check, force, out, json));

@@ -47,14 +47,17 @@ usage() { awk 'NR > 1 { if (!/^#/) exit; print }' "${BASH_SOURCE[0]}"; }
 
 caps() (
   REQUIRE_BASELINE=0
-  ROOT="."
+  ROOT=""
   for arg in "$@"; do
     case "$arg" in
       --require-baseline) REQUIRE_BASELINE=1 ;;
       -h|--help) usage; exit 0 ;;
-      *) ROOT="$arg" ;;
+      -*) echo "curation.sh caps: unknown option: $arg" >&2; usage >&2; exit 64 ;;
+      *) [ -z "$ROOT" ] || { echo "curation.sh caps: unexpected argument: $arg" >&2; usage >&2; exit 64; }
+         ROOT="$arg" ;;
     esac
   done
+  ROOT="${ROOT:-.}"
   cd "$ROOT"
 
   BREACH=0 ERRORS=0 WARNINGS=0
@@ -157,7 +160,16 @@ caps() (
 )
 
 seal() (
-  ROOT="${1:-.}"
+  ROOT=""
+  for arg in "$@"; do
+    case "$arg" in
+      -h|--help) usage; exit 0 ;;
+      -*) echo "curation.sh seal: unknown option: $arg" >&2; usage >&2; exit 64 ;;
+      *) [ -z "$ROOT" ] || { echo "curation.sh seal: unexpected argument: $arg" >&2; usage >&2; exit 64; }
+         ROOT="$arg" ;;
+    esac
+  done
+  ROOT="${ROOT:-.}"
   cd "$ROOT"
 
   FAIL=0
@@ -262,26 +274,36 @@ seal() (
 # in a temp file. FACTORY_LOG_STRICT=1 only: an event that could not be written fails an otherwise passing gate.
 _check_ms() { local t="${EPOCHREALTIME:-}"; t="${t/[.,]/}"; if [ -n "$t" ]; then echo $((10#$t / 1000)); else echo $((SECONDS * 1000)); fi; }
 check_counts() { [ -z "${CHECK_COUNTS:-}" ] || echo "$1 $2" >"$CHECK_COUNTS" 2>/dev/null || true; }
-check_target() { # <args…> -> "<x> <theme> <log.mjs>" on stdout, or return 1
-  local root="." arg branch dirs here log
+check_target() { # <args…> -> "<x>\t<theme>\t<log.mjs>\t<root>" on stdout, or return 1
+  local root="" arg branch proj_base dirs here log
   [ -z "${CURATION_NESTED:-}" ] || return 1
-  for arg in "$@"; do case "$arg" in -h|--help) return 1 ;; --*) ;; *) root="$arg" ;; esac; done
+  for arg in "$@"; do
+    case "$arg" in
+      -h|--help) return 1 ;;
+      --require-baseline) ;;
+      -*) return 1 ;;
+      *) [ -z "$root" ] || return 1; root="$arg" ;;
+    esac
+  done
+  root="${root:-.}"
   branch="$(git -C "$root" symbolic-ref --short -q HEAD 2>/dev/null)" && [[ "$branch" =~ ^proj/PROJ-([0-9]+)$ ]] || return 1
-  dirs=("$PROJECTS_ROOT/PROJ-${BASH_REMATCH[1]}-"*/)
+  proj_base="$PROJECTS_ROOT"
+  case "$proj_base" in /*) ;; *) proj_base="$root/$proj_base" ;; esac
+  dirs=("$proj_base/PROJ-${BASH_REMATCH[1]}-"*/)
   [ "${#dirs[@]}" -eq 1 ] && [ -d "${dirs[0]}" ] || return 1
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   for log in "$here/log.mjs" "$here/../../beerfac_4-dev/scripts/log.mjs"; do
-    [ -f "$log" ] && { dirs="$(basename "${dirs[0]}")"; echo "${BASH_REMATCH[1]} ${dirs#PROJ-"${BASH_REMATCH[1]}"-} $log"; return 0; }
+    [ -f "$log" ] && { dirs="$(basename "${dirs[0]}")"; printf '%s\t%s\t%s\t%s\n' "${BASH_REMATCH[1]}" "${dirs#PROJ-"${BASH_REMATCH[1]}"-}" "$log" "$root"; return 0; }
   done
   return 1
 }
-emit_check() { # <x> <theme> <log.mjs> <check> <exit-code> <started-ms>
+emit_check() { # <x> <theme> <log.mjs> <check> <exit-code> <started-ms> <root>
   local rc="$5" ok=false status=failed errors=0 warnings=0 ms
   [ -s "$CHECK_COUNTS" ] && read -r errors warnings <"$CHECK_COUNTS" || true
   if [ "$rc" -eq 0 ]; then ok=true; status=ok; elif [ "$errors" -eq 0 ]; then errors=1; fi
   ms=$(( $(_check_ms) - $6 ))
-  node "$3" emit "$1" "$2" check.completed --step 7 --status "$status" --duration-ms "$ms" \
-    --data "{\"check\":\"$4\",\"ok\":$ok,\"exit_code\":$rc,\"errors\":$errors,\"warnings\":$warnings,\"duration_ms\":$ms,\"step\":\"7\"}" >/dev/null \
+  (cd "$7" && node "$3" emit "$1" "$2" check.completed --step 7 --status "$status" --duration-ms "$ms" \
+    --data "{\"check\":\"$4\",\"ok\":$ok,\"exit_code\":$rc,\"errors\":$errors,\"warnings\":$warnings,\"duration_ms\":$ms,\"step\":\"7\"}") >/dev/null \
     || [ "${FACTORY_LOG_STRICT:-}" != 1 ] || [ "$rc" -ne 0 ]
 }
 
@@ -292,8 +314,8 @@ case "$sub" in
       started="$(_check_ms)" rc=0
       # Not `caps || rc=$?`: on the left of || bash ignores errexit inside caps, so a failing parser would pass.
       set +e; ( set -e; caps "$@" ); rc=$?; set -e
-      read -r x theme log <<<"$target"
-      emit_check "$x" "$theme" "$log" caps "$rc" "$started" || rc=1
+      IFS=$'\t' read -r x theme log root <<<"$target"
+      emit_check "$x" "$theme" "$log" caps "$rc" "$started" "$root" || rc=1
       rm -f "$CHECK_COUNTS"
       exit "$rc"
     fi

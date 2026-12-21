@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseHeadings, parseOpenQuestions } from "./document-parser.mjs";
+import { fenceMask, parseHeadings } from "./document-parser.mjs";
 import { checkOpenQuestions } from "./proj-questions.mjs";
 
 // [title (alternatives separated by |), tier]. Tier core: error when missing; v2 (headings added to the
@@ -52,6 +52,8 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   const findings = [];
   const add = (code, severity, message, line = 1) => findings.push({ code, severity, message, line });
   const lines = text.split("\n").map((l) => l.replace(/\r$/, ""));
+  const fenced = fenceMask(lines);
+  const live = lines.map((line, i) => fenced[i] ? "" : line);
   const hs = parseHeadings(text);
   const h1 = hs.filter((h) => h.level === 1);
   const h1m = h1[0]?.title.match(/^PROJ-(\d+) Concept - (.+)$/);
@@ -112,7 +114,7 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   const status = h2.find((h) => h.title === "Status");
   let statusText = null;
   if (status) {
-    statusText = sectionLines(lines, status).find((l) => l.trim() && !l.trim().startsWith("<!--"))?.trim() ?? null;
+    statusText = sectionLines(live, status).join("\n").replace(/<!--[\s\S]*?-->/g, "").split("\n").find((l) => l.trim())?.trim() ?? null;
     if (statusText && !/^(Approved concept|Draft)\b/.test(statusText)) add("CONCEPT-STATUS", "warning", "Status should start with `Approved concept` or `Draft`", status.line);
   }
 
@@ -122,30 +124,30 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   }
 
   const handoff = h2.find((h) => h.title === "Handoff Readiness");
-  const handoffLines = handoff ? sectionLines(lines, handoff) : [];
+  const handoffLines = handoff ? sectionLines(live, handoff) : [];
   const compactTrack = handoffLines.some((l) => /^- Authored via: concept compact track\s*$/.test(l));
-  const fenced = fenceFlags(lines);
-  const live = lines.map((line,i) => fenced[i] ? "" : line);
-  if (live.includes("Technical work: yes")) {
-    const scope = h2.find(h => h.title === "Scope");
-    const next = h2.find(h => h.title === "Next Step");
-    const markers = live.filter(l => l.startsWith("Behavior preserved:"));
+  const techIdx = live.findIndex((l) => l.trim() === "Technical work: yes");
+  if (techIdx >= 0) {
+    const next = h2.find((h) => h.title === "Next Step");
+    const scopeTrimmed = scope ? sectionLines(live, scope).map((l) => l.trim()) : [];
+    const markers = live.map((l) => l.trim()).filter((l) => l.startsWith("Behavior preserved:"));
     if (markers.length !== 1 || markers[0] !== "Behavior preserved: yes" ||
-        !scope || !["Technical work: yes","Behavior preserved: yes"].every(l => sectionLines(live,scope).includes(l)))
-      add("CONCEPT-TECH-SCOPE", "error", "Confirm preserved behavior in Scope or return product changes to discovery");
-    else if (strict && (compactTrack || !handoffLines.includes("- Delivery track: full pipeline (in-repo build)") ||
-        !next || !sectionLines(live,next).some(line => /\bbeerfac_architecture\b/.test(line))))
-      add("CONCEPT-TECH-ROUTE", "error", "Technical work requires the full pipeline and handoff to beerfac_architecture");
+        !scope || !["Technical work: yes", "Behavior preserved: yes"].every((l) => scopeTrimmed.includes(l)))
+      add("CONCEPT-TECH-SCOPE", "error", "Confirm preserved behavior in Scope or return product changes to discovery", scope && scopeTrimmed.includes("Technical work: yes") ? scope.line : techIdx + 1);
+    else if (strict && (compactTrack || !handoffLines.some((l) => l.trim() === "- Delivery track: full pipeline (in-repo build)") ||
+        !next || !sectionLines(live, next).some((line) => /\bbeerfac_architecture\b/.test(line))))
+      add("CONCEPT-TECH-ROUTE", "error", "Technical work requires the full pipeline and handoff to beerfac_architecture", next?.line ?? handoff?.line ?? techIdx + 1);
   }
   if (compactTrack) {
-    const declarations = lines.filter(l => l.startsWith("Compact scope:"));
+    const declIdx = live.findIndex((l) => l.trim().startsWith("Compact scope:"));
+    const declarations = live.map((l) => l.trim()).filter((l) => l.startsWith("Compact scope:"));
     if ((strict || declarations.length) && (declarations.length !== 1 || !/^Compact scope: [1-3] stories, 1 PRD, existing modules, exclusions checked$/.test(declarations[0])))
-      add("CONCEPT-COMPACT-SCOPE", "error", "Confirm 1–3 stories in existing modules, one PRD and all exclusions or switch to full discovery");
+      add("CONCEPT-COMPACT-SCOPE", "error", "Confirm 1–3 stories in existing modules, one PRD and all exclusions or switch to full discovery", declIdx >= 0 ? declIdx + 1 : scope?.line ?? handoff.line);
     const bullets = handoffLines.filter((l) => /^- /.test(l)).map((l) => l.trimEnd());
     const ok = bullets.length === 2 && bullets[0] === "- Delivery track: full pipeline (in-repo build)" && bullets[1] === "- Authored via: concept compact track";
     if (!ok) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Handoff Readiness must be exactly the two bullets `- Delivery track: full pipeline (in-repo build)` and `- Authored via: concept compact track`", handoff.line);
     const next = h2.find((h) => h.title === "Next Step");
-    if (next && !/4-dev/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_4-dev`", next.line);
+    if (next && !/4-dev/.test(sectionLines(live, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_4-dev`", next.line);
   }
 
   const counted = lines.filter((_, i) => !fenced[i]).length;
@@ -169,17 +171,6 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
     direction: selected ? "selected" : candidates ? "candidates" : null,
   };
   return { findings, meta };
-}
-
-// true for every line inside a fenced code block, fence lines included
-function fenceFlags(lines) {
-  let fence = null;
-  return lines.map((line) => {
-    const m = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (m && !fence) { fence = m[1]; return true; }
-    if (m && fence && m[1][0] === fence[0] && m[1].length >= fence.length && !m[2].trim()) { fence = null; return true; }
-    return !!fence;
-  });
 }
 
 // The PROJ folder of a concept file: <PROJ-X-theme>/1_concept/PROJ-<X>-concept.md, else null.

@@ -1,7 +1,7 @@
 // Gate receipts are reusable only on their original checkout, revision and inputs.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { join, isAbsolute, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -16,8 +16,22 @@ function stable(value) {
 function fileInput(file, config = false) {
   const entry = lstatSync(file, { throwIfNoEntry: false });
   if (!entry) return null;
-  if (entry.isSymbolicLink()) return ["link", readlinkSync(file), config ? digest(readFileSync(file)) : null];
+  if (entry.isSymbolicLink()) {
+    if (!config) return ["link", readlinkSync(file), null];
+    const target = statSync(file, { throwIfNoEntry: false });
+    if (!target) return ["link", readlinkSync(file), null];
+    return ["link", readlinkSync(file), target.isFile() ? digest(readFileSync(file)) : ["nonfile", target.mode]];
+  }
   return [entry.mode, entry.isFile() ? digest(readFileSync(file)) : null];
+}
+
+export function dirtyWorktree(cwd, env = process.env) {
+  // A rename into logs must still expose the deletion of the source file.
+  return execFileSync("git", [
+    "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none",
+  ], { cwd, encoding: "utf8", env, maxBuffer: 32 * 1024 * 1024 })
+    .split("\0")
+    .filter(line => line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
 }
 
 function snapshot(workspace, criteria) {
@@ -31,16 +45,15 @@ function snapshot(workspace, criteria) {
   const ref = git("rev-parse", "--abbrev-ref", "HEAD").trim();
   if (branch && ref !== branch) throw Error("unexpected evidence branch");
   if (base) git("merge-base", "--is-ancestor", base, head);
-  // A rename into logs must still expose the deletion of the source file.
-  const dirty = git("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all",
-    "--ignore-submodules=none").split("\0").filter(line => line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
+  const dirty = dirtyWorktree(path);
   const changes = dirty.map(line => [line, fileInput(join(root, line.slice(3)))]);
   const env = [...new Set(criteria.flatMap(ac => ac.env ?? []))].sort()
     .map(key => [key, process.env[key] ?? null]);
   const config = [...new Set([".", ...criteria.map(ac => ac.cwd)])].sort().map(dir => {
+    if (typeof dir !== "string" || !dir.trim() || isAbsolute(dir)) throw Error("Unsafe cwd");
     const cwd = realpathSync(join(root, dir));
     const rel = relative(root, cwd);
-    if (isAbsolute(dir) || rel === ".." || rel.startsWith(".." + sep)) throw Error("Unsafe cwd");
+    if (rel === ".." || rel.startsWith(".." + sep) || !statSync(cwd).isDirectory()) throw Error("Unsafe cwd");
     return [dir, rel, ...[".env", ".env.local", "wave-gate-config.json"].map(name => fileInput(join(cwd, name), true))];
   });
   const inputs = { id, root, base, head, ref, changes, criteria, env, config };

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Pure structural check. The supervisor compares coverage against reviewed PRDs.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 function requirePlan(ok, message) {
   if (!ok) throw new Error(message);
@@ -46,9 +46,9 @@ export function checkPlan(plan) {
   const roots = new Set();
   for (const repo of records(plan.repos, "repository")) {
     requirePlan(text(repo.path) && isAbsolute(repo.path) && !roots.has(resolve(repo.path)), repo.id + ": invalid or duplicate checkout");
-    requirePlan(text(repo.base) && !/^[-/]|[\s~^:?*\[\\]|\.\.|@\{|\/\/|[./]$/.test(repo.base), repo.id + ": base ref");
+    requirePlan(text(repo.base) && repo.base !== "@" && !/^[-/.]|[\x00-\x1f\x7f\s~^:?*\[\\]|\.\.|@\{|\/\/|\/\.|\.lock(?:\/|$)|[./]$/.test(repo.base), repo.id + ": base ref");
     if (plan.delivery && plan.delivery !== "local")
-      requirePlan(text(repo.origin) && /^(?:https:\/\/|ssh:\/\/git@|git@)[\w.-]+[:/][\w./-]+$/.test(repo.origin), "Hosted plan requires credential-free origin");
+      requirePlan(text(repo.origin) && /^(?:(?:https:\/\/|ssh:\/\/git@)[a-zA-Z0-9.-]+(?::\d+)?\/|git@[a-zA-Z0-9.-]+:)[a-zA-Z0-9_.\/-]+$/.test(repo.origin) && !repo.origin.includes(".."), "Hosted plan requires credential-free origin");
     repos.add(repo.id);
     roots.add(resolve(repo.path));
   }
@@ -93,7 +93,7 @@ export function storyContext(plan, storyId) {
   throw new Error("unknown story: " + storyId);
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [file, story, ...extra] = process.argv.slice(2);
   if (!file || extra.length) {
     console.error("usage: factory dev check <dev.json> [story-id]");

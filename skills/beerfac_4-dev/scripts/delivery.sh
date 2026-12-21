@@ -68,12 +68,23 @@ probe() (
   # Best-effort: refresh the target ref from its remote-tracking upstream before
   # probing, so a stale local main does not report a false "no conflicts". Not
   # fatal — some contexts (test fixtures, no remote) legitimately have none.
+  PROBE_REF="$TARGET"
   if remote_ref="$(git rev-parse --abbrev-ref --symbolic-full-name "${TARGET}@{upstream}" 2>/dev/null)"; then
     remote="${remote_ref%%/*}"
-    git fetch --quiet "$remote" "${TARGET}:${TARGET}" 2>/dev/null || echo "delivery.sh probe: could not refresh $TARGET from $remote (continuing with local ref)" >&2
+    remote_branch="${remote_ref#*/}"
+    if git fetch --quiet "$remote" "${remote_branch}:${TARGET}" 2>/dev/null; then
+      PROBE_REF="$TARGET"
+    elif git fetch --quiet "$remote" "$remote_branch" 2>/dev/null; then
+      fetch_head="$(git rev-parse --verify --quiet FETCH_HEAD 2>/dev/null || true)"
+      if [ -n "$fetch_head" ] && { ! git rev-parse --verify --quiet "$TARGET" >/dev/null || ! git merge-base --is-ancestor "$fetch_head" "$TARGET" 2>/dev/null; }; then
+        PROBE_REF="$fetch_head"
+      fi
+    else
+      echo "delivery.sh probe: could not refresh $TARGET from $remote (continuing with local ref)" >&2
+    fi
   fi
 
-  git rev-parse --verify --quiet "$TARGET" >/dev/null || { echo "delivery.sh probe: target $TARGET not found" >&2; exit 1; }
+  git rev-parse --verify --quiet "$PROBE_REF" >/dev/null || { echo "delivery.sh probe: target $TARGET not found" >&2; exit 1; }
 
   WT="$(mktemp -d)/probe"
   cleanup() {
@@ -83,7 +94,7 @@ probe() (
   }
   trap cleanup EXIT
 
-  if ! git worktree add --detach "$WT" "$TARGET" >/dev/null 2>"$(dirname "$WT")/worktree-add.err"; then
+  if ! git worktree add --detach "$WT" "$PROBE_REF" >/dev/null 2>"$(dirname "$WT")/worktree-add.err"; then
     echo "delivery.sh probe: failed to create probe worktree for $TARGET:" >&2
     cat "$(dirname "$WT")/worktree-add.err" >&2
     exit 1
@@ -130,7 +141,7 @@ poll() (
     exit 64
   fi
   case "$LOG_PROJ" in ''|*[!0-9]*) [ -z "$LOG_PROJ" ] || { echo "delivery.sh poll: --proj takes the PROJ number" >&2; exit 64; } ;; esac
-  case "$TIMEOUT" in (*[!0-9]*|'') echo "delivery.sh poll: timeout must be a positive integer" >&2; exit 64 ;; esac
+  case "$TIMEOUT" in (*[!0-9]*|'') echo "delivery.sh poll: timeout must be a non-negative integer" >&2; exit 64 ;; esac
 
   PR_REF="$(forge_pr_noun) $(forge_pr_ref "$MR")"
   mr_head() { forge_pr_view "$MR" | jq -r '.sha // empty'; }
@@ -149,8 +160,12 @@ poll() (
     local branch root found=() dir pr
     if [ -z "$LOG_PROJ" ]; then
       branch="$(git symbolic-ref --short -q HEAD 2>/dev/null || true)"
-      [[ "$branch" =~ ^proj/PROJ-([0-9]+)$ ]] || return 1
-      LOG_PROJ="${BASH_REMATCH[1]}"
+      if [[ "$branch" =~ ^proj/PROJ-([0-9]+)(-(.+))?$ ]]; then
+        LOG_PROJ="${BASH_REMATCH[1]}"
+        [ -n "$LOG_THEME" ] || LOG_THEME="${BASH_REMATCH[3]}"
+      else
+        return 1
+      fi
     fi
     root="$(projects_root)"
     if [ -z "$LOG_THEME" ]; then
@@ -201,7 +216,18 @@ poll() (
   # Sets RUNS: the CI runs of this PR that verify HEAD_SHA, the newest per source as the verdict (a
   # newest canceled or failed run never inherits an older success); see forge_runs in compat.sh.
   RUNS='[]'
-  latest_pipelines() { RUNS="$(forge_runs "$MR" "$HEAD_SHA")" || RUNS='[]'; [ -n "$RUNS" ] || RUNS='[]'; }
+  latest_pipelines() {
+    if ! RUNS="$(forge_runs "$MR" "$HEAD_SHA")"; then
+      if [ "${FACTORY_DEV_STRICT_CI:-}" = 1 ]; then
+        echo "delivery.sh poll: failed to query CI runs for ${PR_REF} (FACTORY_DEV_STRICT_CI=1)" >&2
+        RUNS='[]'
+        ci_events red 1
+        exit 1
+      fi
+      RUNS='[]'
+    fi
+    [ -n "$RUNS" ] || RUNS='[]'
+  }
   UNFINISHED_TEST='.status | IN("created","waiting_for_resource","preparing","pending","running","scheduled")'
   RED_TEST='(.status | IN("success","skipped")) | not' # failed, canceled, or manual (blocked on a manual job)
   UNFINISHED="select(${UNFINISHED_TEST})"
@@ -235,6 +261,7 @@ poll() (
     CURRENT_HEAD="$(mr_head)"
     if [ "$CURRENT_HEAD" != "$HEAD_SHA" ]; then
       echo "delivery.sh poll: ${PR_REF} head changed during polling ($HEAD_SHA -> $CURRENT_HEAD); result is stale" >&2
+      ci_events red 1
       exit 1
     fi
     echo "✓ every CI run completed successfully on ${HEAD_SHA:0:7}"

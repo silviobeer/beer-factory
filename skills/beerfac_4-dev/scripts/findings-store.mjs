@@ -8,7 +8,7 @@ export const STAGE_DIRS = {
 };
 
 export function stageDirectory(base, stage) {
-  const directory = STAGE_DIRS[stage];
+  const directory = typeof stage === "string" && Object.hasOwn(STAGE_DIRS, stage) ? STAGE_DIRS[stage] : undefined;
   if (!directory) throw new Error(`unknown findings stage '${stage}'`);
   return path.join(base, directory);
 }
@@ -21,8 +21,13 @@ export function readFindingLedgers(base) {
     if (fs.lstatSync(parent, { throwIfNoEntry: false })?.isSymbolicLink() || fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`refusing findings symlink: ${file}`);
     if (!fs.existsSync(file)) return [];
     const ledger = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (!Array.isArray(ledger.findings)) throw new Error(`invalid findings ledger: ${file}`);
+    if (!ledger || typeof ledger !== "object" || Array.isArray(ledger) || !Array.isArray(ledger.findings)) {
+      throw new Error(`invalid findings ledger: ${file}`);
+    }
     for (const finding of ledger.findings) {
+      if (!finding || typeof finding !== "object" || Array.isArray(finding) || typeof finding.id !== "string" || !finding.id) {
+        throw new Error(`invalid finding entry in ${file}`);
+      }
       if (ids.has(finding.id)) throw new Error(`duplicate finding ID ${finding.id} across ledgers`);
       ids.add(finding.id);
     }

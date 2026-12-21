@@ -6,11 +6,13 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-let cached;
+let cached, cachedEnv;
 export function projectsRoot() {
-  if (cached !== undefined) return cached;
-  if (process.env.FACTORY_PROJECTS_DIR) return (cached = process.env.FACTORY_PROJECTS_DIR);
-  if (process.env.FACTORY_ENV === "/dev/null") return (cached = "specs");
+  if (process.env.FACTORY_PROJECTS_DIR) return process.env.FACTORY_PROJECTS_DIR;
+  if (process.env.FACTORY_ENV === "/dev/null") return "specs";
+  const envKey = process.env.FACTORY_ENV ?? "";
+  if (cached !== undefined && cachedEnv === envKey) return cached;
+  cachedEnv = envKey;
   const here = dirname(fileURLToPath(import.meta.url));
   for (const file of [join(here, "factory-env.sh"), join(here, "../../beerfac_factory/scripts/factory-env.sh")]) {
     if (!existsSync(file)) continue;
@@ -36,13 +38,20 @@ export const projDir = (projX, theme) => join(projectsRoot(), `PROJ-${projX}-${t
 // PROJ in the checkout that outlives the worktree, never split and never removed with it. Missing control checkout:
 // the local file (`factory worktree cleanup` absorbs it). A projects folder outside the worktree (multi-repo) is never
 // redirected.
-function worktreeRecord(folder) {
-  try { return JSON.parse(readFileSync(join(folder, "state.json"), "utf8"))?.worktree; } catch { return undefined; }
+function worktreeRecords(folder) {
+  try {
+    const state = JSON.parse(readFileSync(join(folder, "state.json"), "utf8"));
+    const records = [];
+    if (state?.worktree) records.push(state.worktree);
+    if (Array.isArray(state?.dev?.spaces)) records.push(...state.dev.spaces);
+    return records;
+  } catch { return []; }
 }
 function redirected(real, wt) {
-  if (!wt || typeof wt !== "object" || typeof wt.path !== "string" || typeof wt.control_path !== "string" || !wt.path || !wt.control_path) return null;
+  const controlPath = wt?.control_path ?? wt?.control;
+  if (!wt || typeof wt !== "object" || typeof wt.path !== "string" || typeof controlPath !== "string" || !wt.path || !controlPath) return null;
   try {
-    const tree = realpathSync(wt.path), control = realpathSync(wt.control_path), inside = relative(tree, real);
+    const tree = realpathSync(wt.path), control = realpathSync(controlPath), inside = relative(tree, real);
     if (control === tree || !statSync(control).isDirectory()) return null;
     if (!inside || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return null;
     return join(control, inside, "logs", "events.jsonl");
@@ -52,14 +61,18 @@ export function eventsFile(folder) {
   const local = join(folder, "logs", "events.jsonl");
   let real;
   try { real = realpathSync(folder); } catch { return local; }
-  const own = redirected(real, worktreeRecord(folder));
-  if (own) return own;
+  for (const wt of worktreeRecords(folder)) {
+    const own = redirected(real, wt);
+    if (own) return own;
+  }
   let siblings = [];
   try { siblings = readdirSync(dirname(real), { withFileTypes: true }); } catch { return local; }
   for (const entry of siblings) {
     if (!entry.isDirectory() || !entry.name.startsWith("PROJ-") || join(dirname(real), entry.name) === real) continue;
-    const other = redirected(real, worktreeRecord(join(dirname(real), entry.name)));
-    if (other) return other;
+    for (const wt of worktreeRecords(join(dirname(real), entry.name))) {
+      const other = redirected(real, wt);
+      if (other) return other;
+    }
   }
   return local;
 }

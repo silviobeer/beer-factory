@@ -19,7 +19,7 @@ export function validateArchitecture(text, file, prds) {
   if (!prds.length || prds.some(id => !id.startsWith(`PROJ-${proj}-PRD-`)) || new Set(prds).size !== prds.length) fail(1, "PRD set must be nonempty, unique and belong to this PROJ");
   const sections = validateArchitectureItems(parseArchitecture(text), file);
   const required = ["Overview", "PRDs Covered", "Cross-Cutting Tech Decisions"];
-  const optional = ["Repositories Touched", "Implementation on the Current System", "System Boundaries", "Data Model", "Key Flows", "Quality Attributes", "Release Plan", "UI Implementation Constraints", "Cross-PROJ Dependencies", "Dependencies"];
+  const optional = ["Prerequisites", "Repositories Touched", "Implementation on the Current System", "System Boundaries", "Data Model", "Key Flows", "Quality Attributes", "Release Plan", "UI Implementation Constraints", "Cross-PROJ Dependencies", "Dependencies"];
   for (const name of [...required, ...optional]) {
     const matches = sections.filter(s => s.heading === name);
     if (matches.length > 1 || (required.includes(name) && matches.length !== 1)) fail(matches[1]?.line ?? 1, `need exactly one ## ${name} section`);
@@ -37,8 +37,9 @@ export function validateArchitecture(text, file, prds) {
     if (!/^PRD-\d+(?:\s*,\s*PRD-\d+)*$/.test(item.affects)) fail(item.fields.affects, `${item.id} Affects must be PRD-Y IDs separated by commas, or all alone`);
     for (const id of item.affects.split(/\s*,\s*/)) if (!prds.includes(`PROJ-${proj}-${id}`)) fail(item.fields.affects, `${item.id} Affects references unknown ${id}`);
   }
+  const releaseSection = sections.find(s => s.heading === "Release Plan");
   const release = releasePlan(sections);
-  const steps = new Set(release ? validateReleasePlan(release, fail) : []);
+  const steps = new Set(release ? validateReleasePlan(release, releaseSection, fail) : []);
   const quality = sections.find(s => s.heading === "Quality Attributes");
   if (quality) {
     const rows = validateQualityAttributes(quality, ids, steps, fail);
@@ -47,7 +48,14 @@ export function validateArchitecture(text, file, prds) {
   }
 }
 
-function validateReleasePlan(release, fail) {
+function validateReleasePlan(release, section, fail) {
+  const rows = section.lines.map((text, i) => ({ text: text.trim(), line: section.positions[i] })).filter(r => r.text.startsWith("|"));
+  const sep = rows.findIndex(r => /^\|(\s*:?-{3,}:?\s*\|)+$/.test(r.text));
+  const header = sep > 0 ? rows[sep - 1] : null;
+  if (!header) fail(release.line, `## Release Plan needs a table header: ${RELEASE_COLUMNS.join(" | ")}`);
+  const cols = header.text.replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
+  if (cols.length !== RELEASE_COLUMNS.length || cols.some((c, i) => c.toLowerCase() !== RELEASE_COLUMNS[i].toLowerCase()))
+    fail(header.line, `Release Plan: table header must be ${RELEASE_COLUMNS.join(" | ")}`);
   if (!release.steps.length) fail(release.line, "## Release Plan needs at least one step row");
   const seen = new Set();
   for (const s of release.steps) {
@@ -66,7 +74,7 @@ function validateReleasePlan(release, fail) {
 const STEP_REF = /(?<![\w/.\\-])R\d+(?![\w/-]|\.\w)/g;
 
 // The eight lenses of the skill's Quality Lenses step, in their order.
-export const LENSES = ["Security", "Scalability", "Performance", "Reliability", "Observability", "Operational Excellence", "Data Migration", "Cost"];
+const LENSES = ["Security", "Scalability", "Performance", "Reliability", "Observability", "Operational Excellence", "Data Migration", "Cost"];
 
 function validateQualityAttributes(section, ids, steps, fail) {
   const rows = tableRows(section);
@@ -75,9 +83,10 @@ function validateQualityAttributes(section, ids, steps, fail) {
     if (!LENSES.includes(r.cells[0])) fail(r.line, `Quality Attributes: unknown lens '${r.cells[0]}' (lenses: ${LENSES.join(", ")})`);
     if (seen.filter(l => l === r.cells[0]).length > 1) fail(r.line, `Quality Attributes: lens ${r.cells[0]} listed twice`);
     if (r.cells.length !== 4) fail(r.line, `Quality Attributes: ${r.cells[0]} row needs 4 cells: Lens | Applies | Risks | Answer`);
-    const [lens, applies, , answer] = r.cells;
+    const [lens, applies, risks, answer] = r.cells;
     if (applies === "no") { if (!/^n\/a:\s*\S/.test(answer)) fail(r.line, `Quality Attributes: ${lens} is 'no', so its Answer must read 'n/a: <reason>'`); continue; }
     if (applies !== "yes") fail(r.line, `Quality Attributes: ${lens} Applies must be yes or no`);
+    if (!risks || risks === "-") fail(r.line, `Quality Attributes: ${lens} is 'yes', so its Risks column must be nonempty`);
     if (!/(Decision|Flow) \d+|existing:\s*\S|question:\s*\S/.test(answer) && !answer.match(STEP_REF)) fail(r.line, `Quality Attributes: ${lens} is 'yes', so its Answer needs a Decision N, Flow N, Release Plan R<n>, 'existing: <path>' or 'question: <text>'`);
     for (const [ref] of answer.matchAll(/(?:Decision|Flow) \d+/g)) if (!ids.has(ref)) fail(r.line, `Quality Attributes: ${lens} names ${ref}, which the architecture does not define`);
     for (const [ref] of answer.matchAll(STEP_REF)) if (!steps.has(ref)) fail(r.line, `Quality Attributes: ${lens} names ${ref}, which the Release Plan does not define`);
@@ -92,16 +101,18 @@ function main(args) {
   if (args.length !== 2) { console.error("usage: validate-architecture.mjs <architecture-file> <prd-directory>"); return 64; }
   const [file, directory] = args; let text, entries;
   checked.target = file;
+  try { text = fs.readFileSync(file, "utf8"); }
+  catch (error) { console.error(`${file}:1: cannot read input: ${error.message}`); return 2; }
   try {
-    text = fs.readFileSync(file, "utf8");
     entries = fs.readdirSync(directory).filter(isPrdFile).map(name => ({ name, text: fs.readFileSync(path.join(directory, name), "utf8") }));
-  } catch (error) { console.error(`${file}:1: cannot read input: ${error.message}`); return 2; }
+  } catch (error) { console.error(`${directory}:1: cannot read input: ${error.message}`); return 2; }
   try {
     const prds = entries.map(entry => {
       const id = entry.name.match(/^(PROJ-.+-PRD-\d+)-.+\.md$/)?.[1];
-      const title = entry.text.split(/\r?\n/); const fenced = fenceMask(title);
-      const declared = title.find((line, i) => !fenced[i] && /^# /.test(line))?.match(/^# (PROJ-.+?)[- ](PRD-\d+)(?=[:\s]|$)/);
-      if (!id || `${declared?.[1]}-${declared?.[2]}` !== id) throw new Error(`${path.join(directory, entry.name)}:1: filename and PRD title must agree`);
+      const lines = entry.text.split(/\r?\n/), fenced = fenceMask(lines);
+      const titles = lines.filter((line, i) => !fenced[i] && /^# /.test(line));
+      const declared = titles[0]?.match(/^# (PROJ-.+?)[- ](PRD-\d+)(?=[:\s]|$)/);
+      if (!id || titles.length !== 1 || `${declared?.[1]}-${declared?.[2]}` !== id) throw new Error(`${path.join(directory, entry.name)}:1: filename and single PRD title must agree`);
       return id;
     });
     validateArchitecture(text, file, prds);

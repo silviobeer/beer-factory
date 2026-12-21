@@ -71,7 +71,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { eventsFile, projectsRoot } from "./projects-root.mjs";
 
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 export const EVENT_TYPES = ["step.changed", "phase.changed", "check.completed", "context.compiled", "worker.lifecycle", "worker.usage",
   "lane.completed", "gate.round", "gate.friction", "recovery.stage", "quality.run", "review.completed", "finding.lifecycle",
   "loop.closed"];
@@ -187,7 +187,12 @@ function scrubString(text, ctx) {
   for (const rule of ctx.paths) {
     out = out.replace(rule.re, (_, slash) => rule.relative ? (slash ? "" : ".") : rule.replace + (slash ?? ""));
   }
-  if (out.length > MAX_STRING) out = `${out.slice(0, MAX_STRING)}…[truncated ${out.length - MAX_STRING} chars]`;
+  if (out.length > MAX_STRING) {
+    let end = MAX_STRING;
+    const hi = out.charCodeAt(end - 1), lo = out.charCodeAt(end);
+    if (hi >= 0xd800 && hi <= 0xdbff && lo >= 0xdc00 && lo <= 0xdfff) end--;
+    out = `${out.slice(0, end)}…[truncated ${out.length - end} chars]`;
+  }
   return out;
 }
 
@@ -427,6 +432,7 @@ export function buildEvent(fields) {
   if (fields.refs !== undefined) event.refs = fields.refs;
   for (const key of Object.keys(fields)) if (!ENVELOPE_KEYS.includes(key)) throw new LogError(`unknown envelope field '${key}'`);
   const scrubbed = scrub(event, { worktree: stateWorktree(state), projects: projectsRoot() });
+  for (const key of ["v", "id", "ts", "proj", "theme"]) scrubbed[key] = event[key];
   const errors = validateEvent(scrubbed);
   if (errors.length) throw new LogError(`invalid ${fields.type ?? "event"}: ${errors.join("; ")}`);
   return scrubbed;
@@ -473,7 +479,8 @@ function takeOverOrphan(lock) {
   let after;
   try { after = statSync(stale); } catch { return true; }
   if (after.ino !== before.ino || readOwner(stale)?.token !== owner?.token) {
-    try { renameSync(stale, lock); return false; } catch { /* taken again */ }
+    try { renameSync(stale, lock); } catch { /* another waiter already claimed lock */ }
+    return false;
   }
   try { rmSync(stale, { recursive: true, force: true }); } catch { /* someone else's leftovers */ }
   return true;
@@ -484,27 +491,36 @@ function releaseLock(lock, token) {
   try { rmSync(lock, { recursive: true, force: true }); } catch { /* already released */ }
 }
 
-function withLock(dir, fn) {
-  const lock = join(dir, ".events.lock");
+export function withLock(lock, fn, { waitMs, timeoutMessage } = {}) {
   const configured = Number(process.env.FACTORY_LOG_LOCK_TIMEOUT_MS ?? 10000);
-  const waitMs = Number.isFinite(configured) && configured >= 0 ? configured : 10000;
-  const deadline = Date.now() + waitMs;
+  const effectiveWaitMs = waitMs ?? (Number.isFinite(configured) && configured >= 0 ? configured : 10000);
+  const deadline = Date.now() + effectiveWaitMs;
   installExitHook();
   for (;;) {
     try { mkdirSync(lock); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
       if (takeOverOrphan(lock)) continue;
-      if (Date.now() > deadline) throw new LogError(`could not acquire ${lock} within ${waitMs}ms (held by a live writer?)`);
+      if (Date.now() > deadline) throw new LogError(timeoutMessage ?? `could not acquire ${lock} within ${effectiveWaitMs}ms (held by a live writer?)`);
       sleepMs(5 + Math.floor(Math.random() * 20));
     }
   }
+  let lockIno;
+  try { lockIno = statSync(lock).ino; } catch { /* raced */ }
   const token = randomBytes(8).toString("hex");
   try {
     const tmp = join(lock, `${LOCK_OWNER}.tmp`);
     writeFileSync(tmp, JSON.stringify({ pid: process.pid, host: hostname(), token }));
     renameSync(tmp, join(lock, LOCK_OWNER));
-  } catch (error) { try { rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ } throw error; }
+  } catch (error) {
+    const curOwner = readOwner(lock);
+    let curIno;
+    try { curIno = statSync(lock).ino; } catch { /* already gone */ }
+    if (curIno !== undefined && (lockIno === undefined || curIno === lockIno) && (!curOwner || curOwner.token === token)) {
+      try { rmSync(lock, { recursive: true, force: true }); } catch { /* best effort */ }
+    }
+    throw error;
+  }
   heldLocks.set(lock, token);
   try { return fn(); } finally { releaseLock(lock, token); }
 }
@@ -519,10 +535,12 @@ function appendLines(file, produce) {
   const dir = dirname(file);
   refuseSymlink(dir);
   mkdirSync(dir, { recursive: true });
-  refuseSymlink(file);
-  return withLock(dir, () => {
+  refuseSymlink(dir);
+  return withLock(join(dir, ".events.lock"), () => {
+    refuseSymlink(file);
     const lines = produce(file);
     if (!lines.length) return lines;
+    refuseSymlink(file);
     const created = !existsSync(file);
     const fd = openSync(file, "a+");
     try {
@@ -544,7 +562,7 @@ function appendLines(file, produce) {
 }
 const appendLine = (file, line) => appendLines(file, () => [line]);
 
-export function writeEvent(event) {
+function writeEvent(event) {
   const errors = validateEvent(event);
   if (errors.length) throw new LogError(`invalid ${event?.type ?? "event"}: ${errors.join("; ")}`);
   const line = JSON.stringify(event);
@@ -575,11 +593,7 @@ export function readEvents(x, theme, filters = {}) {
   if (!existsSync(file)) return [];
   let skipped = 0;
   const events = [];
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    let event;
-    try { event = JSON.parse(line); } catch { skipped++; continue; }
-    if (!isObject(event)) { skipped++; continue; }
+  for (const event of readJsonl(file, () => skipped++)) {
     if (types && !types.some(t => t.endsWith(".*") ? String(event.type).startsWith(t.slice(0, -1)) : event.type === t)) continue;
     if (filters.wave !== undefined && event.wave !== Number(filters.wave)) continue;
     if (filters.phase !== undefined && event.phase !== filters.phase) continue;
@@ -606,13 +620,9 @@ export function absorbEvents(x, theme, from) {
   const result = { added: 0, present: 0, skipped: 0, file };
   const ctx = scrubContext({ worktree: stateWorktree(readState(projBase(x, theme))), projects: projectsRoot() });
   const incoming = [];
-  for (const raw of readFileSync(from, "utf8").split("\n")) {
-    if (!raw.trim()) continue;
-    let event;
-    try { event = JSON.parse(raw); } catch { result.skipped++; continue; }
-    if (!isObject(event)) { result.skipped++; continue; }
+  for (const event of readJsonl(from, () => result.skipped++)) {
     const clean = scrub(event, { ctx });
-    if (Object.hasOwn(event, "id")) clean.id = event.id;
+    for (const key of ["v", "id", "ts", "proj", "theme"]) if (Object.hasOwn(event, key)) clean[key] = event[key];
     const line = JSON.stringify(clean);
     if (validateEvent(clean).length || clean.proj !== proj || clean.theme !== theme || Buffer.byteLength(line) > MAX_LINE) { result.skipped++; continue; }
     incoming.push({ id: clean.id, line });
@@ -620,10 +630,7 @@ export function absorbEvents(x, theme, from) {
   if (existsSync(file) && realOr(from) === realOr(file)) { result.present = incoming.length; return result; } // the log itself
   appendLines(file, target => {
     const known = new Set();
-    if (existsSync(target)) for (const line of readFileSync(target, "utf8").split("\n")) {
-      if (!line.includes('"id"')) continue;
-      try { const e = JSON.parse(line); if (isObject(e) && typeof e.id === "string") known.add(e.id); } catch { /* torn */ }
-    }
+    if (existsSync(target)) for (const e of readJsonl(target)) if (typeof e.id === "string") known.add(e.id);
     const fresh = [];
     for (const { id, line } of incoming) {
       if (known.has(id)) { result.present++; continue; }
@@ -659,12 +666,16 @@ const PATH_RE = /(?:(PROJ-[0-9]+-[A-Za-z0-9._-]+)\/)?context\/(workers|roles)\/w
 const BRIEF_RE = /^[\s>*_`#-]*Brief\s*:[\s*_`]*([A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])/m;
 const ATTEMPT_RE = /^[\s>*_`#-]*Attempt\s*:[\s*_`]*([A-Za-z0-9_.:-]{1,128})/m;
 const nonNeg = v => (Number.isFinite(v) && v >= 0 ? v : 0);
+const optNonNeg = v => (Number.isFinite(v) && v >= 0 ? v : null);
 
-function readJsonl(file) {
+function readJsonl(file, onSkip) {
   const out = [];
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line.trim()) continue;
-    try { const v = JSON.parse(line); if (isObject(v)) out.push(v); } catch { /* a torn or foreign line */ }
+    let v;
+    try { v = JSON.parse(line); } catch { onSkip?.(); continue; }
+    if (!isObject(v)) { onSkip?.(); continue; }
+    out.push(v);
   }
   return out;
 }
@@ -682,23 +693,31 @@ function firstLine(file, cap = 4 * 1024 * 1024) {
     return Buffer.concat(chunks).toString("utf8");
   } finally { closeSync(fd); }
 }
-function walk(dir, depth, accept, out = []) {
-  let entries;
-  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
-  for (const entry of entries) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory() && depth > 0) walk(path, depth - 1, accept, out);
-    else if (entry.isFile() && accept(path, entry.name)) out.push(path);
-  }
+function walk(dir, depth, accept) {
+  const out = [];
+  (function visit(current, rem) {
+    let entries;
+    try { entries = readdirSync(current, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory() && rem > 0) visit(path, rem - 1);
+      else if (entry.isFile() && accept(path, entry.name)) out.push(path);
+    }
+  })(dir, depth);
   return out.sort();
 }
 const realOr = path => { try { return realpathSync(path); } catch { return resolve(path); } };
-const timeSpan = stamps => {
-  const ms = stamps.map(t => Date.parse(t)).filter(Number.isFinite);
-  if (!ms.length) return {};
-  const start = Math.min(...ms), end = Math.max(...ms);
+function timeSpan(stamps) {
+  let start = Infinity, end = -Infinity;
+  for (const t of stamps) {
+    const ms = Date.parse(t);
+    if (!Number.isFinite(ms)) continue;
+    if (ms < start) start = ms;
+    if (ms > end) end = ms;
+  }
+  if (!Number.isFinite(start)) return {};
   return { started_at: new Date(start).toISOString(), ended_at: new Date(end).toISOString(), duration_ms: end - start };
-};
+}
 
 // First verified brief read among the first BRIEF_CALLS calls of this PROJ: worker file wins over role file.
 function findBriefCall(calls, x, projDir) {
@@ -746,8 +765,9 @@ function parseClaude(file) {
   let meta = null;
   try { meta = JSON.parse(readFileSync(file.replace(/\.jsonl$/, ".meta.json"), "utf8")); } catch { /* older Claude Code: no meta file */ }
   const turns = [], byId = new Map(), calls = [], seenCalls = new Set(), failedCalls = new Set(), stamps = [];
-  let attemptHint;
+  let attemptHint, lineSeq = 0;
   for (const line of readJsonl(file)) {
+    lineSeq++;
     if (typeof line.timestamp === "string") stamps.push(line.timestamp);
     const msg = line.message;
     if (line.type === "user" && isObject(msg)) {
@@ -761,9 +781,11 @@ function parseClaude(file) {
       continue;
     }
     if (line.type !== "assistant" || !isObject(msg) || msg.model === "<synthetic>") continue;
-    const key = msg.id ?? line.requestId ?? line.uuid ?? `line-${stamps.length}`;
+    const key = (typeof msg.id === "string" && msg.id) || (typeof line.requestId === "string" && line.requestId)
+      || (typeof line.uuid === "string" && line.uuid) || `line-${lineSeq}`;
     let turn = byId.get(key);
-    if (!turn) { turn = { index: turns.length, usage: null, model: msg.model, cost: null, text: "" }; byId.set(key, turn); turns.push(turn); }
+    if (!turn) { turn = { index: turns.length, usage: null, model: undefined, cost: null, text: "" }; byId.set(key, turn); turns.push(turn); }
+    if (!turn.model && typeof msg.model === "string" && msg.model) turn.model = msg.model;
     if (isObject(msg.usage)) turn.usage = msg.usage; // the last line of a split message carries the final usage
     if (typeof line.costUSD === "number") turn.cost = line.costUSD;
     for (const block of Array.isArray(msg.content) ? msg.content : []) {
@@ -773,7 +795,7 @@ function parseClaude(file) {
         calls.push({ turn: turn.index, callId: typeof block.id === "string" ? block.id : undefined, text: JSON.stringify(block.input ?? {}) });
       } else if (block?.type === "text" && typeof block.text === "string") {
         attemptHint ??= block.text.match(ATTEMPT_RE)?.[1];
-        if (!turn.text.includes(block.text)) turn.text += block.text;
+        turn.text += block.text;
       }
     }
   }
@@ -816,10 +838,10 @@ function isCodexCallFailed(p) {
     if (trimmed.startsWith("{")) {
       try { if (checkObj(JSON.parse(trimmed))) return true; } catch { /* not JSON */ }
     }
-    const head = trimmed.slice(0, 400);
-    if (/^Process exited with code [1-9][0-9]*\b/m.test(head)) return true;
-    if (/^Exit code:\s*[1-9][0-9]*\b/mi.test(head)) return true;
-    if (/^(?:Error|Failed|Command failed)\b/i.test(trimmed)) return true;
+    const outIdx = trimmed.indexOf("\nOutput:");
+    const header = (outIdx >= 0 ? trimmed.slice(0, outIdx) : trimmed).slice(0, 400);
+    if (/^(?:(?:Chunk ID:|Wall time:)[^\n]*\n)*Process exited with code [1-9][0-9]*\b/.test(header)) return true;
+    if (/^(?:(?:Chunk ID:|Wall time:)[^\n]*\n)*Exit code:\s*[1-9][0-9]*\b/i.test(header)) return true;
   }
   return false;
 }
@@ -839,7 +861,7 @@ function parseCodex(file, lines) {
       const key = JSON.stringify(info.total_token_usage ?? null);
       if (key === prevTotal) continue; // a repeated count (rate-limit refresh) is no new turn
       prevTotal = key;
-      if (isObject(info.last_token_usage)) turns.push({ ctx: nonNeg(info.last_token_usage.input_tokens) });
+      if (isObject(info.last_token_usage)) turns.push({ ctx: optNonNeg(info.last_token_usage.input_tokens) });
       if (isObject(info.total_token_usage)) total = info.total_token_usage;
     } else if (line.type === "event_msg" && p.type === "task_started") running = true;
     else if (line.type === "event_msg" && p.type === "task_complete") running = false;
@@ -860,14 +882,16 @@ function parseCodex(file, lines) {
     }
   }
   const verifiedCalls = calls.filter(c => !(c.callId && failedCalls.has(c.callId)));
-  const id = meta?.id ?? meta?.session_id ?? basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "");
+  const id = (typeof meta?.id === "string" && meta.id) || (typeof meta?.session_id === "string" && meta.session_id)
+    || basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "");
   const cached = total ? nonNeg(total.cached_input_tokens) : 0, written = total ? nonNeg(total.cache_write_input_tokens) : 0;
+  const totalInput = total ? optNonNeg(total.input_tokens) : null;
   return {
     transcript_id: `codex:${id}`, session_id: id, provider: "codex", source: "codex-rollout", running, model,
     turns, calls: verifiedCalls, lastText,
     ...(attemptHint ? { attempt_hint: attemptHint } : {}),
     totals: {
-      input: total ? Math.max(0, nonNeg(total.input_tokens) - cached - written) : null, cache_read: total ? cached : null,
+      input: totalInput !== null ? Math.max(0, totalInput - cached - written) : null, cache_read: total ? cached : null,
       cache_creation: total ? written : null, output: total ? nonNeg(total.output_tokens) : null, turns: turns.length, cost_usd: null,
     },
     ...timeSpan(stamps),
@@ -904,7 +928,10 @@ function codexTranscripts(codexDir, worktree, skip) {
       try { head = JSON.parse(firstLine(file)); } catch { continue; }
       const cwd = head?.type === "session_meta" ? head.payload?.cwd : undefined;
       if (typeof cwd !== "string" || !(want.has(resolve(cwd)) || want.has(realOr(cwd)))) continue;
-      const id = `codex:${head.payload.id ?? head.payload.session_id ?? basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "")}`;
+      const rawId = (typeof head.payload?.id === "string" && head.payload.id)
+        || (typeof head.payload?.session_id === "string" && head.payload.session_id)
+        || basename(file).replace(/^rollout-/, "").replace(/\.jsonl$/, "");
+      const id = `codex:${rawId}`;
       if (skip.has(id)) { out.push({ transcript_id: id, provider: "codex", collected: true }); continue; }
       out.push(parseCodex(file, readJsonl(file)));
     } catch (error) { console.error(`log.mjs: warning: unreadable rollout ${basename(file)}: ${error.message}`); }
@@ -916,7 +943,7 @@ function codexTranscripts(codexDir, worktree, skip) {
 // per-worker entry ({worker_id, compiled_initial_tokens}, data.workers as a map or a list); for a role-file match (or a
 // bound fix worker) the role entry (data.roles[role] / {role, …}: compiled_initial_tokens, else total_tokens). Read
 // defensively; null if none.
-export function compiledInitialTokens(events, { wave, worker_id: workerId, role, matched_by: matchedBy, kind }) {
+function compiledInitialTokens(events, { wave, worker_id: workerId, role, matched_by: matchedBy, kind }) {
   const ids = [workerId, workerId?.replace(/\.(backend|frontend)$/, "")].filter(Boolean);
   const pick = (entry, keys) => { for (const key of keys) if (isObject(entry) && isCount(entry[key])) return entry[key]; return null; };
   const entries = (collection, key, wanted) => Array.isArray(collection)
@@ -945,10 +972,7 @@ export function compiledInitialTokens(events, { wave, worker_id: workerId, role,
 function collectedIds(file) {
   const ids = new Set();
   if (!existsSync(file)) return ids;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    if (!line.includes("worker.usage")) continue;
-    try { const e = JSON.parse(line); if (e?.type === "worker.usage" && typeof e.refs?.transcript_id === "string") ids.add(e.refs.transcript_id); } catch { /* torn */ }
-  }
+  for (const e of readJsonl(file)) if (e.type === "worker.usage" && typeof e.refs?.transcript_id === "string") ids.add(e.refs.transcript_id);
   return ids;
 }
 
@@ -1017,7 +1041,9 @@ export function collectUsage(x, theme, options = {}) {
   const codexDir = options.codexDir ?? join(process.env.CODEX_HOME || join(homedir(), ".codex"), "sessions");
   const events = readEvents(x, theme);
   const { bySession, byAttempt, byWorker } = indexLifecycle(events);
-  const known = new Set(events.filter(e => e.type === "worker.usage" && typeof e.refs?.transcript_id === "string").map(e => e.refs.transcript_id));
+  const knownWaves = new Map(events.filter(e => e.type === "worker.usage" && typeof e.refs?.transcript_id === "string")
+    .map(e => [e.refs.transcript_id, e.wave]));
+  const known = new Set(knownWaves.keys());
   const transcripts = [
     ...(provider === "auto" || provider === "claude" ? claudeTranscripts(claudeDir, worktree, known) : []),
     ...(provider === "auto" || provider === "codex" ? codexTranscripts(codexDir, worktree, known) : []),
@@ -1029,8 +1055,12 @@ export function collectUsage(x, theme, options = {}) {
   const pStats = p => (result.by_provider[p] ??= mkStats());
   const built = [];
   for (const t of transcripts) {
-    if (t.collected) { result.collected++; if (t.provider) pStats(t.provider).collected++; continue; }
-    if (t.running) { result.running++; pStats(t.provider).running++; continue; }
+    if (t.collected) {
+      if (options.wave === undefined || knownWaves.get(t.transcript_id) === options.wave) {
+        result.collected++; if (t.provider) pStats(t.provider).collected++;
+      }
+      continue;
+    }
     let hit = null;
     const sessionRec = bySession.get(t.transcript_id) ?? (t.session_id ? bySession.get(t.session_id) : undefined);
     const attemptRec = !sessionRec && t.attempt_hint ? byAttempt.get(t.attempt_hint) : undefined;
@@ -1062,16 +1092,21 @@ export function collectUsage(x, theme, options = {}) {
         }
       }
     }
+    if (options.wave !== undefined && hit && hit.wave !== options.wave) continue;
+    if (t.running) {
+      if (options.wave === undefined || hit) { result.running++; pStats(t.provider).running++; }
+      continue;
+    }
     if (!hit) { result.unmatched++; pStats(t.provider).unmatched++; continue; }
-    if (options.wave !== undefined && hit.wave !== options.wave) continue;
-    const role = hit.role ?? t.role;
+    const rawRole = hit.role ?? t.role;
+    const role = typeof rawRole === "string" && RE.slug.test(rawRole) ? rawRole : undefined;
     const kind = hit.kind ?? (/^F-/.test(hit.worker_id) ? "fix" : hit.matched_by === "worker-file" || /(^|-)US-[0-9]/.test(hit.worker_id) ? "story" : undefined);
     const compiled = compiledInitialTokens(events, { wave: hit.wave, worker_id: hit.worker_id, role, matched_by: hit.matched_by, kind });
     const stats = contextStats(t.turns, hit.brief_turn);
     const attemptId = hit.attempt_id;
     const runId = options.run_id ?? hit.run_id;
     const data = {
-      worker_id: hit.worker_id, ...(role && RE.slug.test(role) ? { role } : {}), ...(kind ? { kind } : {}),
+      worker_id: hit.worker_id, ...(role ? { role } : {}), ...(kind ? { kind } : {}),
       provider: t.provider, source: t.source, matched_by: hit.matched_by,
       ...(attemptId ? { attempt_id: attemptId } : {}),
       ...(t.session_id ? { session_id: t.session_id } : {}),
@@ -1129,12 +1164,22 @@ function parseFlags(args, allowed) {
   const flags = {}, positional = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
+    if (arg === "-h" || arg === "--help") throw new LogError("", 0);
     if (!arg.startsWith("--")) { positional.push(arg); continue; }
-    if (!allowed.includes(arg)) throw usageError(`unknown flag ${arg}`);
-    if (BOOLEAN_FLAGS.includes(arg)) { flags[arg] = true; continue; }
-    if (i + 1 >= args.length) throw usageError(`${arg} needs a value`);
-    if (arg in flags) throw usageError(`${arg} given twice`);
-    flags[arg] = args[++i];
+    const eq = arg.indexOf("=");
+    const name = eq >= 0 ? arg.slice(0, eq) : arg;
+    const inline = eq >= 0 ? arg.slice(eq + 1) : undefined;
+    if (!allowed.includes(name)) throw usageError(`unknown flag ${name}`);
+    if (BOOLEAN_FLAGS.includes(name)) {
+      if (inline !== undefined) throw usageError(`${name} takes no value`);
+      flags[name] = true;
+      continue;
+    }
+    if (Object.hasOwn(flags, name)) throw usageError(`${name} given twice`);
+    if (inline !== undefined) { flags[name] = inline; continue; }
+    const next = args[i + 1];
+    if (next === undefined || next.startsWith("--")) throw usageError(`${name} needs a value`);
+    flags[name] = args[++i];
   }
   return { flags, positional };
 }
@@ -1197,7 +1242,7 @@ const SUBCOMMANDS = {
       need(flags, "--wave", "--id", "--role");
       const id = flags["--id"];
       const data = { event, worker_id: id, role: flags["--role"] };
-      const kind = oneOfFlag(flags, "--kind", WORKER_KINDS) ?? (/^F-/.test(id) ? "fix" : /-US-/.test(id) ? "story" : undefined);
+      const kind = oneOfFlag(flags, "--kind", WORKER_KINDS) ?? (/^F-/.test(id) ? "fix" : /(^|-)US-[0-9]/.test(id) ? "story" : undefined);
       if (kind) data.kind = kind;
       for (const [flag, key, values] of [["--tier", "tier", TIERS], ["--provider", "provider", USAGE_PROVIDERS],
         ["--mode", "mode", MODES], ["--outcome", "outcome", WORKER_OUTCOMES]]) {
@@ -1307,12 +1352,15 @@ function query(args) {
   if (flags["--json"]) { console.log(JSON.stringify(events, null, 2)); return; }
   for (const e of events) {
     const where = [e.phase, e.wave !== undefined ? `wave ${e.wave}` : null].filter(Boolean).join(" ");
-    const d = e.data ?? {};
-    const detail = e.type === "worker.lifecycle" ? `${d.event} ${d.worker_id} (${d.role})`
-      : e.type === "loop.closed" ? `${d.kind} ${d.iterations_used}/${d.cap} ${d.outcome}`
-      : e.type === "recovery.stage" ? `stage ${d.stage} ${d.trigger}`
+    const d = isObject(e.data) ? e.data : {};
+    const type = typeof e.type === "string" ? e.type : "";
+    const status = typeof e.status === "string" ? e.status : "";
+    const ts = typeof e.ts === "string" ? e.ts : "";
+    const detail = type === "worker.lifecycle" ? `${d.event} ${d.worker_id} (${d.role})`
+      : type === "loop.closed" ? `${d.kind} ${d.iterations_used}/${d.cap} ${d.outcome}`
+      : type === "recovery.stage" ? `stage ${d.stage} ${d.trigger}`
       : d.kind ?? d.check ?? d.stream ?? d.mode ?? d.action ?? d.worker_id ?? d.lane ?? d.to ?? d.step ?? "";
-    console.log([e.ts, e.type.padEnd(17), e.status.padEnd(15), where.padEnd(10), detail].join("  ").trimEnd());
+    console.log([ts, type.padEnd(17), status.padEnd(15), where.padEnd(10), detail].join("  ").trimEnd());
   }
 }
 
@@ -1353,7 +1401,10 @@ function main(argv) {
   const reads = { query, path: pathCli, absorb: absorbCli }; // not telemetry writes: they fail normally
   if (Object.hasOwn(reads, command)) {
     try { reads[command](args); return 0; }
-    catch (error) { console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 2 || error.code === 64 ? error.code : 1; }
+    catch (error) {
+      if (error.code === 0) { console.error(usage()); return 0; }
+      console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 2 || error.code === 64 ? error.code : 1;
+    }
   }
   const strict = strictEnv();
   try {
@@ -1366,7 +1417,12 @@ function main(argv) {
     if (echo) console.log(JSON.stringify(event));
     return 0;
   } catch (error) {
-    if (strict) { console.error(`log.mjs: ${error.message}`); if (error.code === 64) console.error(usage()); return error.code === 64 ? 64 : 1; }
+    if (error.code === 0) { console.error(usage()); return 0; }
+    if (strict || (command === "collect-usage" && error.code === 64)) {
+      console.error(`log.mjs: ${error.message}`);
+      if (error.code === 64) console.error(usage());
+      return error.code === 64 ? 64 : 1;
+    }
     console.error(`log.mjs: warning: event not recorded: ${error.message}`);
     return 0;
   }

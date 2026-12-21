@@ -100,13 +100,13 @@ if [ "${1:-}" = "--where" ]; then where=1; shift; fi # print the resolved script
 verb="${1:-}"
 case "$verb" in
   "" | -h | --help) usage ;;
-  --list) table; exit 0 ;;
+  --list) [ "$where" = 0 ] && [ $# -eq 1 ] || usage; table; exit 0 ;;
 esac
 shift
 
 sub="${1:-}"
-row="$(table | awk -F'|' -v v="$verb" -v s="$sub" '$1 == v && $2 == s && s != "" { print; exit }')"
-if [ -n "$row" ]; then shift; else row="$(table | awk -F'|' -v v="$verb" '$1 == v && $2 == "" { print; exit }')"; fi
+row="$(table | FACTORY_V="$verb" FACTORY_S="$sub" awk -F'|' '$1 == ENVIRON["FACTORY_V"] && $2 == ENVIRON["FACTORY_S"] && ENVIRON["FACTORY_S"] != "" { print; exit }')"
+if [ -n "$row" ]; then shift; else row="$(table | FACTORY_V="$verb" awk -F'|' '$1 == ENVIRON["FACTORY_V"] && $2 == "" { print; exit }')"; fi
 [ -n "$row" ] || { echo "factory: unknown verb '$verb${sub:+ $sub}'" >&2; usage; }
 
 script="$(cut -d'|' -f3 <<<"$row")"; lead="$(cut -d'|' -f5 <<<"$row")"

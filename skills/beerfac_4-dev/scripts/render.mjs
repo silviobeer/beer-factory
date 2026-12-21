@@ -17,7 +17,7 @@
 // The report resume command names the phase runner: FACTORY_RUNNER_DIR, else the
 // runner shipped next to the installed skills; without one the report says to resume through P8.
 // Exit: 0 ok · 1 render failed · 2 required input missing · 64 usage
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,11 +63,27 @@ const templateFile = (name) => {
   return found;
 };
 const fill = (template, values) => {
-  let out = template;
-  for (const [k, v] of Object.entries(values)) out = out.replaceAll(`{{${k}}}`, () => String(v));
-  const left = out.match(/{{[A-Z_]+}}/g);
-  if (left) { console.error(`render.mjs: unreplaced placeholders: ${[...new Set(left)].join(", ")}`); process.exit(1); }
+  const missing = new Set();
+  const out = template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => {
+    if (Object.hasOwn(values, key)) return String(values[key]);
+    missing.add(match);
+    return match;
+  });
+  if (missing.size) { console.error(`render.mjs: unreplaced placeholders: ${[...missing].join(", ")}`); process.exit(1); }
   return out;
+};
+const devWaves = (base, s, repoId = null) => {
+  try {
+    const plan = readJson(join(base, "3-4_plan", "dev.json"));
+    const waves = Array.isArray(plan?.waves) ? plan.waves : [];
+    const stories = waves.flatMap((wave, i) => (wave.stories ?? [])
+      .filter((st) => !repoId || st.repo === repoId)
+      .map((st) => [st.id, { wave: i + 1, status: s.dev.qa ? "verified" : (s.dev.finished?.includes(st.id) ? "done" : "pending") }]));
+    return {
+      plan,
+      waves: { current: Math.min((s.dev.wave ?? 0) + 1, waves.length), total: waves.length, stories: Object.fromEntries(stories) },
+    };
+  } catch { return null; }
 };
 
 // ---- pr -------------------------------------------------------------------
@@ -233,18 +249,18 @@ function pr([projX, theme, templateArg]) {
 
   const state = readJson(`${base}/state.json`);
   if (state.dev?.version === 1) {
-    const space = state.dev.spaces.find(s => s.path === process.cwd());
+    const cwd = realpathSync(process.cwd());
+    const sameDir = (p) => { try { return realpathSync(p) === cwd; } catch { return p === cwd; } };
+    const space = (state.dev.spaces ?? []).find((s) => s?.path && sameDir(s.path));
     if (!space) throw Error("Render the PR from the affected worktree");
-    const plan = readJson(base + "/3-4_plan/dev.json");
+    const { plan, waves } = devWaves(base, state, space.id) ?? { plan: readJson(join(base, "3-4_plan", "dev.json")), waves: null };
     state.branch = space.branch;
     state.base_sha = space.base;
     state.worktree = space;
     state.summary ??= state.dev.qa?.summary;
     state.docs_changed = state.dev.docs?.find(d=>d.id===space.id)?.files ?? [];
     state.merge_danger ??= plan.merge_danger;
-    state.waves = { current: state.dev.wave + 1, total: plan.waves.length,
-      stories: Object.fromEntries(plan.waves.flatMap((wave,i) => wave.stories.filter(s => s.repo === space.id)
-        .map(s => [s.id, { wave:i+1, status:state.dev.qa ? "verified" : "pending" }]))) };
+    if (waves) state.waves = waves;
   }
   const files = changedFiles(state);
   const findings = findingsFor(base);
@@ -294,7 +310,6 @@ function pr([projX, theme, templateArg]) {
 
   process.stdout.write(fill(readFileSync(templatePath, "utf8"), {
     PROJ: state.proj,
-    PROJ_NUMBER: projX,
     THEME: theme,
     BRANCH: state.branch ?? `proj/PROJ-${projX}`,
     BASE_SHA: state.base_sha ?? "—",
@@ -352,21 +367,34 @@ function morning([specsArg]) {
     const deferred = f.filter((x) => x.status === "deferred");
     const openBlocking = f.filter((x) => x.status === "open" && (x.severity === "critical" || x.severity === "high"));
     const wt = s.worktree;
-    if (s.pr?.url) prs++;
+    const isDev = s.dev?.version === 1;
+    const devDeliveries = isDev && Array.isArray(s.dev.deliveries) ? s.dev.deliveries.filter((d) => d?.url) : [];
+    const devSpaces = isDev && Array.isArray(s.dev.spaces) ? s.dev.spaces : [];
+    const waves = s.waves ?? (isDev ? devWaves(base, s)?.waves : null);
+    if (s.pr?.url || devDeliveries.length) prs++;
     if (s.status === "blocked") stops++;
-    if (s.phase === "P8" && s.status === "done" || s.phase === "done") done++;
+    else if ((s.phase === "P8" && s.status === "done") || s.phase === "done") done++;
+
+    const prLine = s.pr?.url
+      ? `- **PR:** ${s.pr.url} (CI: ${s.pr.ci ?? "unknown"})`
+      : devDeliveries.length
+        ? `- **PR:** ${devDeliveries.map((d) => `${devDeliveries.length > 1 ? `${d.id}: ` : ""}${d.url} (CI: ${d.ci ?? "unknown"})`).join("; ")}`
+        : "- **PR:** not created";
+    const wtLine = wt
+      ? `- **Worktree:** \`${wt.path}\` (${cleanupDisplay(wt)}${wt.cleanup_reason ? ` — ${wt.cleanup_reason}` : ""})`
+      : devSpaces.length
+        ? `- **Worktree${devSpaces.length > 1 ? "s" : ""}:** ${devSpaces.map((sp) => `\`${sp.path}\` (${sp.id}, branch \`${sp.branch}\`)`).join("; ")}`
+        : "- **Worktree:** not recorded";
 
     const lines = [
       `## ${s.proj} (${s.theme}) — ${s.phase}:${s.status}`,
       "",
-      s.pr?.url ? `- **PR:** ${s.pr.url} (CI: ${s.pr.ci ?? "unknown"})` : "- **PR:** not created",
-      `- **Waves:** ${s.waves?.current ?? "—"}/${s.waves?.total ?? "—"}`,
+      prLine,
+      `- **Waves:** ${waves?.current ?? "—"}/${waves?.total ?? "—"}`,
       "- **Wave-gate scope:** current ACs plus each wave's declared broad regressions; earlier AC commands are not implicitly rerun",
       `- **Findings:** ${f.length} total · ${openBlocking.length} open blocking · ${deferred.length} deferred debt`,
       ...externalPrerequisites(base),
-      wt
-        ? `- **Worktree:** \`${wt.path}\` (${cleanupDisplay(wt)}${wt.cleanup_reason ? ` — ${wt.cleanup_reason}` : ""})`
-        : "- **Worktree:** not recorded",
+      wtLine,
       wt
         ? `- **Isolation:** dependencies ${wt.dependency_install ?? "unknown"}; .env.local ${wt.env_link_status ?? "unknown"}; database/auth infrastructure shared; dev port ${wt.dev_port ?? "—"}`
         : "- **Isolation:** not recorded",
@@ -413,6 +441,9 @@ function stop(rest) {
   const base = projDir(projX, theme);
   if (!existsSync(join(base, "state.json"))) { console.error(`render.mjs: ${base}/state.json missing`); process.exit(2); }
   const s = readJson(join(base, "state.json"));
+  const isDev = s.dev?.version === 1;
+  const devSpaces = isDev && Array.isArray(s.dev.spaces) ? s.dev.spaces : [];
+  const waves = s.waves ?? (isDev ? devWaves(base, s)?.waves : null);
 
   let errorOutput = "(no captured output)";
   if (errFile && existsSync(errFile)) {
@@ -423,17 +454,23 @@ function stop(rest) {
   const lanes = (s.lanes ?? []).slice(-4).map(
     (l) => `- lane ${l.provider}/${l.role} (${l.phase}): exit ${l.exit_code ?? "running?"} — output: ${l.output_file ?? "—"}`,
   );
+  const branchLine = s.branch || s.base_sha || !devSpaces.length
+    ? `- Branch: \`${s.branch ?? "—"}\` (base ${s.base_sha ?? "—"})`
+    : `- Branch${devSpaces.length > 1 ? "es" : ""}: ${devSpaces.map((sp) => `${devSpaces.length > 1 ? `${sp.id}: ` : ""}\`${sp.branch ?? "—"}\` (base ${sp.base ?? "—"})`).join("; ")}`;
+  const worktreeLine = s.worktree
+    ? `- Worktree: \`${s.worktree.path}\` from control \`${s.worktree.control_path}\` (${cleanupDisplay(s.worktree)}${s.worktree.cleanup_reason ? ` — ${s.worktree.cleanup_reason}` : ""})`
+    : devSpaces.length
+      ? `- Worktree${devSpaces.length > 1 ? "s" : ""}: ${devSpaces.map((sp) => `\`${sp.path}\`${devSpaces.length > 1 ? ` (${sp.id})` : ""} from control \`${sp.control}\``).join("; ")}`
+      : "- Worktree: not recorded";
   const stateSummary = [
     `- Phase/status: ${s.phase}:${s.status}`,
-    `- Branch: \`${s.branch ?? "—"}\` (base ${s.base_sha ?? "—"})`,
-    s.worktree
-      ? `- Worktree: \`${s.worktree.path}\` from control \`${s.worktree.control_path}\` (${cleanupDisplay(s.worktree)}${s.worktree.cleanup_reason ? ` — ${s.worktree.cleanup_reason}` : ""})`
-      : "- Worktree: not recorded",
+    branchLine,
+    worktreeLine,
     s.worktree
       ? `- Isolation: dependencies ${s.worktree.dependency_install ?? "unknown"}; .env.local ${s.worktree.env_link_status ?? "unknown"}; database/auth infrastructure shared; dev port ${s.worktree.dev_port ?? "—"}`
       : null,
-    `- Waves: ${s.waves?.current ?? "—"}/${s.waves?.total ?? "—"}; stories: ${
-      Object.entries(s.waves?.stories ?? {}).map(([us, st]) => `${us}=${st}`).join(", ") || "—"
+    `- Waves: ${waves?.current ?? "—"}/${waves?.total ?? "—"}; stories: ${
+      Object.entries(waves?.stories ?? {}).map(([us, st]) => `${us}=${storySummary(st)}`).join(", ") || "—"
     }`,
     ...lanes,
     ...externalPrerequisites(base),
@@ -446,8 +483,17 @@ function stop(rest) {
       ? (safeP8Resume(s)
           ? `- Retained PROJ worktree \`${s.worktree.path}\`: after resolving the stop, resume P8 (reseal, push, exact-head CI, guarded cleanup) with \`${safeP8Resume(s)}\``
           : `- Retained PROJ worktree \`${s.worktree.path}\`: resume through P8 and obtain final green CI before running \`scripts/factory worktree cleanup\``)
-      : "- Open worktrees / dev servers (if any): documented above — evidence, do not delete before reading",
+      : devSpaces.length
+        ? `- Retained dev worktree${devSpaces.length > 1 ? "s" : ""} (${devSpaces.map((sp) => `\`${sp.path}\``).join(", ")}): evidence, do not delete before reading`
+        : "- Open worktrees / dev servers (if any): documented above — evidence, do not delete before reading",
   ].filter(Boolean).join("\n");
+
+  const nextAction = isDev
+    ? `Fix the stop cause, then inspect with \`bash scripts/factory dev next ${s.proj}-${s.theme}\` ` +
+      `and resume with \`bash scripts/factory dev run ${s.proj}-${s.theme}\`.`
+    : `Fix the stop cause, then resume with ` +
+      `\`bash scripts/factory state transition ${projX} ${theme} ${s.phase} running\` ` +
+      `and re-run \`runner/run-phase.sh ${s.phase} ${projX} ${theme}\`.`;
 
   const out = fill(readFileSync(templateFile("stop-report.md.tmpl"), "utf8"), {
     PROJ: s.proj,
@@ -458,10 +504,7 @@ function stop(rest) {
     ERROR_OUTPUT: errorOutput,
     STATE_SUMMARY: stateSummary,
     CLEANUP: cleanup,
-    NEXT_ACTION:
-      `Fix the stop cause, then resume with ` +
-      `\`bash scripts/factory state transition ${projX} ${theme} ${s.phase} running\` ` +
-      `and re-run \`runner/run-phase.sh ${s.phase} ${projX} ${theme}\`.`,
+    NEXT_ACTION: nextAction,
   });
 
   mkdirSync(join(base, "5_progress"), { recursive: true });
@@ -470,10 +513,12 @@ function stop(rest) {
   console.log(`stop report: ${outPath}`);
 }
 
-if (kind === "pr") {
-  try { pr(args); }
-  catch (error) { console.error(`render.mjs: ${error.message}`); process.exitCode = 1; }
+try {
+  if (kind === "pr") pr(args);
+  else if (kind === "report" && args[0] === "morning") morning(args.slice(1));
+  else if (kind === "report" && args[0] === "stop") stop(args.slice(1));
+  else usage();
+} catch (error) {
+  console.error(`render.mjs: ${error.message}`);
+  process.exitCode = 1;
 }
-else if (kind === "report" && args[0] === "morning") morning(args.slice(1));
-else if (kind === "report" && args[0] === "stop") stop(args.slice(1));
-else usage();

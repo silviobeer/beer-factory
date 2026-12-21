@@ -41,14 +41,14 @@ function storiesMain(planFile) {
 
 function validateMain(args) {
   if (args[0] === "--stories") return storiesMain(args[1]);
-  const planDir = path.resolve(args[0] ?? "");
-  const repoRoot = path.resolve(args[1] ?? codeRepoRoot(planDir));
-  const errors = [];
-  const fail = (message) => errors.push(message);
   if (!args[0]) {
     console.error("usage: validate-wave-plan.mjs <3-4_plan-directory> [repository-root]");
     process.exit(2);
   }
+  const planDir = path.resolve(args[0]);
+  const repoRoot = path.resolve(args[1] ?? codeRepoRoot(planDir));
+  const errors = [];
+  const fail = (message) => errors.push(message);
   checked.target = planDir;
 
   const configPath = path.join(planDir, "wave-gate-config.json");
@@ -76,8 +76,14 @@ function validateMain(args) {
   const plans = new Map();
   const allPlanAcs = new Map();
   const wordedAcs = [];
+  const unmaskedPlanTexts = [];
 
   for (const file of planFiles) {
+    const planText = fs.readFileSync(path.join(planDir, file), "utf8");
+    const lines = planText.split(/\r?\n/);
+    const fenced = fenceMask(lines);
+    unmaskedPlanTexts.push(lines.filter((_, i) => !fenced[i]).join("\n"));
+
     const wave = file.match(/-wave-(\d+)-plan\.md$/)?.[1];
     if (!wave) continue;
     if (plans.has(wave)) {
@@ -91,10 +97,14 @@ function validateMain(args) {
     let inFiles = false;
     let inGateCommands = false;
 
-    const planText = fs.readFileSync(path.join(planDir, file), "utf8");
     const planAcs = parseStories(planText).flatMap(story => story.acs);
     wordedAcs.push(...planAcs.map(ac => ({ ...ac, file: path.join(planDir, file) })));
-    for (const line of planText.split(/\r?\n/)) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (fenced[i]) {
+        if (currentTask) currentTask.body.push(line);
+        continue;
+      }
       const taskMatch = line.match(/^### Task ([^:]+):/);
       if (taskMatch) {
         const task = `Task ${taskMatch[1].trim()}`;
@@ -105,8 +115,14 @@ function validateMain(args) {
         inGateCommands = false;
         continue;
       }
+      if (/^#{1,3}(?:\s|$)/.test(line)) {
+        currentTask = null;
+        inFiles = false;
+        inGateCommands = false;
+        continue;
+      }
 
-      const acMatch = line.match(/^- \[ \] ([A-Za-z0-9][A-Za-z0-9._-]*AC-[A-Za-z0-9._-]+):/);
+      const acMatch = line.match(/^- \[.\] ([A-Za-z0-9][A-Za-z0-9._-]*AC-[A-Za-z0-9._-]+):/);
       if (acMatch) {
         const id = acMatch[1];
         acceptanceCriteria.add(id);
@@ -138,7 +154,7 @@ function validateMain(args) {
         inGateCommands = true;
         continue;
       }
-      if (/^(###|##|\*\*)/.test(line)) {
+      if (/^(#{4,}\s|\*\*)/.test(line)) {
         inFiles = false;
         inGateCommands = false;
       }
@@ -311,7 +327,7 @@ function validateMain(args) {
         if (task && isText(entry.id) && !task.fulfills.has(entry.id)) {
           fail(`${label}: task ${entry.task} does not fulfill ${entry.id}`);
         }
-        if (task && isText(entry.id) && isText(entry.command) && task.commands.get(entry.id) !== entry.command) {
+        if (task && isText(entry.id) && isText(entry.command) && task.commands.has(entry.id) && normalizeCommand(task.commands.get(entry.id)) !== normalizeCommand(entry.command)) {
           fail(`${label}: command differs from ${entry.task} Gate command for ${entry.id}`);
         }
         if (task && Array.isArray(entry.test_files) && entry.test_files.every(isText)) {
@@ -430,19 +446,13 @@ function validateMain(args) {
     if (config[key] !== undefined && (!Array.isArray(config[key]) || !config[key].length || !config[key].every(isText))) fail(`${key} must be a non-empty string array`);
   }
   if (config.coverage_cmd && !config.coverage_artifacts?.length) fail("coverage_cmd requires coverage_artifacts");
-  const qualityLabels = new Set();
-  for (const entry of Array.isArray(config.phase_commands) ? config.phase_commands : []) {
-    if (entry?.phase !== "quality") continue;
-    if (qualityLabels.has(entry.label)) fail(`duplicate quality command label: ${entry.label}`);
-    qualityLabels.add(entry.label);
-    if (config.coverage_cmd && entry.command === config.coverage_cmd) fail("coverage_cmd must not also run as a quality phase command");
-  }
 
   const phaseCommands = config.phase_commands;
   if (phaseCommands !== undefined) {
     if (!Array.isArray(phaseCommands)) {
       fail("phase_commands must be an array when present");
     } else {
+      const qualityLabels = new Set();
       phaseCommands.forEach((entry, index) => {
         const label = `phase_commands[${index}]`;
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
@@ -455,6 +465,13 @@ function validateMain(args) {
         if (!isText(entry.phase) || !["quality", "ci", "nightly"].includes(entry.phase)) {
           fail(`${label}: phase must be quality, ci, or nightly`);
         }
+        if (entry.phase === "quality") {
+          if (qualityLabels.has(entry.label)) fail(`duplicate quality command label: ${entry.label}`);
+          qualityLabels.add(entry.label);
+          if (config.coverage_cmd && isText(entry.command) && normalizeCommand(entry.command) === normalizeCommand(config.coverage_cmd)) {
+            fail("coverage_cmd must not also run as a quality phase command");
+          }
+        }
         if (!Array.isArray(entry.test_files) || entry.test_files.length === 0 || !entry.test_files.every(isText)) {
           fail(`${label}: test_files must be a non-empty string array`);
         }
@@ -464,31 +481,40 @@ function validateMain(args) {
         if (["ci", "nightly"].includes(entry.phase) && !isText(entry.workflow_file)) {
           fail(`${entry.phase} phase command requires workflow_file`);
         } else if (["ci", "nightly"].includes(entry.phase)) {
-          const workflowPath = path.resolve(repoRoot, entry.workflow_file);
-          if (!fs.existsSync(workflowPath)) {
-            fail(`${label}: workflow_file does not exist: ${entry.workflow_file}`);
-          } else if (
-            isText(entry.command) &&
-            !fs
-              .readFileSync(workflowPath, "utf8")
-              .split(/\r?\n/)
-              .some((line) => !/^\s*#/.test(line) && line.includes(entry.command))
-          ) {
-            fail(`${label}: command is absent from workflow_file ${entry.workflow_file}`);
+          if (!relPath(entry.workflow_file)) {
+            fail(`${label}: workflow_file must be a relative path without '..': ${entry.workflow_file}`);
+          } else {
+            const workflowPath = path.resolve(repoRoot, entry.workflow_file);
+            const relToRoot = path.relative(repoRoot, workflowPath);
+            const stat = fs.statSync(workflowPath, { throwIfNoEntry: false });
+            if (relToRoot.startsWith("..") || path.isAbsolute(relToRoot) || !stat) {
+              fail(`${label}: workflow_file does not exist: ${entry.workflow_file}`);
+            } else if (!stat.isFile()) {
+              fail(`${label}: workflow_file is not a file: ${entry.workflow_file}`);
+            } else if (
+              isText(entry.command) &&
+              !fs
+                .readFileSync(workflowPath, "utf8")
+                .split(/\r?\n/)
+                .some((line) => !/^\s*#/.test(line) && line.includes(entry.command))
+            ) {
+              fail(`${label}: command is absent from workflow_file ${entry.workflow_file}`);
+            }
           }
         }
       });
     }
   }
 
-  for (const wave of Object.keys(waves ?? {})) {
+  const wavesObj = waves && typeof waves === "object" && !Array.isArray(waves) ? waves : {};
+  for (const wave of Object.keys(wavesObj)) {
     if (!plans.has(wave)) fail(`config.waves.${wave} has no matching wave plan`);
   }
 
   // Advisory only (never an error): the same regression in 3+ waves without reuse_passed re-runs every wave.
   const repeatedRegressions = new Map();
-  for (const wave of Object.keys(waves).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
-    const entries = waves[wave]?.regression_commands;
+  for (const wave of Object.keys(wavesObj).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+    const entries = wavesObj[wave]?.regression_commands;
     if (!Array.isArray(entries)) continue;
     for (const entry of entries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
@@ -576,7 +602,7 @@ function validateMain(args) {
           }
           if (Array.isArray(e2eFiles) && e2eFiles.every(isText) && plans.has(wave)) {
             for (const file of e2eFiles.map(clean)) {
-              if (!regressionFilesByWave.get(wave)?.has(file) && !waves[wave]?.ac_commands?.some((ac) => Array.isArray(ac.test_files) && ac.test_files.map(clean).includes(file))) {
+              if (!regressionFilesByWave.get(wave)?.has(file) && !(Array.isArray(wavesObj?.[wave]?.ac_commands) && wavesObj[wave].ac_commands.some((ac) => Array.isArray(ac?.test_files) && ac.test_files.map(clean).includes(file)))) {
                 fail(`${label}: authenticated E2E file ${file} is absent from wave ${wave} AC/regression test_files`);
               }
             }
@@ -606,8 +632,7 @@ function validateMain(args) {
       if (inRelease) { section.lines.push(line); section.positions.push(i + 1); }
     });
     const codeSteps = tableRows(section).filter(({ cells }) => /^R\d+$/.test(cells[0]) && cells[1] === "code").map(({ cells }) => cells[0]);
-    const planTexts = planFiles.map((file) => fs.readFileSync(path.join(planDir, file), "utf8")).join("\n");
-    const cited = new Set([...planTexts.matchAll(/Release Plan (R\d+(?:\s*(?:,|\/|&|\band\b)\s*R\d+)*)\b/g)].flatMap((m) => m[1].match(/R\d+/g)));
+    const cited = new Set([...unmaskedPlanTexts.join("\n").matchAll(/Release Plan (R\d+(?:\s*(?:,|\/|&|\band\b)\s*R\d+)*)\b/g)].flatMap((m) => m[1].match(/R\d+/g)));
     for (const step of codeSteps)
       if (!cited.has(step)) fail(`Release Plan ${step} (phase code) is in no task: cite it as "Release Plan ${step}" in the task that ships it`);
   }

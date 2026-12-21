@@ -6,10 +6,13 @@
 # whatever it has (never overriding an already-set var) instead of hardcoding
 # a per-tool fallback for each token a given stack happens to use.
 load_env_local() {
-  local file="$1" line key value
+  local file="$1" line trimmed key value
   [[ -f "$file" ]] || return 0
   while IFS= read -r line || [[ -n "$line" ]]; do
-    case "$line" in ''|'#'*) continue ;; esac
+    line="${line%$'\r'}"
+    trimmed="${line#"${line%%[![:space:]]*}"}"
+    case "$trimmed" in ''|'#'*) continue ;; esac
+    [[ "$line" == *=* ]] || continue
     key="${line%%=*}"; value="${line#*=}"
     [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
     value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"

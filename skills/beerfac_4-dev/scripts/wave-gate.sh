@@ -16,7 +16,7 @@ case "${1:-}" in
   --ac-only) AC_ONLY=true; shift ;;
 esac
 WAVE="${1:-}"; PROJ="${2:-}"; THEME="${3:-}"
-if [[ -z "$WAVE" || -z "$PROJ" || -z "$THEME" ]]; then
+if [[ -z "$WAVE" || -z "$PROJ" || -z "$THEME" || ! "$WAVE" =~ ^[1-9][0-9]*$ ]]; then
   echo "Usage: $0 [--status|--auth-budget-negative-control|--ac-only] <wave-number> <proj-x> <theme>" >&2
   exit 64
 fi
@@ -26,6 +26,7 @@ _factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
 [ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_factory/scripts/factory-env.sh"
 if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
+while [[ "$PROJECTS_ROOT" != / && "$PROJECTS_ROOT" == */ ]]; do PROJECTS_ROOT="${PROJECTS_ROOT%/}"; done
 BASE="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
 PROGRESS="${BASE}/5_progress/PROJ-${PROJ}-progress.md"
 CFG="${BASE}/3-4_plan/wave-gate-config.json"
@@ -34,10 +35,14 @@ RALPH_PID="${BASE}/5_progress/ralph-wave-${WAVE}.pid"
 RALPH_HEARTBEAT="${BASE}/5_progress/ralph-wave-${WAVE}.heartbeat"
 export FACTORY_RESOURCE_HEARTBEAT_FILE="$RALPH_HEARTBEAT"
 WAVE_KEY=".waves[\"${WAVE}\"]"
+WAVE_BASE=""
 DEV_PID=""
 BUILD_PID=""
 CR_PID=""
 BROWSER_SESSION=""
+BROWSER_TMP=""
+AUTH_STATUS_TMP=""
+LAST_INFRA_KIND=""
 DEV_PROCESS_GROUP=false
 OWNS_RALPH=false
 # Round bookkeeping (see write_round): a round is one invocation past config validation and lock claim, --ac-only or full.
@@ -54,17 +59,46 @@ ROUND_RECORDED=false
 # Outer Ralph: the first --ac-only verification plus the four recovery stages, each ending in a rerun (SKILL.md item 6).
 OUTER_RALPH_CAP=5
 
+# Atomically writes $RALPH_STATE via jq (pass -n as first arg when creating).
+update_ralph_state() {
+  local tmp rc=0
+  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 1
+  if [[ "${1:-}" == "-n" ]]; then
+    jq "$@" >"$tmp" && mv "$tmp" "$RALPH_STATE" || rc=$?
+  else
+    jq "$@" "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE" || rc=$?
+  fi
+  if [[ "$rc" -ne 0 ]]; then rm -f "$tmp"; return "$rc"; fi
+}
+set_ralph_status() {
+  update_ralph_state --arg status "$1" --arg updated "$(now_iso)" '.ralph_status=$status|.updated_at=$updated'
+}
+# Finds the first unused attempt >= start across patterns containing {n}.
+next_attempt() {
+  local n="$1" pat p taken; shift
+  while :; do
+    taken=false
+    for pat in "$@"; do
+      p="${pat//\{n\}/$n}"
+      if [[ -e "$p" ]]; then taken=true; break; fi
+    done
+    [[ "$taken" == false ]] && break
+    n=$((n + 1))
+  done
+  NEXT_ATTEMPT="$n"
+  NEXT_ATTEMPT_PATH="${1//\{n\}/$n}"
+}
+
 fail() { echo "❌ Wave ${WAVE} Gate FAILED: $1" >&2; exit 1; }
 infra_fail() {
-  local message="$1" code="${2:-70}" tmp
+  local message="$1" code="${2:-70}"
   INFRA_FAILED=true
   if [[ -f "$RALPH_STATE" ]]; then
-    tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX")
-    jq --arg message "$message" --argjson code "$code" --arg updated "$(now_iso)" '
+    update_ralph_state --arg message "$message" --argjson code "$code" --arg updated "$(now_iso)" '
       .ralph_status="infrastructure_failed"
       | .infrastructure_failure={message:$message,exit_code:$code,at:$updated}
       | .updated_at=$updated
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE" || rm -f "$tmp"
+    ' || true
   fi
   echo "🏗️ Wave ${WAVE} Gate INFRASTRUCTURE FAILED: $message" >&2
   exit "$code"
@@ -165,8 +199,7 @@ write_round() {
   static_reused=$(jq -nc '$ARGS.positional' --args ${STATIC_REUSED[@]+"${STATIC_REUSED[@]}"})
   static_failed=$(jq -nc '$ARGS.positional' --args ${STATIC_FAILED_KINDS[@]+"${STATIC_FAILED_KINDS[@]}"})
   ended=$(now_iso)
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 0
-  jq --arg mode "$mode" --arg pass "${PASS_ID:-}" --arg round_id "${ROUND_ID:-}" --arg wave_id "${WAVE_ID:-}" \
+  if update_ralph_state --arg mode "$mode" --arg pass "${PASS_ID:-}" --arg round_id "${ROUND_ID:-}" --arg wave_id "${WAVE_ID:-}" \
     --arg started "$ROUND_STARTED_AT" --arg ended "$ended" --argjson duration "$((SECONDS - ROUND_START))" \
     --arg head "${VERIFIED_HEAD:-}" --arg fp "${CODE_FP:-}" --arg config "${CONFIG_HASH:-}" --arg outcome "$outcome" --argjson rc "$rc" \
     --argjson order "$order" --argjson prev "$PREVIOUSLY_FAILED_JSON" --argjson total "${AC_COUNT:-0}" --argjson configured "${CONFIGURED_AC_IDS:-[]}" \
@@ -199,7 +232,7 @@ write_round() {
           static_checks:{run:$static_run,reused:$static_reused,failed:$static_failed,skipped_reason:(if $skipped=="" then null else $skipped end),
             duration_seconds:$static_dur,runs:$static_runs},
           regressions:$regressions, coderabbit:$coderabbit, friction:$friction, stages:$stages}])
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE" && ROUND_RECORDED=true || rm -f "$tmp"
+    '; then ROUND_RECORDED=true; fi
   return 0
 }
 
@@ -208,7 +241,7 @@ write_round() {
 FACTORY_CMD="$SCRIPT_DIR/factory"; [[ -f "$FACTORY_CMD" ]] || FACTORY_CMD="$SCRIPT_DIR/../../beerfac_factory/scripts/factory"
 factory_log() { [[ -f "$FACTORY_CMD" ]] || return 0; bash "$FACTORY_CMD" log "$@" >/dev/null || true; }
 SCRIPT_ACTOR='{"kind":"script","provider":"local"}'
-LOG_WAVE=(); [[ ! "$WAVE" =~ ^[1-9][0-9]*$ ]] || LOG_WAVE=(--wave "$WAVE")
+LOG_WAVE=(--wave "$WAVE")
 
 # gate.round for the round just recorded, plus one gate.friction per friction it saw (pacing, rate limit, timeout headroom).
 emit_round_events() {
@@ -276,13 +309,14 @@ close_loops() {
        elif $last.outcome == "passed" and ($last.mode == $loop.mode or $loop.kind == "outer_ralph") then (if $n == 1 and $last.mode == $loop.mode then "first_pass" else "resolved" end)
        elif $loop.kind == "outer_ralph" and $last.mode == "ac-only" and $last.outcome == "failed" and $n >= $cap then "escalated"
        else empty end) as $outcome
-    | [$mine[] | items($loop.kind)] as $conv
-    | ([$mine[] | red_ids[]] | unique) as $ids
+    | (if $last.mode != $loop.mode then ($mine + [$last]) else $mine end) as $seq_rounds
+    | [$seq_rounds[] | items($loop.kind)] as $conv
+    | ([$seq_rounds[] | red_ids[]] | unique) as $ids
     | ([($ids | length), $conv[0]] | max) as $entered
-    | ([$mine[] | {red:red_ids, green:green_ids}]) as $seq
+    | ([$seq_rounds[] | {red:red_ids, green:green_ids}]) as $seq
     | ([$ids[] as $id | [$seq[] | if (.red | index($id)) != null then "r" elif (.green | index($id)) != null then "g" else empty end]
         | join("") | select(test("r+g+r"))] | length) as $reopened
-    | ($mine[-1]) as $end
+    | ($seq_rounds[-1]) as $end
     | (if $outcome == "escalated" then [($end.acs.failed // [])[] | {bucket:"escalated", id:., reason:"still red after the last Outer Ralph recovery stage"}]
        elif $outcome == "blocked_external" then [($end.acs.blocked_external // [])[] | {bucket:"blocked_external", id:., reason:"awaits its declared external prerequisite"}]
          + [($end.acs.failed // [])[] | {bucket:"carried_forward", id:., reason:"red when the run stopped on the external prerequisite"}]
@@ -293,16 +327,14 @@ close_loops() {
        elif $outcome == "resolved" and $last.mode != $loop.mode then "resolved_by_full_gate"
        elif $outcome == "blocked_external" then "blocked_external_prerequisite"
        else "outer_ralph_cap_reached" end) as $end_reason
-    | ([$mine[] | (.round_id // .pass_id // empty) | select(length > 0)] | join(",")) as $round_ids
+    | ([$seq_rounds[] | (.round_id // .pass_id // empty) | select(length > 0)] | join(",")) as $round_ids
     | {kind:$loop.kind, cap:$loop.cap, iterations:$n, outcome:$outcome, convergence:($conv | map(tostring) | join(",")),
        entered:$entered, fixed:([$entered - $conv[-1], 0] | max), reopened:$reopened, leftover:$leftover, round:$last.round,
        start_reason:$start_reason, end_reason:$end_reason, round_ids:$round_ids}
   ' "$RALPH_STATE" 2>/dev/null) || return 0
   [[ -n "$closures" ]] || return 0
   # Mark the loops closed first: a lost event never makes the next round close the same loop again.
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX") || return 0
-  jq --argjson c "$(jq -sc . <<<"$closures")" '.loop_closures = ((.loop_closures // {}) + ($c | map({key:.kind, value:.round}) | from_entries))' "$RALPH_STATE" >"$tmp" \
-    && mv "$tmp" "$RALPH_STATE" || { rm -f "$tmp"; return 0; }
+  update_ralph_state --argjson c "$(jq -sc . <<<"$closures")" '.loop_closures = ((.loop_closures // {}) + ($c | map({key:.kind, value:.round}) | from_entries))' || return 0
   local start_reason end_reason round_ids
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
@@ -326,6 +358,14 @@ round_telemetry() {
   close_loops || true
 }
 
+release_ralph_lock() {
+  [[ "$OWNS_RALPH" == true ]] || return 0
+  OWNS_RALPH=false
+  local current_pid
+  current_pid=$(tr -cd '0-9' <"$RALPH_PID" 2>/dev/null || true)
+  [[ "$current_pid" != "$$" ]] || rm -f "$RALPH_PID"
+}
+
 cleanup() {
   local rc=$? pid
   write_round "$rc" || true
@@ -338,7 +378,8 @@ cleanup() {
     kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   done
-  [[ "$OWNS_RALPH" == false ]] || rm -f "$RALPH_PID"
+  rm -f "${BROWSER_TMP:-}" "${AUTH_STATUS_TMP:-}"
+  release_ralph_lock
   stop_dev_server
   round_telemetry || true # last: after the verdict and every process is gone; never changes the exit code
 }
@@ -426,32 +467,29 @@ sleep_with_heartbeat() {
 
 init_ralph_state() {
   [[ -f "$RALPH_STATE" ]] && return
-  local tmp started
-  started=$(now_iso); tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX")
-  jq -n --arg wave "$WAVE" --arg started "$started" \
-    '{version:2,wave:$wave,started_at:$started,updated_at:$started,ralph_status:"running",commands:[],regressions:[]}' >"$tmp"
-  mv "$tmp" "$RALPH_STATE"
+  local started
+  started=$(now_iso)
+  update_ralph_state -n --arg wave "$WAVE" --arg started "$started" \
+    '{version:2,wave:$wave,started_at:$started,updated_at:$started,ralph_status:"running",commands:[],regressions:[]}'
 }
 
 record_ac() {
-  local index="$1" id="$2" task="$3" command="$4" tests="$5" auth="$6" attempts="$7" rc="$8" selected="$9" status="${10}" log="${11}" verified_head="${12}" duration="${13:-null}" reused="${14:-false}" tmp
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX")
-  jq --argjson duration "$duration" --argjson reused "$reused" --argjson index "$index" --arg id "$id" --arg task "$task" --arg command "$command" --argjson tests "$tests" \
+  local index="$1" id="$2" task="$3" command="$4" tests="$5" auth="$6" attempts="$7" rc="$8" selected="$9" status="${10}" log="${11}" verified_head="${12}" duration="${13:-null}" reused="${14:-false}"
+  update_ralph_state --argjson duration "$duration" --argjson reused "$reused" --argjson index "$index" --arg id "$id" --arg task "$task" --arg command "$command" --argjson tests "$tests" \
     --argjson attempts "$attempts" --argjson rc "$rc" --argjson selected "$selected" --arg status "$status" \
     --arg pass "${PASS_ID:-}" --arg log "$log" --arg head "$verified_head" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson auth "$auth" --arg updated "$(now_iso)" '
       .updated_at=$updated |
       .commands=((.commands // []) | map(select(.index != $index)) + [{pass_id:$pass,index:$index,id:$id,task:($task | if .=="" then null else . end),command:$command,test_files:$tests,config_hash:$config,auth_consuming:$auth,attempts:$attempts,rc:$rc,selected:$selected,failed_empty_selection:($status=="failed_empty_selection"),status:$status,log:$log,verified_head:$head,code_fp:$fp,duration_seconds:$duration,reused:$reused,updated_at:$updated}])
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE"
+    '
 }
 
 record_regression() {
-  local label="$1" command="$2" tests="$3" auth="$4" rc="$5" selected="$6" status="$7" log="$8" head="$9" duration="${10:-null}" reused="${11:-false}" tmp
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX")
-  jq --argjson duration "$duration" --argjson reused "$reused" --arg label "$label" --arg command "$command" --argjson tests "$tests" --argjson rc "$rc" --argjson selected "$selected" \
+  local label="$1" command="$2" tests="$3" auth="$4" rc="$5" selected="$6" status="$7" log="$8" head="$9" duration="${10:-null}" reused="${11:-false}"
+  update_ralph_state --argjson duration "$duration" --argjson reused "$reused" --arg label "$label" --arg command "$command" --argjson tests "$tests" --argjson rc "$rc" --argjson selected "$selected" \
     --arg status "$status" --arg log "$log" --arg head "$head" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson auth "$auth" --arg updated "$(now_iso)" '
       .updated_at=$updated |
       .regressions=((.regressions // []) | map(select(.label != $label)) + [{label:$label,command:$command,test_files:$tests,config_hash:$config,auth_consuming:$auth,rc:$rc,selected:$selected,failed_empty_selection:($status=="failed_empty_selection"),status:$status,log:$log,verified_head:$head,code_fp:$fp,duration_seconds:$duration,reused:$reused,updated_at:$updated}])
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE"
+    '
 }
 
 selected_count() {
@@ -476,45 +514,58 @@ analysed_count() {
   echo 0
 }
 
+# Shared jq predicate for a reusable passed test/regression record on the current code & config.
+JQ_GREEN_BASE='(if has("code_fp") then .code_fp==$fp else .verified_head==$head end) and .config_hash==$config and .status=="passed" and .rc==0 and ((.selected|type)=="number")'
+
+# Validates a single-line JSON cache record and extracts CACHED_LOG/CACHED_SELECTED/CACHED_ATTEMPTS/CACHED_WAVE.
+cache_hit_valid() {
+  local json="$1"
+  CACHED_LOG=""; CACHED_SELECTED=""; CACHED_ATTEMPTS=""; CACHED_WAVE=""
+  [[ -n "$json" ]] || return 1
+  IFS=$'\t' read -r CACHED_LOG CACHED_SELECTED CACHED_ATTEMPTS CACHED_WAVE < <(
+    jq -r '[(.log // ""), ((.selected // .count // 0) | tostring), ((.attempts // 0) | tostring), ((.wave // "") | tostring)] | @tsv' <<<"$json"
+  )
+  [[ -n "$CACHED_LOG" && -f "$CACHED_LOG" ]]
+}
+
 # Resolves the wave base once; static checks and CodeRabbit scope from the same SHA.
 resolve_wave_base() {
-  [[ -z "${WAVE_BASE:-}" ]] || return 0
-  WAVE_BASE="${WAVE_BASE_SHA:-}"
-  if [[ -n "$WAVE_BASE" ]]; then git rev-parse --verify "${WAVE_BASE}^{commit}" >/dev/null 2>&1 || fail "invalid WAVE_BASE_SHA"; else WAVE_BASE=$(git rev-parse --verify "wave-${WAVE}-start-PROJ-${PROJ}^{commit}" 2>/dev/null || true); fi
+  [[ -z "$WAVE_BASE" ]] || return 0
+  if [[ -n "${WAVE_BASE_SHA:-}" ]]; then
+    WAVE_BASE=$(git rev-parse --verify "${WAVE_BASE_SHA}^{commit}" 2>/dev/null) || fail "invalid WAVE_BASE_SHA"
+  else
+    WAVE_BASE=$(git rev-parse --verify "wave-${WAVE}-start-PROJ-${PROJ}^{commit}" 2>/dev/null || true)
+  fi
   [[ -n "$WAVE_BASE" ]] || fail "missing wave base SHA/tag"
 }
 
 # Records a passed static check (one entry per kind) so identical code and wave base reuse it.
 record_static_check() {
-  local kind="$1" command="$2" count="$3" log="$4" tmp
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX")
-  jq --arg kind "$kind" --arg command "$command" --arg base "$WAVE_BASE" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" \
+  local kind="$1" command="$2" count="$3" log="$4"
+  update_ralph_state --arg kind "$kind" --arg command "$command" --arg base "$WAVE_BASE" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" \
     --argjson count "$count" --arg log "$log" --arg head "$VERIFIED_HEAD" --arg updated "$(now_iso)" '
       .updated_at=$updated |
       .static_checks=((.static_checks // []) | map(select(.kind != $kind)) + [{kind:$kind,command:$command,wave_base:$base,code_fp:$fp,config_hash:$config,status:"passed",count:$count,log:$log,verified_head:$head,updated_at:$updated}])
-    ' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE"
+    '
 }
 
 # Runs one optional static check (complexity / arch-rules), sets STATIC_COUNT, returns 1 on a
 # gate failure after printing the tool output verbatim for recovery workers. Every attempt keeps its own log.
 # A passed result is reused for identical code, config, command and wave base; failures are never cached.
 run_static_check() {
-  local kind="$1" label="$2" command="$3" timeout_secs="$4" attempt=1 log rc cached cached_log
+  local kind="$1" label="$2" command="$3" timeout_secs="$4" log rc cached
   resolve_wave_base
   cached=$(jq -c --arg kind "$kind" --arg command "$command" --arg base "$WAVE_BASE" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" '
     [.static_checks[]? | select(.kind==$kind and .command==$command and .wave_base==$base and .code_fp==$fp and .config_hash==$config and .status=="passed" and ((.count|type)=="number") and .count>0)][0] // empty' "$RALPH_STATE")
-  if [[ -n "$cached" ]]; then
-    cached_log=$(jq -r '.log // empty' <<<"$cached")
-    if [[ -n "$cached_log" && -f "$cached_log" ]]; then
-      STATIC_COUNT=$(jq -r '.count' <<<"$cached")
-      echo "   ✓ ${label} (${STATIC_COUNT} files) reused for this code (fingerprint ${CODE_FP:0:12})"
-      STATIC_REUSED+=("$kind")
-      assert_verified_head; assert_clean_worktree
-      return 0
-    fi
+  if cache_hit_valid "$cached"; then
+    STATIC_COUNT="$CACHED_SELECTED"
+    echo "   ✓ ${label} (${STATIC_COUNT} files) reused for this code (fingerprint ${CODE_FP:0:12})"
+    STATIC_REUSED+=("$kind")
+    assert_verified_head; assert_clean_worktree
+    return 0
   fi
-  while [[ -e "${BASE}/5_progress/ralph-wave-${WAVE}-${kind}-attempt-${attempt}.log" ]]; do attempt=$((attempt+1)); done
-  log="${BASE}/5_progress/ralph-wave-${WAVE}-${kind}-attempt-${attempt}.log"
+  next_attempt 1 "${BASE}/5_progress/ralph-wave-${WAVE}-${kind}-attempt-{n}.log"
+  log="$NEXT_ATTEMPT_PATH"
   local started=$SECONDS duration
   heartbeat; set +e
   WAVE_BASE_SHA="$WAVE_BASE" wave_resource_run "$label" "${TIMEOUT_BIN[@]}" --foreground "$timeout_secs" bash -c "$command" >"$log" 2>&1; rc=$?
@@ -538,18 +589,22 @@ provider_rate_limited() {
 
 is_evidence_path() {
   case "$1" in
-    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/.findings.lock/"*|"$BASE/.findings.lock.stale-"*|"$BASE/logs/"*|"$BASE/5_progress/ralph-wave-${WAVE}"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
+    "$BASE/5_progress/quality-"*|"$BASE/5_progress/reuse-cache.jsonl"|"$PROGRESS"|"$BASE/findings.json"|"$BASE/"*/findings.json|"$BASE/.findings.lock"|"$BASE/.findings.lock/"*|"$BASE/.findings.lock.stale-"*|"$BASE/logs/"*|"$BASE/5_progress/ralph-wave-${WAVE}."*|"$BASE/5_progress/ralph-wave-${WAVE}-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-attempt-"*|"$BASE/5_progress/coderabbit-wave-${WAVE}-reviewed.json"*|"$BASE/5_progress/build-wave-${WAVE}-attempt-"*|"$BASE/5_progress/dev-server-wave-${WAVE}.log") return 0 ;;
     *) return 1 ;;
   esac
 }
 
 assert_clean_worktree() {
-  local line path dirty=()
+  local line status path dirty=()
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
-    path="${line:3}"; path="${path#* -> }"
-    is_evidence_path "$path" || dirty+=("$line")
-  done < <(git status --porcelain=v1 --untracked-files=all)
+    status="${line:0:2}"; path="${line:3}"
+    if [[ "$status" == *[RC]* && "$path" == *" -> "* ]]; then
+      { is_evidence_path "${path%% -> *}" && is_evidence_path "${path#* -> }"; } || dirty+=("$line")
+    else
+      is_evidence_path "$path" || dirty+=("$line")
+    fi
+  done < <(git -c core.quotepath=off status --porcelain=v1 --untracked-files=all)
   [[ "${#dirty[@]}" -eq 0 ]] || fail "working tree contains non-gate changes; commit them before certification: ${dirty[*]}"
 }
 
@@ -585,30 +640,58 @@ wave_resource_run() {
   return "$rc"
 }
 
-resource_logged_command() { local log="$1"; shift; "$@" >"$log" 2>&1; }
+# Classifies infrastructure failures for AC and regression runs without colliding with configured AUTH_EXHAUSTED_RC.
+check_infra_rc() {
+  local target="$1" rc="$2" auth="$3" log="$4" hook_log="$5" kind="$LAST_INFRA_KIND"
+  LAST_INFRA_KIND=""
+  [[ "$rc" -ne 77 ]] || infra_fail "host resources unavailable before ${target}; command not started" 77
+  if [[ "$kind" == lock_timeout ]] || { [[ "$rc" -ne 0 ]] && grep -q '^FACTORY_LOCK_TIMEOUT ' "$log" "$hook_log" 2>/dev/null; }; then
+    infra_fail "shared-resource lock unavailable for ${target} (log: $log; preflight: $hook_log)" 73
+  fi
+  if [[ "$kind" == preflight_failed ]]; then
+    infra_fail "auth-budget preflight failed for ${target} (log: $hook_log)" 74
+  fi
+  if [[ "$kind" == auth_exhausted ]] || { [[ "$auth" == true ]] && { [[ "$rc" -eq "$AUTH_EXHAUSTED_RC" ]] || grep -q 'AUTH_BUDGET_EXHAUSTED' "$log" "$hook_log" 2>/dev/null; }; }; then
+    infra_fail "auth budget exhausted before/during ${target}" "$AUTH_EXHAUSTED_RC"
+  fi
+  if [[ "$rc" -eq 73 && ( "$auth" != true || "$AUTH_EXHAUSTED_RC" -ne 73 ) ]]; then
+    infra_fail "shared-resource lock unavailable for ${target} (log: $log; preflight: $hook_log)" 73
+  fi
+  if [[ "$rc" -eq 74 && ( "$auth" != true || "$AUTH_EXHAUSTED_RC" -ne 74 ) ]]; then
+    infra_fail "auth-budget preflight failed for ${target} (log: $hook_log)" 74
+  fi
+}
 
 # Runs an auth-budget preflight and the test under the shared-project lock.
 # Return codes 73/74 and the configured exhausted code are infrastructure, not test failures.
 run_test_command() {
-  local auth="$1" command="$2" timeout_secs="$3" log="$4" hook_log="$5" rc
+  local auth="$1" command="$2" timeout_secs="$3" log="$4" hook_log="$5" rc=0 hook_status=""
+  LAST_INFRA_KIND=""
   if [[ "$auth" != true ]]; then
-    wave_resource_run "$(basename "$log")" resource_logged_command "$log" "${TIMEOUT_BIN[@]}" --foreground "$timeout_secs" bash -c "$command"; rc=$?
+    wave_resource_run "$(basename "$log")" bash -c 'exec >"$1" 2>&1; shift; exec "$@"' _ "$log" "${TIMEOUT_BIN[@]}" --foreground "$timeout_secs" bash -c "$command"; rc=$?
     return "$rc"
   fi
   [[ -n "$AUTH_PREFLIGHT_CMD" ]] || infra_fail "auth-consuming command has no auth_budget.preflight_cmd"
   [[ -x scripts/worktree.sh ]] || infra_fail "auth-consuming command requires executable scripts/worktree.sh"
+  AUTH_STATUS_TMP=$(mktemp "${TMPDIR:-/tmp}/wave-auth-status.XXXXXX")
   wave_resource_run "$(basename "$log")" env WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
     scripts/worktree.sh with-shared-lock -- bash -c '
       source "$7"
       set +e
-      bash -c "$1" >"$2" 2>&1
+      "${TIMEOUT_BIN[@]}" --foreground "$4" bash -c "$1" >"$2" 2>&1
       hook_rc=$?
       set -e
-      if grep -q "AUTH_BUDGET_EXHAUSTED" "$2" || [[ "$hook_rc" -eq "$3" ]]; then exit "$3"; fi
-      [[ "$hook_rc" -eq 0 ]] || exit 74
+      if grep -q "AUTH_BUDGET_EXHAUSTED" "$2" || [[ "$hook_rc" -eq "$3" ]]; then printf "auth_exhausted\n" >"$8"; exit "$3"; fi
+      if [[ "$hook_rc" -ne 0 ]]; then printf "preflight_failed\n" >"$8"; exit 74; fi
+      printf "preflight_ok\n" >"$8"
       "${TIMEOUT_BIN[@]}" --foreground "$4" bash -c "$5" >"$6" 2>&1
-    ' _ "$AUTH_PREFLIGHT_CMD" "$hook_log" "$AUTH_EXHAUSTED_RC" "$timeout_secs" "$command" "$log" "$SCRIPT_DIR/compat.sh"
-  rc=$?
+    ' _ "$AUTH_PREFLIGHT_CMD" "$hook_log" "$AUTH_EXHAUSTED_RC" "$timeout_secs" "$command" "$log" "$SCRIPT_DIR/compat.sh" "$AUTH_STATUS_TMP" || rc=$?
+  if [[ -f "$AUTH_STATUS_TMP" ]]; then hook_status=$(<"$AUTH_STATUS_TMP"); fi
+  rm -f "$AUTH_STATUS_TMP"; AUTH_STATUS_TMP=""
+  case "$hook_status" in
+    auth_exhausted|preflight_failed) LAST_INFRA_KIND="$hook_status" ;;
+    "") [[ "$rc" -ne 73 ]] || LAST_INFRA_KIND=lock_timeout ;;
+  esac
   return "$rc"
 }
 
@@ -622,7 +705,7 @@ run_auth_budget_negative_control() {
 
   set +e
   env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
-    scripts/worktree.sh with-shared-lock -- bash -c "$AUTH_PREFLIGHT_CMD" >"$preflight_log" 2>&1
+    scripts/worktree.sh with-shared-lock -- "${TIMEOUT_BIN[@]}" --foreground "$AC_TIMEOUT" bash -c "$AUTH_PREFLIGHT_CMD" >"$preflight_log" 2>&1
   rc=$?
   set -e
   if ! grep -q 'AUTH_BUDGET_EXHAUSTED' "$preflight_log" && [[ "$rc" -ne "$AUTH_EXHAUSTED_RC" ]]; then
@@ -633,7 +716,7 @@ run_auth_budget_negative_control() {
     set +e
     env FACTORY_AUTH_BUDGET_NEGATIVE_CONTROL=1 WAVE="$WAVE" WAVE_GATE_CONFIG="$CFG" RALPH_STATE="$RALPH_STATE" FACTORY_PROJ="$PROJ" FACTORY_THEME="$THEME" \
       AC_ID="negative-control" AC_LOG="$preflight_log" \
-      scripts/worktree.sh with-shared-lock -- bash -c "$AUTH_RATE_LIMIT_EVIDENCE_CMD" >"$evidence_log" 2>&1
+      scripts/worktree.sh with-shared-lock -- "${TIMEOUT_BIN[@]}" --foreground "$AC_TIMEOUT" bash -c "$AUTH_RATE_LIMIT_EVIDENCE_CMD" >"$evidence_log" 2>&1
     rc=$?
     set -e
     [[ "$rc" -eq 0 ]] || infra_fail "auth budget negative control rate_limit_evidence_cmd failed with exit ${rc}" 74
@@ -712,9 +795,12 @@ count_open_blocking() {
 count_review_files() {
   local range_base="$1" changed n=0
   while IFS= read -r changed; do
-    case "$changed" in "$BASE/5_progress/"*|"$BASE/logs/"*|"$BASE/findings.json"|"$BASE/"*/findings.json) continue ;; esac
+    [[ -n "$changed" ]] || continue
+    case "$changed" in
+      "$BASE/5_progress/"*|"$BASE/context/"*|"$BASE/logs/"*|"$BASE/state.json"|"$BASE/.findings.lock"|"$BASE/.findings.lock/"*|"$BASE/.findings.lock.stale-"*|"$BASE/findings.json"|"$BASE/"*/findings.json) continue ;;
+    esac
     n=$((n+1))
-  done < <(git diff --name-only "${range_base}..HEAD")
+  done < <(git -c core.quotepath=off diff --name-only "${range_base}..HEAD")
   echo "$n"
 }
 
@@ -778,13 +864,48 @@ decide_review_range() {
 AC_COUNT=$(jq -r "${WAVE_KEY}.ac_commands | length" "$CFG")
 [[ "$AC_COUNT" -gt 0 ]] || fail "no ac_commands defined"
 CONFIGURED_AC_IDS=$(jq -c "${WAVE_KEY}.ac_commands | to_entries | map(if (.value | type) == \"object\" and ((.value.id // \"\") != \"\") then .value.id else \"legacy-\(.key + 1)\" end)" "$CFG")
-if [[ -f "$RALPH_PID" ]]; then
-  previous_pid=$(tr -cd '0-9' <"$RALPH_PID")
-  if [[ -n "$previous_pid" ]] && kill -0 "$previous_pid" 2>/dev/null; then ralph_status; fail "Ralph already running"; fi
-  rm -f "$RALPH_PID"
-fi
+acquire_ralph_lock() {
+  local tmp_pid attempt previous_pid
+  tmp_pid=$(mktemp "${RALPH_PID}.tmp.XXXXXX")
+  printf '%s\n' "$$" >"$tmp_pid"
+  for attempt in 1 2 3; do
+    if ln "$tmp_pid" "$RALPH_PID" 2>/dev/null || { [[ ! -e "$RALPH_PID" ]] && (set -C; printf '%s\n' "$$" >"$RALPH_PID") 2>/dev/null; }; then
+      rm -f "$tmp_pid"
+      OWNS_RALPH=true
+      return 0
+    fi
+    previous_pid=$(tr -cd '0-9' <"$RALPH_PID" 2>/dev/null || true)
+    if [[ -n "$previous_pid" ]] && kill -0 "$previous_pid" 2>/dev/null; then
+      rm -f "$tmp_pid"
+      if [[ -f "$RALPH_STATE" ]]; then ralph_status >&2; fi
+      fail "Ralph already running"
+    fi
+    if mkdir "${RALPH_PID}.reap" 2>/dev/null; then
+      previous_pid=$(tr -cd '0-9' <"$RALPH_PID" 2>/dev/null || true)
+      if [[ -n "$previous_pid" ]] && kill -0 "$previous_pid" 2>/dev/null; then
+        rmdir "${RALPH_PID}.reap" 2>/dev/null || true
+        rm -f "$tmp_pid"
+        if [[ -f "$RALPH_STATE" ]]; then ralph_status >&2; fi
+        fail "Ralph already running"
+      fi
+      rm -f "$RALPH_PID"
+      if ln "$tmp_pid" "$RALPH_PID" 2>/dev/null || { [[ ! -e "$RALPH_PID" ]] && (set -C; printf '%s\n' "$$" >"$RALPH_PID") 2>/dev/null; }; then
+        rmdir "${RALPH_PID}.reap" 2>/dev/null || true
+        rm -f "$tmp_pid"
+        OWNS_RALPH=true
+        return 0
+      fi
+      rmdir "${RALPH_PID}.reap" 2>/dev/null || true
+    else
+      sleep 0.1
+    fi
+  done
+  rm -f "$tmp_pid"
+  fail "failed to acquire Ralph lock: $RALPH_PID"
+}
+acquire_ralph_lock
 init_ralph_state
-printf '%s\n' "$$" >"$RALPH_PID"; OWNS_RALPH=true; heartbeat
+heartbeat
 LAST_AUTH="${BASE}/5_progress/ralph-wave-${WAVE}.auth-last"
 WAVE_ID="PROJ-${PROJ}-w${WAVE}"
 # Failed results live only for this invocation; never suppress a recovery retry.
@@ -906,28 +1027,40 @@ if [[ "$AC_ONLY" == true && "$DEFER_AFTER_RED" == true && "$PRIOR_READABLE" == t
 for index in "${AC_ORDER[@]}"; do
   # Previously red ACs come first (fail-first order), so the first other AC sees whether one of them is red again.
   if [[ "$DEFER_POSSIBLE" == true && "$DEFER_ACTIVE" == false && "$AC_ONLY_FAILED" == true && "${AC_PRIOR[$index]}" != failed ]]; then DEFER_ACTIVE=true; fi
-  entry=$(jq -c "${WAVE_KEY}.ac_commands[$index]" "$CFG")
-  if [[ $(jq -r type <<<"$entry") == string ]]; then
-    fail "legacy string entries are unsupported; replace each with {id, task, command, test_files, auth_consuming}"
-  else
-    command=$(jq -r '.command // empty' <<<"$entry"); id=$(jq -r ".id // \"legacy-$((index+1))\"" <<<"$entry")
-    task=$(jq -r '.task // empty' <<<"$entry"); tests=$(jq -c '.test_files // []' <<<"$entry"); auth=$(jq -r '.auth_consuming // false' <<<"$entry")
-  fi
-  [[ -n "$command" && -n "$id" ]] || fail "AC $((index+1)) has empty id/command"
+  _ac_vars=$(jq -r --argjson i "$index" "
+    ${WAVE_KEY}.ac_commands[\$i] as \$e
+    | if (\$e | type) == \"string\" then \"fail:legacy string entries are unsupported; replace each with {id, task, command, test_files, auth_consuming}\"
+      elif (\$e | type) != \"object\" then \"fail:AC \(\$i+1) must be an object\"
+      else
+        (\$e.id // \"\") as \$id | (\$e.command // \"\") as \$cmd
+        | (\$e.auth_consuming // false) as \$auth
+        | if (\$id | type) != \"string\" or \$id == \"\" or (\$cmd | type) != \"string\" or \$cmd == \"\" then \"fail:AC \(\$i+1) has empty id/command\"
+          elif (\$auth | type) != \"boolean\" then \"fail:AC \(\$id) auth_consuming must be boolean\"
+          elif (\$e | has(\"external_dependency\")) and ((\$e.external_dependency | type == \"object\" and all(.reason,.decided_by,.decided_at,.check_command; type==\"string\" and test(\"\\\\S\"))) | not) then \"fail:AC \(\$id): external_dependency requires reason, decided_by, decided_at, check_command\"
+          elif (\$e | has(\"external_dependency\")) and ((\$e.test_files | type == \"array\" and length > 0 and all(.[]; type==\"string\" and test(\"\\\\S\"))) | not) then \"fail:AC \(\$id): external dependency requires retained test_files\"
+          else
+            \"id=\(\$id | @sh)\n\" +
+            \"command=\(\$cmd | @sh)\n\" +
+            \"task=\((\$e.task // \"\") | @sh)\n\" +
+            \"tests=\(((\$e.test_files // []) | tojson) | @sh)\n\" +
+            \"auth=\(\$auth | tostring | @sh)\n\" +
+            \"has_ext=\((\$e | has(\"external_dependency\")) | tostring | @sh)\n\" +
+            \"ext_check=\((\$e.external_dependency.check_command // \"\") | @sh)\n\" +
+            \"ext_reason=\((\$e.external_dependency.reason // \"\") | @sh)\n\" +
+            \"ext_files=(\((if (\$e | has(\"external_dependency\")) then (\$e.test_files // []) | map(@sh) | join(\" \") else \"\" end)))\"
+          end
+      end
+  " "$CFG")
+  case "$_ac_vars" in fail:*) fail "${_ac_vars#fail:}" ;; esac
+  eval "$_ac_vars"
   AC_VISITED+=("$id")
-  [[ "$auth" == true || "$auth" == false ]] || fail "AC ${id} auth_consuming must be boolean"
-  if jq -e 'has("external_dependency")' <<<"$entry" >/dev/null; then
-    jq -e '.external_dependency | type=="object" and all(.reason,.decided_by,.decided_at,.check_command; type=="string" and test("\\S"))' <<<"$entry" >/dev/null \
-      || fail "AC ${id}: external_dependency requires reason, decided_by, decided_at, check_command"
-    jq -e '.test_files | type=="array" and length>0 and all(.[]; type=="string" and test("\\S"))' <<<"$entry" >/dev/null \
-      || fail "AC ${id}: external dependency requires retained test_files"
-    while IFS= read -r file; do
+  if [[ "$has_ext" == true ]]; then
+    for file in "${ext_files[@]}"; do
       [[ -f "$file" ]] || fail "AC ${id}: external dependency must retain test file $file"
-    done < <(jq -r '.test_files[]' <<<"$entry")
+    done
     log="${BASE}/5_progress/ralph-wave-${WAVE}-ac-$((index+1))-dependency.log"
-    check=$(jq -r '.external_dependency.check_command' <<<"$entry")
     set +e
-    wave_resource_run "dependency check" "${TIMEOUT_BIN[@]}" --foreground "$AC_TIMEOUT" bash -c "$check" >"$log" 2>&1
+    wave_resource_run "dependency check" "${TIMEOUT_BIN[@]}" --foreground "$AC_TIMEOUT" bash -c "$ext_check" >"$log" 2>&1
     dependency_rc=$?
     set -e
     assert_verified_head; assert_clean_worktree
@@ -936,33 +1069,38 @@ for index in "${AC_ORDER[@]}"; do
       76)
         record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" 0 76 0 blocked_external "$log" "$VERIFIED_HEAD"
         EXTERNAL_BLOCKED=true
-        echo "   ⏸ AC ${id}: $(jq -r '.external_dependency.reason' <<<"$entry")"
+        echo "   ⏸ AC ${id}: ${ext_reason}"
         continue ;;
       *) infra_fail "external dependency check for AC ${id} failed rc=${dependency_rc} (log: $log)" 74 ;;
     esac
   fi
-  cached=$(jq -c --arg command "$command" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson tests "$tests" --argjson auth "$auth" '
-    [.commands[]? | select(.command==$command and .test_files==$tests and .auth_consuming==$auth and .config_hash==$config and (if has("code_fp") then .code_fp==$fp else .verified_head==$head end) and .status=="passed" and .rc==0 and ((.selected|type)=="number") and .selected>0)][0] // empty' "$RALPH_STATE")
+  cached=""
   # An external prerequisite can change without a commit; always rerun its AC.
-  if jq -e 'has("external_dependency")' <<<"$entry" >/dev/null; then cached=""; fi
-  if [[ -n "$cached" && -f $(jq -r '.log // empty' <<<"$cached") ]]; then
+  if [[ "$has_ext" != true ]]; then
+    cached=$(jq -c --arg command "$command" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson tests "$tests" --argjson auth "$auth" "
+      [.commands[]? | select(${JQ_GREEN_BASE} and .selected>0 and .command==\$command and .test_files==\$tests and .auth_consuming==\$auth)][0] // empty" "$RALPH_STATE")
+  fi
+  if cache_hit_valid "$cached"; then
     assert_verified_head
-    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$(jq -r '.attempts' <<<"$cached")" 0 "$(jq -r '.selected' <<<"$cached")" passed "$(jq -r '.log' <<<"$cached")" "$VERIFIED_HEAD" 0 true
+    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$CACHED_ATTEMPTS" 0 "$CACHED_SELECTED" passed "$CACHED_LOG" "$VERIFIED_HEAD" 0 true
     echo "   ✓ AC ${id} command already green for this code (fingerprint ${CODE_FP:0:12}) at ${VERIFIED_HEAD}; reused"
     continue
   fi
-  failed=$(jq -c --arg pass "$PASS_ID" --arg command "$command" --argjson tests "$tests" --argjson auth "$auth" '
-    [.commands[]? | select(.pass_id==$pass and .command==$command and .test_files==$tests and .auth_consuming==$auth and (.status=="failed" or .status=="failed_empty_selection" or .status=="stalled"))][0] // empty' "$RALPH_STATE")
+  failed=$(jq -r --arg pass "$PASS_ID" --arg command "$command" --argjson tests "$tests" --argjson auth "$auth" '
+    [.commands[]? | select(.pass_id==$pass and .command==$command and .test_files==$tests and .auth_consuming==$auth and (.status=="failed" or .status=="failed_empty_selection" or .status=="stalled"))][0]
+    | if . == null then empty else [(.attempts|tostring), (.rc|tostring), (.selected|tostring), .status, .log] | @tsv end' "$RALPH_STATE")
   if [[ "$AC_ONLY" == true && -n "$failed" ]]; then
+    IFS=$'\t' read -r f_attempts f_rc f_selected f_status f_log <<<"$failed"
     assert_verified_head; assert_clean_worktree
-    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$(jq -r '.attempts' <<<"$failed")" "$(jq -r '.rc' <<<"$failed")" "$(jq -r '.selected' <<<"$failed")" "$(jq -r '.status' <<<"$failed")" "$(jq -r '.log' <<<"$failed")" "$VERIFIED_HEAD" 0 true
+    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$f_attempts" "$f_rc" "$f_selected" "$f_status" "$f_log" "$VERIFIED_HEAD" 0 true
     AC_ONLY_FAILED=true
-    echo "   ✗ AC ${id} shares a failed command from this pass (log: $(jq -r '.log' <<<"$failed"))"
+    echo "   ✗ AC ${id} shares a failed command from this pass (log: ${f_log})"
     continue
   fi
+  attempts=$(jq -r --arg id "$id" '[.commands[]? | select(.id==$id)][0].attempts // 0' "$RALPH_STATE")
   if [[ "$DEFER_ACTIVE" == true && "${AC_PRIOR[$index]}" != failed ]]; then
     assert_verified_head; assert_clean_worktree
-    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$(jq -r --arg id "$id" '[.commands[]? | select(.id==$id)][0].attempts // 0' "$RALPH_STATE")" -1 0 deferred "" "$VERIFIED_HEAD"
+    record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$attempts" -1 0 deferred "" "$VERIFIED_HEAD"
     echo "   ⏭ AC ${id} deferred, NOT run — a previously red AC is red again (ac_only_defer_after_red); it runs once those are green"
     continue
   fi
@@ -971,19 +1109,14 @@ for index in "${AC_ORDER[@]}"; do
     wait_for=$(( (AUTH_PACING_SECONDS * 1000 - ($(now_ms) - last) + 999) / 1000 ))
     if [[ "$wait_for" -gt 0 ]]; then sleep_with_heartbeat "$wait_for"; AUTH_PACING_SLEPT=$((AUTH_PACING_SLEPT + wait_for)); fi
   fi
-  attempts=$(jq -r --arg id "$id" '[.commands[]? | select(.id==$id)][0].attempts // 0' "$RALPH_STATE")
   for retry in 1 2; do
-    attempts=$((attempts+1))
     # Skip retained logs (e.g. after the state JSON was archived): old evidence stays untouched.
-    while [[ -e "${BASE}/5_progress/ralph-wave-${WAVE}-ac-$((index+1))-attempt-${attempts}.log" ]]; do attempts=$((attempts+1)); done
-    log="${BASE}/5_progress/ralph-wave-${WAVE}-ac-$((index+1))-attempt-${attempts}.log"; hook_log="${log%.log}-auth-preflight.log"; rate_limit_log="${log%.log}-rate-limit-evidence.log"
+    next_attempt "$((attempts + 1))" "${BASE}/5_progress/ralph-wave-${WAVE}-ac-$((index+1))-attempt-{n}.log"
+    attempts="$NEXT_ATTEMPT"; log="$NEXT_ATTEMPT_PATH"
+    hook_log="${log%.log}-auth-preflight.log"; rate_limit_log="${log%.log}-rate-limit-evidence.log"
     [[ "$auth" == true ]] && now_ms >"$LAST_AUTH"
     heartbeat; ac_started=$SECONDS; set +e; run_test_command "$auth" "$command" "$AC_TIMEOUT" "$log" "$hook_log"; rc=$?; set -e; ac_dur=$((SECONDS - ac_started)); selected=$(selected_count "$log"); heartbeat
-    if [[ "$rc" -eq 73 ]] || { [[ "$rc" -ne 0 ]] && grep -q '^FACTORY_LOCK_TIMEOUT ' "$log" "$hook_log" 2>/dev/null; }; then
-      infra_fail "shared-resource lock unavailable for AC ${id} (log: $log; preflight: $hook_log)" 73
-    fi
-    [[ "$rc" -eq 74 ]] && infra_fail "auth-budget preflight failed for AC ${id} (log: $hook_log)" 74
-    if [[ "$auth" == true ]] && { [[ "$rc" -eq "$AUTH_EXHAUSTED_RC" ]] || grep -q 'AUTH_BUDGET_EXHAUSTED' "$log" "$hook_log" 2>/dev/null; }; then infra_fail "auth budget exhausted before/during AC ${id}" "$AUTH_EXHAUSTED_RC"; fi
+    check_infra_rc "AC ${id}" "$rc" "$auth" "$log" "$hook_log"
     [[ "$rc" -eq 124 ]] || warn_headroom "AC ${id}" "$ac_dur" "$AC_TIMEOUT"
     if [[ "$rc" -eq 0 && "$selected" -gt 0 ]]; then record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" "$attempts" 0 "$selected" passed "$log" "$VERIFIED_HEAD" "$ac_dur"; break; fi
     if [[ "$rc" -eq 0 ]]; then
@@ -1051,7 +1184,7 @@ elif [[ -n "$COMPLEXITY_CMD" || -n "$ARCH_RULES_CMD" ]]; then
 fi
 
 if [[ "$AC_ONLY" == true || "$EXTERNAL_BLOCKED" == true ]]; then
-  rm -f "$RALPH_PID"; OWNS_RALPH=false
+  release_ralph_lock
   status=complete; rc=0
   if [[ "$EXTERNAL_BLOCKED" == true ]]; then
     status=blocked_external; rc=76
@@ -1067,7 +1200,7 @@ if [[ "$AC_ONLY" == true || "$EXTERNAL_BLOCKED" == true ]]; then
     if [[ "${#STATIC_FAILED_KINDS[@]}" -gt 0 ]]; then round_failed+="${round_failed:+; }static check failed: $(IFS=', '; echo "${STATIC_FAILED_KINDS[*]}")"; fi
     echo "✗ Round failed: ${round_failed}"
   fi
-  tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX"); jq --arg status "$status" --arg updated "$(now_iso)" '.ralph_status=$status|.updated_at=$updated' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE"
+  set_ralph_status "$status"
   exit "$rc"
 fi
 
@@ -1080,9 +1213,12 @@ REG_REUSED=(); REG_PIDS=(); REG_SOFT_FAILED=false; BATCH_WHY=""
 R_LABEL=(); R_CMD=(); R_TESTS=(); R_AUTH=(); R_REQ=(); R_GROUP=(); R_INPUTS=(); R_KEY=(); R_FP=(); R_DONE=(); R_LOG=(); R_HOOK=(); R_RC=(); R_DUR=()
 
 regression_log_path() {
-  local index="$1" reg_attempt
+  local index="$1"
   REG_LOG="${BASE}/5_progress/ralph-wave-${WAVE}-regression-$((index+1)).log"
-  for reg_attempt in $(seq 2 1000); do [[ -e "$REG_LOG" ]] || break; REG_LOG="${BASE}/5_progress/ralph-wave-${WAVE}-regression-$((index+1))-attempt-${reg_attempt}.log"; done
+  if [[ -e "$REG_LOG" ]]; then
+    next_attempt 2 "${BASE}/5_progress/ralph-wave-${WAVE}-regression-$((index+1))-attempt-{n}.log"
+    REG_LOG="$NEXT_ATTEMPT_PATH"
+  fi
   R_LOG[$index]="$REG_LOG"; R_HOOK[$index]="${REG_LOG%.log}-auth-preflight.log"
 }
 
@@ -1093,25 +1229,23 @@ regression_finish() {
   local i="$1" rc="$2" soft="${3:-false}" selected why="" label log hook_log dur
   label="${R_LABEL[$i]}"; log="${R_LOG[$i]}"; hook_log="${R_HOOK[$i]}"; dur="${R_DUR[$i]:-null}"
   selected=$(selected_count "$log")
-  [[ "$rc" -ne 77 ]] || infra_fail "host resources unavailable before regression ${label}; command not started" 77
-  if [[ "$rc" -eq 73 ]] || { [[ "$rc" -ne 0 ]] && grep -q '^FACTORY_LOCK_TIMEOUT ' "$log" "$hook_log" 2>/dev/null; }; then
-    infra_fail "shared-resource lock unavailable for regression ${label} (log: $log; preflight: $hook_log)" 73
-  fi
-  [[ "$rc" -ne 74 ]] || infra_fail "auth-budget preflight failed for regression ${label}" 74
-  if [[ "${R_AUTH[$i]}" == true ]] && { [[ "$rc" -eq "$AUTH_EXHAUSTED_RC" ]] || grep -q 'AUTH_BUDGET_EXHAUSTED' "$log" "$hook_log" 2>/dev/null; }; then infra_fail "auth budget exhausted before/during regression ${label}" "$AUTH_EXHAUSTED_RC"; fi
+  check_infra_rc "regression ${label}" "$rc" "${R_AUTH[$i]}" "$log" "$hook_log"
   [[ "$rc" -eq 124 ]] || warn_headroom "$label" "$dur" "$AC_TIMEOUT"
   local reg_status=passed
-  if [[ "$rc" -ne 0 ]]; then
-    reg_status=failed; [[ "$rc" -ne 124 ]] || reg_status=stalled
-    record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" "$rc" "$selected" failed "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} failed rc=${rc}"
+  if [[ "$rc" -eq 124 ]]; then
+    reg_status=stalled
+    record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" "$rc" "$selected" "$reg_status" "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} timed out"
+  elif [[ "$rc" -ne 0 ]]; then
+    reg_status=failed
+    record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" "$rc" "$selected" "$reg_status" "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} failed rc=${rc}"
   elif [[ "${R_REQ[$i]}" == true && "$selected" -le 0 ]]; then
     reg_status=failed_empty_selection
-    record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" 0 0 failed_empty_selection "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} selected 0 tests"
+    record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" 0 0 "$reg_status" "$log" "$VERIFIED_HEAD" "$dur"; why="regression ${label} selected 0 tests"
   fi
   REG_RUNS+=("$(jq -nc --arg label "$label" --arg status "$reg_status" --argjson d "$dur" --argjson rc "$rc" '{label:$label,status:$status,duration_seconds:$d,rc:$rc}')")
   if [[ -n "$why" ]]; then
     [[ "$soft" == true ]] || fail "$why"
-    REG_SOFT_FAILED=true; [[ -n "$BATCH_WHY" ]] || BATCH_WHY="$why"; echo "   ✗ ${label} failed (rc=${rc})" >&2
+    REG_SOFT_FAILED=true; [[ -n "$BATCH_WHY" ]] || BATCH_WHY="$why"; echo "   ✗ ${why}" >&2
     return 0
   fi
   record_regression "$label" "${R_CMD[$i]}" "${R_TESTS[$i]}" "${R_AUTH[$i]}" 0 "$selected" passed "$log" "$VERIFIED_HEAD" "$dur"
@@ -1151,40 +1285,55 @@ run_regression_batch() {
   done
   REG_PIDS=()
   assert_verified_head; assert_clean_worktree
-  for i in "$@"; do regression_finish "$i" "${R_RC[$i]}" true; done
+  for i in "$@"; do LAST_INFRA_KIND=""; regression_finish "$i" "${R_RC[$i]}" true; done
   [[ "$REG_SOFT_FAILED" == false ]] || fail "$BATCH_WHY"
 }
 
 # Pass 1: read every entry and take over results that are still valid for this exact code (same wave, same
 # fingerprint) or, with declared inputs, for these inputs (an earlier wave; never in the final wave).
 for ((index=0; index<REG_COUNT; index++)); do
-  entry=$(jq -c "${WAVE_KEY}.regression_commands[$index]" "$CFG")
-  label=$(jq -r ".label // \"regression-$((index+1))\"" <<<"$entry"); command=$(jq -r '.command // empty' <<<"$entry")
-  tests=$(jq -c '.test_files // []' <<<"$entry"); auth=$(jq -r '.auth_consuming // false' <<<"$entry"); require_selection=$(jq -r '.require_non_empty_selection // false' <<<"$entry")
-  [[ -n "$command" ]] || fail "regression ${label} command is empty"
-  reuse=$(jq -r '.reuse_passed // false' <<<"$entry")
-  [[ "$reuse" == true || "$reuse" == false ]] || fail "regression ${label} reuse_passed must be boolean"
-  [[ "$reuse" != true || "$auth" == false ]] || fail "regression ${label}: reuse_passed requires a non-auth deterministic command"
-  group=$(jq -r '.parallel_group // empty' <<<"$entry")
-  [[ -z "$group" || "$auth" == false ]] || fail "regression ${label}: parallel_group cannot run auth-consuming commands concurrently"
-  inputs=""; input_fp=""; entry_key=""
-  if jq -e 'has("inputs")' <<<"$entry" >/dev/null; then
-    [[ "$reuse" == true ]] || fail "regression ${label}: inputs only applies with reuse_passed: true"
-    inputs=$(jq -c '.inputs' <<<"$entry")
-    jq -e 'type=="array" and length>0 and all(.[]; type=="string" and length>0 and (startswith("/")|not) and (test("(^|/)\\.\\.(/|$)")|not))' <<<"$inputs" >/dev/null \
-      || fail "regression ${label}: inputs must be a non-empty array of repo-relative paths"
+  _reg_vars=$(jq -r --argjson i "$index" "
+    ${WAVE_KEY}.regression_commands[\$i] as \$e
+    | (\$e.label // \"regression-\$(\$i+1)\") as \$label
+    | (\$e.command // \"\") as \$cmd
+    | (\$e.auth_consuming // false) as \$auth
+    | (\$e.require_non_empty_selection // false) as \$req
+    | (\$e.reuse_passed // false) as \$reuse
+    | (\$e.parallel_group // \"\") as \$group
+    | if (\$cmd | type) != \"string\" or \$cmd == \"\" then \"fail:regression \(\$label) command is empty\"
+      elif (\$reuse | type) != \"boolean\" then \"fail:regression \(\$label) reuse_passed must be boolean\"
+      elif \$reuse == true and \$auth != false then \"fail:regression \(\$label): reuse_passed requires a non-auth deterministic command\"
+      elif \$group != \"\" and \$auth != false then \"fail:regression \(\$label): parallel_group cannot run auth-consuming commands concurrently\"
+      elif (\$e | has(\"inputs\")) and \$reuse != true then \"fail:regression \(\$label): inputs only applies with reuse_passed: true\"
+      elif (\$e | has(\"inputs\")) and ((\$e.inputs | type==\"array\" and length>0 and all(.[]; type==\"string\" and length>0 and (startswith(\"/\")|not) and (test(\"(^|/)\\\\.\\\\.(/|\$)\")|not))) | not) then \"fail:regression \(\$label): inputs must be a non-empty array of repo-relative paths\"
+      else
+        \"label=\(\$label | @sh)\n\" +
+        \"command=\(\$cmd | @sh)\n\" +
+        \"tests=\(((\$e.test_files // []) | tojson) | @sh)\n\" +
+        \"auth=\(\$auth | tostring | @sh)\n\" +
+        \"require_selection=\(\$req | tostring | @sh)\n\" +
+        \"reuse=\(\$reuse | tostring | @sh)\n\" +
+        \"group=\(\$group | @sh)\n\" +
+        \"inputs=\((if (\$e | has(\"inputs\")) then (\$e.inputs | tojson) else \"\" end) | @sh)\n\" +
+        \"key_json=\((if (\$e | has(\"inputs\")) then (\$e | {command,inputs,label,require_non_empty_selection,test_files} | tojson) else \"\" end) | @sh)\"
+      end
+  " "$CFG")
+  case "$_reg_vars" in fail:*) fail "${_reg_vars#fail:}" ;; esac
+  eval "$_reg_vars"
+  input_fp=""; entry_key=""
+  if [[ -n "$inputs" ]]; then
     input_fp=$(input_fingerprint "$inputs")
     # The key covers the whole declaration and the runtime: a changed command, selection, input list or Node version never reuses.
-    entry_key=$(printf '%s\nnode=%s\n' "$(jq -S -c '{label,command,test_files,require_non_empty_selection,inputs}' <<<"$entry")" "$(node -v 2>/dev/null || true)" | git hash-object --stdin)
+    entry_key=$(printf '%s\nnode=%s\n' "$key_json" "$(node -v 2>/dev/null || true)" | git hash-object --stdin)
   fi
   R_LABEL[$index]="$label"; R_CMD[$index]="$command"; R_TESTS[$index]="$tests"; R_AUTH[$index]="$auth"; R_REQ[$index]="$require_selection"
   R_GROUP[$index]="$group"; R_INPUTS[$index]="$inputs"; R_KEY[$index]="$entry_key"; R_FP[$index]="$input_fp"; R_DONE[$index]=0
   [[ "$reuse" == true ]] || continue
-  cached=$(jq -c --arg label "$label" --arg command "$command" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson tests "$tests" --argjson required "$require_selection" '
-    [.regressions[]? | select(.label==$label and .command==$command and .test_files==$tests and .auth_consuming==false and .config_hash==$config and (if has("code_fp") then .code_fp==$fp else .verified_head==$head end) and .status=="passed" and .rc==0 and ((.selected|type)=="number") and ($required==false or .selected>0))][0] // empty' "$RALPH_STATE")
-  if [[ -n "$cached" && -f $(jq -r '.log // empty' <<<"$cached") ]]; then
+  cached=$(jq -c --arg label "$label" --arg command "$command" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" --argjson tests "$tests" --argjson required "$require_selection" "
+    [.regressions[]? | select(${JQ_GREEN_BASE} and (\$required==false or .selected>0) and .label==\$label and .command==\$command and .test_files==\$tests and .auth_consuming==false)][0] // empty" "$RALPH_STATE")
+  if cache_hit_valid "$cached"; then
     echo "   ✓ ${label}: reused deterministic regression (same code, fingerprint ${CODE_FP:0:12}) at ${VERIFIED_HEAD}"
-    record_regression "$label" "$command" "$tests" false 0 "$(jq -r '.selected' <<<"$cached")" passed "$(jq -r '.log' <<<"$cached")" "$VERIFIED_HEAD" 0 true
+    record_regression "$label" "$command" "$tests" false 0 "$CACHED_SELECTED" passed "$CACHED_LOG" "$VERIFIED_HEAD" 0 true
     REG_SAME+=("$label")
     R_DONE[$index]=1; assert_verified_head; assert_clean_worktree
     continue
@@ -1192,11 +1341,11 @@ for ((index=0; index<REG_COUNT; index++)); do
   if [[ -n "$inputs" && "$LAST_WAVE" == false && -f "$REUSE_CACHE" ]]; then
     cached=$(jq -sc --arg k "$entry_key" --arg fp "$input_fp" --argjson required "$require_selection" '
       [.[] | select(.entry_key==$k and .input_fp==$fp and ((.selected|type)=="number") and ($required==false or .selected>0))] | last // empty' "$REUSE_CACHE" 2>/dev/null || true)
-    if [[ -n "$cached" && -f $(jq -r '.log // empty' <<<"$cached") ]]; then
-      echo "   ✓ ${label}: reused from wave $(jq -r '.wave' <<<"$cached") — declared inputs unchanged (fingerprint ${input_fp:0:12}; log $(jq -r '.log' <<<"$cached"))"
-      record_regression "$label" "$command" "$tests" false 0 "$(jq -r '.selected' <<<"$cached")" passed "$(jq -r '.log' <<<"$cached")" "$VERIFIED_HEAD" 0 true
-      REG_REUSED+=("${label} (wave $(jq -r '.wave' <<<"$cached"))")
-      REG_CROSS+=("$(jq -c --arg label "$label" '{label:$label, wave:(.wave | tonumber? // .), input_fp}' <<<"$cached")")
+    if cache_hit_valid "$cached"; then
+      echo "   ✓ ${label}: reused from wave ${CACHED_WAVE} — declared inputs unchanged (fingerprint ${input_fp:0:12}; log ${CACHED_LOG})"
+      record_regression "$label" "$command" "$tests" false 0 "$CACHED_SELECTED" passed "$CACHED_LOG" "$VERIFIED_HEAD" 0 true
+      REG_REUSED+=("${label} (wave ${CACHED_WAVE})")
+      REG_CROSS+=("$(jq -nc --arg label "$label" --arg wave "$CACHED_WAVE" --arg input_fp "$input_fp" '{label:$label, wave:($wave | tonumber? // $wave), input_fp:$input_fp}')")
       R_DONE[$index]=1; assert_verified_head; assert_clean_worktree
     fi
   fi
@@ -1218,8 +1367,8 @@ for ((index=0; index<REG_COUNT; index++)); do
     for j in "${chunk[@]}"; do R_DONE[$j]=1; done
   done
 done
-rm -f "$RALPH_PID"; OWNS_RALPH=false
-tmp=$(mktemp "${RALPH_STATE}.tmp.XXXXXX"); jq --arg updated "$(now_iso)" '.ralph_status="complete"|.updated_at=$updated' "$RALPH_STATE" >"$tmp" && mv "$tmp" "$RALPH_STATE"
+release_ralph_lock
+set_ralph_status complete
 
 step "3/6 Browser smoke test"
 ROUTES_JSON=$(jq -c --arg wave "$WAVE" '[.frontend.routes[]? | select((.wave|tostring)==$wave)]' "$CFG")
@@ -1227,13 +1376,13 @@ ROUTE_COUNT=$(jq 'length' <<<"$ROUTES_JSON"); ROUTES_STR=backend-only
 if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; else
   ROUTES_STR=$(jq -r '[.[].path]|join(" ")' <<<"$ROUTES_JSON")
   for ((index=0; index<ROUTE_COUNT; index++)); do
-    route=$(jq -c ".[$index]" <<<"$ROUTES_JSON"); path=$(jq -r '.path' <<<"$route"); protected=$(jq -r '.protected // false' <<<"$route"); auth_state=$(jq -r '.auth_state // empty' <<<"$route")
+    eval "$(jq -r --argjson i "$index" '.[$i] |
+      "path=\(.path | @sh)\nprotected=\((.protected // false) | tostring | @sh)\nauth_state=\((.auth_state // "") | @sh)\ncoverage=\(((.authenticated_e2e_test_files // []) | tojson) | @sh)\ncov_len=\(((.authenticated_e2e_test_files // []) | length) | tostring | @sh)"' <<<"$ROUTES_JSON")"
     if [[ "$protected" == true && -z "$auth_state" ]]; then
-      coverage=$(jq -c '.authenticated_e2e_test_files // []' <<<"$route")
-      [[ $(jq 'length' <<<"$coverage") -gt 0 ]] || fail "protected route ${path} lacks auth_state or authenticated E2E coverage"
-      jq -e --argjson coverage "$coverage" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" '
-        ([.commands[]?, .regressions[]?] | map(select((if has("code_fp") then .code_fp==$fp else .verified_head==$head end) and .config_hash==$config and .status=="passed" and .rc==0 and ((.selected|type)=="number") and .selected>0)) | [.[].test_files[]?] | unique) as $files
-        | ($coverage - $files | length)==0' "$RALPH_STATE" >/dev/null || fail "protected route ${path} lacks auth_state or successful authenticated E2E coverage"
+      [[ "$cov_len" -gt 0 ]] || fail "protected route ${path} lacks auth_state or authenticated E2E coverage"
+      jq -e --argjson coverage "$coverage" --arg head "$VERIFIED_HEAD" --arg fp "$CODE_FP" --arg config "$CONFIG_HASH" "
+        ([.commands[]?, .regressions[]?] | map(select(${JQ_GREEN_BASE} and .selected>0)) | [.[].test_files[]?] | unique) as \$files
+        | (\$coverage - \$files | length)==0" "$RALPH_STATE" >/dev/null || fail "protected route ${path} lacks auth_state or successful authenticated E2E coverage"
       echo "   ✓ protected ${path}: covered by current-wave authenticated AC/regression"
     fi
   done
@@ -1244,8 +1393,12 @@ if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; e
   else
     command -v agent-browser >/dev/null || fail "agent-browser not installed but smoke routes are configured"
     command -v curl >/dev/null || fail "curl not installed but smoke routes are configured"
-    DEV_URL=$(jq -r '.frontend.dev_url // "http://localhost:3000"' "$CFG"); DEV_CMD=$(jq -r '.frontend.dev_cmd // empty' "$CFG")
-    READY_PATH=$(jq -r '.frontend.readiness.path // "/"' "$CFG"); READY_TIMEOUT=$(jq -r '.frontend.readiness.timeout_seconds // .timeouts.browser_seconds' "$CFG"); READY_INTERVAL=$(jq -r '.frontend.readiness.interval_seconds // 1' "$CFG")
+    eval "$(jq -r '
+      "DEV_URL=\((.frontend.dev_url // "http://localhost:3000") | @sh)\n" +
+      "DEV_CMD=\((.frontend.dev_cmd // "") | @sh)\n" +
+      "READY_PATH=\((.frontend.readiness.path // "/") | @sh)\n" +
+      "READY_TIMEOUT=\((.frontend.readiness.timeout_seconds // .timeouts.browser_seconds) | tostring | @sh)\n" +
+      "READY_INTERVAL=\((.frontend.readiness.interval_seconds // 1) | tostring | @sh)"' "$CFG")"
     READY_URL="${DEV_URL%/}/${READY_PATH#/}"
     DEV_READY_S=0 # already serving: ready at once
     if ! curl -fsS --max-time 2 "$READY_URL" >/dev/null 2>&1; then
@@ -1258,16 +1411,27 @@ if [[ "$ROUTE_COUNT" -eq 0 ]]; then echo "   (backend-only wave — skipped)"; e
       until curl -fsS --max-time 2 "$READY_URL" >/dev/null 2>&1; do kill -0 "$DEV_PID" 2>/dev/null || fail "dev server exited before readiness (log: $DEV_LOG)"; [[ $(date +%s) -lt "$deadline" ]] || fail "dev server readiness timed out (log: $DEV_LOG)"; sleep "$READY_INTERVAL"; done
       DEV_READY_S=$((SECONDS - dev_started))
     fi
+    browser_capture() {
+      local out_var="$1" fail_msg="$2" rc=0; shift 2
+      BROWSER_TMP=$(mktemp "${TMPDIR:-/tmp}/wave-browser.XXXXXX")
+      wave_resource_run browser "${TIMEOUT_BIN[@]}" --foreground "$BROWSER_TIMEOUT" "$@" >"$BROWSER_TMP" || rc=$?
+      if [[ "$rc" -ne 0 ]]; then rm -f "$BROWSER_TMP"; BROWSER_TMP=""; fail "$fail_msg"; fi
+      printf -v "$out_var" '%s' "$(<"$BROWSER_TMP")"
+      rm -f "$BROWSER_TMP"; BROWSER_TMP=""
+    }
     for ((index=0; index<SMOKE_COUNT; index++)); do
-      route=$(jq -c ".[$index]" <<<"$SMOKE_ROUTES_JSON"); path=$(jq -r '.path' <<<"$route"); auth_state=$(jq -r '.auth_state // empty' <<<"$route")
+      eval "$(jq -r --argjson i "$index" '.[$i] |
+        "path=\(.path | @sh)\nauth_state=\((.auth_state // "") | @sh)\nexpected=\((.expected_url // .path) | @sh)\nexpected_text=\((.expected_text // "") | @sh)"' <<<"$SMOKE_ROUTES_JSON")"
       [[ -z "$auth_state" || -f "$auth_state" ]] || fail "auth_state missing for ${path}: ${auth_state}"
-      target="${DEV_URL%/}/${path#/}"; expected=$(jq -r '.expected_url // .path' <<<"$route"); [[ "$expected" =~ ^https?:// ]] || expected="${DEV_URL%/}/${expected#/}"
-      expected_text=$(jq -r '.expected_text // empty' <<<"$route"); session="factory-wave-${WAVE}-route-${index}"
+      target="${DEV_URL%/}/${path#/}"; [[ "$expected" =~ ^https?:// ]] || expected="${DEV_URL%/}/${expected#/}"
+      session="factory-wave-${WAVE}-route-${index}"
       browser=(agent-browser --session "$session"); [[ -z "$auth_state" ]] || browser+=(--state "$auth_state")
       BROWSER_SESSION="$session"
       run_with_timeout "$BROWSER_TIMEOUT" "smoke ${path}" "${browser[@]}" open "$target"
-      actual=$(wave_resource_run browser "${TIMEOUT_BIN[@]}" --foreground "$BROWSER_TIMEOUT" "${browser[@]}" get url) || { rc=$?; [[ "$rc" != 77 ]] || infra_fail "browser resource admission failed" 77; fail "smoke ${path}: get url failed or timed out"; }; [[ "$actual" == "$expected" ]] || fail "smoke ${path} redirected/resolved to '${actual}', expected '${expected}'"
-      text_out=$(wave_resource_run browser "${TIMEOUT_BIN[@]}" --foreground "$BROWSER_TIMEOUT" "${browser[@]}" snapshot) || { rc=$?; [[ "$rc" != 77 ]] || infra_fail "browser resource admission failed" 77; fail "smoke ${path}: snapshot failed or timed out"; }; [[ -z "$expected_text" ]] || grep -Fq "$expected_text" <<<"$text_out" || fail "smoke ${path} missing expected_text '${expected_text}'"
+      browser_capture actual "smoke ${path}: get url failed or timed out" "${browser[@]}" get url
+      [[ "$actual" == "$expected" ]] || fail "smoke ${path} redirected/resolved to '${actual}', expected '${expected}'"
+      browser_capture text_out "smoke ${path}: snapshot failed or timed out" "${browser[@]}" snapshot
+      [[ -z "$expected_text" ]] || grep -Fq "$expected_text" <<<"$text_out" || fail "smoke ${path} missing expected_text '${expected_text}'"
       wave_resource_run browser "${TIMEOUT_BIN[@]}" --foreground "$BROWSER_TIMEOUT" "${browser[@]}" errors >/dev/null || fail "browser errors or timeout on ${path}"
       "${TIMEOUT_BIN[@]}" --foreground "$BROWSER_TIMEOUT" "${browser[@]}" close >/dev/null 2>&1 || true
       BROWSER_SESSION=""
@@ -1288,14 +1452,15 @@ else echo "   (component registry unavailable/not applicable — skipped)"; fi
 
 step "5–6/6 Build and CodeRabbit wave review (last so environmental smoke failures cost no review)"
 BUILD_CMD=$(jq -r '.build_cmd // empty' "$CFG"); [[ -n "$BUILD_CMD" ]] || fail "build_cmd missing"
-if [[ "$CODERABBIT_ENABLED" == true ]]; then
-  resolve_wave_base # tool and scope were already checked in the pre-checks
-else
+if [[ "$CODERABBIT_ENABLED" != true ]]; then
   echo "⚠ CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config) — no automatic wave code review runs; build still runs"
 fi
 # An attempt number is free only if neither CodeRabbit nor build evidence uses it (a disabled run leaves only a build log).
-attempt=1
-while [[ -e "${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-${attempt}.jsonl" || -e "${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-${attempt}-normalized.jsonl" || -e "${BASE}/5_progress/build-wave-${WAVE}-attempt-${attempt}.log" ]]; do attempt=$((attempt+1)); done
+next_attempt 1 \
+  "${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-{n}.jsonl" \
+  "${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-{n}-normalized.jsonl" \
+  "${BASE}/5_progress/build-wave-${WAVE}-attempt-{n}.log"
+attempt="$NEXT_ATTEMPT"
 CR_RAW="${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-${attempt}.jsonl"
 CR_NORMALIZED="${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-${attempt}-normalized.jsonl"
 BUILD_LOG="${BASE}/5_progress/build-wave-${WAVE}-attempt-${attempt}.log"
@@ -1319,6 +1484,7 @@ BUILD_DURATION=$(read_duration "${BUILD_LOG}.duration")
 [[ "$CODERABBIT_ENABLED" != true ]] || CR_DURATION=$(read_duration "${CR_RAW}.duration")
 [[ "$BUILD_RC" != 77 && "$CR_RC" != 77 ]] || infra_fail "build/review resource admission failed" 77
 [[ "$BUILD_RC" -eq 124 ]] || warn_headroom "build" "$BUILD_DURATION" "$BUILD_TIMEOUT"
+[[ "$CODERABBIT_ENABLED" != true || "$CR_RC" -eq 124 ]] || warn_headroom "CodeRabbit" "$CR_DURATION" "$CODERABBIT_TIMEOUT"
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
   echo "   Build exit ${BUILD_RC}; CodeRabbit exit ${CR_RC}; build/review phase $(( $(date +%s) - started ))s"
   [[ ! -s "$CR_STDERR" ]] || cat "$CR_STDERR" >&2

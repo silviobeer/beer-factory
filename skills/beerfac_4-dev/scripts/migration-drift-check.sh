@@ -58,9 +58,19 @@ trap emit_check EXIT
 # later CLI release) while `npx supabase` resolves the version this repo
 # actually pins in package.json — try both rather than trusting whichever
 # happens to be on PATH first.
+run_supabase() {
+  if [ "$1" = npx ]; then
+    shift
+    npx --no-install supabase "$@" </dev/null 2>/dev/null
+  else
+    shift
+    supabase "$@" </dev/null 2>/dev/null
+  fi
+}
+
 CANDIDATES=()
 command -v supabase >/dev/null 2>&1 && CANDIDATES+=("supabase")
-command -v npx >/dev/null 2>&1 && npx supabase --version >/dev/null 2>&1 && CANDIDATES+=("npx supabase")
+command -v npx >/dev/null 2>&1 && npx --no-install supabase --version </dev/null >/dev/null 2>&1 && CANDIDATES+=("npx")
 [ "${#CANDIDATES[@]}" -gt 0 ] || {
   echo "– migration-drift-check: supabase CLI unavailable — skip" >&2
   CHECK_STATUS=skipped
@@ -69,7 +79,7 @@ command -v npx >/dev/null 2>&1 && npx supabase --version >/dev/null 2>&1 && CAND
 
 LIST_JSON=""
 for candidate in "${CANDIDATES[@]}"; do
-  output="$($candidate migration list --local --output-format json 2>/dev/null)" || continue
+  output="$(run_supabase "$candidate" migration list --local --output-format json)" || continue
   jq -e '.migrations' >/dev/null 2>&1 <<<"$output" || continue
   LIST_JSON="$output"
   break
@@ -80,7 +90,7 @@ done
   exit 0
 }
 
-DRIFT="$(jq -r '.migrations[] | select(.local == "" and .remote != "") | .remote' <<<"$LIST_JSON")"
+DRIFT="$(jq -r '.migrations[] | select(((.local // "") == "") and ((.remote // "") != "")) | .remote' <<<"$LIST_JSON")"
 [ -z "$DRIFT" ] && exit 0
 CHECK_ERRORS="$(grep -c . <<<"$DRIFT")"
 

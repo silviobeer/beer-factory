@@ -27,11 +27,35 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const base = projDir(proj, theme);
 const repo = process.env.FACTORY_DEV_REPO;
 if (repo && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(repo)) throw Error("Invalid evidence repository");
-const progress = `${base}/5_progress` + (repo ? "/" + repo : "");
+const progressSub = (repo ? `/${repo}` : '');
+const progress = `${base}/5_progress${progressSub}`;
 const configPath = `${base}/3-4_plan/wave-gate-config.json`;
 const progressFile = `${progress}/PROJ-${proj}-progress.md`;
 const evidencePath = key => `${progress}/quality-${encodeURIComponent(key)}.json`;
-const operational = name => (name.startsWith(`${base}/`) && name.endsWith("/findings.json")) || name.startsWith(`${progress}/`) || name.startsWith(`${base}/logs/`) || name.startsWith(`${base}/.findings.lock/`) || name.startsWith(`${base}/.findings.lock.stale-`) || [`${base}/state.json`, `${base}/findings.json`, `${base}/.findings.lock`].includes(name);
+function resolveExisting(p) {
+  const abs = path.resolve(p), tail = [];
+  let cur = abs;
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) return abs;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  return path.join(fs.realpathSync(cur), ...tail);
+}
+let cachedOpBases;
+function opBases() {
+  if (cachedOpBases !== undefined) return cachedOpBases;
+  const repoRoot = fs.realpathSync('.');
+  const rel = path.relative(repoRoot, resolveExisting(base)).split(path.sep).join('/');
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return (cachedOpBases = null);
+  return (cachedOpBases = { base: rel, progress: `${rel}/5_progress${progressSub}` });
+}
+const operational = name => {
+  const b = opBases();
+  if (!b) return false;
+  return (name.startsWith(`${b.base}/`) && name.endsWith('/findings.json')) || name.startsWith(`${b.progress}/`) || name.startsWith(`${b.base}/logs/`) || name.startsWith(`${b.base}/.findings.lock/`) || name.startsWith(`${b.base}/.findings.lock.stale-`) || [`${b.base}/state.json`, `${b.base}/findings.json`, `${b.base}/.findings.lock`].includes(name);
+};
 function snapshotFile(name) {
   const stat = fs.lstatSync(name);
   if (stat.isSymbolicLink()) throw new Error(`artifact/input symlink unsupported: ${name}`);
@@ -69,7 +93,14 @@ function survivors(log) {
   log = log.replace(/\x1b\[[0-9;]*m/g, '');
   return Math.max(0, ...[...log.matchAll(/\bsurvivors?\s*[:=]\s*([0-9]+)/gi)].map(m => Number(m[1])));
 }
-function mutationBase() { if (repo) return git('rev-parse', '--verify', process.env.FACTORY_DEV_BASE+'^{commit}'); return git('rev-parse', '--verify', `proj-PROJ-${proj}-base^{commit}`); }
+function mutationBase() {
+  if (repo) {
+    const devBase = process.env.FACTORY_DEV_BASE;
+    if (!devBase || !devBase.trim() || devBase.startsWith('-')) throw new Error('FACTORY_DEV_BASE must be set when FACTORY_DEV_REPO is set');
+    return git('rev-parse', '--verify', `${devBase}^{commit}`);
+  }
+  return git('rev-parse', '--verify', `proj-PROJ-${proj}-base^{commit}`);
+}
 const roundsPath = `${progress}/quality-sonar-rounds.json`;
 const rounds = () => fs.existsSync(roundsPath) ? JSON.parse(fs.readFileSync(roundsPath, 'utf8')) : [];
 const SONAR_OPEN = ['OPEN', 'CONFIRMED', 'REOPENED'], SONAR_BLOCKING = ['BLOCKER', 'CRITICAL', 'MAJOR'];
@@ -156,10 +187,14 @@ function refreshProgress(config, fingerprint) {
 // Same rules as env-local.sh (sourced by every other gate): .env.local fills only unset variables, quotes stripped once per side.
 function loadEnvLocal() {
   if (!fs.existsSync('.env.local')) return;
-  for (const line of fs.readFileSync('.env.local', 'utf8').split('\n')) {
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('='), key = eq < 0 ? line : line.slice(0, eq);
-    const value = (eq < 0 ? line : line.slice(eq + 1)).replace(/"$/, '').replace(/^"/, '').replace(/'$/, '').replace(/^'/, '');
+  for (const rawLine of fs.readFileSync('.env.local', 'utf8').split('\n')) {
+    const line = rawLine.replace(/\r$/, '');
+    const trimmed = line.trimStart();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq < 0) continue;
+    const key = line.slice(0, eq);
+    const value = line.slice(eq + 1).replace(/"$/, '').replace(/^"/, '').replace(/'$/, '').replace(/^'/, '');
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && !process.env[key]) process.env[key] = value;
   }
 }
@@ -210,8 +245,11 @@ async function act(config, fingerprint) {
   }
   if (action === 'sonar-issues') {
     const sonar = valid('sonar', config, fingerprint);
-    if (!kind || !path.posix.normalize(kind).startsWith(`${progress}/`)) throw new Error(`usage: sonar-issues ${progress}/<file> (the saved output of: sonar list issues … --page-size 500)`);
-    if (!fs.realpathSync(kind).startsWith(fs.realpathSync(progress) + path.sep)) throw new Error(`usage: sonar-issues ${progress}/<file> (a symlink out of ${progress}/ is not accepted)`);
+    const resolvedProgress = path.resolve(progress), realProgress = fs.realpathSync(progress);
+    const resolvedKind = kind ? path.resolve(kind) : '';
+    const insideProgress = kind && (resolvedKind.startsWith(resolvedProgress + path.sep) || (path.isAbsolute(kind) && resolvedKind.startsWith(realProgress + path.sep)));
+    if (!insideProgress) throw new Error(`usage: sonar-issues ${progress}/<file> (the saved output of: sonar list issues … --page-size 500)`);
+    if (!fs.realpathSync(kind).startsWith(realProgress + path.sep)) throw new Error(`usage: sonar-issues ${progress}/<file> (a symlink out of ${progress}/ is not accepted)`);
     // The list must be fetched after this scan finished: an older saved file is not evidence for it.
     if (fs.statSync(kind).mtimeMs < fs.statSync(evidencePath('sonar')).mtimeMs) throw new Error('sonar issues file is older than the current scan; fetch the list again');
     const data = JSON.parse(fs.readFileSync(kind, 'utf8'));
@@ -276,8 +314,10 @@ async function act(config, fingerprint) {
     let invocation = ['bash', '-c', command];
     const phase = (config.phase_commands ?? []).find(e => `test:${e.label}` === key);
     if (phase?.auth_consuming) {
-      if (!config.auth_budget?.preflight_cmd || !fs.existsSync('scripts/worktree.sh')) throw new Error('auth quality command requires preflight and shared lock helper');
-      invocation = ['bash', 'scripts/worktree.sh', 'with-shared-lock', '--', 'bash', '-c', 'bash -c "$1" && bash -c "$2"', '_', config.auth_budget.preflight_cmd, command];
+      const siblingWorktree = fileURLToPath(new URL('worktree.sh', import.meta.url));
+      const worktreeHelper = fs.existsSync(siblingWorktree) ? siblingWorktree : (fs.existsSync('scripts/worktree.sh') ? 'scripts/worktree.sh' : '');
+      if (!config.auth_budget?.preflight_cmd || !worktreeHelper) throw new Error('auth quality command requires preflight and shared lock helper');
+      invocation = ['bash', worktreeHelper, 'with-shared-lock', '--', 'bash', '-c', 'bash -c "$1" && bash -c "$2"', '_', config.auth_budget.preflight_cmd, command];
     }
     let changedDir, mutationChild, interrupted = 0;
     const handlers = isMut ? ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM'].map(signal => [signal, () => {
@@ -292,12 +332,13 @@ async function act(config, fingerprint) {
         const changedFile = path.join(changedDir, 'changed-files');
         // shortcut: Git path output uses Node's 1 MiB buffer; stream it if a project exceeds that size.
         // The event log (logs/, committed with the PROJ in a single-repo layout) is telemetry, never code to mutate.
-        const names = execFileSync('git', ['diff', '-z', '--name-only', '--diff-filter=d', `${baseSha}..HEAD`]), logs = Buffer.from(`${base}/logs/`);
+        const b = opBases();
+        const names = execFileSync('git', ['diff', '-z', '--name-only', '--diff-filter=d', `${baseSha}..HEAD`]), logs = b ? Buffer.from(`${b.base}/logs/`) : null;
         const kept = [];
         for (let at = 0, end; at < names.length; at = end + 1) {
           end = names.indexOf(0, at); if (end < 0) end = names.length;
           const name = names.subarray(at, end);
-          if (name.length && !(name.length >= logs.length && name.subarray(0, logs.length).equals(logs))) kept.push(name, Buffer.from([0]));
+          if (name.length && !(logs && name.length >= logs.length && name.subarray(0, logs.length).equals(logs))) kept.push(name, Buffer.from([0]));
         }
         fs.writeFileSync(changedFile, Buffer.concat(kept));
         // Child-only handoff preserves the input fingerprint; never inherit a legacy scope.
@@ -331,13 +372,19 @@ async function act(config, fingerprint) {
   if ((key === 'coverage' || key.startsWith('test:') || isMut) && !count) rc ||= 1;
   if (inputs() !== fingerprint || git('rev-parse', 'HEAD') !== head) rc ||= 1;
   Object.assign(call, { rc, duration: action === 'record-build' ? undefined : Date.now() - started });
-  let files = [], ceTask;
+  let files = [], ceTask, sonarError;
   if (rc === 0) {
     if (key === 'sonar') {
       const task = '.scannerwork/report-task.txt';
+      const taskText = fs.existsSync(task) ? fs.readFileSync(task, 'utf8') : '';
+      const taskId = /^ceTaskId=(.+)$/m.exec(taskText)?.[1].replace(/\r$/, '').trim();
       // 1s tolerance: file mtimes come from a coarser clock than Date.now() (Linux) or have 1s resolution (some filesystems)
-      if (!fs.existsSync(task) || fs.statSync(task).mtimeMs < started - 1000 || !/^ceTaskId=.+/m.test(fs.readFileSync(task, 'utf8'))) throw new Error('Sonar produced no fresh task receipt');
-      files = artifacts([task]); ceTask = /^ceTaskId=(.+)$/m.exec(fs.readFileSync(task, 'utf8'))[1];
+      if (!fs.existsSync(task) || fs.statSync(task).mtimeMs < started - 1000 || !taskId) {
+        rc = 1;
+        sonarError = 'Sonar produced no fresh task receipt';
+      } else {
+        files = artifacts([task]); ceTask = taskId;
+      }
     } else files = artifacts(artifactNames);
   }
   const survived = isMut ? survivors(output) : 0;
@@ -346,8 +393,7 @@ async function act(config, fingerprint) {
   const stamp = action === 'record-build' ? timing({ reused: true, attempt, measured: false }) : timing({ started, attempt });
   write(key, { head, inputs: fingerprint, command, rc, ...([64, 77].includes(rc) ? { classification: 'infrastructure' } : {}), ...(isMut ? { mutants: count, survivors: survived, base_sha: baseSha } : { selected: count }), ...(ceTask ? { ce_task: ceTask } : {}), log, log_hash: snapshotFile(log), artifacts: files, ...stamp });
   if (key === 'sonar' && rc === 0) fs.writeFileSync(roundsPath, JSON.stringify([...rounds(), { n: rounds().length + 1, head, ce_task: ceTask, at: new Date().toISOString() }], null, 2) + '\n');
-  if (rc) throw Object.assign(new Error(`${key} failed (${rc})${isMut && count && rc === 1 ? (survived ? ' — surviving mutants, see log' : ' — exit 1 without a "Survivors: N" line, see log') : ''}; log: ${log}`), { exitCode: [64, 77].includes(rc) ? rc : 1 });
-  if (key === 'sonar') fs.rmSync(evidencePath('sonar-skip'), { force: true });
+  if (rc) throw Object.assign(new Error(sonarError ?? `${key} failed (${rc})${isMut && count && rc === 1 ? (survived ? ' — surviving mutants, see log' : ' — exit 1 without a "Survivors: N" line, see log') : ''}; log: ${log}`), { exitCode: [64, 77].includes(rc) ? rc : 1 });
   console.log(`✓ ${key}: ${log}`);
 }
 // --- telemetry (best-effort; never evidence and never a changed exit code unless FACTORY_LOG_STRICT=1) -----------------

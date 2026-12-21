@@ -2,8 +2,9 @@
 // Synchronize the P0 helper inventory; never overwrite an unreviewed local edit.
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const inventory = [
@@ -30,7 +31,7 @@ const inventory = [
   ["beerfac_4-dev/scripts/risk-check.sh", "scripts/risk-check.sh"],
   ["beerfac_4-dev/scripts/curation.sh", "scripts/curation.sh"],
   ["beerfac_4-dev/templates/agent-md-entry.md.tmpl", "templates/agent-md-entry.md.tmpl"],
-  ...["delivery.sh"].map(name => [`beerfac_4-dev/scripts/${name}`, `scripts/${name}`]),
+  ["beerfac_4-dev/scripts/delivery.sh", "scripts/delivery.sh"],
   ["beerfac_4-dev/templates/pr-body.md.tmpl", "templates/pr-body.md.tmpl"],
   ...["wave-gate.sh", "quality.mjs", "gen-component-registry.mjs", "timeline.mjs"].map(name => [`beerfac_4-dev/scripts/${name}`, `scripts/${name}`]),
 ];
@@ -48,7 +49,52 @@ function safePath(root, relative) {
 }
 
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-const signature = file => fs.existsSync(file) ? hash(fs.readFileSync(file)) : null;
+const tempPathFor = file => path.join(path.dirname(file), `.${path.basename(file)}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`);
+
+function writeAtomic(file, bytes, mode) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const pending = tempPathFor(file);
+  try {
+    fs.writeFileSync(pending, bytes, mode === undefined ? { flag: "wx" } : { flag: "wx", mode });
+    if (mode !== undefined) fs.chmodSync(pending, mode);
+    fs.renameSync(pending, file);
+  } catch (error) {
+    fs.rmSync(pending, { force: true });
+    throw error;
+  }
+}
+
+const STALE_LOCK_MS = 120_000;
+function isPidAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; }
+}
+function isStaleLock(lock) {
+  const ownerPath = path.join(lock, "owner");
+  try {
+    const owner = JSON.parse(fs.readFileSync(ownerPath, "utf8"));
+    if (Number.isInteger(owner.pid) && owner.pid > 0 && owner.host === os.hostname() && !isPidAlive(owner.pid)) return true;
+  } catch { /* Missing or unreadable metadata: fall back to age-based staleness. */ }
+  try {
+    const stat = fs.statSync(lock);
+    return Date.now() - stat.mtimeMs > STALE_LOCK_MS;
+  } catch { return false; }
+}
+function acquireLock(lock) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "owner"), JSON.stringify({ pid: process.pid, host: os.hostname(), created_at: Date.now() }) + "\n");
+      return;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (!isStaleLock(lock)) throw new Error(`helper sync already locked: ${lock}; remove only after confirming no sync is running`);
+      const stale = `${lock}.stale-${process.pid}-${randomBytes(4).toString("hex")}`;
+      try { fs.renameSync(lock, stale); fs.rmSync(stale, { recursive: true, force: true }); }
+      catch (reapErr) { if (reapErr.code !== "ENOENT") throw new Error(`helper sync already locked: ${lock}; remove only after confirming no sync is running`); }
+    }
+  }
+  throw new Error(`helper sync already locked: ${lock}; remove only after confirming no sync is running`);
+}
 
 function main() {
   let skills = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -75,11 +121,9 @@ function main() {
   if (!fs.existsSync(path.join(skills, "beerfac_4-dev/scripts/sync-framework.mjs"))) throw new Error("invoke the installed synchronizer, or supply --skills-root pointing to an installed skill tree");
   const git = (...command) => execFileSync("git", command, { cwd: target, encoding: "utf8" }).trim();
   if (fs.realpathSync(git("rev-parse", "--show-toplevel")) !== target) throw new Error("target must be the Git worktree root");
-  const lock = git("rev-parse", "--path-format=absolute", "--git-path", "factory-helper-sync.lock");
-  try { fs.mkdirSync(lock); } catch (error) {
-    if (error.code === "EEXIST") throw new Error(`helper sync already locked: ${lock}; remove only after confirming no sync is running`);
-    throw error;
-  }
+  const signature = file => fs.existsSync(file) ? hash(fs.readFileSync(file)) : null;
+  const lock = check ? null : git("rev-parse", "--path-format=absolute", "--git-path", "factory-helper-sync.lock");
+  if (lock) acquireLock(lock);
   try {
     const manifestPath = safePath(target, ".factory-helpers.json");
     const previous = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : { version: 1, files: {} };
@@ -118,19 +162,31 @@ function main() {
       return;
     }
     // Plan first: missing sources or conflicts above must not cause a partial refresh.
-    for (const { bytes, to, mode, expected } of updates) {
-      if (signature(to) !== expected) throw new Error(`file changed during sync: ${to}`);
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.writeFileSync(to, bytes);
-      fs.chmodSync(to, mode);
-    }
-    if (manifestChanged) {
-      const pending = `${manifestPath}.tmp-${process.pid}`;
-      fs.writeFileSync(pending, serialized, { flag: "wx" });
-      fs.renameSync(pending, manifestPath);
+    const applied = [];
+    try {
+      for (const { bytes, to, mode, expected } of updates) {
+        const prevBytes = expected === null ? null : (fs.existsSync(to) ? fs.readFileSync(to) : null);
+        const prevHash = prevBytes === null ? null : hash(prevBytes);
+        if (prevHash !== expected) throw new Error(`file changed during sync: ${to}`);
+        const prevMode = prevBytes === null ? null : fs.statSync(to).mode & 0o777;
+        writeAtomic(to, bytes, mode);
+        applied.push({ to, prevBytes, prevMode });
+        if (signature(to) !== hash(bytes) || (fs.statSync(to).mode & 0o100) !== (mode & 0o100)) {
+          throw new Error(`verification failed after writing: ${to}`);
+        }
+      }
+      if (manifestChanged) writeAtomic(manifestPath, serialized);
+    } catch (error) {
+      for (const entry of applied.reverse()) {
+        try {
+          if (entry.prevBytes === null) fs.rmSync(entry.to, { force: true });
+          else writeAtomic(entry.to, entry.prevBytes, entry.prevMode);
+        } catch { /* Best-effort rollback of prior files. */ }
+      }
+      throw error;
     }
     console.log(`Framework helpers synchronized: ${updates.length} updated, ${Object.values(next.files).filter(v => v.source_hash !== v.local_hash).length} reviewed adaptations. Commit changed helpers and .factory-helpers.json before implementation.`);
-  } finally { fs.rmdirSync(lock); }
+  } finally { if (lock) fs.rmSync(lock, { recursive: true, force: true }); }
 }
 
 try { main(); } catch (error) { console.error(`sync-framework: ${error.message}`); process.exitCode = 1; }

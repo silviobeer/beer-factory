@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { gate } from "./dev-gate.mjs";
-import { assertEvidence, fingerprint } from "./dev-evidence.mjs";
+import { assertEvidence, dirtyWorktree, fingerprint } from "./dev-evidence.mjs";
 import { deliver } from "./dev-delivery.mjs";
 import os from "node:os";
 import fs from "node:fs";
@@ -31,7 +31,9 @@ async function run(project, approve) {
   };
   const resources = [];
   try {
-    const [ , x, theme ] = project.match(/^PROJ-(\d+)-(.+)$/);
+    const match = project.match(/^PROJ-(\d+)-(.+)$/);
+    requireThat(match, "Invalid project " + project);
+    const [ , x, theme ] = match;
     const state = () => json(join(dir,"state.json"));
     const dev = state().dev ?? {version:1, action:"checkpoint", attempts:{}, wave:0, spaces:[]};
     const planDir = join(dir,"3-4_plan"), planFile = join(planDir,"dev.json");
@@ -74,8 +76,9 @@ async function run(project, approve) {
       call(["check","architecture",join(planDir,"PROJ-"+x+"-architecture.md"),prds]);
       const files = fs.readdirSync(prds).filter(isPrdFile);
       const ids = files.flatMap(name => {
-        requireThat(name.startsWith("PROJ-"+x+"-PRD-"), "Wrong project PRD");
-        const prefix = name.match(/^PROJ-\d+-PRD-\d+/)[0];
+        const m = name.match(/^PROJ-\d+-PRD-\d+/);
+        requireThat(m && name.startsWith("PROJ-"+x+"-PRD-"), "Wrong project PRD");
+        const prefix = m[0];
         return parseStories(read(join(prds,name)),PRD_FORMAT).map(s => s.acs.map(ac => [prefix,s.id,ac.id].join("-")));
       });
       if (concept.includes("- Authored via: concept compact track"))
@@ -150,13 +153,13 @@ async function run(project, approve) {
         for (const story of wave.stories) {
           if (dev.finished?.includes(story.id)) continue;
           const space = spaces.find(s=>s.id===story.repo);
+          requireThat(space, "Missing workspace for " + story.repo);
           const context = storyContext(plan,story.id);
           const current = git(space.path,"rev-parse","HEAD");
           const head = dev.started?.head ?? current;
           requireThat(!dev.started || dev.started.story===story.id,"Unexpected interrupted story");
           const checkOwnership = () => {
-            const dirty = git(space.path,"status","--porcelain","--no-renames","-z","--untracked-files=all")
-              .split("\0").filter(line=>line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
+            const dirty = dirtyWorktree(space.path);
             requireThat(!dirty.length,"Inspect uncommitted work before resume");
             const files = git(space.path,"diff","--no-renames","--name-only","-z",head).split("\0").filter(Boolean);
             requireThat(files.every(f=>story.files.includes(f)), "Story edited unowned files");
@@ -228,6 +231,26 @@ async function run(project, approve) {
         } else q("skip-sonar","project not configured");
         call(["quality","seal",x,theme],space.path,undefined,env);
       }
+      function recordFindings(rawFindings, kind) {
+        const source = kind === "integration" ? "review" : "qa";
+        const stage = kind === "integration" ? "implementation" : "qa";
+        const rows = rawFindings.map(({severity,summary,file,line,story_id})=>
+          ({source,severity,summary,file,line,story_id}));
+        call(["findings","add",x,theme,"--stage",stage],process.cwd(),rows.map(r=>JSON.stringify(r)).join("\n"));
+        const stories = [...new Set(rows.map(r=>r.story_id).filter(Boolean))];
+        requireThat(stories.length === 1,"Review findings need manual reconciliation");
+        const story_id = stories[0];
+        let context;
+        try { context = storyContext(plan,story_id); }
+        catch { throw Error("Review findings need manual reconciliation"); }
+        const space = spaces.find(s=>s.id===context.story.repo);
+        const ids = findings().filter(f=>f.status==="open" && (f.source===source || f.sources?.includes(source)) &&
+          f.story_id===story_id && rows.some(r=>r.summary===f.summary)).map(f=>f.id);
+        requireThat(ids.length,"Review findings need manual reconciliation");
+        dev.repair = {story_id,ids,head:git(space.path,"rev-parse","HEAD"),findings:rows};
+        save();
+        throw Error("Confirmed findings recorded. Resume to repair "+story_id);
+      }
       async function reviewWithRecovery(name) {
         if (dev.repair) {
           const pending = dev.repair;
@@ -242,8 +265,18 @@ async function run(project, approve) {
           const files = git(space.path,"diff","--no-renames","--name-only","-z",pending.head,head).split("\0").filter(Boolean);
           requireThat(files.length && files.every(f=>context.story.files.includes(f)),"Repair missing or outside ownership");
           await prove();
-          dev.integration = await inspect("integration");
-          const reviewed = await inspect(name);
+          let reviewed, failedKind = "integration";
+          try {
+            if (name !== "integration") dev.integration = await inspect("integration");
+            failedKind = name;
+            reviewed = await inspect(name);
+          } catch (error) {
+            if (!error.findings) throw error;
+            for (const id of pending.ids) call(["findings","set-status",x,theme,id,"fixed",head]);
+            delete dev.repair;
+            save();
+            recordFindings(error.findings, failedKind);
+          }
           for (const id of pending.ids) call(["findings","set-status",x,theme,id,"fixed",head]);
           delete dev.repair;
           save();
@@ -252,18 +285,7 @@ async function run(project, approve) {
         try { return await inspect(name); }
         catch (error) {
           if (!error.findings) throw error;
-          const rows = error.findings.map(({severity,summary,file,line,story_id})=>
-            ({source:"qa",severity,summary,file,line,story_id}));
-          call(["findings","add",x,theme,"--stage","qa"],process.cwd(),rows.map(r=>JSON.stringify(r)).join("\n"));
-          const story_id = rows[0].story_id;
-          const context = storyContext(plan,story_id);
-          const space = spaces.find(s=>s.id===context.story.repo);
-          const ids = findings().filter(f=>f.status==="open" && f.source==="qa" && f.story_id===story_id &&
-            rows.some(r=>r.summary===f.summary)).map(f=>f.id);
-          requireThat(ids.length,"Review findings need manual reconciliation");
-          dev.repair = {story_id,ids,head:git(space.path,"rev-parse","HEAD"),findings:rows.filter(r=>r.story_id===story_id)};
-          save();
-          throw Error("Confirmed findings recorded. Resume to repair "+story_id);
+          recordFindings(error.findings, name);
         }
       }
       if (action === "gate") {
@@ -301,21 +323,23 @@ async function run(project, approve) {
           requireThat(dev.qa?.snapshot===hash(snapshot()),"QA stale");
           dev.documenting=true; save();
         }
-        for (const space of spaces) {
-          if (dev.docs?.some(d=>d.id===space.id)) continue;
-          const base = dev.evidence.find(e=>e.id===space.id).head;
-          const result = await worker(lock,space.path,task("document",{workspace:space}));
-          call(["check","caps",space.path],space.path);
-          const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
-          (dev.docs ??= []).push({id:space.id,files,...result}); save();
+        if (!dev.repair) {
+          const pendingDocs = [];
+          for (const space of spaces) {
+            if (dev.docs?.some(d=>d.id===space.id)) continue;
+            const base = dev.evidence.find(e=>e.id===space.id)?.head ?? git(space.path,"rev-parse","HEAD");
+            const result = await worker(lock,space.path,task("document",{workspace:space}));
+            const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
+            requireThat(files.every(f=>/^(docs\/|README(?:\.|$)|AGENTS\.md$|CLAUDE\.md$)|\/agent\.md$/.test(f)), "Unexpected change during documentation");
+            call(["check","caps",space.path],space.path);
+            pendingDocs.push({id:space.id,files,...result});
+          }
+          if (pendingDocs.length) {
+            await prove();
+            (dev.docs ??= []).push(...pendingDocs);
+            save();
+          }
         }
-        for (const space of spaces) {
-          const base = dev.evidence.find(e=>e.id===space.id).head;
-          const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
-          requireThat(files.every(f=>/^(docs\/|README(?:\.|$)|AGENTS\.md$|CLAUDE\.md$)|\/agent\.md$/.test(f)), "Unexpected change during documentation");
-          call(["check","caps",space.path],space.path);
-        }
-        await prove();
         dev.qa = await reviewWithRecovery("validate");
         for (const space of spaces) quality(space,dev.qa);
         dev.docReview = await inspect("review-documentation");

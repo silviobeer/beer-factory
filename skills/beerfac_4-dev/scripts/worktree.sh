@@ -40,15 +40,42 @@ EOF
 
 die() { echo "worktree.sh: $*" >&2; exit 1; }
 
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/compat.sh"
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SELF_DIR/compat.sh"
+
+resolve_script() { # <filename> <fallback-skill>
+  local candidate
+  for candidate in "$SELF_DIR/$1" "$SELF_DIR/../../$2/scripts/$1"; do
+    if [ -f "$candidate" ]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # The projects folder (factory-env.sh): FACTORY_PROJECTS_DIR from the factory .env, else specs/ in this repo.
-_factory_env="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/factory-env.sh"
-[ -f "$_factory_env" ] || _factory_env="$(dirname "$_factory_env")/../../beerfac_factory/scripts/factory-env.sh"
-if [ -f "$_factory_env" ]; then source "$_factory_env"; load_factory_env; fi
+if _factory_env="$(resolve_script factory-env.sh beerfac_factory)"; then
+  source "$_factory_env"
+  load_factory_env
+fi
 PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
+while [ "$PROJECTS_ROOT" != / ] && [ "${PROJECTS_ROOT%/}" != "$PROJECTS_ROOT" ]; do
+  PROJECTS_ROOT="${PROJECTS_ROOT%/}"
+done
+case "$PROJECTS_ROOT" in
+  /*) : ;;
+  *)
+    while [ "${PROJECTS_ROOT#./}" != "$PROJECTS_ROOT" ]; do
+      PROJECTS_ROOT="${PROJECTS_ROOT#./}"
+    done
+    [ -n "$PROJECTS_ROOT" ] || PROJECTS_ROOT=.
+    ;;
+esac
 proj_base() { # <checkout> <proj> <theme> — the PROJ folder as seen from that checkout
   case "$PROJECTS_ROOT" in
     /*) echo "$PROJECTS_ROOT/PROJ-$2-$3" ;;
+    .) echo "$1/PROJ-$2-$3" ;;
     *) echo "$1/$PROJECTS_ROOT/PROJ-$2-$3" ;;
   esac
 }
@@ -67,52 +94,84 @@ canonical_path() {
 # <only-proj> (PROJ-<X>-<theme>, cleanup): exclude only that PROJ's log, which cleanup absorbs; any other PROJ's log in
 # the worktree is a change that keeps the worktree, so no event is ever removed with it.
 uncommitted_changes() {
-  local line path only="${2:-}"
+  local status_out line path only="${2:-}" proj_prefix
+  status_out="$(git -C "$1" status --porcelain=v1 --untracked-files=all)" || return 1
+  case "$PROJECTS_ROOT" in
+    /*|.) proj_prefix="" ;;
+    *) proj_prefix="${PROJECTS_ROOT}/" ;;
+  esac
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     path="${line:3}"
     # A rename or copy (old -> new) is never telemetry, even into logs/: its source is a code change.
     case "$path" in *" -> "*) printf '%s\n' "$line"; continue ;; esac
     path="${path#\"}"
+    path="${path%\"}"
     if [ -n "$only" ]; then
-      case "$path" in "$only"/logs/*|*/"$only"/logs/*) continue ;; esac
+      case "$PROJECTS_ROOT" in
+        /*) : ;;
+        *)
+          case "$path" in "${proj_prefix}${only}/logs/events.jsonl") continue ;; esac
+          ;;
+      esac
     else
-      case "$path" in PROJ-*/logs/*|*/PROJ-*/logs/*) continue ;; esac
+      case "$path" in
+        PROJ-*/logs/events.jsonl|*/PROJ-*/logs/events.jsonl|PROJ-*/logs/.events.lock|PROJ-*/logs/.events.lock/*|*/PROJ-*/logs/.events.lock|*/PROJ-*/logs/.events.lock/*|PROJ-*/logs/.events.lock.stale-*|*/PROJ-*/logs/.events.lock.stale-*) continue ;;
+      esac
     fi
     printf '%s\n' "$line"
-  done < <(git -C "$1" status --porcelain=v1 --untracked-files=all)
+  done <<<"$status_out"
 }
 
 git_common_dir() {
-  local raw top
-  top="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a Git worktree"
-  raw="$(git rev-parse --git-common-dir)"
-  case "$raw" in
-    /*) canonical_path "$raw" ;;
-    *) canonical_path "$top/$raw" ;;
-  esac
+  local raw
+  git rev-parse --show-toplevel >/dev/null 2>&1 || die "not inside a Git worktree"
+  if raw="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && [ -n "$raw" ]; then
+    canonical_path "$raw"
+  else
+    raw="$(git rev-parse --git-common-dir)"
+    case "$raw" in
+      /*) canonical_path "$raw" ;;
+      *) canonical_path "$PWD/$raw" ;;
+    esac
+  fi
 }
 
 registered_path_for_branch() {
-  local branch="$1"
-  git worktree list --porcelain | awk -v want="refs/heads/$branch" '
+  local branch="$1" wt_list
+  wt_list="$(git worktree list --porcelain)" || return 1
+  awk -v want="refs/heads/$branch" '
     $1 == "worktree" { path = substr($0, 10) }
     $1 == "branch" && $2 == want { print path; exit }
-  '
+  ' <<<"$wt_list"
 }
 
 registered_branch_for_path() {
-  local target="$1"
-  git worktree list --porcelain | awk -v want="$target" '
-    $1 == "worktree" { path = substr($0, 10) }
-    $1 == "branch" && path == want { sub(/^refs\/heads\//, "", $2); print $2; exit }
-  '
+  local want wt_list line cur_path=""
+  want="$(canonical_path "$1")"
+  wt_list="$(git worktree list --porcelain)" || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      worktree\ *) cur_path="$(canonical_path "${line#worktree }")" ;;
+      branch\ refs/heads/*)
+        if [ "$cur_path" = "$want" ]; then
+          echo "${line#branch refs/heads/}"
+          return 0
+        fi
+        ;;
+      "") cur_path="" ;;
+    esac
+  done <<<"$wt_list"
 }
 
 state_recorded_worktree() { # proj theme — unique registered path carrying its own matching state metadata
-  local proj="$1" theme="$2" path state recorded candidates=()
+  local proj="$1" theme="$2" wt_list paths path state recorded candidates=()
+  wt_list="$(git worktree list --porcelain)" || return 1
+  paths="$(awk '$1 == "worktree" { print substr($0, 10) }' <<<"$wt_list")"
   while IFS= read -r path; do
+    [ -n "$path" ] || continue
     path="$(canonical_path "$path")"
+    [ -d "$path" ] || continue
     state="$(proj_base "$path" "$proj" "$theme")/state.json"
     [ -f "$state" ] || continue
     [ "$(jq -r '.proj // empty' "$state")" = "PROJ-${proj}" ] || continue
@@ -120,32 +179,39 @@ state_recorded_worktree() { # proj theme — unique registered path carrying its
     recorded="$(jq -r '.worktree.path // empty' "$state")"
     [ -n "$recorded" ] && [ "$(canonical_path "$recorded")" = "$path" ] || continue
     candidates+=("$path")
-  done < <(git worktree list --porcelain | awk '$1 == "worktree" { print substr($0, 10) }')
+  done <<<"$paths"
   [ "${#candidates[@]}" -eq 1 ] || return 1
   echo "${candidates[0]}"
 }
 
 state_helper_for() {
-  local worktree="$1" self_dir
+  local worktree="$1"
   if [ -x "$worktree/scripts/state.sh" ]; then
     canonical_path "$worktree/scripts/state.sh"
     return
   fi
-  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  [ -x "$self_dir/state.sh" ] || die "state.sh not found in the worktree or beside worktree.sh"
-  echo "$self_dir/state.sh"
+  [ -x "$SELF_DIR/state.sh" ] || die "state.sh not found in the worktree or beside worktree.sh"
+  echo "$SELF_DIR/state.sh"
 }
 
 set_worktree_state() {
   local worktree="$1" proj="$2" theme="$3" path_expr="$4" value="$5" state_sh
+  [ -d "$worktree" ] || die "worktree directory is missing: $worktree"
   state_sh="$(state_helper_for "$worktree")"
   (cd "$worktree" && "$state_sh" set "$proj" "$theme" "$path_expr" "$value" >/dev/null)
+}
+
+validate_port() { # <port> -> 0 if decimal integer 1..65535 without leading zeros
+  case "$1" in
+    ''|0*|*[!0-9]*) return 1 ;;
+  esac
+  [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
 }
 
 detect_dev_port() {
   local worktree="$1" proj="$2" theme="$3" config url port
   if [ -n "${FACTORY_DEV_PORT:-}" ]; then
-    case "$FACTORY_DEV_PORT" in ''|*[!0-9]*) die "FACTORY_DEV_PORT must be an integer" ;; esac
+    validate_port "$FACTORY_DEV_PORT" || die "FACTORY_DEV_PORT must be an integer between 1 and 65535 without leading zeros"
     echo "$FACTORY_DEV_PORT"
     return
   fi
@@ -153,11 +219,13 @@ detect_dev_port() {
   [ -f "$config" ] || { echo null; return; }
   url="$(jq -r '.frontend.dev_url // empty' "$config" 2>/dev/null || true)"
   [ -n "$url" ] || { echo null; return; }
-  port="$(sed -nE 's#^[A-Za-z][A-Za-z0-9+.-]*://[^/:]+:([0-9]+)(/.*)?$#\1#p' <<<"$url")"
+  port="$(sed -nE \
+    -e 's#^[A-Za-z][A-Za-z0-9+.-]*://([^/@]+@)?\[[^]]+\]:([0-9]+)([/?#].*)?$#\2#p' \
+    -e 's#^[A-Za-z][A-Za-z0-9+.-]*://([^/@]+@)?[^/:?#[]+:([0-9]+)([/?#].*)?$#\2#p' <<<"$url")"
   if [ -z "$port" ]; then
     case "$url" in https://*) port=443 ;; http://*) port=80 ;; *) echo null; return ;; esac
   fi
-  case "$port" in ''|*[!0-9]*) echo null ;; *) echo "$port" ;; esac
+  if validate_port "$port"; then echo "$port"; else echo null; fi
 }
 
 # Optional wave-gate-config.json keys (validated here again: this runs before the plan gate can be trusted by a resume):
@@ -169,9 +237,9 @@ plan_config() {
   echo "$plan_dir/wave-gate-config.json"
 }
 
-safe_relpath() { # <label> <value> — repo-relative, no absolute path, no .. segment
+safe_relpath() { # <label> <value> — repo-relative, no absolute path, no .. segment, no trailing slash
   case "$2" in
-    ''|/*|..|../*|*/..|*/../*) die "$1 must be a relative path without '..': '$2'" ;;
+    ''|.|./*|*/.|*/./*|/*|*/|..|../*|*/..|*/../*) die "$1 must be a relative path without '..' or trailing '/': '$2'" ;;
   esac
 }
 
@@ -179,13 +247,17 @@ app_root_of() { # <checkout> proj theme -> relative app dir, "." by default
   local config rel
   config="$(plan_config "$1" "$2" "$3")"
   rel="$(jq -r '.app_root // "."' "$config" 2>/dev/null)" || die "cannot read app_root from $config"
+  while [ "$rel" != / ] && [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
   [ "$rel" = . ] || { safe_relpath app_root "$rel"; [ -d "$1/$rel" ] || die "app_root '$rel' is not a directory in $1"; }
   echo "$rel"
 }
 
 link_worktree_assets() { # worktree proj theme
-  local worktree="$1" config path target link dest
+  local worktree="$1" config links="" path target link dest
   config="$(plan_config "$worktree" "$2" "$3")"
+  if [ -f "$config" ]; then
+    links="$(jq -r '(.worktree_links // [])[] | [.path, .target] | @tsv' "$config")" || die "cannot read worktree_links from $config"
+  fi
   while IFS=$'\t' read -r path target; do
     [ -n "$path" ] || continue
     safe_relpath "worktree_links.path" "$path"; safe_relpath "worktree_links.target" "$target"
@@ -200,7 +272,7 @@ link_worktree_assets() { # worktree proj theme
       [ ! -e "$dest" ] || die "$path exists and is not the declared symlink"
       ln -s "$link" "$dest"
     fi
-  done < <(jq -r '(.worktree_links // [])[] | [.path, .target] | @tsv' "$config" 2>/dev/null)
+  done <<<"$links"
 }
 
 dependency_kind() {
@@ -245,13 +317,11 @@ validate_env_source() {
 }
 
 validate_wave_plan() {
-  local control="$1" proj="$2" theme="$3" plan_dir self_dir validator
+  local control="$1" proj="$2" theme="$3" plan_dir validator
   plan_dir="$(proj_base "$control" "$proj" "$theme")/3-4_plan"
   [ -d "$plan_dir" ] || die "wave plan directory is missing (expected 3-4_plan/)"
-  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  validator="$self_dir/validate-wave-plan.mjs"
-  if [ ! -f "$validator" ]; then validator="$self_dir/../../beerfac_4-dev/scripts/validate-wave-plan.mjs"; fi
-  [ -f "$validator" ] || die "validate-wave-plan.mjs is missing beside the setup worktree helper"
+  validator="$(resolve_script validate-wave-plan.mjs beerfac_4-dev)" \
+    || die "validate-wave-plan.mjs is missing beside the setup worktree helper"
   node "$validator" "$plan_dir" || die "wave plan consistency validation failed"
 }
 
@@ -290,17 +360,28 @@ hide_env_during_install() {
 
 prepare() {
   [ $# -eq 2 ] || usage
-  local proj="$1" theme="$2" branch control control_parent repo_name root target
-  local app_root registered target_branch env_status dep_kind dep_status dep_rc env_hidden base_sha tag tag_sha dev_port metadata state target_lifecycle
+  local proj="$1" theme="$2" branch raw_control control control_parent repo_name root target
+  local app_root registered target_branch env_status dep_kind dep_status dep_rc env_hidden base_sha tag tag_sha dev_port metadata state control_lifecycle target_lifecycle changes
   branch="proj/PROJ-${proj}"
-  control="$(canonical_path "$(git rev-parse --show-toplevel 2>/dev/null)")" || die "not inside the control checkout"
+  raw_control="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside the control checkout"
+  control="$(canonical_path "$raw_control")"
   [ "$(canonical_path "$PWD")" = "$control" ] || die "prepare must run from the control checkout root: $control"
-  [ -z "$(uncommitted_changes "$control")" ] || die "control checkout has uncommitted changes; commit or remove them before P0"
+  changes="$(uncommitted_changes "$control")" || die "failed to inspect control checkout status"
+  [ -z "$changes" ] || die "control checkout has uncommitted changes; commit or remove them before P0"
   base_sha="$(git -C "$control" rev-parse HEAD)"
+  registered="$(registered_path_for_branch "$branch")"
   state="$(proj_base "$control" "$proj" "$theme")/state.json"
   [ -f "$state" ] || die "$state is missing; P0 requires a committed CP1 approval"
-  [ "$(jq -r '.phase + ":" + .status' "$state" 2>/dev/null || true)" = CP1:approved ] \
-    || die "state at committed control HEAD is not CP1:approved"
+  control_lifecycle="$(jq -r 'if (.phase | type) == "string" and (.status | type) == "string" then .phase + ":" + .status else empty end' "$state" 2>/dev/null || true)"
+  if [ -n "$registered" ] && case "$PROJECTS_ROOT" in /*) true ;; *) false ;; esac; then
+    case "$control_lifecycle" in
+      CP1:approved|P0:running|P0:blocked|P0:done) : ;;
+      *) die "registered worktree already advanced to ${control_lifecycle:-unknown}; P0 prepare may not reset its lifecycle or cleanup evidence" ;;
+    esac
+  else
+    [ "$control_lifecycle" = CP1:approved ] \
+      || die "state at committed control HEAD is not CP1:approved"
+  fi
   validate_wave_plan "$control" "$proj" "$theme" >&2
   env_status="$(validate_env_source "$control")"
   app_root="$(app_root_of "$control" "$proj" "$theme")"
@@ -322,13 +403,13 @@ prepare() {
     [ "$tag_sha" = "$base_sha" ] || die "tag $tag already points to $tag_sha, expected $base_sha"
   fi
 
-  registered="$(registered_path_for_branch "$branch")"
   if [ -n "$registered" ]; then
     registered="$(canonical_path "$registered")"
     [ "$registered" = "$target" ] || die "$branch is already registered at $registered (expected $target)"
     [ -d "$target" ] || die "$branch registration points to missing path $target; run git worktree repair explicitly"
     state="$(proj_base "$target" "$proj" "$theme")/state.json"
-    target_lifecycle="$(jq -r '.phase + ":" + .status' "$state" 2>/dev/null || true)"
+    [ -f "$state" ] || die "$state is missing"
+    target_lifecycle="$(jq -r 'if (.phase | type) == "string" and (.status | type) == "string" then .phase + ":" + .status else empty end' "$state" 2>/dev/null || true)"
     case "$target_lifecycle" in
       CP1:approved|P0:running|P0:blocked|P0:done) : ;;
       *) die "registered worktree already advanced to ${target_lifecycle:-unknown}; P0 prepare may not reset its lifecycle or cleanup evidence" ;;
@@ -391,6 +472,7 @@ locate() {
 
 retain_at() {
   local worktree="$1" proj="$2" theme="$3" reason="$4" state_sh lifecycle
+  [ -d "$worktree" ] || die "worktree directory is missing: $worktree"
   # Apply the two values separately through the sole state writer. A retained
   # worktree remains intentionally dirty until delivery is resumed and sealed.
   set_worktree_state "$worktree" "$proj" "$theme" .worktree.cleanup_status '"retained"'
@@ -405,13 +487,30 @@ retain_at() {
     "$proj" "$theme" >&2
 }
 
+retain_p8_fallback() { # proj theme reason [extra_dir] — mark retained when cleanup fails after P8:done without a resolved worktree
+  local proj="$1" theme="$2" reason="$3" dir state lc
+  for dir in "$PWD" "${4:-}"; do
+    [ -n "$dir" ] && [ -d "$dir" ] || continue
+    state="$(proj_base "$dir" "$proj" "$theme")/state.json"
+    [ -f "$state" ] || continue
+    lc="$(jq -r 'if (.phase | type) == "string" and (.status | type) == "string" then .phase + ":" + .status else empty end' "$state" 2>/dev/null || true)"
+    if [ "$lc" = P8:done ]; then
+      retain_at "$dir" "$proj" "$theme" "$reason"
+      return 0
+    fi
+  done
+  return 1
+}
+
 retain() {
   [ $# -eq 3 ] || usage
   local proj="$1" theme="$2" reason="$3" worktree
   worktree="$(registered_path_for_branch "proj/PROJ-${proj}")"
   [ -n "$worktree" ] || worktree="$(state_recorded_worktree "$proj" "$theme" || true)"
   [ -n "$worktree" ] || die "cannot identify one safe registered worktree whose state can be marked retained"
-  retain_at "$(canonical_path "$worktree")" "$proj" "$theme" "$reason"
+  worktree="$(canonical_path "$worktree")"
+  [ -d "$worktree" ] || die "registered worktree directory is missing: $worktree"
+  retain_at "$worktree" "$proj" "$theme" "$reason"
 }
 
 # The PROJ event log outlives the worktree. In a single-repo layout log.mjs writes it to the control checkout's copy
@@ -419,12 +518,11 @@ retain() {
 # write) is absorbed into that log (factory log absorb: missing events appended, idempotent) before the worktree goes.
 # Multi-repo: the worktree's PROJ folder is the shared one, nothing to do. Returns 1 when the events cannot be secured.
 absorb_worktree_log() { # worktree proj theme
-  local worktree="$1" proj="$2" theme="$3" file self_dir factory canonical
+  local worktree="$1" proj="$2" theme="$3" file factory canonical
   file="$(proj_base "$worktree" "$proj" "$theme")/logs/events.jsonl"
   [ -e "$file" ] || [ -L "$file" ] || return 0
-  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  factory="$self_dir/factory"; [ -f "$factory" ] || factory="$self_dir/../../beerfac_factory/scripts/factory"
-  [ -f "$factory" ] || { echo "worktree.sh: factory dispatcher not found; cannot absorb $file" >&2; return 1; }
+  factory="$(resolve_script factory beerfac_factory)" \
+    || { echo "worktree.sh: factory dispatcher not found; cannot absorb $file" >&2; return 1; }
   canonical="$(cd "$worktree" && bash "$factory" log path "$proj" "$theme" </dev/null)" && [ -n "$canonical" ] || return 1
   [ "$(canonical_path "$canonical")" != "$(canonical_path "$file")" ] || {
     case "$PROJECTS_ROOT" in /*) return 0 ;; esac # the shared projects folder: the file is the log
@@ -438,10 +536,22 @@ absorb_worktree_log() { # worktree proj theme
 
 cleanup() {
   [ $# -eq 4 ] && [ "$3" = "--ci-verified-head" ] || usage
-  local proj="$1" theme="$2" ci_head="$4" branch worktree state control head upstream upstream_ref remote merge_ref remote_branch pr_number pr_state
+  local proj="$1" theme="$2" ci_head="$4" branch worktree state control recorded_path head cur_branch upstream upstream_ref remote merge_ref remote_branch pr_number pr_ref pr_state changes
   branch="proj/PROJ-${proj}"
-  case "$ci_head" in ''|*[!0-9a-fA-F]*) die "--ci-verified-head must be a full commit SHA" ;; esac
-  [ "${#ci_head}" -ge 40 ] || die "--ci-verified-head must be a full commit SHA"
+  case "$ci_head" in
+    ''|*[!0-9a-fA-F]*)
+      worktree="$(registered_path_for_branch "$branch" || true)"
+      [ -n "$worktree" ] || worktree="$(state_recorded_worktree "$proj" "$theme" || true)"
+      retain_p8_fallback "$proj" "$theme" "--ci-verified-head must be a full commit SHA" "${worktree:-}" || true
+      die "--ci-verified-head must be a full commit SHA"
+      ;;
+  esac
+  if [ "${#ci_head}" -lt 40 ]; then
+    worktree="$(registered_path_for_branch "$branch" || true)"
+    [ -n "$worktree" ] || worktree="$(state_recorded_worktree "$proj" "$theme" || true)"
+    retain_p8_fallback "$proj" "$theme" "--ci-verified-head must be a full commit SHA" "${worktree:-}" || true
+    die "--ci-verified-head must be a full commit SHA"
+  fi
   worktree="$(registered_path_for_branch "$branch")"
   if [ -z "$worktree" ]; then
     worktree="$(state_recorded_worktree "$proj" "$theme" || true)"
@@ -450,40 +560,50 @@ cleanup() {
       retain_at "$worktree" "$proj" "$theme" "proj branch is not registered to its recorded worktree (detached or conflicting registration)"
       return 1
     fi
+    retain_p8_fallback "$proj" "$theme" "$branch has no registered worktree and no unique state-recorded worktree can be identified safely" || true
     die "$branch has no registered worktree and no unique state-recorded worktree can be identified safely"
   fi
   worktree="$(canonical_path "$worktree")"
+  if [ ! -d "$worktree" ]; then
+    retain_p8_fallback "$proj" "$theme" "$branch is registered at missing path $worktree" || true
+    die "$branch is registered at missing path $worktree"
+  fi
   state="$(proj_base "$worktree" "$proj" "$theme")/state.json"
-  [ -f "$state" ] || die "$state missing"
+  if [ ! -f "$state" ]; then
+    retain_p8_fallback "$proj" "$theme" "$state missing" || true
+    die "$state missing"
+  fi
   control="$(jq -r '.worktree.control_path // empty' "$state")"
-  [ -n "$control" ] && [ -d "$control" ] || { retain "$proj" "$theme" "control checkout recorded in state is missing"; return 1; }
+  [ -n "$control" ] && [ -d "$control" ] || { retain_at "$worktree" "$proj" "$theme" "control checkout recorded in state is missing"; return 1; }
   control="$(canonical_path "$control")"
-  [ "$(jq -r '.worktree.path // empty' "$state")" = "$worktree" ] \
-    || { retain "$proj" "$theme" "registered path does not match state.worktree.path"; return 1; }
+  recorded_path="$(jq -r '.worktree.path // empty' "$state")"
+  [ -n "$recorded_path" ] && [ "$(canonical_path "$recorded_path")" = "$worktree" ] \
+    || { retain_at "$worktree" "$proj" "$theme" "registered path does not match state.worktree.path"; return 1; }
   [ "$(jq -r '.worktree.branch // empty' "$state")" = "$branch" ] \
-    || { retain "$proj" "$theme" "registered branch does not match state.worktree.branch"; return 1; }
-  [ "$(git -C "$worktree" branch --show-current)" = "$branch" ] \
-    || { retain "$proj" "$theme" "worktree is not on $branch"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "registered branch does not match state.worktree.branch"; return 1; }
+  cur_branch="$(git -C "$worktree" branch --show-current 2>/dev/null || true)"
+  [ "$cur_branch" = "$branch" ] \
+    || { retain_at "$worktree" "$proj" "$theme" "worktree is not on $branch"; return 1; }
   [ "$(jq -r '.phase + ":" + .status' "$state")" = "P8:done" ] \
-    || { retain "$proj" "$theme" "state is not P8:done"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "state is not P8:done"; return 1; }
   [ "$(jq -r '.pr.ci // empty' "$state")" = green ] \
-    || { retain "$proj" "$theme" "state does not record final CI as green"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "state does not record final CI as green"; return 1; }
   [ "$(jq -r '.worktree.cleanup_status // empty' "$state")" = removed ] \
-    || { retain "$proj" "$theme" "cleanup was not sealed as removed in the final P8 commit"; return 1; }
-  head="$(git -C "$worktree" rev-parse HEAD)"
-  [ "$head" = "$ci_head" ] \
-    || { retain "$proj" "$theme" "final CI verified $ci_head but worktree HEAD is $head"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "cleanup was not sealed as removed in the final P8 commit"; return 1; }
+  head="$(git -C "$worktree" rev-parse HEAD 2>/dev/null || true)"
+  [ -n "$head" ] && [ "$head" = "$ci_head" ] \
+    || { retain_at "$worktree" "$proj" "$theme" "final CI verified $ci_head but worktree HEAD is $head"; return 1; }
   upstream_ref="$(git -C "$worktree" rev-parse --symbolic-full-name '@{upstream}' 2>/dev/null || true)"
   remote="$(git -C "$worktree" config --get "branch.${branch}.remote" 2>/dev/null || true)"
   merge_ref="$(git -C "$worktree" config --get "branch.${branch}.merge" 2>/dev/null || true)"
   [ -n "$upstream_ref" ] && [ -n "$remote" ] && [ "$remote" != . ] \
     && [ -n "$merge_ref" ] && [[ "$upstream_ref" == refs/remotes/* ]] \
-    || { retain "$proj" "$theme" "PROJ branch has no remote-tracking upstream"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "PROJ branch has no remote-tracking upstream"; return 1; }
   remote_branch="${merge_ref#refs/heads/}"
   [ "$remote_branch" != "$merge_ref" ] \
-    || { retain "$proj" "$theme" "upstream merge ref is not a remote branch"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "upstream merge ref is not a remote branch"; return 1; }
   if ! git -C "$worktree" fetch --quiet "$remote" "$merge_ref"; then
-    retain "$proj" "$theme" "could not fetch authoritative upstream $remote/$remote_branch"
+    retain_at "$worktree" "$proj" "$theme" "could not fetch authoritative upstream $remote/$remote_branch"
     return 1
   fi
   # An explicit-ref fetch updates FETCH_HEAD even when the local remote-
@@ -491,21 +611,25 @@ cleanup() {
   # the authoritative fetched commit, not @{upstream}'s cached local value.
   upstream="$(git -C "$worktree" rev-parse FETCH_HEAD 2>/dev/null || true)"
   [ -n "$upstream" ] \
-    || { retain "$proj" "$theme" "PROJ branch has no upstream"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "PROJ branch has no upstream"; return 1; }
   [ "$upstream" = "$head" ] \
-    || { retain "$proj" "$theme" "upstream $upstream does not match local HEAD $head"; return 1; }
-  if [ -n "$(uncommitted_changes "$worktree" "PROJ-${proj}-${theme}")" ]; then # the PROJ event log is absorbed below, never part of this check
-    retain "$proj" "$theme" "worktree has tracked or untracked changes"
+    || { retain_at "$worktree" "$proj" "$theme" "upstream $upstream does not match local HEAD $head"; return 1; }
+  if ! changes="$(uncommitted_changes "$worktree" "PROJ-${proj}-${theme}")"; then
+    retain_at "$worktree" "$proj" "$theme" "could not inspect worktree git status"
+    return 1
+  fi
+  if [ -n "$changes" ]; then # the PROJ event log is absorbed below, never part of this check
+    retain_at "$worktree" "$proj" "$theme" "worktree has tracked or untracked changes"
     return 1
   fi
   pr_number="$(jq -r '.pr.number // empty' "$state")"
   [ -n "$pr_number" ] \
-    || { retain "$proj" "$theme" "state.pr.number is missing"; return 1; }
+    || { retain_at "$worktree" "$proj" "$theme" "state.pr.number is missing"; return 1; }
   # state.pr.number holds the PR number (GitHub pull request number, GitLab merge request iid); its
   # states are normalised to opened, merged, closed, locked (compat.sh, forge_pr_view).
   pr_ref="$(forge_pr_noun) $(forge_pr_ref "$pr_number")"
   if ! pr_state="$(forge_pr_view "$pr_number" 2>/dev/null | jq -r '.state // empty')" || [ -z "$pr_state" ]; then
-    retain "$proj" "$theme" "could not read authoritative state for $pr_ref"
+    retain_at "$worktree" "$proj" "$theme" "could not read authoritative state for $pr_ref"
     return 1
   fi
   case "$pr_state" in
@@ -515,37 +639,50 @@ cleanup() {
       return 2
       ;;
     *)
-      retain "$proj" "$theme" "$pr_ref state is ${pr_state}, not merged"
+      retain_at "$worktree" "$proj" "$theme" "$pr_ref state is ${pr_state}, not merged"
       return 1
       ;;
   esac
 
-  local ignored entry declared_links unexpected=()
+  local ignored entry declared_links proj_rel unexpected=()
   ignored="$(git -C "$worktree" ls-files --others --ignored --exclude-standard)"
-  declared_links="$(jq -r '(.worktree_links // [])[].path' "$(plan_config "$worktree" "$proj" "$theme")" 2>/dev/null || true)"
+  declared_links="$(jq -r '(.worktree_links // [])[].path' "$(plan_config "$worktree" "$proj" "$theme")" 2>/dev/null | sed 's:/*$::' || true)"
+  case "$PROJECTS_ROOT" in
+    /*) proj_rel="" ;;
+    .) proj_rel="PROJ-${proj}-${theme}" ;;
+    *) proj_rel="${PROJECTS_ROOT}/PROJ-${proj}-${theme}" ;;
+  esac
   while IFS= read -r entry; do
     [ -n "$entry" ] || continue
-    grep -qxF -- "$entry" <<<"$declared_links" && [ -L "$worktree/$entry" ] && continue
+    if [ -n "$declared_links" ] && grep -qxF -- "${entry%/}" <<<"$declared_links" && [ -L "$worktree/${entry%/}" ]; then
+      continue
+    fi
     case "$entry" in
       node_modules/*|*/node_modules/*) : ;;
-      "${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.state.lock") : ;;
-      "${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock"|"${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock/"*|"${PROJECTS_ROOT}/PROJ-${proj}-${theme}/.findings.lock.stale-"*) : ;;
       .env.local)
         [ "$(jq -r '.worktree.env_link_status' "$state")" = linked ] \
           && [ -L "$worktree/.env.local" ] \
           && [ "$(readlink "$worktree/.env.local")" = "$control/.env.local" ] \
           || unexpected+=("$entry")
         ;;
-      *) unexpected+=("$entry") ;;
+      *)
+        if [ -n "$proj_rel" ]; then
+          case "$entry" in
+            "$proj_rel/.state.lock"|"$proj_rel/.state.lock.d"|"$proj_rel/.state.lock.d/"*) continue ;;
+            "$proj_rel/.findings.lock"|"$proj_rel/.findings.lock/"*|"$proj_rel/.findings.lock.stale-"*) continue ;;
+          esac
+        fi
+        unexpected+=("$entry")
+        ;;
     esac
   done <<<"$ignored"
   if [ "${#unexpected[@]}" -gt 0 ]; then
-    retain "$proj" "$theme" "worktree contains unexpected ignored payloads: ${unexpected[*]}"
+    retain_at "$worktree" "$proj" "$theme" "worktree contains unexpected ignored payloads: ${unexpected[*]}"
     return 1
   fi
 
   if ! absorb_worktree_log "$worktree" "$proj" "$theme"; then
-    retain "$proj" "$theme" "the worktree's event log could not be absorbed into the PROJ event log; removing the worktree would lose it"
+    retain_at "$worktree" "$proj" "$theme" "the worktree's event log could not be absorbed into the PROJ event log; removing the worktree would lose it"
     return 1
   fi
 
@@ -553,9 +690,14 @@ cleanup() {
   # managed ignored .env.local link. Every safety predicate above resolves an
   # exact registered path first; only that path is removed, never the branch.
   if ! git -C "$control" worktree remove --force "$worktree"; then
-    if [ -d "$worktree" ] && [ -n "$(registered_path_for_branch "$branch")" ]; then
-      retain "$proj" "$theme" "git refused to remove the verified worktree $worktree"
+    if [ -d "$worktree" ]; then
+      if [ -n "$(registered_path_for_branch "$branch")" ]; then
+        retain_at "$worktree" "$proj" "$theme" "git refused to remove the verified worktree $worktree"
+      else
+        retain_at "$worktree" "$proj" "$theme" "removal failed after Git changed the registration; inspect 'git worktree list' before any manual cleanup"
+      fi
     else
+      retain_p8_fallback "$proj" "$theme" "removal failed after Git changed the registration; inspect 'git worktree list' before any manual cleanup" "$control" || true
       echo "worktree.sh: removal failed after Git changed the registration; inspect 'git worktree list' before any manual cleanup" >&2
     fi
     return 1
@@ -571,13 +713,16 @@ lock_snapshot() {
       | jq -r --arg lock "$lock" '.locks[]? | select(.path==$lock and (.mode | endswith("*") | not)) | [.pid,.mode] | @tsv' 2>/dev/null) || holders=""
     while read -r pid mode; do
       [ -n "$pid" ] || continue
-      age=$(proc_age_seconds "$pid")
+      age=$(proc_age_seconds "$pid" || true)
       echo "FACTORY_LOCK_HOLDER pid=$pid mode=$mode process_age_seconds=${age:-unknown} (process age is not lock age)" >&2
     done <<<"$holders"
   fi
   if [ -r "$lock.d/pid" ]; then # mkdir-lock fallback (no flock): the owner pid is recorded
-    pid=$(cat "$lock.d/pid"); age=$(proc_age_seconds "$pid")
-    echo "FACTORY_LOCK_HOLDER pid=$pid mode=exclusive process_age_seconds=${age:-unknown} (process age is not lock age)" >&2
+    pid=$(cat "$lock.d/pid" 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+      age=$(proc_age_seconds "$pid" || true)
+      echo "FACTORY_LOCK_HOLDER pid=$pid mode=exclusive process_age_seconds=${age:-unknown} (process age is not lock age)" >&2
+    fi
   fi
   echo "worktree.sh: inspect lslocks and fuser -v for $lock; absent holder data does not prove the lock is free" >&2
 }
@@ -586,14 +731,12 @@ lock_snapshot() {
 # FACTORY_PROJ / FACTORY_THEME (the wave gate does; WAVE adds the wave): a wait above FACTORY_LOG_LOCK_WAIT_MS (default
 # 1000) and every timeout. Best-effort through `factory log`: it never changes the exit code or the command's output.
 report_lock_wait() { # <lock> <mode> <timeout-seconds> <wait-ms> <timed-out true|false>
-  local threshold="${FACTORY_LOG_LOCK_WAIT_MS:-1000}" self_dir factory wave=() status=degraded wait_ms="$4" round_args=()
+  local threshold="${FACTORY_LOG_LOCK_WAIT_MS:-1000}" factory wave=() status=degraded wait_ms="$4" round_args=()
   [ -n "${FACTORY_PROJ:-}" ] && [ -n "${FACTORY_THEME:-}" ] || return 0
-  case "$threshold" in ''|*[!0-9]*) threshold=1000 ;; esac
-  case "$wait_ms" in ''|*[!0-9]*) wait_ms=0 ;; esac # a clock step backwards is no wait
+  case "$threshold" in 0) : ;; ''|0*|*[!0-9]*) threshold=1000 ;; esac
+  case "$wait_ms" in 0) : ;; ''|0*|*[!0-9]*) wait_ms=0 ;; esac # a clock step backwards is no wait
   [ "$5" = true ] || [ "$wait_ms" -gt "$threshold" ] || return 0
-  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  factory="$self_dir/factory"; [ -f "$factory" ] || factory="$self_dir/../../beerfac_factory/scripts/factory"
-  [ -f "$factory" ] || return 0
+  factory="$(resolve_script factory beerfac_factory)" || return 0
   case "${WAVE:-}" in ''|0*|*[!0-9]*) : ;; *) wave=(--wave "$WAVE") ;; esac
   [ "$5" != true ] || status=failed
   if [ -n "${FACTORY_GATE_ROUND_ID:-}" ]; then
@@ -618,7 +761,10 @@ with_shared_lock() {
   [ "${1:-}" = "--" ] || usage
   shift
   [ $# -gt 0 ] || usage
-  case "$timeout" in ''|*[!0-9]*) usage ;; esac
+  case "$timeout" in
+    0) : ;;
+    ''|0*|*[!0-9]*) usage ;;
+  esac
   if [ -n "${FACTORY_SHARED_RESOURCE_LOCK:-}" ]; then
     case "$FACTORY_SHARED_RESOURCE_LOCK" in
       /*) : ;;

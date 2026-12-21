@@ -50,7 +50,7 @@ function results(output) {
   const text = output.toString('utf8').trim();
   if (text.startsWith('{')) {
     const { tests } = JSON.parse(text);
-    if (!Array.isArray(tests) || tests.some(test => test.status !== 'passed' || !test.name))
+    if (!Array.isArray(tests) || tests.some(test => !test || typeof test !== 'object' || typeof test.name !== 'string' || !test.name || test.status !== 'passed'))
       throw Error('Invalid, failed or skipped tests');
     return tests;
   }
@@ -69,13 +69,13 @@ export async function gate(workspace, criteria, lock) {
   if (typeof workspace === 'string') workspace = { path: workspace };
   const root = realpathSync(workspace.path);
   function directory(cwd) {
+    if (typeof cwd !== 'string' || !cwd.trim() || isAbsolute(cwd)) throw Error('Unsafe cwd');
     const working = realpathSync(resolve(root, cwd));
     const rel = relative(root, working);
-    if (isAbsolute(cwd) || rel === '..' || rel.startsWith('..' + sep)) throw Error('Unsafe cwd');
+    if (rel === '..' || rel.startsWith('..' + sep)) throw Error('Unsafe cwd');
     return working;
   }
   if (!Array.isArray(criteria) || !criteria.length) throw Error('No acceptance checks');
-  for (const ac of criteria) directory(ac.cwd);
   const hash = fingerprint(workspace, criteria);
   const receipts = [];
   for (const ac of criteria) {
@@ -84,10 +84,11 @@ export async function gate(workspace, criteria, lock) {
       const browser = ['browser-live', 'browser-mocked'].includes(type);
       if ((!browser && (!['unit', 'integration', 'native'].includes(type) || proof !== undefined)) ||
           !Number.isInteger(timeout) || ac.timeout <= 0 || ac.timeout > 2147483 ||
-          !Array.isArray(tests) || !tests.length || new Set(tests).size !== tests.length)
+          !Array.isArray(tests) || !tests.length || new Set(tests).size !== tests.length ||
+          (ac.env !== undefined && !Array.isArray(ac.env)))
         throw Error('Invalid verification contract');
       const working = directory(cwd);
-      for (const key of ac.env) if (!process.env[key]) throw Error('Missing required environment ' + key);
+      for (const key of ac.env ?? []) if (!process.env[key]) throw Error('Missing required environment ' + key);
       const start = Date.now();
       const output = await execute(ac, working, lock);
       const actual = results(output);

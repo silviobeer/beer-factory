@@ -64,18 +64,18 @@ git merge-base --is-ancestor "$BASE_SHA" HEAD 2>/dev/null || { full "base commit
 
 # Production code only: specs, tests and Markdown prose never carry the risk (a docs-only diff has nothing to assess
 # and reads `full`). Only `.md` counts as prose: MDX components and code files under docs/ are executable and stay scanned.
-EXCLUDES=(':(exclude)specs/**' ':(exclude,glob)**/*.md' ':(exclude)**/*.test.*' ':(exclude)**/*.spec.*' ':(exclude)**/__tests__/**' ':(exclude)**/tests/**' ':(exclude)**/test/**' ':(exclude)**/*_test.*' ':(exclude)**/test_*.*')
+EXCLUDES=(':(exclude)specs/**' ':(exclude,glob)**/*.md' ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/test/**' ':(exclude,glob)**/*_test.*' ':(exclude,glob)**/test_*.*')
 RANGE="$BASE_SHA..HEAD"
 # BASE..HEAD does not see staged, unstaged or untracked work: uncommitted production code cannot be assessed.
 dirty="$(git status --porcelain --untracked-files=all -- . "${EXCLUDES[@]}" | wc -l | tr -d ' ')"
 [ "$dirty" -eq 0 ] || full "uncommitted production-code changes ($dirty path(s)); commit before the risk check"
-DIFF_OPTS=(--no-color --no-ext-diff --no-renames)
+DIFF_OPTS=(--no-color --no-ext-diff --no-renames --src-prefix=a/ --dst-prefix=b/)
 
 # --- size: against the PRD story count (a PRD with no parsable story counts as one) ---
 stories=0
 if [ -d "$DIR/2_PRDs" ]; then
   # PRDs only: beerfac_review-reconcile's records in the same folder quote story headings too
-  stories="$(for f in "$DIR/2_PRDs/"*.md; do case "${f##*/}" in *-review-decisions.md|review-changelog.md) ;; *) cat "$f" 2>/dev/null ;; esac; done | grep -cE '^#{2,4}[[:space:]].*US-[0-9]+' || true)"
+  stories="$(for f in "$DIR/2_PRDs/"*.md; do case "${f##*/}" in *-review-decisions.md|review-changelog.md) ;; *) [ -f "$f" ] && { cat "$f" 2>/dev/null; printf '\n'; } ;; esac; done | grep -cE '^#{2,4}[[:space:]].*US-[0-9]+' || true)"
 fi
 [ "$stories" -ge 1 ] || stories=1
 read -r changed_lines changed_files binary_files < <(git diff "${DIFF_OPTS[@]}" --numstat "$RANGE" -- . "${EXCLUDES[@]}" | awk '{ if ($1 != "-") n += $1 + $2; else b++; f++ } END { print n + 0, f + 0, b + 0 }')
@@ -88,7 +88,7 @@ read -r changed_lines changed_files binary_files < <(git diff "${DIFF_OPTS[@]}" 
 while IFS=$'\t' read -r status path; do
   base="${path##*/}"; lower="$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')"
   case "$path" in
-    */migrations/*|migrations/*|*/migration/*|*/prisma/*|prisma/*|*/drizzle/*|drizzle/*|*.sql|*schema.prisma) full "migration/schema: $status $path" ;;
+    */migrations/*|migrations/*|*/migration/*|migration/*|*/prisma/*|prisma/*|*/drizzle/*|drizzle/*|*.sql|*schema.prisma) full "migration/schema: $status $path" ;;
   esac
   case "$lower" in
     *schema*|models.py|*/models.py|*.entity.[jt]s|*.entity.py) full "migration/schema: $status $path" ;;
@@ -98,7 +98,7 @@ while IFS=$'\t' read -r status path; do
     package.json|Cargo.toml|pyproject.toml|requirements*.txt|setup.py|setup.cfg|Pipfile|go.mod|Gemfile|*.gemspec|composer.json|pom.xml|build.gradle|build.gradle.kts|build.sbt|deno.json|deno.jsonc|pubspec.yaml|mix.exs|Package.swift|Podfile|packages.config|Directory.Packages.props|*.csproj|*.fsproj|*.vbproj|environment.yml|environment.yaml) full "dependency: manifest changed ($status $path)" ;;
   esac
   case "$path" in
-    */api/*|api/*|*/routes/*|routes/*|*/route.[jt]s|*/route.[jt]sx|*/controllers/*|*/handlers/*|*/endpoints/*|*/resolvers/*|*/views.py|*/urls.py) full "endpoint code: $status $path" ;;
+    */api/*|api/*|*/routes/*|routes/*|*/route.[jt]s|route.[jt]s|*/route.[jt]sx|route.[jt]sx|*/controllers/*|controllers/*|*/handlers/*|handlers/*|*/endpoints/*|endpoints/*|*/resolvers/*|resolvers/*|*/views.py|views.py|*/urls.py|urls.py) full "endpoint code: $status $path" ;;
   esac
   case "$lower" in
     *auth*|*session*|*permission*|*access*|*acl*|*guard*|*middleware*|*login*|*policy*|*policies*|*rbac*|*security*|*csrf*|*cors*|*admin*|*credential*|*token*) full "auth/session/permission path: $status $path" ;;
@@ -107,7 +107,7 @@ done < <(git diff "${DIFF_OPTS[@]}" --name-status "$RANGE" -- . "${EXCLUDES[@]}"
 
 # --- line signals: added and removed lines (-U0, so only changed lines) plus the hunk's enclosing function ---
 read -r -d '' SIGNAL_AWK <<'AWK' || true
-function note(name, sign, where) {
+function note(name, sign) {
   count[name]++
   if (count[name] <= 2) ex[name] = ex[name] (ex[name] == "" ? "" : "; ") sign file
 }
