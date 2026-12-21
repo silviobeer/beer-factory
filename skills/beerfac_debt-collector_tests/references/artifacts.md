@@ -13,7 +13,7 @@ Every Discover run writes seven English files into one run folder:
   evidence-index.md
 ```
 
-Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_architecture` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
+Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_tech-concept` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
 
 ---
 
@@ -146,7 +146,7 @@ Include a summary scoring table at the top of the report. Mark an opportunity `r
 
 ### Opportunity Template (PRD-Ready)
 
-Every opportunity must carry enough evidence and testable criteria to execute directly via **Execute** (for bounded test-only improvements), enter `beerfac_architecture` via **Promote** (for large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (when product behavior or AC ambiguity requires product approval):
+Every opportunity must carry enough evidence and testable criteria to execute directly via **Execute** (for bounded test-only improvements), enter `beerfac_tech-concept` via **Promote** (for large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (when product behavior or AC ambiguity requires product approval):
 
 ```markdown
 ## Opportunity <N>: <Name>
@@ -161,7 +161,7 @@ Every opportunity must carry enough evidence and testable criteria to execute di
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `documentation owner` | `none`
+**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_tech-concept (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `documentation owner` | `none`
 
 ### Problem
 <What slows down the suite, adds noise/flakes, wastes maintenance, or leaves real product behaviour unprotected.>
@@ -244,7 +244,7 @@ If scouts noticed no production-code issues, write the single line `None observe
 | Condition | Recommended Pipeline Entry | Action |
 | --- | --- | --- |
 | Bounded test-only improvement passing all 5 Execute eligibility criteria (zero production-code edits, single repo disjoint from active worktrees, no runner/framework replacement or new containerized service or baseline override, protected items flagged, test & coverage commands available) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered test work packages on an isolated git worktree branch without PROJ overhead. |
-| Large or architectural test-infrastructure initiative (`Product behavior change: none (test-architecture)` or `none (test-only)` — e.g., test-runner/framework replacement, new external/containerized test service, cross-suite DB/harness redesign, or `docs/ARCHITECTURE.md` baseline override) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated test-architecture PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
+| Large or architectural test-infrastructure initiative (`Product behavior change: none (test-architecture)` or `none (test-only)` — e.g., test-runner/framework replacement, new external/containerized test service, cross-suite DB/harness redesign, or `docs/ARCHITECTURE.md` baseline override) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting test-infrastructure or verification decisions for that PROJ | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
 | Existing PROJ already has approved PRDs and approved architecture, and the test work fits directly into wave planning | `beerfac_4-dev` | Feed into wave planning for that PROJ. |
 | Baseline or analysis exposed a real production bug (pre-existing failure or test failing due to wrong product behavior) | `beerfac_bugfixing` | Route the reproduced product defect to `beerfac_bugfixing` (leaving any blocking test marked `fixme`/`skip` until fixed). |
@@ -255,15 +255,15 @@ If scouts noticed no production-code issues, write the single line `None observe
 
 Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).
 
-### Template A — Test-Debt Action Seed (for Execute or Promote -> `beerfac_architecture`)
+### Template A — Test-Debt Action Seed (for Execute or Promote -> `beerfac_tech-concept`)
 
 ```markdown
 # Pipeline Input — TDEBT-YYYYMMDD-HHMM-<repo-slug>
 
 ## Recommended Next Action
 
-<Execute Opportunity <N> directly on an isolated branch (passes all Execute eligibility gates) | Promote Opportunity <N> into `beerfac_architecture` because this is a test-architecture initiative requiring cross-suite design and no product-behavior changes.>
-<Say `Execute Opportunity <N>` to draft and run test work packages | Say `Promote Opportunity <N>` to allocate the PROJ, generate `0_context/seed.md` and the validated test-architecture PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`.>
+<Execute Opportunity <N> directly on an isolated branch (passes all Execute eligibility gates) | Promote Opportunity <N> into `beerfac_tech-concept` because this is a test-architecture initiative requiring cross-suite design and no product-behavior changes.>
+Say `Promote Opportunity <N>` to verify eligibility and prepare the handoff to `beerfac_tech-concept`.
 
 ## Test-Debt Action Seed
 

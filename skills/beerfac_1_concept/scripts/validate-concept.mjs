@@ -124,8 +124,19 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
   const handoff = h2.find((h) => h.title === "Handoff Readiness");
   const handoffLines = handoff ? sectionLines(lines, handoff) : [];
   const compactTrack = handoffLines.some((l) => /^- Authored via: concept compact track\s*$/.test(l));
-  if (lines.includes("Technical work: yes") && !lines.includes("Behavior preserved: yes"))
-    add("CONCEPT-TECH-SCOPE", "error", "Return product changes to discovery before technical planning");
+  const fenced = fenceFlags(lines);
+  const live = lines.map((line,i) => fenced[i] ? "" : line);
+  if (live.includes("Technical work: yes")) {
+    const scope = h2.find(h => h.title === "Scope");
+    const next = h2.find(h => h.title === "Next Step");
+    const markers = live.filter(l => l.startsWith("Behavior preserved:"));
+    if (markers.length !== 1 || markers[0] !== "Behavior preserved: yes" ||
+        !scope || !["Technical work: yes","Behavior preserved: yes"].every(l => sectionLines(live,scope).includes(l)))
+      add("CONCEPT-TECH-SCOPE", "error", "Confirm preserved behavior in Scope or return product changes to discovery");
+    else if (strict && (compactTrack || !handoffLines.includes("- Delivery track: full pipeline (in-repo build)") ||
+        !next || !sectionLines(live,next).some(line => /\bbeerfac_architecture\b/.test(line))))
+      add("CONCEPT-TECH-ROUTE", "error", "Technical work requires the full pipeline and handoff to beerfac_architecture");
+  }
   if (compactTrack) {
     const declarations = lines.filter(l => l.startsWith("Compact scope:"));
     if ((strict || declarations.length) && (declarations.length !== 1 || !/^Compact scope: [1-3] stories, 1 PRD, existing modules, exclusions checked$/.test(declarations[0])))
@@ -137,7 +148,6 @@ export function checkConcept(text, { proj = null, conceptDir = null, projDir = n
     if (next && !/4-dev/.test(sectionLines(lines, next).join("\n"))) add("CONCEPT-COMPACT-SHAPE", "error", "compact track: Next Step must name `beerfac_4-dev`", next.line);
   }
 
-  const fenced = fenceFlags(lines);
   const counted = lines.filter((_, i) => !fenced[i]).length;
   if (counted > LINE_CAP) add("CONCEPT-LINE-CAP", "warning", `${counted} lines outside fenced blocks (cap ${LINE_CAP})`);
 

@@ -92,6 +92,7 @@ Dropped options and superseded decisions: `PROJ-<X>-direction-log.md`. Not input
 - UI feature: beerfac_wireframing
 - Backend/API feature: beerfac_write-prd
 - Compact track: beerfac_4-dev
+- Technical concept with jointly approved PRDs: beerfac_architecture
 ```
 
 ### Open Questions

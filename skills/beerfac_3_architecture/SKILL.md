@@ -45,7 +45,7 @@ Read inputs in order so every requirement is evaluated against the current syste
 2. **Prior-step specs:** List `<projects>/PROJ-<X>-<theme>/` and read Steps 0–2 outputs:
    - `0_context/`: seed and supplied briefs
    - `<projects>/_clarification/`: stakeholder brief named as the concept's source
-   - `1_concept/PROJ-<X>-concept.md` (including its Concept Sync Log)
+   - `1_concept/PROJ-<X>-concept.md` (including its Concept Sync Log). For technical work, verify protected behavior, dependencies and joint approval. If a promoted project lacks a concept, stop and hand off its existing ID and evidence to `beerfac_tech-concept`.
    - `1b_visual-companion/`: `layout-decision.md` and chosen layout
    - `1c_design/design-language.md` (or another PROJ's canonical shared design language)
    - `1d_prototypes/`: `implementation-handoff.md`, `iteration-log.md`, sitemap; delegate them to one subagent that resolves screens via handoff source/preview references (HTML fallback; component imports show UI reuse, not business logic) and returns per screen: the PRD stories it serves, reused components, new component candidates, and the data it shows or changes

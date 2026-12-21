@@ -6,7 +6,7 @@ Trigger Execute when the user explicitly asks to execute one or more opportuniti
 
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
-- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop before creating a worktree and route to **Promote → `beerfac_architecture`**, **`beerfac_bugfixing`**, **`beerfac_debt-collector_code`**, or **`beerfac_concept`**.
+- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop before creating a worktree and route to **Promote → `beerfac_tech-concept`**, **`beerfac_bugfixing`**, **`beerfac_debt-collector_code`**, or **`beerfac_concept`**.
 - **Zero production-code edits.** Edit tests, test configs, fixtures, and test helpers only. If a test fails because the product is wrong, mark it `fixme`/`skip` with the reason and observed failure, report it, and leave production code untouched.
 - Never edit the main checkout or another active worktree. All edits happen on a newly created isolated git worktree branch.
 - Write `packages.md` and `execution-report.md` inside `<projects>/_debt-collector-tests/TDEBT-.../`, **never** inside the code worktree.
@@ -33,7 +33,7 @@ Trigger Execute when the user explicitly asks to execute one or more opportuniti
    4. Protected items are explicitly flagged (and ALWAYS wait for user confirmation, even in pre-approved mode)
    5. Test and coverage commands are available in the repo (verified in Step 2 inside the isolated worktree before editing)
 4. **Hard stop on any failure:** If **any** criterion fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
-   - **Promote → `beerfac_architecture`** when it requires replacing a test runner/framework, adding a new external/containerized test service, redesigning cross-suite test infrastructure, or overriding `docs/ARCHITECTURE.md`,
+   - **Promote → `beerfac_tech-concept`** when it requires replacing a test runner/framework, adding a new external/containerized test service, redesigning cross-suite test infrastructure, or overriding `docs/ARCHITECTURE.md`,
    - **`beerfac_bugfixing`** when a failing test is caused by a production bug,
    - **`beerfac_debt-collector_code`** when production-code refactoring is needed to make the code testable, or
    - **`beerfac_concept`** when product behavior, UI, or ambiguous acceptance criteria need product approval.

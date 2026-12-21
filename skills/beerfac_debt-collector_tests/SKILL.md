@@ -14,7 +14,7 @@ You are a strategic test-suite orchestrator working **outside the 0–8 feature 
 Learn the stack directly from the repository (no special docs required) and produce 3–5 evidence-backed opportunities routed cleanly by scope and risk:
 
 - **Bounded test-only improvements** → **Execute** on an isolated git worktree branch (approval-gated, or pre-approved for non-protected items when the user explicitly authorized unattended test edits up front).
-- **Large or architectural test-infrastructure initiatives** (test-runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, `docs/ARCHITECTURE.md` changes) → **Promote** straight into `beerfac_architecture` (skipping `beerfac_concept`).
+- **Large or architectural test-infrastructure initiatives** (test-runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, `docs/ARCHITECTURE.md` changes) → **Promote** to `beerfac_tech-concept`.
 - **Product bugs exposed by failing tests** → **`beerfac_bugfixing`** (never fix product code here).
 - **Production-code testability or architecture debt** → **Code-debt hand-off** for **`beerfac_debt-collector_code`**.
 - **Dedicated security audits and hardening** (beyond single product bugs) → **`beerfac_debt-collector_security`**.
@@ -24,12 +24,12 @@ Learn the stack directly from the repository (no special docs required) and prod
 
 - **Discover** and **Promote** never edit production code or tests; **Execute** edits tests and test infrastructure only, inside an isolated git worktree on a new branch, only after approval (or explicit pre-approval for non-protected items), and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
 - Never change production code in any mode. Failing tests caused by product bugs become `fixme`/`skip` with the observed failure and route to `beerfac_bugfixing`; production-code testability refactors go into **Code-debt hand-off** for `beerfac_debt-collector_code`; dedicated security audits and hardening (beyond single product bugs) belong to `beerfac_debt-collector_security` (note noticed security flaws for hand-off rather than auditing them here).
-- Never create a PROJ during **Discover** or **Execute**. Create a PROJ only during **Promote** after explicit user selection.
+- Leave project creation to the receiving skill. Promotion is read-only.
 - **Protected items always wait for the user**, even in pre-approved mode: removing or altering a test tied to a decision record, a regression guard, the sole proof of an acceptance criterion, or any judgment-based removal without conclusive evidence.
 - Never weaken assertions or silently drop unique coverage just to get green or faster.
 - Every claim needs measured numbers or concrete file/line evidence; unverified findings never enter a package, and prefer 3–5 strong opportunities over a raw dump.
 - Write all generated artifacts in English; respect `AGENTS.md` and deployment constraints.
-- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_architecture` or `/compact`; hand off with a copyable start prompt.
+- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_tech-concept` or `/compact`; hand off with a copyable start prompt.
 
 ## Modes
 
@@ -38,7 +38,7 @@ Decide the mode from the user's request; if unspecified, run **Discover**.
 - **Discover** (default): Read-only orientation, baseline timing/coverage measurement, and 2-wave parallel lens/evaluation scan producing 7 run-folder artifacts with Execute-ready and PRD-ready opportunity definitions.
 - **Execute**: Triggered when the user opts in to execute one or more eligible bounded test-only opportunities from an existing run folder (e.g., `"execute Opportunity 1"`). Runs on an isolated git worktree branch with model-tiered subagents, independent lead verification, second-opinion review on deletes/merges and `standard`/`strong` test-infrastructure changes, and 3–5x flake stress runs; never creates a PROJ.
   - **Pre-approved option:** When the user explicitly authorizes unattended test-only edits from the start (e.g., `"arbeite selbständig"`, `"du darfst alles testbezogene ändern"`), run **Discover** and proceed straight into **Execute** for eligible non-protected items while still holding all protected items for the user and listing every self-made decision in `execution-report.md`.
-- **Promote**: Triggered when the user selects a large or architectural test-infrastructure opportunity from an existing run folder (e.g., `"promote Opportunity 3"`). Scaffolds `<projects>/PROJ-<X>-<theme>/` with `0_context/seed.md` and a validated, cross-reviewed `2_PRDs/PROJ-<X>-PRD-1-<slug>.md`, then hands off directly to `beerfac_architecture`.
+- **Promote** validates the selected opportunities and supplies a copyable technical-concept prompt.
 
 ### Default Inputs (Discover)
 
@@ -91,16 +91,7 @@ In **Pre-approved** mode, proceed immediately into **Execute** for eligible non-
 
 ## Promote Workflow
 
-If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
-
-
-When the user selects an architectural test opportunity to promote, follow [references/promote.md](references/promote.md):
-
-1. **Verify selection & boundary** — locate the run folder and opportunity, confirm it is an architectural test-infrastructure initiative with no unapproved product-behavior or production-code changes (otherwise redirect to `beerfac_concept`, `beerfac_debt-collector_code`, or `beerfac_bugfixing`).
-2. **Allocate PROJ** — sync and initialize via `factory projects pull`, `factory projects next`, and `factory state init <X> <theme> concept`.
-3. **Author seed & refactor PRD** — write `0_context/seed.md` and `2_PRDs/PROJ-<X>-PRD-1-<slug>.md` conforming to `factory check prds`, covering baseline metrics, zero-behavior-change guarantees, target test architecture, migration phases, flake-stress gates, and fitness functions.
-4. **Validate & cross-review** — run `factory check prds` and automatic `factory review requirements` (up to 3 rounds; any unresolved Critical or High finding blocks handoff).
-5. **Approve, commit & hand off** — obtain explicit user approval, set PRD `Status` to `Approved`, commit in `<projects>`, and output the copyable start prompt for **`beerfac_architecture`** (stopping at the session boundary).
+Check the [promotion rules](references/promote.md) for the chosen IDs. Confirm scope and hand off the evidence to `beerfac_tech-concept` in a new session. Route unsettled behavior to `beerfac_concept`. Execution approval never authorizes a new project.
 
 ## Execute Workflow
 
@@ -116,5 +107,5 @@ When the user opts in to execute bounded test-only opportunities (or in **Pre-ap
 
 - [references/scouts.md](references/scouts.md) — delegation contract, scout model tiers, judgement calls, and Wave 1 & Wave 2 scout briefs
 - [references/artifacts.md](references/artifacts.md) — scoring rubric and templates for the 7 Discover artifacts
-- [references/promote.md](references/promote.md) — step-by-step Promote procedure, test-architecture PRD structure, validation gates, and `beerfac_architecture` handoff prompt
+- [references/promote.md](references/promote.md) — eligibility and handoff for selected opportunities
 - [references/execute.md](references/execute.md) — eligibility gate, worktree isolation, model-tiered `packages.md`, second-opinion review, flake stress runs, and `execution-report.md` template

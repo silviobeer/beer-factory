@@ -50,7 +50,7 @@ flowchart LR
 | 3 | `beerfac_architecture` | PROJ-level technical design |
 | 4 | `beerfac_4-dev` | Start or resume planning through delivery |
 | Optional | `beerfac_stakeholder-questions` | Gather and reconcile asynchronous answers |
-| Optional | `beerfac_tech-concept` | Specify behavior-preserving technical work |
+| Optional | `beerfac_tech-concept` | Challenge technical proposals or promoted debt and jointly review the concept and PRDs for architecture |
 | Optional | `beerfac_status` | Inspect history and blockers without changing state |
 
 Letters are variants at the same stage. Steps 1–4 each run in their own

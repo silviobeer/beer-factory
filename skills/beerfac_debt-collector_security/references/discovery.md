@@ -36,7 +36,7 @@ Merge Wave 1 findings and local evidence using the baseline and judgement calls 
 
 - **`urgent active defect`** — confirmed Critical/High exploitable flaw or exposed secret → immediate surface for **`beerfac_bugfixing`** (plus manual user secret rotation/revocation).
 - **`bounded hardening`** — small, low-risk, easily reversible behavior-preserving hardening passing all 8 gates → eligible for **Execute**.
-- **`architectural security initiative`** — medium/large or cross-cutting behavior-preserving hardening (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, baseline changes) → eligible for **Promote** straight into `beerfac_architecture`.
+- **`architectural security initiative`** — medium/large or cross-cutting behavior-preserving hardening (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, baseline changes) → eligible for **Promote** straight into `beerfac_tech-concept`.
 - **`product/behavior-changing security feature`** — alters UX, product flows, user-visible RBAC semantics, privacy policy, or breaking public APIs → must route to **`beerfac_concept`**.
 
 ### Phase 4: Wave 2 — Parallel Evaluation Scouts (`strong` tier)
@@ -44,6 +44,6 @@ Merge Wave 1 findings and local evidence using the baseline and judgement calls 
 Pass Phase 3 Urgent Findings, candidate opportunities, and `threat-surface.md` to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](scouts.md) in parallel (`strong` tier):
 
 6. **Exploitability, Blast-Radius & False-Positive Reviewer** — re-verifies reachability and upstream mitigations, eliminates false positives, calibrates severity and blast radius, defines positive/negative-control verification and security fitness functions, and captures one-line hand-offs for `beerfac_debt-collector_code` / `beerfac_debt-collector_tests`.
-7. **Remediation & Risk Strategist** — challenges risk reduction vs. effort/risk/reversibility, checks all 8 Execute eligibility gates, sequences urgent containment and high-leverage hardening first, and assigns the exact `Recommended pipeline entry` (`beerfac_bugfixing | direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_concept | beerfac_debt-collector_code | beerfac_debt-collector_tests | documentation owner | none`).
+7. **Remediation & Risk Strategist** — challenges risk reduction vs. effort/risk/reversibility, checks all 8 Execute eligibility gates, sequences urgent containment and high-leverage hardening first, and assigns the exact `Recommended pipeline entry` (`beerfac_bugfixing | direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_concept | beerfac_debt-collector_code | beerfac_debt-collector_tests | documentation owner | none`).
 
 Score every surviving opportunity 1–5 across the 7 criteria in [references/artifacts.md](artifacts.md) and finalize rankings.

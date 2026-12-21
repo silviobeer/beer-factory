@@ -106,7 +106,7 @@ Include a summary scoring table right after `## Urgent Active Findings`. Mark an
 
 ### Opportunity Template (PRD-Ready)
 
-Every opportunity must carry enough evidence, verification design, and story structure to enter **Execute**, **Promote -> `beerfac_architecture`**, **`beerfac_bugfixing`**, or **`beerfac_concept`**:
+Every opportunity must carry enough evidence, verification design, and story structure to enter **Execute**, **Promote -> `beerfac_tech-concept`**, **`beerfac_bugfixing`**, or **`beerfac_concept`**:
 
 ```markdown
 ## Opportunity <N>: <Name>
@@ -121,7 +121,7 @@ Every opportunity must carry enough evidence, verification design, and story str
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `documentation owner` | `none`
+**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_tech-concept (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `documentation owner` | `none`
 
 ### Problem & Attack Surface
 <What security control is missing, bypassed, or inconsistently enforced, which trust boundary is crossed, and what risk this creates.>
@@ -224,7 +224,7 @@ If scouts noticed no issues for either section, write `None observed.` under tha
 | --- | --- | --- |
 | Verified Critical/High active vulnerability, broken live auth/tenancy control, or committed secret needing urgent fix (plus manual secret rotation/revocation) | `beerfac_bugfixing` | Fix immediately with `beerfac_bugfixing` (and execute manual secret rotation/revocation where applicable); do not wait for a planned hardening PROJ. |
 | Small, low-risk, easily reversible behavior-preserving security hardening passing all 8 Execute criteria (single repo, disjoint files, no active Critical/High incident, no auth/RLS/service/baseline redesign, no major dependency bump, green baseline, positive+negative controls) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run explicitly approved, model-tiered hardening packages with mandatory second-opinion security review on an isolated git worktree branch without PROJ overhead. |
-| Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated hardening PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
+| Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Existing PROJ already has approved PRDs and the security finding changes cross-cutting technical or trust-boundary decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
 | Existing PROJ already has approved PRDs and approved architecture, and the hardening fits cleanly into wave planning | `beerfac_4-dev` | Feed the security control and verification tasks into wave planning for that PROJ. |
 | Security work changes observable UX/UI, user-visible roles/permissions, privacy/deletion flows, or breaking public APIs/auth schemes, or needs product trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
@@ -235,17 +235,17 @@ If scouts noticed no issues for either section, write `None observed.` under tha
 
 **Urgent active finding note:** If `debt-collector-report.md` lists any Critical/High item under `## Urgent Active Findings`, lead `pipeline-input.md` with a short `beerfac_bugfixing` hand-off block (redacted location, verified impact, positive/negative test requirement, and manual secret-rotation reminder if credentials were exposed) before presenting Template A or Template B for planned hardening work.
 
-Use **Template A** for `direct execute (via Execute)` or `beerfac_architecture (via Promote)` (adjusting `Recommended Next Action` to match `Execute Opportunity <N>` or `Promote Opportunity <N>`), or **Template B** when the top recommended opportunity changes product behavior and routes to `beerfac_concept`.
+Use **Template A** for `direct execute (via Execute)` or `beerfac_tech-concept (via Promote)` (adjusting `Recommended Next Action` to match `Execute Opportunity <N>` or `Promote Opportunity <N>`), or **Template B** when the top recommended opportunity changes product behavior and routes to `beerfac_concept`.
 
-### Template A — Security Hardening Seed (for Execute or Promote -> `beerfac_architecture`)
+### Template A — Security Hardening Seed (for Execute or Promote -> `beerfac_tech-concept`)
 
 ```markdown
 # Pipeline Input — SDEBT-YYYYMMDD-HHMM-<scope-slug>
 
 ## Recommended Next Action
 
-Promote Opportunity <N> into `beerfac_architecture` (or: Execute Opportunity <N> via Execute) because this is a behavior-preserving security hardening initiative with verified reachability and no product-behavior changes.
-Say `Promote Opportunity <N>` to allocate the PROJ, generate `0_context/seed.md` and the validated hardening PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept` (or: say `Execute Opportunity <N>` to draft approved hardening packages on an isolated git worktree branch).
+Promote Opportunity <N> into `beerfac_tech-concept` (or: Execute Opportunity <N> via Execute) because this is a behavior-preserving security hardening initiative with verified reachability and no product-behavior changes.
+Say `Promote Opportunity <N>` to verify eligibility and prepare the handoff to `beerfac_tech-concept`.
 
 ## Security Hardening Seed
 

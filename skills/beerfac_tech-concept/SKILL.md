@@ -1,59 +1,52 @@
 ---
 name: beerfac_tech-concept
-description: "Scope behavior-preserving refactors, migrations, optimization or enabling debt. Produce a reviewed standard concept and PRDs for architecture."
+description: "Explore technical problems or challenge proposals for refactoring, migration, performance, infrastructure, hardening or tests. Turn settled behavior and promoted debt into a reviewed concept and PRDs for architecture."
 ---
 
 # Technical concept
 
-Use this path when product behavior is settled. Own the problem, protected outcomes and evidence. Leave implementation choices to architecture and concrete defect repair to `beerfac_bugfixing`.
+Use this skill for a technical change with settled product behavior. Produce the standard concept in `1_concept/` and complete requirements in `2_PRDs/` together. End with one approval and a handoff to `beerfac_architecture`.
 
-**Projects folder.** Set `F=@SKILLS_HOME@/beerfac_factory/scripts/factory`. Use the folder printed by `bash "$F" projects` as `<projects>` (configured `FACTORY_PROJECTS_DIR`, otherwise local `specs/`). Work only inside the chosen `<projects>/PROJ-<X>-<theme>/` and inspect code read-only. Write English artifacts and retain identifiers, quotations and product localization.
+**Projects folder.** Set `F=@SKILLS_HOME@/beerfac_factory/scripts/factory`. Use `bash "$F" projects` for `<projects>` (configured `FACTORY_PROJECTS_DIR`, otherwise local `specs/`). Work only in the selected `<projects>/PROJ-<X>-<theme>/`. Keep all other repositories and collector runs read-only.
 
-## 1. Establish scope
+## Boundaries
 
-Read the request, promoted debt finding or `0_context/seed.md`. Verify the problem in code, quantify frequency and cost where possible, and compare a minimal fix with a broader remedy. Confirm direction and what must remain unchanged. For a prerequisite, retain the parent's required contract and acceptance evidence.
+- Route a reproducible defect to `beerfac_bugfixing`. At any stage, pause if the work changes a calculation, workflow, entitlement, UX, data meaning or external contract. Agree a narrower slice or stop with this filled-in prompt for a new session.
+  > Use beerfac_concept in <workspace> for <existing PROJ or new request>. Resolve <product decision>. Preserve <evidence and constraints>.
+- Never run a spike, change code, prototype or edit system docs here. Leave design details and implementation mechanics to architecture.
+- Write artifacts and commits in English. Preserve localization, identifiers and verbatim evidence. Before CP1 approval resolve non-English canonical ACs through approved revision. Keep sealed criteria verbatim; a newer language policy alone must not reopen approval.
 
-Stop whenever a change would alter a calculation, workflow, entitlement, UX, data meaning or external contract. Narrow the scope explicitly or give a new-session prompt for `beerfac_concept` with the evidence and exact open decision. Never label unresolved policy as preserved.
+## 1. Identify the work
 
-## 2. Verify the baseline
+Run `bash "$F" projects pull` and `bash "$F" projects list`. Resolve synchronization failures or ambiguous IDs before allocation. Read the brief, prerequisite seed or [collector inputs](references/collector-inputs.md) for a promoted opportunity. Check behavior boundaries before creating anything.
 
-Trace producers, consumers, storage, failure paths and affected tests. For every invariant record its source, present behavior and before/after check. Specify missing characterization tests and verify both sides of changed internal interfaces. Block if critical evidence is inaccessible.
+For existing work verify the exact project, state, dependencies and drafts. Resume only matching technical work. Preserve the parent's contract and acceptance test in a prerequisite seed. Never overwrite product concepts or unrelated PRDs. Require explicit authorization to revise approved work. Stop on a sealed checkpoint and identify affected approvals and downstream evidence.
 
-Use `bash "$F" projects list` to identify existing work. Confirm the full ID. Preserve existing artifacts, check dependencies and refuse to overwrite approved work without explicit revision and fresh review. For new work use the number from `bash "$F" projects next` and create the record with `bash "$F" state init <X> <theme> concept`.
+## 2. Investigate and challenge
 
-## 3. Draft both artifacts
+Distinguish an open problem, a preferred direction and a concrete proposal. Ask only about material gaps in impact, urgency or desired outcome. Verify facts in the affected repositories and system docs.
 
-Use `@SKILLS_HOME@/beerfac_1_concept/references/concept-template.md` for `1_concept/PROJ-<X>-concept.md`. Mark the status Draft until approval. Select the full pipeline, name architecture as the next step, and include these exact scope lines only after verifying the invariants.
+Use separate read-only investigators for independent questions where available. Give each the allowed repositories and require concise evidence with paths, lines and uncertainties. The lead checks decisive claims and owns all writes.
 
-```text
-Technical work: yes
-Behavior preserved: yes
-```
+1. Trace the current code path, ownership, existing solutions and likely cause.
+2. Follow upstream and downstream dependencies across data, callers, deployments and overlapping projects.
+3. Map each protected behavior to a baseline and verification method. Identify missing characterization tests and require proof on both sides of changed interfaces.
+4. Check history for disputed intent and authoritative compatibility information for unfamiliar technology. Separate observations from hypotheses. Block on missing essential evidence.
 
-Use `@SKILLS_HOME@/beerfac_2_write-prd/references/prd-template.md` for `2_PRDs/PROJ-<X>-PRD-<Y>-<slug>.md`. Each story owns Positive and Negative ACs proving the technical outcome and preserved behavior. Specify failure conditions, unchanged state and relevant thresholds. Name prerequisites, evidence and owners. Return new product decisions to discovery.
+For an open problem compare credible options including keeping the current system. For a preferred direction test assumptions against alternatives. For a concrete proposal check feasibility, reuse and side effects directly. Compare risk, effort, operating cost and reversibility consistently.
 
-## 4. Validate and approve
+Give a fresh read-only challenger the proposed direction and evidence. Ask for counterexamples, simpler options, hidden costs and evidence that would overturn the choice. Verify objections and agree the strategy with the user. Disclose unavailable investigations and cover gaps locally without claiming independent review. If uncertainty remains consequential, propose a separate experiment with a pass condition and record whether the user accepts the risk, changes direction or pauses.
 
-Substitute the actual ID, paths and writer. Run both checks and independent reviews in this session. Supply existing baseline evidence files.
+## 3. Draft and verify
 
-```bash
-P="<projects>/PROJ-<X>-<theme>"
-C="$P/1_concept/PROJ-<X>-concept.md"
-bash "$F" check concept "$C" --profile proj --strict-template
-bash "$F" check prds "$P/2_PRDs" --strict
-bash "$F" review concept <X> <theme> --artifacts "$C" --ground-truth <baseline files> \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --round 1
-<!-- /only -->
-```
+Agree scope, exclusions, dependencies, success measures and rollout constraints. For new work confirm an English kebab-case theme, refresh the project list and take the number from `bash "$F" projects next`. Create the project folder without overwriting an existing one and immediately run `bash "$F" state init <X> <theme> concept`. Preserve existing dependencies when recording confirmed additions through `factory state set`.
 
-Apply `beerfac_cross-review` to reconcile and repeat while findings remain through round 3. Use `factory findings` for findings. Follow `@SKILLS_HOME@/beerfac_2_write-prd/references/requirements-review.md` for requirements review against the concept. Repeat affected checks and reviews after edits. Missing independent evidence, unresolved Critical/High findings, blocking decisions or drift stop handoff. Obtain joint user approval, mark the concept `Approved concept`, rerun checks and commit only the project artifacts in the projects folder.
+Follow [technical artifact guidance](references/artifacts.md) to adapt the [concept template](../beerfac_1_concept/references/concept-template.md) and [PRD template](../beerfac_2_write-prd/references/prd-template.md). Run the [combined review](references/review.md) immediately. Resolve findings through [cross-review](../beerfac_cross-review/SKILL.md) in this session.
 
-## 5. Hand off
+## 4. Approve and hand off
 
-Stop after giving the filled-in prompt for a new user-started session.
+Present the chosen strategy, challenge, invariants, risks, all stories and ACs, paths and review outcome together. Obtain explicit joint approval. Repeat the gates and review after substantive changes. Missing independent evidence, scope drift, unresolved decisions or blocking findings stop handoff. Preserve drafts and report the owner and next decision.
 
-> Use beerfac_architecture for PROJ-<X>-<theme> in <workspace>. Read <concept path>, <PRD directory> and <baseline evidence>. Preserve <invariants> and verify <prerequisites>. Blockers are <list or none>.
+On approval set the concept to `Approved concept` and all PRDs to `## Status: Approved`. Repeat both structural checks. Commit only the approved project artifacts and associated records in the projects folder. End with this filled-in prompt for a new user-started session. Never auto-start architecture or use `/compact` as the boundary.
+
+> Use beerfac_architecture for PROJ-<X>-<theme> in <workspace>. Read <concept path>, <all PRD paths> and <baseline evidence>. Preserve <invariants> and verify <prerequisites>. Open design questions are <list or none>. Blockers are none.

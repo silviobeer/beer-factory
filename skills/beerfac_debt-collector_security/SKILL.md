@@ -13,7 +13,7 @@ You are a proactive defensive security auditor working **outside the 0–8 featu
 
 - **Urgent active Critical/High vulnerability or exposed secret** → surface immediately and route to **`beerfac_bugfixing`** (plus manual secret rotation/revocation by the user).
 - **Small, low-risk, easily reversible behavior-preserving hardening** → **Execute** on an isolated git worktree branch (strictly approval-gated, with mandatory second-opinion security review on every package).
-- **Medium/large or cross-cutting behavior-preserving hardening** (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, `docs/ARCHITECTURE.md` or `docs/security-baseline.md` changes) → **Promote** straight into **`beerfac_architecture`** (skipping `beerfac_concept`).
+- **Medium/large or cross-cutting behavior-preserving hardening** (centralized auth/RBAC, tenant-keyed RLS rollout, CSP/rate-limiting architecture, `docs/ARCHITECTURE.md` or `docs/security-baseline.md` changes) → **Promote** to `beerfac_tech-concept`.
 - **Behavior, UX, RBAC-semantics, privacy-policy, or breaking-API changes** → **`beerfac_concept`**.
 - **Non-security refactors or general test-suite debt** → **Code-debt hand-off** (`beerfac_debt-collector_code`) or **Test-debt hand-off** (`beerfac_debt-collector_tests`).
 
@@ -22,19 +22,19 @@ You are a proactive defensive security auditor working **outside the 0–8 featu
 - **Defensive-only & no harm:** static code, config, schema, dependency, and CI auditing plus defensive remediation only. Never probe live production or external systems; never generate weaponized exploit payloads, offensive attack tools, or brute-force scripts.
 - **Secret & exploit minimization:** never print, paste, or commit raw secrets, tokens, private keys, or live credentials into reports, PRDs, logs, or chat. Cite only file path, line number, variable/key name, and a redacted indicator (`redacted`). Flag committed secrets as urgent manual rotation items.
 - **Discover** and **Promote** never edit production code, tests, schemas, dependencies, or configs. **Execute** edits only inside an isolated git worktree on a new branch, only after **explicit user approval** (no unattended pre-approved mode for security), and only when all 8 eligibility gates in [references/execute.md](references/execute.md) pass.
-- Never create a PROJ during **Discover** or **Execute**; create a PROJ only during **Promote** after explicit user selection.
+- Leave project creation to the receiving skill. Promotion is read-only.
 - Never edit `docs/security-baseline.md` or `AGENTS.md` directly — record proposed baseline or rule updates in `debt-collector-report.md` and `adr-candidates.md` for internal documentation review or explicit user promotion.
-- Never promote product-behavior, UX, user-visible role/permission, or breaking public-API changes straight to `beerfac_architecture` — route them to `beerfac_concept` unless narrowed with the user to a behavior-preserving hardening slice.
+- Never promote product-behavior, UX, user-visible role/permission, or breaking public-API changes straight to `beerfac_tech-concept` — route them to `beerfac_concept` unless narrowed with the user to a behavior-preserving hardening slice.
 - Every finding needs concrete code, config, or advisory evidence and verified reachability; eliminate false positives before reporting; prefer urgent findings plus 3–5 strong hardening opportunities over noisy scanner dumps.
 - Write all generated artifacts in English; respect `AGENTS.md` and deployment constraints.
-- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_architecture` or `/compact`; hand off with a copyable start prompt.
+- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_tech-concept` or `/compact`; hand off with a copyable start prompt.
 
 ## Modes
 
 Decide the mode from the user's request; if unspecified, run **Discover**.
 
 - **Discover** (default): Read-only threat-surface mapping and 2-wave parallel security audit producing 6 run-folder artifacts separating urgent active flaws from Execute-ready and PRD-ready hardening opportunities.
-- **Promote**: Triggered when the user selects an architectural security hardening opportunity from an existing run folder (e.g., `"promote Opportunity 2"`). Scaffolds `<projects>/PROJ-<X>-<theme>/` with `0_context/seed.md` and a validated, cross-reviewed `2_PRDs/PROJ-<X>-PRD-1-<slug>.md`, then hands off directly to `beerfac_architecture`.
+- **Promote** validates the selected opportunities and supplies a copyable technical-concept prompt.
 - **Execute**: Triggered when the user explicitly opts in to execute an eligible bounded hardening opportunity from an existing run folder (e.g., `"execute Opportunity 3"`). Strictly approval-gated (no unattended pre-approved mode): runs in an isolated git worktree on a new branch with model-tiered subagents, positive- and negative-control verification, independent lead verification, and mandatory second-opinion security review on every package; never creates a PROJ.
 
 ### Default Inputs (Discover)
@@ -92,16 +92,7 @@ Keep the final chat summary concise (never paste the full report or raw secrets)
 
 ## Promote Workflow
 
-If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
-
-
-When the user selects an architectural security hardening opportunity to promote, follow [references/promote.md](references/promote.md):
-
-1. **Verify selection & boundary** — locate the run folder and opportunity, confirm it is behavior-preserving hardening with no unapproved UX, RBAC-semantics, privacy-policy, or breaking-API changes (otherwise redirect to `beerfac_concept`, `beerfac_bugfixing`, `beerfac_debt-collector_code`, or `beerfac_debt-collector_tests`).
-2. **Allocate PROJ** — sync and initialize via `factory projects pull`, `factory projects next`, and `factory state init <X> <theme> concept`.
-3. **Author seed & hardening PRD** — write `0_context/seed.md` and `2_PRDs/PROJ-<X>-PRD-1-<slug>.md` conforming to `factory check prds`, covering threat model, behavior-preservation guarantees, target controls, phased rollout, positive/negative-control verification, and security fitness functions (strictly redacted).
-4. **Validate & cross-review** — run `factory check prds` and automatic `factory review requirements` (up to 3 rounds; any unresolved Critical or High finding blocks handoff).
-5. **Approve, commit & hand off** — obtain explicit user approval, set PRD `Status` to `Approved`, commit in `<projects>`, and output the copyable start prompt for **`beerfac_architecture`** (stopping at the session boundary).
+Check the [promotion rules](references/promote.md) for the chosen IDs. Confirm scope and hand off the evidence to `beerfac_tech-concept` in a new session. Route unsettled behavior to `beerfac_concept`. Execution approval never authorizes a new project.
 
 ## Execute Workflow
 
@@ -117,5 +108,5 @@ When the user explicitly opts in to execute a small, low-risk bounded hardening 
 
 - [references/scouts.md](references/scouts.md) — delegation contract, scout model tiers, security audit baseline, and Wave 1 & Wave 2 scout briefs
 - [references/artifacts.md](references/artifacts.md) — scoring rubric and templates for the 6 Discover artifacts
-- [references/promote.md](references/promote.md) — step-by-step Promote procedure, hardening PRD structure, validation gates, and `beerfac_architecture` handoff prompt
+- [references/promote.md](references/promote.md) — eligibility and handoff for selected opportunities
 - [references/execute.md](references/execute.md) — 8-gate eligibility check, worktree isolation, model-tiered `packages.md`, mandatory second-opinion security review, and `execution-report.md` template

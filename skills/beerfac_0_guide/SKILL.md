@@ -71,7 +71,7 @@ Advisory only: name the recommendation with a one-line reason (and the runner-up
 | Exploratory coding before concept approval | **beerfac_vibecoder** for a disposable experiment |
 | Questions a stakeholder will answer later | **beerfac_stakeholder-questions** for asynchronous collection and reconciliation |
 | An agreed technical change that preserves behavior | **beerfac_tech-concept** for scope, prerequisites and reviewed artifacts. Return any new product decision to **beerfac_concept**. |
-| A code, test or security debt survey | **beerfac_debt-collector_code**, **beerfac_debt-collector_tests** or **beerfac_debt-collector_security**. Discovery is read-only. Require approval for execution or promotion. |
+| A code, test or security debt survey | **beerfac_debt-collector_code**, **beerfac_debt-collector_tests** or **beerfac_debt-collector_security**. Discovery is read-only. Require approval for execution or promotion. Hand promoted opportunities to `beerfac_tech-concept` before project allocation. |
 | Small non-bug change in existing modules | **beerfac_concept** compact only for a full build, one PRD and at most three stories. Apply every fit exclusion and switch to full discovery if scope grows. |
 | A new feature or product change (anything else) | The pipeline: **beerfac_concept** (`/beerfac_concept`). A `planned` PROJ that matches becomes that PROJ |
 

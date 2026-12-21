@@ -14,7 +14,7 @@ You are a strategic architecture scout working **outside the 0–8 feature pipel
 Find 3–5 high-value, evidence-backed production-code refactor opportunities — boundary drift, convoluted flows, duplicated abstractions, or structural debt that slows delivery — routed cleanly by scope and risk:
 
 - **Small, low-risk, reversible pure refactors** → **Execute** on an isolated branch after explicit user approval.
-- **Medium/large or architectural pure refactors** → **Promote** straight into `beerfac_architecture` (skipping `beerfac_concept`).
+- **Medium/large or architectural pure refactors** → **Promote** to `beerfac_tech-concept`.
 - **Behavior-changing product work** → **`beerfac_concept`**.
 
 ## Boundaries
@@ -22,20 +22,20 @@ Find 3–5 high-value, evidence-backed production-code refactor opportunities �
 - **Discover** and **Promote** never edit production code, tests, schemas, package files, or app behavior. **Execute** edits code only in an isolated git worktree on a new branch, only after explicit user approval, and only when every eligibility gate in [references/execute.md](references/execute.md) passes.
 - Do **not** propose test-suite work as an opportunity. Refactoring, consolidating, speeding up, or expanding tests belongs to `beerfac_debt-collector_tests`; record any noticed test-suite issues in the report's **Test-debt hand-off** section only.
 - Do **not** treat code-debt runs as security audits. Dedicated security audits and hardening belong to `beerfac_debt-collector_security`; record any accidental security observations in the report's **Security-debt hand-off** section only.
-- Do **not** create a PROJ during **Discover** or **Execute**. Create a PROJ only during **Promote** after explicit user selection.
-- Do **not** promote behavior-changing product, UI, or public-contract changes straight to `beerfac_architecture` — route them to `beerfac_concept` unless narrowed with the user to a pure behavior-preserving refactor slice.
+- Leave project creation to the receiving skill. Promotion is read-only.
+- Do **not** promote behavior-changing product, UI, or public-contract changes straight to `beerfac_tech-concept` — route them to `beerfac_concept` unless narrowed with the user to a pure behavior-preserving refactor slice.
 - Every proposal needs concrete code, doc, or history evidence; no speculative rewrites from taste.
 - Prefer 3–5 strong, buildable opportunities over a long backlog.
 - Write all generated artifacts in English.
 - Respect repo instructions such as `AGENTS.md` and deployment constraints.
-- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_architecture` or `/compact`; hand off with a copyable start prompt.
+- Stop at the session boundary after **Promote**: never auto-invoke `beerfac_tech-concept` or `/compact`; hand off with a copyable start prompt.
 
 ## Modes
 
 Decide the mode from the user's request; if unspecified, run **Discover**.
 
 - **Discover** (default): Read-only, overnight/deep 2-wave scan producing 5 run-folder artifacts with PRD-ready opportunity definitions.
-- **Promote**: Triggered when the user selects one or more opportunities from an existing run folder (e.g., `"promote Opportunity 2"`). Scaffolds `<projects>/PROJ-<X>-<theme>/` with `0_context/seed.md` and a validated, cross-reviewed `2_PRDs/PROJ-<X>-PRD-1-<slug>.md`, then hands off directly to `beerfac_architecture`.
+- **Promote** validates the selected opportunities and supplies a copyable technical-concept prompt.
 - **Execute**: Triggered when the user explicitly opts in to execute an eligible opportunity from an existing run folder (e.g., `"execute Opportunity 3"`). Strictly for small, low-risk, easily reversible pure refactors: runs in an isolated git worktree on a new branch with model-tiered subagents, independent lead verification, and second-opinion review; never creates a PROJ.
 
 ### Default Inputs (Discover)
@@ -85,23 +85,14 @@ Commit the run folder in `<projects>` (`git -C <projects> add ... && git -C <pro
 Keep the final chat response concise (do not paste the full report):
 
 - Run folder path
-- Top 3 recommendations with classification (`Execute` vs. `Promote -> beerfac_architecture` vs. `beerfac_concept`)
+- Top 3 recommendations with classification (`Execute` vs. `Promote -> beerfac_tech-concept` vs. `beerfac_concept`)
 - How to trigger **Execute** for small, low-risk pure refactors (e.g., `"execute Opportunity <N> from <run-folder>"`) or **Promote** for larger pure refactors (e.g., `"promote Opportunity <N> from <run-folder>"`)
 - Major limitations (missing coverage, unavailable subagents, or uninspected areas)
 - Optional one-line hand-off recommending `beerfac_debt-collector_tests` if scouts observed test-suite debt, and/or `beerfac_debt-collector_security` if scouts observed security issues
 
 ## Promote Workflow
 
-If an architectural change needs a complete technical concept, route the evidence to `beerfac_tech-concept` in a new session before allocating another project. Route changes to agreed behavior to `beerfac_concept`. For an eligible direct promotion, every story needs positive and negative acceptance criteria and strict PRD validation. Never use an execution approval as approval for project scope.
-
-
-When the user selects an opportunity to promote, follow the full procedure and templates in [references/promote.md](references/promote.md):
-
-1. **Verify selection & boundary** — locate the run folder and opportunity, confirm it is a **pure refactor** with no unapproved behavior, UI, or public-contract changes (otherwise redirect to `beerfac_concept` or narrow to a behavior-preserving slice with the user).
-2. **Allocate PROJ** — sync and initialize via `factory projects pull`, `factory projects next`, and `factory state init <X> <theme> concept`.
-3. **Author seed & refactor PRD** — write `0_context/seed.md` and `2_PRDs/PROJ-<X>-PRD-1-<slug>.md` conforming to `factory check prds`, covering behavior-preservation guarantees, structural target state, phased migration, and fitness functions.
-4. **Validate & cross-review** — run `factory check prds` and automatic `factory review requirements` (up to 3 rounds; any unresolved Critical or High finding blocks handoff).
-5. **Approve, commit & hand off** — obtain explicit user approval, set the PRD `Status` to `Approved`, commit in `<projects>`, and output the copyable start prompt for **`beerfac_architecture`** (stopping at the session boundary).
+Check the [promotion rules](references/promote.md) for the chosen IDs. Confirm scope and hand off the evidence to `beerfac_tech-concept` in a new session. Route unsettled behavior to `beerfac_concept`. Execution approval never authorizes a new project.
 
 ## Execute Workflow
 
@@ -117,5 +108,5 @@ When the user explicitly opts in to execute a small, low-risk pure refactor, fol
 
 - [references/scouts.md](references/scouts.md) — delegation contract, scout model tiers, Wave 1 & Wave 2 scout briefs, and research baseline
 - [references/artifacts.md](references/artifacts.md) — scoring rubric and templates for the 5 Discover artifacts
-- [references/promote.md](references/promote.md) — step-by-step Promote procedure, refactor PRD structure, validation gates, and `beerfac_architecture` handoff prompt
+- [references/promote.md](references/promote.md) — eligibility and handoff for selected opportunities
 - [references/execute.md](references/execute.md) — eligibility gate, worktree isolation, model-tiered `packages.md`, second-opinion review, and `execution-report.md` template

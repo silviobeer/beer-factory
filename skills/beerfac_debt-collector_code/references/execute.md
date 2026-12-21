@@ -6,7 +6,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
 
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
-- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop and route to **Promote → `beerfac_architecture`** or **`beerfac_concept`**.
+- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop and route to **Promote → `beerfac_tech-concept`** or **`beerfac_concept`**.
 - Never edit the main checkout or another active worktree. All code edits happen on a newly created isolated git worktree branch.
 - Write all execution notes and reports (`packages.md`, `execution-report.md`) inside `<projects>/_debt-collector-code/CDEBT-.../`, **never** inside the code worktree.
 - Never spawn an editing worker before the user explicitly approves the work-package plan.
@@ -35,7 +35,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
    - Existing automated verification commands (tests, typecheck, lint, build) are available in the repo (verified green in Step 2 inside the clean worktree before any package is drafted)
 4. **Hard stop on any failure:** If **any** criterion fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
    - **`beerfac_debt-collector_security`** when the work is primarily security hardening or touches auth/tenancy/security controls,
-   - **Promote → `beerfac_architecture`** when it is still a behavior-preserving production-code refactor (e.g., medium/large effort, moderate/high risk, cross-boundary impact, or a `docs/ARCHITECTURE.md` change), or
+   - **Promote → `beerfac_tech-concept`** when it is still a behavior-preserving production-code refactor (e.g., medium/large effort, moderate/high risk, cross-boundary impact, or a `docs/ARCHITECTURE.md` change), or
    - **`beerfac_concept`** when it changes observable product behavior, UI, or public contracts.
 5. Check active branches and worktrees (`git worktree list`) so this execution stays completely out of the way of any in-flight PROJ or parallel work. If target files overlap with an active worktree or in-flight branch, warn the user and stop rather than colliding with ongoing work.
 

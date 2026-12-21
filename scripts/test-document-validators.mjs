@@ -194,6 +194,10 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
   for (const n of [0, 1, 3, 4]) {
     concept("compact scope " + n, f => edit(f, t => compactBullets(t).replace("## Scope", "## Scope\nCompact scope: " + n + " stories, 1 PRD, existing modules, exclusions checked")), { strict: true, errors: n < 1 || n > 3 ? ["CONCEPT-COMPACT-SCOPE"] : [] });
   }
+  const technical = text => text.replace("## Scope", "## Scope\nTechnical work: yes\nBehavior preserved: yes");
+  concept("technical work", f => edit(f, t => technical(t).replace("beerfac_wireframing", "beerfac_architecture")), { strict: true, profile: "proj" });
+  concept("wrong technical route", f => edit(f, technical), { strict: true, errors: ["CONCEPT-TECH-ROUTE"] });
+  concept("conflicting technical scope", f => edit(f, t => technical(t) + "\nBehavior preserved: no"), { errors: ["CONCEPT-TECH-SCOPE"] });
   concept("technical scope drift", f => edit(f, t => t.replace("## Scope", "## Scope\nTechnical work: yes\nBehavior preserved: no")), { errors: ["CONCEPT-TECH-SCOPE"] });
   concept("compact track: extra bullet", (f) => edit(f, (t) => compactBullets(t).replace("- Authored via: concept compact track", "- Authored via: concept compact track\n- Reviewed: yes")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
   concept("compact track: wrong delivery track", (f) => edit(f, (t) => compactBullets(t).replace("full pipeline (in-repo build)", "discovery (Linear handoff)")), { errors: ["CONCEPT-COMPACT-SHAPE"] });

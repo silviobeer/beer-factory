@@ -42,7 +42,7 @@ All scouts and the lead judge proposals against the same principles:
 - **ADR discipline:** every durable structural decision needs context, alternatives considered, decision, consequences, and status.
 - **Cognitive load:** shape modules and boundaries around what a maintainer can understand and change safely without holding the whole repo in memory.
 - **Technical debt categories:** classify debt accurately across `architecture`, `code`, `data-flow`, `documentation`, `infrastructure`, `process`, and `UX`. Test debt (`beerfac_debt-collector_tests`) and dedicated security-audit/hardening debt (`beerfac_debt-collector_security`) are out of scope.
-- **Behavior-preserving vs. product work:** a **pure refactor** preserves observable user-facing behavior, UI, and public contracts (eligible for **Execute** when small, low-risk, and easily reversible, or **Promote** straight into `beerfac_architecture`). Any change that alters user experience, product semantics, or public API contracts is **behavior-changing** product work and must route to `beerfac_concept`.
+- **Behavior-preserving vs. product work:** a **pure refactor** preserves observable user-facing behavior, UI, and public contracts (eligible for **Execute** when small, low-risk, and easily reversible, or **Promote** straight into `beerfac_tech-concept`). Any change that alters user experience, product semantics, or public API contracts is **behavior-changing** product work and must route to `beerfac_concept`.
 
 ---
 
@@ -129,11 +129,11 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Receive the Phase 3 candidate list and challenge every candidate from a delivery and product-engineering standpoint.
 - Evaluate whether each refactor meaningfully accelerates future feature work, reduces production risk, or lowers maintainer cognitive load — and ruthlessly demote or reject technically elegant refactors with weak delivery payoff.
 - Verify or challenge each candidate's classification:
-  - **pure refactor** — preserves observable behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_architecture`.
+  - **pure refactor** — preserves observable behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_tech-concept`.
   - **behavior-changing** — alters UX, product semantics, or public contracts → must route to `beerfac_concept` (note if a smaller pure-refactor slice could be split out).
 - Recommend the exact pipeline entry point per candidate:
   - `direct execute (via Execute)` — small, low-risk, easily reversible pure refactor in a single repo with a bounded, disjoint file set, no DB/schema, public API, auth/tenancy/security/billing, baseline, or new runtime dependency changes, and available automated verification commands (tests, typecheck, lint, build)
-  - `beerfac_architecture (via Promote)` — pure refactor with clear evidence, bounded scope, and safe migration path
+  - `beerfac_tech-concept (via Promote)` — pure refactor with clear evidence, bounded scope, and safe migration path
   - `beerfac_architecture (existing PROJ)` — finding changes cross-cutting technical decisions for an existing PROJ that already has approved PRDs
   - `beerfac_concept` — behavior-changing work, product/UX tradeoffs, or broad scope needing concept approval
   - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved architecture
@@ -142,7 +142,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose pure-refactor status is questionable (hidden UX, API, or data-contract change) and whether it can be narrowed to a pure slice.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Top sequencing note:** which 1–2 opportunities give the highest leverage first and whether any opportunity unlocks another.

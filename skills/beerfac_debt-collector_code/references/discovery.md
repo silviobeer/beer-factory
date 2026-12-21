@@ -38,7 +38,7 @@ Merge Wave 1 findings and local evidence into **3–5 buildable candidate opport
 - Cluster overlapping smells into coherent structural themes rather than isolated nitpicks.
 - Drop speculative, taste-only, or unverifiable ideas.
 - Classify every candidate explicitly as:
-  - **pure refactor** — preserves observable user-facing behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_architecture`.
+  - **pure refactor** — preserves observable user-facing behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_tech-concept`.
   - **behavior-changing** — changes UX, product behavior, or external contracts → must route to `beerfac_concept`.
 
 ### Phase 4: Wave 2 — Parallel Evaluation Scouts
@@ -46,6 +46,6 @@ Merge Wave 1 findings and local evidence into **3–5 buildable candidate opport
 Pass the synthesized Phase 3 candidate list (with evidence and initial classification) to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](scouts.md) in parallel using the **strong** model tier defined there:
 
 5. **Refactor Safety Reviewer** — characterization tests, rollback risks, fitness functions, validation commands, and optional one-line `beerfac_debt-collector_tests` and `beerfac_debt-collector_security` hand-off notes.
-6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_architecture (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_4-dev`, `documentation owner`, `beerfac_debt-collector_security`, or `none`), and what to postpone.
+6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_tech-concept (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_4-dev`, `documentation owner`, `beerfac_debt-collector_security`, or `none`), and what to postpone.
 
 Score every surviving opportunity 1–5 across the 7 criteria defined in [references/artifacts.md](artifacts.md) and finalize rankings.

@@ -26,7 +26,7 @@ Pass `orientation.md`, `baseline.md`, and the initial protected-item list to the
 Merge Wave 1 findings into **3–5 concrete opportunities** plus a consolidated **protected-item list** using the judgement calls in [references/scouts.md](scouts.md). Keep findings without evidence as `unverified` (never in a package). Classify every candidate explicitly as:
 
 - **`test-only bounded`** — edits tests, test config, fixtures, or helpers only, fits a single repo disjoint from active worktrees, and requires no runner/framework replacement, new external test service, or `docs/ARCHITECTURE.md` override → eligible for **Execute**.
-- **`architectural test initiative`** — runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, or `docs/ARCHITECTURE.md` baseline change → eligible for **Promote** straight into `beerfac_architecture`.
+- **`architectural test initiative`** — runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, or `docs/ARCHITECTURE.md` baseline change → eligible for **Promote** straight into `beerfac_tech-concept`.
 - **`product bug / code debt / behavior change`** — route product bugs to `beerfac_bugfixing`, production-code testability debt to **Code-debt hand-off** (`beerfac_debt-collector_code`), and product/AC changes to `beerfac_concept`.
 
 ### Phase 4: Wave 2 — Parallel Evaluation Scouts (`strong` tier)
@@ -34,6 +34,6 @@ Merge Wave 1 findings into **3–5 concrete opportunities** plus a consolidated 
 Pass the Phase 3 candidate list, `baseline.md`, and consolidated protected-item list to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](scouts.md) in parallel (`strong` tier):
 
 5. **Protection & Regression Reviewer** — audits deletes/merges/parallelism changes for lost unique coverage, protected-item violations, new shared-state/port/DB flake risks, required 3–5x stress-run commands, fitness functions, and one-line `beerfac_debt-collector_code` hand-off notes.
-6. **Suite Impact Strategist** — challenges wall-clock savings vs. protection gain vs. effort/reversibility, orders cheap/safe/high-saving work first and gap-filling last, verifies classification, and assigns exact `Recommended pipeline entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`).
+6. **Suite Impact Strategist** — challenges wall-clock savings vs. protection gain vs. effort/reversibility, orders cheap/safe/high-saving work first and gap-filling last, verifies classification, and assigns exact `Recommended pipeline entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`).
 
 Score every surviving opportunity 1–5 across the 7 criteria in [references/artifacts.md](artifacts.md) and finalize rankings.

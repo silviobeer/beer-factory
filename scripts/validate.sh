@@ -238,6 +238,7 @@ harness() {
 # Slowest first (measured): a capped run must start the long ones at once, or they become the tail.
 harness dev-github node "$ROOT/scripts/test-dev-run.mjs" github
 harness dev-gitlab node "$ROOT/scripts/test-dev-run.mjs" gitlab
+harness tech-concept bash "$ROOT/scripts/test-tech-concept.sh"
 harness dev-run node "$ROOT/scripts/test-dev-run.mjs"
 harness dev-next node "$ROOT/scripts/test-dev-next.mjs"
 harness dev-plan node "$ROOT/scripts/test-dev-plan.mjs"

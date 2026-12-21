@@ -46,7 +46,7 @@ All scouts and the lead judge proposals against the same test-suite principles:
 - **Rarer gates are a legitimate tool:** slow volume or load tests that prove a bound a single change seldom moves can move to a once-per-release command, as long as they still run somewhere and the owner of that decision agrees.
 - **Scope and routing boundaries:**
   - **`test-only bounded`** — edits tests, test config, fixtures, or helpers only, stays inside one repository disjoint from active worktrees/branches, needs no runner/framework replacement, no new external/containerized test service, and no architecture-baseline override → eligible for **Execute**.
-  - **`architectural test initiative`** — test-runner/framework replacement, new containerized DB/contract harness, multi-repo test architecture, or architecture-baseline change → eligible for **Promote** straight into `beerfac_architecture`.
+  - **`architectural test initiative`** — test-runner/framework replacement, new containerized DB/contract harness, multi-repo test architecture, or architecture-baseline change → eligible for **Promote** straight into `beerfac_tech-concept`.
   - **`product bug / code debt / behavior change`** — failing tests caused by a product bug route to `beerfac_bugfixing`; production-code testability refactors go to **Code-debt hand-off** (`beerfac_debt-collector_code`); product-behavior or acceptance-criteria changes route to `beerfac_concept`.
 
 ---
@@ -168,7 +168,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   5. Test and coverage commands available in the repo
 - Assign the exact pipeline entry point per candidate:
   - `direct execute (via Execute)` — bounded test-only opportunity passing all five Execute eligibility gates
-  - `beerfac_architecture (via Promote)` — large or architectural test-infrastructure initiative (runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, architecture-baseline change) with clear evidence and zero product-behavior change
+  - `beerfac_tech-concept (via Promote)` — large or architectural test-infrastructure initiative (runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, architecture-baseline change) with clear evidence and zero product-behavior change
   - `beerfac_architecture (existing PROJ)` — changes cross-cutting test architecture for an existing PROJ that already has approved PRDs
   - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved architecture
   - `beerfac_bugfixing` — failing test exposes an actual product bug
@@ -178,7 +178,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`test-only bounded | architectural test initiative | product bug / code debt / behavior change`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`), `est_time_saved`, `protection_effect` (`none | risk | gain`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`test-only bounded | architectural test initiative | product bug / code debt / behavior change`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`), `est_time_saved`, `protection_effect` (`none | risk | gain`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose `test-only bounded` status fails an Execute eligibility gate (hidden production-code edit, runner replacement, baseline override, or protected-item conflict) and whether a safe bounded slice can be split out.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Sequencing note:** confirm cheap/safe/high-saving work first and gap-filling last, and highlight which 1–2 opportunities give the highest leverage or unlock the rest.
