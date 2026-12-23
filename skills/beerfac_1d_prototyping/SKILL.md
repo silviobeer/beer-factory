@@ -37,11 +37,12 @@ Announce both choices before building.
 
 ## 3. Build and inspect each direction
 
+- Delegate the initial build of each prototype or live candidate to a [fresh-context builder subagent](references/first-build.md) so the main session stays lean for UX review and stakeholder iteration. The builder follows the rules below, runs the first browser pass and returns a compact summary (files, preview URLs, screen list, component map, browser check). If no subagent can be started, build inline and disclose it.
 - For a single direction, create `sitemap.html` using HTML/CSS boxes, hierarchy, flow groups, arrows and roles. Link each box to its HTML screen or verified preview URL and name its source file. Include start instructions. Keep the map readable offline.
 - Build the screens in the chosen mode. Reuse the shell and matching templates. Include the page name, project, source annotations and a sitemap backlink when available in a separate review area. Link connected screens and simulate navigation, forms, overlays and actions with visible results.
 - Start with one primary action per step. Remove optional clutter, including hidden details. Keep necessary labels, keyboard access, error recovery and responsive layouts. Show normal, empty, loading, error and success states where applicable.
 - Open every screen and state in a browser. Exercise links, interactions, refresh and deep links. Fix console errors. If blocked, report the failed check and owner without claiming verification.
-- Before showing the first build, run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate. Give the read-only reviewer only the prescribed brief. Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
+- Before showing the first build, run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate in a separate read-only subagent (never the builder's session). Give the reviewer only the prescribed brief. Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
 
 ## 4. Iterate and settle the direction
 

@@ -59,7 +59,7 @@ For compact work require one PRD, one to three stories in existing modules, sett
 
 ## Technical work
 
-Start [beerfac_tech-concept](../skills/beerfac_tech-concept/SKILL.md) with a problem, proposal, prerequisite seed or selected debt opportunity. Trace the current system, challenge the strategy and define tests for protected behavior. Product decisions go to `beerfac_concept` and defects to `beerfac_bugfixing`.
+Start [beerfac_tech-concept](../skills/beerfac_1_tech-concept/SKILL.md) with a problem, proposal, prerequisite seed or selected debt opportunity. Trace the current system, challenge the strategy and define tests for protected behavior. Product decisions go to `beerfac_concept` and defects to `beerfac_bugfixing`.
 
 The technical skill owns allocation and writes the standard concept and PRDs in one session. One independent requirements review also covers the concept. After explicit joint approval, start architecture in a new session. Existing promoted projects with only a seed and PRDs can resume here using their original ID. Preserve any approved requirements until revision is authorized.
 
@@ -102,7 +102,7 @@ See [development](implementing-skill.md) for the resume contract and [the comman
 |---|---|
 | [`beerfac_status`](../skills/beerfac_status/SKILL.md) | Inspect progress, dependencies and blockers without changing state. |
 | [`beerfac_stakeholder-questions`](../skills/beerfac_stakeholder-questions/SKILL.md) | Collect asynchronous answers and reconcile them with the original evidence. |
-| [`beerfac_tech-concept`](../skills/beerfac_tech-concept/SKILL.md) | Challenge technical proposals or promoted debt and review the concept and PRDs together. |
+| [`beerfac_tech-concept`](../skills/beerfac_1_tech-concept/SKILL.md) | Challenge technical proposals or promoted debt and review the concept and PRDs together. |
 | [`beerfac_cross-review`](../skills/beerfac_cross-review/SKILL.md) | Independently review artifacts and record actionable findings. |
 
 ## Optional Skills

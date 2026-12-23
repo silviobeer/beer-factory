@@ -12,8 +12,8 @@
 A builder misses the problems in screens it has just built: it reads its own intent into them and keeps the first
 solution that works. A subagent with a fresh context sees the screens the way a stakeholder sees them the first time.
 
-- **First build:** runs automatically, once per PROJ (once per candidate folder), in step 3. It comes after your
-  own browser pass and before anyone sees the screens. Apply the findings right away (section 4). No second review run
+- **First build:** runs automatically, once per PROJ (once per candidate folder), in step 3. It comes after the
+  first build's browser pass and before anyone sees the screens. Apply the findings right away (section 4). No second review run
   follows automatically.
 - **Iteration:** runs only when the user asks for it (for example "UX review", "fresh eyes"), on the screens the user
   names, otherwise on all of them. Apply the findings the same way, unless the user asked only for the list. The round
@@ -24,7 +24,7 @@ solution that works. A subagent with a fresh context sees the screens the way a 
 ## 2. Starting the reviewer
 
 Keep the preview running (component mode) and hand over the brief from section 3, filled in. The reviewer starts with a
-fresh context (not a fork of this session) and changes no file.
+fresh context (not a fork of this session and separate from the first-build subagent) and changes no file.
 
 <!-- only:claude -->
 Start it with the `Agent` tool (`general-purpose`, fresh context) and wait for its result

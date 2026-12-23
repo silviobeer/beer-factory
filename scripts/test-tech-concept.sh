@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/lib-rendered.sh"
 for provider in claude codex antigravity; do
   skills="$RENDERED_ROOT/$provider/skills"
-  tech="$skills/beerfac_tech-concept"
+  tech="$skills/beerfac_1_tech-concept"
   for name in artifacts collector-inputs review; do
     grep -qF "references/$name.md" "$tech/SKILL.md"
     test -s "$tech/references/$name.md"

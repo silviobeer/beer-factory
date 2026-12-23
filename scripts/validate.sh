@@ -11,6 +11,7 @@ CORE_SKILLS=(
   beerfac_0c_bootstrap
   beerfac_1a_clarification
   beerfac_1_concept
+  beerfac_1_tech-concept
   beerfac_1b_wireframing
   beerfac_2_write-prd
   beerfac_1c_frontend-design
@@ -20,7 +21,6 @@ CORE_SKILLS=(
   beerfac_2c_review-reconcile
   beerfac_3_architecture
   beerfac_4-dev
-  beerfac_tech-concept
   beerfac_stakeholder-questions
   beerfac_status
   beerfac_cross-review

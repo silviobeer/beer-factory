@@ -34,7 +34,7 @@ BEER_PREFIXED_SKILLS="beer_0a_product-vision beer_0b_intake beer_0c_bootstrap be
 # Every skill folder an earlier version of this repository shipped and this one does not (renamed, folded
 # into another, or removed). The single list: the installers remove them, uninstall.sh removes them and
 # check-setup.sh reports them. A skill that is renamed or removed here gets its old name added.
-RETIRED_SKILLS="beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery 0_process-guide 0c_bootstrap 1_brainstorming 1d_ui-mockup 1f_fast-track-spec 2a_frontend-design 2b_ui-mockup 2d_delivery-workspace 3a_cross-review 4a_checkpoint 4b_setup delivery-workspace handoff-refinement vibe-spike fac-start $UNPREFIXED_SKILLS beer_1d_fac_prototyping beer_refactor-dreamer $BEER_PREFIXED_SKILLS beerfac_4_writing-plans beerfac_5_executing beerfac_5b_executing-large-model beerfac_1b_visual-companion beerfac_chain beerfac_0_chain-guide beerfac_update-chain beerfac_2_requirements-engineer beerfac_2e_handoff-refinement"
+RETIRED_SKILLS="beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery 0_process-guide 0c_bootstrap 1_brainstorming 1d_ui-mockup 1f_fast-track-spec 2a_frontend-design 2b_ui-mockup 2d_delivery-workspace 3a_cross-review 4a_checkpoint 4b_setup delivery-workspace handoff-refinement vibe-spike fac-start $UNPREFIXED_SKILLS beer_1d_fac_prototyping beer_refactor-dreamer $BEER_PREFIXED_SKILLS beerfac_4_writing-plans beerfac_5_executing beerfac_5b_executing-large-model beerfac_1b_visual-companion beerfac_chain beerfac_0_chain-guide beerfac_update-chain beerfac_2_requirements-engineer beerfac_2e_handoff-refinement beerfac_tech-concept"
 
 NL='
 '
