@@ -73,6 +73,7 @@ After decomposition:
 - Downstream skills work one PROJ at a time and treat sibling PROJs as dependencies, context, or future scope.
 - `beerfac_frontend-design` may be shared across tightly linked UI PROJs through one canonical `1c_design/design-language.md` with an `Applies To` section.
 - `beerfac_wireframing` and `beerfac_prototyping` stay scoped to the current PROJ unless the user explicitly requests a combined UI review.
+- Step 1d shares a working draft after checking the primary journey, remaining top-level screens, risky interactions and a constrained layout. New or complex journeys receive an independent UX review before approval. Recheck affected paths after edits. External component handoffs still require captures of approved states.
 
 ## Step Roles
 
