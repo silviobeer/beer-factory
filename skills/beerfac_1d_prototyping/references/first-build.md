@@ -9,15 +9,15 @@
 
 ## 1. When it runs
 
-Building the first prototype reads design references, scans components, writes sitemap and screen code, and runs a full
-browser pass. Doing that inline fills the main session's context window before stakeholder iteration even begins.
+Building the first prototype reads design references, scans components, writes sitemap and screen code, and checks the primary
+journey. Doing that inline fills the main session's context window before stakeholder iteration even begins.
 
 - **First build:** delegate the initial build of each prototype or live candidate (`Carried Forward`) to a fresh-context
   builder subagent in step 3, after completing steps 1 and 2 in the main session (inputs verified, round-1 question and
   flow mapped, execution and fidelity modes announced, upfront gaps resolved with the user).
 - **Resume and iteration:** when resuming an existing build or applying stakeholder changes in step 4, edit in the main
   session. Optionally delegate again only for a large greenfield screen addition or full candidate rebuild.
-- **Separate from UX review:** the builder never runs the UX review. After the builder returns, start a separate
+- **Separate from UX review:** the builder never runs the UX review. For new or complex journeys start a separate
   read-only reviewer via `references/ux-review.md`.
 
 ## 2. Starting the builder
@@ -53,7 +53,8 @@ the main session just to forward them.
 Build the first clickable UI prototype for PROJ-<X>-<theme> (direction: <Selected Direction | candidate-slug>).
 Work directly in the target folder and return only a compact build summary.
 
-Inputs to read:
+Use the settled decisions below. Read only relevant sections and matched component examples. Do not repeat discovery.
+Inputs to consult:
 - Concept: <projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md
 - Layout decision: <projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md
 - Layout exploration: <projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-exploration.html
@@ -66,7 +67,7 @@ Settled choices for round 1:
 - Fidelity mode: <design-system | wireframe | hybrid>
 - Round-1 question: <what this build must answer>
 - Planned flow, screens, roles, states and recovery: <concise flow plan from step 2>
-- Agreed component reuse / known candidates: <short map or "inspect per preview.md">
+- Agreed component reuse / known candidates: <short map with source paths>
 - Preview server / URL (if already running): <URL or "start per preview.md if needed; never stop someone else's server">
 
 Build requirements:
@@ -80,8 +81,10 @@ Build requirements:
 3. Start with one primary action per step. Remove optional clutter. Keep necessary labels, keyboard access, error
    recovery and responsive layouts. Simulate navigation, forms, overlays, actions and normal/empty/loading/error/success
    states with local fictional data.
-4. Open every screen and state in a browser. Exercise links, interactions, refresh and deep links. Fix console errors.
-   If blocked, report the failed check and owner without claiming verification.
+4. Build the primary path first. Use shared fixtures and controls for required variants. Avoid separate pages or
+   query parameters for every data combination. Keep all agreed interactions and recovery states reachable.
+5. Browser scope: <primary journey, intended width, risky branch, constrained layout and extra critical checks>.
+   <Copy the Browser budget from SKILL.md section 3 verbatim. Do not add exhaustive checks.>
 
 Hard boundaries:
 - Keep screens disposable: no real authentication, backend calls, persistence, new dependencies, automated mockup tests
@@ -89,7 +92,7 @@ Hard boundaries:
 - Never edit `1_concept/`, `1b_visual-companion/`, existing templates or unrelated production files.
 - Never invent one-off styling for a missing component in design-system mode; flag it as `New candidate:` in the return
   summary so the main session can ask the user.
-- Do not write `implementation-handoff.md`, do not commit, and do not run the UX review (a separate reviewer runs next).
+- Do not write `implementation-handoff.md`, do not commit, and do not run the UX review.
 
 Return ONLY this compact summary:
 - Execution & fidelity used (plus any fallback reason and approximations)
@@ -97,7 +100,7 @@ Return ONLY this compact summary:
 - Created/modified files
 - Screens (one line per screen, ready for the UX reviewer: `<name> — <purpose> — <preview URL or HTML file> — states: <list> — links: <list>`)
 - Component map (`Reuse:` entries and any `New candidate:` gaps with why no existing component fits)
-- Browser pass result (screens/states checked, console clean or exact blocker + owner)
+- Browser pass result (path, branch, widths, console, remaining gaps, blockers and owner, production isolation evidence if applicable)
 ```
 
 ## 4. Handling the result
@@ -106,6 +109,6 @@ Return ONLY this compact summary:
   a targeted fix.
 - If the builder reports a `New candidate:` gap in design-system mode that needs user confirmation (variant vs. new
   component -> `beerfac_frontend-design`), resolve it with the user per `SKILL.md` step 2 before approving.
-- Pass the returned screen list and preview URLs/HTML paths directly into the separate [fresh-context UX review](ux-review.md)
-  before showing the screens to the user.
+- Share the draft immediately. For new or complex journeys pass the returned screen list and preview URLs/HTML paths directly into the separate [fresh-context UX review](ux-review.md)
+  without repeating the builder’s checks.
 - Apply accepted UX-review findings directly (or delegate a large rework) and recheck the changed screens in a browser.

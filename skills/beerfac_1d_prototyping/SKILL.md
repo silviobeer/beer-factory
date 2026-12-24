@@ -24,7 +24,7 @@ Keep screens disposable. Use local fictional data and browser verification. No r
 
 ## 2. Choose the preview and map the flow
 
-Name this round’s question. Plan the shortest complete flow, including roles, navigation, states and recovery. A dialog that advances the flow is its own screen. An overlay that reveals detail is a state. Resolve gaps in the plan with the user.
+Name this round’s question. Choose one primary journey, the riskiest decision or recovery and the most constrained layout. Plan the shortest complete flow, including roles, navigation, states and recovery. A dialog that advances the flow is its own screen. An overlay that reveals detail is a state. Resolve gaps in the plan with the user.
 
 Use [preview setup and component matching](references/preview.md) to inspect the runtime, shell, component registry, design language and discovery evidence. Honor a shared sibling design language only when its `Applies To` covers this PROJ. Record agreed local differences in `1c_design/design-delta.md` and the handoff.
 
@@ -37,12 +37,19 @@ Announce both choices before building.
 
 ## 3. Build and inspect each direction
 
-- Delegate the initial build of each prototype or live candidate to a [fresh-context builder subagent](references/first-build.md) so the main session stays lean for UX review and stakeholder iteration. The builder follows the rules below, runs the first browser pass and returns a compact summary (files, preview URLs, screen list, component map, browser check). If no subagent can be started, build inline and disclose it.
+- Delegate the initial build of each prototype or live candidate to a [fresh-context builder subagent](references/first-build.md) so the main session stays lean for UX review and stakeholder iteration. Pass the browser budget below unchanged. The builder follows these rules, runs the first browser pass and returns a compact summary (files, preview URLs, screen list, component map, browser check). If no subagent can be started, build inline and disclose it.
 - For a single direction, create `sitemap.html` using HTML/CSS boxes, hierarchy, flow groups, arrows and roles. Link each box to its HTML screen or verified preview URL and name its source file. Include start instructions. Keep the map readable offline.
 - Build the screens in the chosen mode. Reuse the shell and matching templates. Include the page name, project, source annotations and a sitemap backlink when available in a separate review area. Link connected screens and simulate navigation, forms, overlays and actions with visible results.
 - Start with one primary action per step. Remove optional clutter, including hidden details. Keep necessary labels, keyboard access, error recovery and responsive layouts. Show normal, empty, loading, error and success states where applicable.
-- Open every screen and state in a browser. Exercise links, interactions, refresh and deep links. Fix console errors. If blocked, report the failed check and owner without claiming verification.
-- For new or complex journeys, before showing the first build run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate in a separate read-only subagent (never the builder's session). Give the reviewer only the prescribed brief. Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
+- Accept the builder’s browser evidence. Share the working preview immediately as a draft with the checked path and any gaps. Continue without waiting for feedback.
+- For new or complex journeys run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate in a separate read-only subagent (never the builder's session). Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
+
+### Browser budget
+
+- Walk the primary journey once at the intended width from entry to visible success. Inspect each distinct screen along the way and open remaining top-level screens once. Check hierarchy, navigation, console errors and one representative deep link with refresh.
+- Exercise one high-risk branch (prefer error and recovery) and keyboard focus through the key interaction. Inspect the most constrained layout at a second relevant width for clipping and reachable actions. Include any additional critical permission boundary, irreversible action or explicit user requirement.
+- Reuse the running preview and browser. Wait for visible content inside the actual screen or frame. Avoid fixed sleeps, screenshot grids, custom test harnesses and cross-products of states and widths. Capture only evidence needed for a specific issue or requested deliverable.
+- Expand only for a concrete risk or failure. After a fix recheck the affected path and any shared behaviour it changes. If a check still cannot run after one targeted remedy, report the blocker and owner. Distinguish sampled coverage from untested variants. Resolve broken primary paths or unverified production isolation before approval.
 
 ## 4. Iterate and settle the direction
 
@@ -60,7 +67,7 @@ Show the screens and ask what is missing or incorrect in the flow, states or str
 - Screen(s): <which mockup files>
 ```
 
-For each revision, name the next question, update the affected screens and sitemap, verify again in the browser and repeat until the user agrees. Record scope and behavior changes for concept sync. Never edit the concept itself.
+For each revision, name the next question, update the affected screens and sitemap, check only the affected paths under the browser budget and repeat until the user agrees. Record scope and behavior changes for concept sync. Never edit the concept itself.
 
 **Multiple candidates.** Ask which to keep each round. Only on the owner's decision, remove a dropped candidate from `Carried Forward`, move its folder to `_dropped/<candidate-slug>/` and append the reason to `1_concept/PROJ-<X>-direction-log.md` using the Direction Log format in `@SKILLS_HOME@/beerfac_1_concept/references/scope.md`.
 
