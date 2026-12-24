@@ -278,7 +278,11 @@ grep -q 'Antigravity reads the same .*/.agents/skills as Codex' "$TMP/err" || fa
 
 # A global install creates the checkout's .env from .env.example once and never overwrites it
 # (on a copy of the tracked files; the other cases pass FACTORY_ENV so the real checkout stays as is).
-mkdir -p "$TMP/repo"; git -C "$ROOT" ls-files -z | (cd "$ROOT" && xargs -0 tar cf -) | tar xf - -C "$TMP/repo"
+# The CI container runs as a different user from the checkout owner. Trust only
+# this checkout for this read. Generate the list first so Git failures stop here.
+mkdir -p "$TMP/repo"
+git -C "$ROOT" -c safe.directory="$ROOT" ls-files -z >"$TMP/tracked"
+tar -C "$ROOT" -cf - --null -T "$TMP/tracked" | tar xf - -C "$TMP/repo"
 farm; KEEP_ENV=1 INSTALL_ROOT="$TMP/repo" run
 [ "$rc" = 0 ] || fail "install from the copy should exit 0, got $rc: $(cat "$TMP/err")"
 cmp -s "$TMP/repo/.env" "$TMP/repo/.env.example" || fail "install did not create .env from .env.example"
