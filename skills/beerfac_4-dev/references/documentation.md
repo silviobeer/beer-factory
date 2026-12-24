@@ -262,7 +262,7 @@ Runs only if `## AGENTS.md Candidates` (in progress.md, or the QA finder report 
    - Append it to project-root `AGENTS.md` under an appropriate short heading.
    - Prefix the line with its ID as a comment anchor: `<!-- AGENTS-PROJ1-QA-003 -->`.
    - In progress.md, flip `[PROPOSED]` to `[MERGED]` by ID. Never delete the candidate line.
-4. Enforce the 40-line hard cap on `AGENTS.md`.
+4. Aim for 40 non-blank lines on `AGENTS.md`.
    - Count non-blank lines, including headings.
    - If over 40, ask the user which old entries to remove. Do not delete automatically.
 5. Rejected candidates are marked `[REJECTED]` in progress.md to prevent re-proposal.
@@ -341,7 +341,7 @@ failing.
 6. Curate `src/**/agent.md`: keep what this PROJ confirmed, delete what
    it outdated, promote project-wide entries to AGENTS.md candidates.
 
-**7b. Check and commit.** Run the caps check through the supplied dispatcher. Commit only approved documentation changes. Return the revision and paths. The supervisor records authorship and repeats the checks, independent QA and truth review before advancing.
+**7b. Check and commit.** Run the caps check through the supplied dispatcher. Commit only approved documentation changes. Return the revision and paths. The supervisor records authorship and rechecks changed evidence and requests independent review for substantive documentation. Line counts are warnings.
 
 ## Content Ownership
 

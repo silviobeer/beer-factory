@@ -87,11 +87,11 @@ mark_open_xr_fixed() {
 
 # gate 1: caps red -> parked (checked before evidence and findings)
 write_stub_writer 0
-seq 1 31 >docs/PRODUCT.md
+printf "## Traps\n" >docs/GUIDELINES.md; for i in {1..11}; do echo "- trap $i" >>docs/GUIDELINES.md; done
 rc="$(run_p7 "$CASE/a.out")"
 [ "$rc" -eq 1 ] && [ "$(state)" = "P7:blocked" ] && grep -q "curation caps FAIL" "$CASE/a.out" \
   || die "caps gate: rc=$rc state=$(state)"
-git checkout -q docs/PRODUCT.md
+git checkout -q docs/GUIDELINES.md
 
 # gate 2: caps green but NO cross-review ever ran -> parked (a skipped review
 # must not look like a clean one)

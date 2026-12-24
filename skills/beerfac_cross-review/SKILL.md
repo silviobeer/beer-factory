@@ -20,7 +20,7 @@ Give the producing skill an independent, read-only assessment. Identify the auth
 | `qa` | QA summary/evidence plus implementation diff | evidence integrity, adversarial coverage, finding quality, release decision; `--personas` runs seven isolated discipline reviewers (or the subset named by `--personas <list>`) |
 | `docs` | curated documentation | factual truth, staleness, cap-gaming, durable-rule quality, whether each new Trap prevents a likely, costly or hard-to-detect mistake and gives the safer alternative |
 
-For **technical work**, review the standard concept and all PRDs together in `requirements` with `--also-focus concept`. For **compact work**, include the architecture too and use `architecture` with `--also-focus concept,requirements`. The primary mode owns the findings and review record.
+For **technical work**, review the standard concept and all PRDs together in `requirements` with `--also-focus concept`. For **compact or settled in-repo work**, include the architecture too and use `architecture` with `--also-focus concept,requirements`. The primary mode owns the findings and review record.
 
 In concept mode use the concept's language. Otherwise write findings and records in English. Flag new non-English prose from Step 2 onward. Preserve identifiers, paths, quoted evidence and intended localization. Keep CP1-sealed acceptance criteria verbatim. A language policy change alone cannot reopen approval. Require explicit authorization and the owning review for changes to sealed criteria.
 
@@ -46,6 +46,6 @@ In an existing project the dispatcher writes stage findings even without `state.
 
 - Return findings to the owner. QA repairs go to the supervisor. Correct the affected sections directly and leave the review history in the ledger. Ask only for unresolved product decisions or required authority.
 - Revalidate changes and update finding statuses through `factory findings`. Preserve fixed and deferred records. Recheck the aggregate for blockers even after a clean round.
-- Re-review automatically with `--round 2`, then `--round 3` while findings remain, including Medium and Low. Stop early when clean. Failed attempts never count as completed rounds.
+- Re-review automatically with `--round 2`, then `--round 3` after blocking repairs or material changes. Fix local, low-risk Medium issues in scope where possible. Record other advice without another round. Failed attempts never count as completed rounds.
 - After round 3, escalate remaining Critical or High findings and keep handoff blocked. Report or defer remaining Medium and Low findings. Run additional rounds only as requested, continuing the numbering and gates.
 - Give the producer the reviewed revision, evidence paths, mode, round, reviewer, scope limitations, outstanding findings and handoff decision. Explain the result in the user's language.

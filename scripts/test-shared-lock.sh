@@ -75,8 +75,16 @@ release_lock
 # 2. Named, a wait above the threshold: one event with the measured wait; the command still runs and keeps its exit code.
 #    When FACTORY_GATE_ROUND_ID is set, lock_wait links to the gate round via parent_span_id, refs.round_id, and data.round_id.
 hold_lock
-( sleep .4; touch "$TEST_DIR/release" ) &
-rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test WAVE=2 FACTORY_GATE_ROUND_ID=rnd_1700000000000-42 FACTORY_LOG_LOCK_WAIT_MS=100 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 5') >/dev/null 2>&1 || rc=$?
+# Start the timer only once the contender actually reports waiting.
+(
+  for ((i=0; i<250; i++)); do
+    if grep -q '^FACTORY_LOCK_WAIT ' "$TEST_DIR/wait.log" 2>/dev/null; then break; fi
+    sleep .02
+  done
+  sleep .2
+  touch "$TEST_DIR/release"
+) &
+rc=0; (cd "$TEST_DIR/repo" && FACTORY_PROJ=1 FACTORY_THEME=test WAVE=2 FACTORY_GATE_ROUND_ID=rnd_1700000000000-42 FACTORY_LOG_LOCK_WAIT_MS=100 bash "$HELPER" with-shared-lock --timeout 5 -- bash -c 'exit 5') >"$TEST_DIR/wait.log" 2>&1 || rc=$?
 wait "$!" 2>/dev/null || true; release_lock
 [ "$rc" -eq 5 ] || fail "lock-wait telemetry changed the command's exit code (rc=$rc)"
 [ "$(friction_count)" -eq 1 ] || fail "expected one lock_wait event, got $(friction_count)"

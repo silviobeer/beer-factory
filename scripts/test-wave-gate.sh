@@ -1268,7 +1268,7 @@ run_suite_telemetry() {
   case_dir telemetry-friction
   RETRY_FILE="$TMP/$PLATFORM-telemetry-retry"; rm -f "$RETRY_FILE"; LOCK_ENV_LOG="$TMP/$PLATFORM-telemetry-lock-env"; rm -f "$LOCK_ENV_LOG"; export RETRY_FILE LOCK_ENV_LOG
   printf '%s\n' '#!/usr/bin/env bash' 'shift 2; printf "%s/%s/%s/%s\n" "${FACTORY_PROJ:-}" "${FACTORY_THEME:-}" "${WAVE:-}" "${FACTORY_GATE_ROUND_ID:-}" >>"$LOCK_ENV_LOG"; exec "$@"' >"$CASE/scripts/worktree.sh"
-  write_config "$(default_config | jq '.rate_limit_backoff_seconds=0 | .auth_budget={preflight_cmd:"true",exhausted_exit_code:75} | .waves["1"].auth_pacing_seconds=1
+  write_config "$(default_config | jq '.rate_limit_backoff_seconds=0 | .auth_budget={preflight_cmd:"true",exhausted_exit_code:75} | .waves["1"].auth_pacing_seconds=6
     | .waves["1"].ac_commands=[
       {id:"AC-1",task:"T-1",command:"if [[ ! -f \"$RETRY_FILE\" ]]; then touch \"$RETRY_FILE\"; printf over_request_rate_limit; exit 1; fi; printf \"Running 1 test\\n1 passed\\n\"",test_files:["tests/a.ts"],auth_consuming:false},
       {id:"AC-2",task:"T-2",command:"printf \"Running 1 test\\n1 passed\\n\"",test_files:["tests/b.ts"],auth_consuming:true},

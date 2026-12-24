@@ -792,6 +792,7 @@ input_fingerprint() {
 }
 # The final wave never takes results over from an earlier wave.
 LAST_WAVE=true
+if jq -e --arg next "$((WAVE+1))" '.waves | has($next)' "$CFG" >/dev/null; then LAST_WAVE=false; fi
 [[ ! -f "${BASE}/3-4_plan/PROJ-${PROJ}-wave-$((WAVE+1))-plan.md" ]] || LAST_WAVE=false
 assert_clean_worktree
 
@@ -1631,8 +1632,7 @@ echo "✅ Wave ${WAVE} Gate PASSED — current ACs plus declared regressions ver
 # (progress, review output, ledger), so a tag at it would pull wave ${WAVE}'s evidence into wave N+1's review scope.
 # The wave-start step tags the HEAD after that commit.
 NEXT=$((WAVE+1))
-NEXT_PLAN="${BASE}/3-4_plan/PROJ-${PROJ}-wave-${NEXT}-plan.md"
-if [[ -f "$NEXT_PLAN" ]]; then
+if [[ "$LAST_WAVE" == false ]]; then
   echo "→ NEXT ACTION: Commit this gate's evidence, then start Wave ${NEXT}: tag that commit as its base (git tag wave-${NEXT}-start-PROJ-${PROJ}) before spawning workers."
 else
   echo "→ NEXT ACTION: Start the PROJ-end Quality Gate, then hand off to QA."

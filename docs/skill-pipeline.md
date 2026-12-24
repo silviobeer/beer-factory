@@ -88,7 +88,7 @@ After decomposition:
 | 1c | [`beerfac_frontend-design`](../skills/beerfac_1c_frontend-design/SKILL.md) | Define missing design tokens, components and the showcase. |
 | 1d | [`beerfac_prototyping`](../skills/beerfac_1d_prototyping/SKILL.md) | Build interactive mockups, test the remaining candidates and record the UI handoff. |
 | 1e | [`beerfac_concept-sync`](../skills/beerfac_1e_concept-sync/SKILL.md) | Resolve prototype changes and update the concept before requirements. |
-| 2 | [`beerfac_write-prd`](../skills/beerfac_2_write-prd/SKILL.md) | Write stories, acceptance criteria and edge cases. Complete independent review before handoff. |
+| 2 | [`beerfac_write-prd`](../skills/beerfac_2_write-prd/SKILL.md) | Write stories, acceptance criteria and edge cases. Use combined review at architecture for settled in-repo work. Review discovery and high-risk requirements here. |
 | 2b | [`beerfac_handoff-package`](../skills/beerfac_2b_handoff-package/SKILL.md) | Export a self-contained dated package and optional ZIP for external readers. |
 | 2c | [`beerfac_review-reconcile`](../skills/beerfac_2c_review-reconcile/SKILL.md) | Resolve feedback with the product owner and record outstanding engineering decisions. |
 | 3 | [`beerfac_architecture`](../skills/beerfac_3_architecture/SKILL.md) | Check PRDs against the system, resolve prerequisites, assess quality attributes and document the design and any release plan. |

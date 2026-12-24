@@ -149,8 +149,8 @@ expect_event() { # <count> <jq condition on the last event>
 R="$TMP/projrepo/work"
 baseline; logged 0 check caps .
 expect_event 1 '.status == "ok" and .data.ok == true and .data.exit_code == 0 and .data.errors == 0 and .data.warnings == 0'
-baseline; lines 201 >docs/ARCHITECTURE.md; lines 41 >AGENTS.md; logged 1 check caps .
-expect_event 2 '.status == "failed" and .data.ok == false and .data.exit_code == 1 and .data.errors == 2'
+baseline; lines 201 >docs/ARCHITECTURE.md; lines 41 >AGENTS.md; logged 0 check caps .
+expect_event 2 '.status == "ok" and .data.ok == true and .data.exit_code == 0 and .data.errors == 0 and .data.warnings == 2'
 baseline; rm docs/PRODUCT.md docs/review-checklist.md; logged 0 check caps .
 expect_event 3 '.status == "ok" and .data.warnings == 2'
 logged 1 check caps --require-baseline .

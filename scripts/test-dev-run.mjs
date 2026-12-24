@@ -35,6 +35,9 @@ if(q.action==="validate" && process.env.DEFECT){
  console.log(JSON.stringify({session:q.session,ok:false,findings:[{severity:"high",summary:"Regression",story_id:"PROJ-902-PRD-1-US-1"}]}));process.exit(0);
 }
 if(process.env.STOP===q.action) process.exit(2);
+if(q.action==="validate" && process.env.ADVICE){
+ console.log(JSON.stringify({session:q.session,ok:true,summary:"Checked",findings:["medium","low","suggestion"].map(severity=>({severity,summary:"Advice "+severity}))}));process.exit(0);
+}
 console.log(JSON.stringify({ok:true,session:q.session,summary:"Verified changes",findings:[]}));
 `,{mode:0o700});
 // No real remote exists. Git network operations and both forge CLIs terminate here.
@@ -128,7 +131,7 @@ None.
 ## Technical Requirements
 Reuse API.
 `);
- fs.writeFileSync(join(tmp,"plan"),JSON.stringify({delivery,repos:repos.map(r=>({...r,origin:"https://example.org/team/app.git"})),waves:[{id:"one",stories,dependsOn:[],locks:["db-"+tmp]}]}));
+ fs.writeFileSync(join(tmp,"plan"),JSON.stringify({delivery,docsRisk:"routine",repos:repos.map(r=>({...r,checks:{build:{reason:"No compiler"},typecheck:{reason:"Plain JS"},lint:{reason:"No linter"},regression:{command:"test ! -e $HOME/block-regression && node --test"}},origin:"https://example.org/team/app.git"})),waves:[{id:"one",stories,dependsOn:[],locks:["db-"+tmp]}]}));
  const run=["dev","run",project], digest=JSON.parse(call(["dev","next",project])).digest;
  const held=lease(dir); assert.match(call(run,false),/Active/);held.release();
  fs.writeFileSync(join(dir,".dev-lease"),JSON.stringify({host:os.hostname(),pid:2147483647,id:"stale"}));
@@ -144,6 +147,13 @@ Reuse API.
  }
  assert.match(call(run,false),/Gate failed/);
  assert.equal(state().dev.attempts[0],1);assert.equal(state().dev.deliveries,undefined);
+ if(!multi && delivery==="local"){
+   const flag=join(tmp,"block-regression");
+   fs.writeFileSync(flag,"");
+   assert.match(call(run,false),/regression failed/);
+   assert.equal(state().dev.qa,undefined);
+   fs.unlinkSync(flag);
+ }
  assert.match(call(run,false,{STOP:"validate"}),/worker failed/);
  assert.equal(state().phase,"P6");
  if(!multi) {
@@ -160,9 +170,15 @@ Reuse API.
    const finding=JSON.parse(call(["findings","list","902","demo-concept"])).findings[0];
    call(["findings","set-status","902","demo-concept",finding.id,"fixed"]);
  }
- const result=JSON.parse(call(run));
+ const result=JSON.parse(call(run,true,{ADVICE:"1"}));
+ if(!multi) assert.equal(JSON.parse(call(["findings","list","902","demo-concept"])).findings.filter(f=>f.summary.startsWith("Advice")).length,3);
  if(!multi){
    assert.equal(state().dev.attempts[0],2);
+   assert.equal(state().dev.docReview.skipped,"routine-readme");
+   const events=fs.readFileSync(join(dir,"logs/events.jsonl"),"utf8").trim().split("\n").map(JSON.parse);
+   const runs=events.filter(e=>e.type==="check.completed" && e.data.check==="regression");
+   assert.deepEqual(runs.map(e=>e.data.exit_code),delivery==="local"?[1,0,0]:[0,0]);
+   assert.ok(runs.every(e=>e.duration_ms>=0));
    // Validate ran 3 times (initial STOP:validate, DEFECT=1, post-repair pass) — NOT a 4th time after doc-only commit.
    assert.equal(fs.readFileSync(join(tmp,"validate-calls"),"utf8").trim().split("\n").length,3);
  }

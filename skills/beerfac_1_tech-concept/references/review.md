@@ -1,6 +1,6 @@
 # Combined concept and requirements review
 
-Run from the workspace with the dispatcher variable from the main skill. Substitute the selected project and round. Add only safe, verified baseline files to the evidence array. Stop on any failed check or concept line-cap warning before launching review.
+Run from the workspace with the dispatcher variable from the main skill. Substitute the selected project and round. Add only safe, verified baseline files to the evidence array. Stop on failed checks. Concept line targets are advisory.
 
 ```bash
 P="$(bash "$F" projects)/PROJ-<X>-<theme>"
@@ -27,4 +27,4 @@ bash "$F" review requirements <X> <theme> --artifacts "$C" "${prds[@]}" "${args[
   --also-focus concept --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
 ```
 
-Check project-wide blockers as well as the current stage. Follow [cross-review](../../beerfac_cross-review/SKILL.md). Inspect `factory findings list <X> <theme> --stage requirements` even on exit 0. Reconcile all severities across both outputs through `factory findings set-status`. Exit 3 blocks handoff even if the new round is clean. Check earlier findings with `factory findings list <X> <theme>`. Repeat both checks before rounds 2 and 3. Stop early on a clean review. Report remaining lower-severity items and their disposition. Infrastructure failures, self-review, missing evidence or unresolved Critical/High findings block approval.
+Check project-wide blockers as well as the current stage. Follow [cross-review](../../beerfac_cross-review/SKILL.md). Inspect `factory findings list <X> <theme> --stage requirements` even on exit 0. Reconcile all severities across both outputs through `factory findings set-status`. Exit 3 blocks handoff even if the new round is clean. Check earlier findings with `factory findings list <X> <theme>`. Repeat both checks before rounds 2 and 3. Repeat review only after blocking fixes or material changes. Report remaining lower-severity items and their disposition. Infrastructure failures, self-review, missing evidence or unresolved Critical/High findings block approval.

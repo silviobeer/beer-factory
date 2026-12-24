@@ -25,7 +25,7 @@ Stack-specific add-ons are separate scripts on purpose, so projects without that
 
 Not behind `factory`: `env-local.sh` and `compat.sh` (libraries the gates `source`), `merge-project-settings.sh` (Claude only, run once per project by hand), and the phase runner `runner/run-phase.sh`, which drives unattended runs.
 
-Document structure is checked where it is produced: Step 2 runs `factory check prds <prd-directory>` before user/provider review and after edits. Step 3 validates its PRD inputs, then runs `factory check architecture <architecture-file> <prd-directory>` before architecture review. Step 4 checks both inputs before planning and checks its plan/config output. CP1 repeats all three gates before approval. These gates do not judge completeness or technical sense. New validators exit 0 for valid structure, 1 for invalid documents, 2 for unreadable input and 64 for wrong invocation; they write nothing.
+Document structure is checked where it is produced: Step 2 runs `factory check prds <prd-directory>` before user/provider review and after edits. Step 3 validates its PRD inputs, then runs `factory check architecture <architecture-file> <prd-directory>` before architecture review. At CP1 the supervisor revalidates concept, PRDs and architecture before sealing the approved inputs. It then validates the plan and any wave configuration before independent plan review. These gates do not judge completeness or technical sense. New validators exit 0 for valid structure, 1 for invalid documents, 2 for unreadable input and 64 for wrong invocation; they write nothing.
 
 The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers. Malformed artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill.
 
@@ -53,11 +53,11 @@ The nine baseline files are root `AGENTS.md`, plus `docs/PRODUCT.md`,
 `security-baseline.md`, `test-conventions.md` and `review-checklist.md`.
 DESIGN-SYSTEM and components are required only when component directories exist.
 GUIDELINES contains target-state rules plus ≤10 top-level `## Traps` entries within
-120 lines. The required review-checklist is capped at 80 lines, with project-specific
+a target of 120 lines. The required review-checklist targets 80 lines, with project-specific
 Antipatterns (detection signal + severity) and Known Debt (do not re-flag, do not spread).
 Generic Don’ts stay in factory role manifests, without duplicates in project Traps.
 Reviewers receive a checklist path reference; QA reads it with its generic Simplicity
-catalog. Every implementer bundle excludes it; Inner Ralph reads it by path only
+catalog. Every implementer bundle excludes it; the implementer reads it by path only
 after writing. See the [trap test](../CONCEPT.md#trap-test-and-rule-placement).
 
 ## Three files, three writers
@@ -72,40 +72,28 @@ A fourth file is telemetry, not a record: `<projects>/PROJ-X-theme/logs/events.j
 
 Reports and the PR body are rendered from these files by `factory render report` and `factory render pr`, never written or edited by hand. The PR body opens with the three things a reviewer needs to judge the merge: the summary (`.summary`, optional `.summary_visual`, and the tree of changed files computed from `base_sha`), the before/after test evidence (`.evidence`) and the merge danger (`.merge_danger`: one-way or two-way door, blast radius, plus signals the renderer finds in the diff, such as migrations). Free text enters the body only through those `state.json` fields. The reading side is free: any skill may read the three files.
 
-## Which gate is a script, which a review
+## Five decisions
 
-A gate is either a **script** (deterministic, same answer every time), an **LLM review** (a reviewer from the opposite provider, whose findings go into the ledger), or a **human** approval. The unattended runner re-checks the script gates itself. In an interactive run, the lead follows the same gate order. First the AC-only pass checks the wave's acceptance criteria; only a green result permits the full wave gate, and only that gate passing permits the next wave.
+| Gate | Evidence and owner |
+|---|---|
+| G1 Product | The product owner chooses the direction. Ask for further decisions when scope or relevant UX choices change. |
+| G2 Ready to build | For ordinary in-repo work one independent review compares concept, PRDs and architecture. CP1 approves the exact inputs before planning. Validate the plan and independently review coverage, risk and test assertions before setup. |
+| G3 Working software | Isolated worktrees, ownership, cumulative acceptance receipts, repository checks and any configured wave or quality checks. |
+| G4 Independent QA | One fresh reviewer tests the claims against evidence. Add targeted review for critical risks or multiple repositories. Verify documentation and review substantive changes independently. Critical/High findings and missing proof block. |
+| G5 Delivery | Require current fingerprints, clean revisions and no blocking findings. Hosted delivery additionally requires authorization and CI on the final head. A human merges. |
 
-| Gate | Kind | Call |
-|---|---|---|
-| Plan consistency (CP1, P0) | Script | `factory check plan` |
-| Plan, concept, requirements, architecture review | LLM review | `factory review plan` (and the other modes) |
-| Checkpoint 1 approval | Human | the checkpoint subskill; nothing is approved on the user's behalf |
-| Tool and auth preflight, migration drift | Script | `factory check preflight` |
-| Acceptance-criteria checks inside Outer Ralph | Script | `factory gate wave --ac-only N` |
-| Wave gate: ACs, regressions, build, browser smoke | Script (CodeRabbit runs inside it as an optional input, off by default) | `factory gate wave N` |
-| Integration review at the end of P5 | LLM review | a reviewer worker; its report is bound with `factory quality … review` |
-| Quality gate evidence | Script | `factory quality seal` |
-| QA: acceptance, security, seven-persona panel (incl. standards vs GUIDELINES.md/AGENTS.md) | LLM review | `factory review qa` |
-| No open Critical or High finding (P6, P8) | Script | `factory findings stats` |
-| Documentation form (line caps) | Script | `factory check caps` |
-| Documentation truth | LLM review | `factory review docs` |
-| Intake baseline seal | Script | `factory check intake` |
-| Merge conflicts against main | Script | `factory check conflicts` |
-| CI on the final head | Script | `factory check ci` |
-| Checkpoint 2 (PR review comments) | Human | the checkpoint subskill via delivery |
+See [development and recovery](implementing-skill.md) for commands, risk profiles and legacy compatibility. The optional phase runner keeps its own workflow checks.
 
 ## Glossary
 
 - **PROJ** — one numbered unit of work with its own concept, PRDs, architecture, plans, execution, QA and docs, under `<projects>/PROJ-<X>-<theme>/`.
-- **CP1 / CP2** — Checkpoint 1 is the single human approval of the planning package before any code; Checkpoint 2 reconciles the review comments on the PR.
+- **CP1 / CP2** — Checkpoint 1 is human approval of reviewed inputs before planning; Checkpoint 2 reconciles the review comments on the PR.
 - **PR** — the GitHub pull request or GitLab merge request that delivers a PROJ. The factory keeps the name PR for it in `state.json` (`.pr`), in `factory render pr` and in the skills; `gh` or `glab` (by `FACTORY_FORGE` or the host of `origin`) creates and reads it, through `factory pr view`, `factory pr create` and `factory pr comments`.
 - **P0 … P8** — the framework phases. P0 setup, P5 implementation, P6 QA, P7 documentation, P8 delivery. Each ends with a script-verified seal in `state.json` (`P5:done`).
 - **Wave** — a dependency-ordered group of stories that can be built together. Wave N+1 starts only after wave N's gate passed.
 - **Worker file** — the one compiled context file a worker reads (see above).
 - **Ground file** — assumptions the plans rely on, each validated against the codebase, limited to what `docs/` does not already say.
-- **Ralph** — the bounded verification loop. *Inner Ralph* is one self-review by each worker; *Outer Ralph* is the lead's wave-scoped pass over the acceptance criteria with four fixed recovery stages.
-- **Quality Gate** — the PROJ-level gate after the last wave: declared quality commands, build, coverage, lint, Sonar and an integration review of `BASE_SHA..HEAD`, sealed by `factory quality seal`.
+- **Quality Gate** — final repository checks plus configured coverage, mutation, analysis or integration requirements.
 - **Ledger** — the stage-local `findings.json` files, read together as one PROJ fix queue.
 - **Cross-review** — a review by an opposite-vendor provider (Claude ↔ Codex; an Antigravity author routes by `--author-model` to Claude or Codex), started with `factory review`.
 - **degraded** — set in `state.json` when Codex is missing or unauthenticated: the run continues single-provider with a model-opposite review, flagged in the morning report and the PR body, never silent.

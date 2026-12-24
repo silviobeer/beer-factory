@@ -76,7 +76,7 @@ export function lease(dir) {
   };
 }
 
-export async function worker(lock, cwd, task, review = false, timeout = 1800) {
+export async function worker(lock, cwd, task, review = false, timeout = 1800, onAdvice = () => {}) {
   const key = review ? "FACTORY_DEV_REVIEWER" : "FACTORY_DEV_WRITER";
   const provider = process.env[key];
   if (!provider) throw Error("Select an independent review session and writer. Missing " + key);
@@ -84,7 +84,7 @@ export async function worker(lock, cwd, task, review = false, timeout = 1800) {
   const request = { ...task, session, review,
     instructions: "Read the assigned skill instructions and inputs. Stay inside scope. Never publish, merge, edit state or start a supervisor. " +
       (review ? "Independently inspect the actual changes read-only. Report verified findings." : "Complete only the assigned work. Commit code and documentation changes in their worktrees.") +
-      ' Return only JSON {"session":"<echo session>","ok":true,"summary":"specific evidence","findings":[]}. For defects include story_id, severity, summary, file and line in each finding. Use ok false for any blocker. Only perform the assigned role. Supervisor steps in guidance (state, routing, approval, delegation) are context only.' };
+      ' Return only JSON {"session":"<echo session>","ok":true,"summary":"specific evidence","findings":[]}. For defects include story_id, severity, summary, file and line in each finding. Use critical, high, medium, low or suggestion. Return ok true with advisory findings. Use ok false for blockers or incomplete verification. Only perform the assigned role. Supervisor steps in guidance (state, routing, approval, delegation) are context only.' };
   let args = [];
   if (provider === "codex") args = ["exec", "--ephemeral", "--sandbox", review ? "read-only" : "workspace-write", "-"];
   else if (provider === "claude") args = ["-p", "--no-session-persistence", ...(review ? ["--tools", "Read,Grep,Glob"] : [])];
@@ -115,11 +115,20 @@ export async function worker(lock, cwd, task, review = false, timeout = 1800) {
     const output = Buffer.concat(chunks).toString("utf8").trim()
       .replace(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i, "$1").trim();
     const result = JSON.parse(output);
-    if (result?.session === session && review && Array.isArray(result.findings) && result.findings.length)
-      throw Object.assign(Error(task.action+" reported findings"), {findings:result.findings});
+    if (review && result?.session === session && Array.isArray(result.findings)) {
+      const blockers = [], advice = [];
+      for (const row of result.findings) {
+        const severity = String(row?.severity).toLowerCase();
+        if (!["critical","high","medium","low","suggestion"].includes(severity) ||
+            typeof row.summary !== "string" || !row.summary.trim()) throw Error("Invalid review finding");
+        (["critical","high"].includes(severity) ? blockers : advice).push({...row,severity});
+      }
+      if (advice.length) onAdvice(advice);
+      if (blockers.length) throw Object.assign(Error(task.action+" reported findings"), {findings:blockers});
+    }
     if (!result || typeof result !== "object" || Array.isArray(result) || result.session !== session ||
         result.ok !== true || typeof result.summary !== "string" || !result.summary.trim() ||
-        (review && (!Array.isArray(result.findings) || result.findings.length)))
+        (review && !Array.isArray(result.findings)))
       throw Error(task.action + " blocked: " + JSON.stringify(result).slice(0, 2048));
     return { session, provider, summary: result.summary };
   } finally {

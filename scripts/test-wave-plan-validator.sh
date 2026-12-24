@@ -22,6 +22,21 @@ prepare_case() {
 
 run_validator() { node "$VALIDATOR" "$CASE/plan" "$CASE"; }
 
+# A JSON plan can drive configured gates without hand-authored wave Markdown.
+prepare_case plan-valid.md config-valid.json
+rm "$CASE/plan/PROJ-1-wave-1-plan.md"
+jq '.waves["1"].ac_commands[0].task="PROJ-1-PRD-1-US-1"' "$CASE/plan/wave-gate-config.json" >"$CASE/cfg"
+mv "$CASE/cfg" "$CASE/plan/wave-gate-config.json"
+jq '.waves["1"].ac_commands[0] as $a |
+ {repos:[{id:"app",path:"/example",base:"main",checks:{build:{reason:"JS"},lint:{reason:"No lint"},typecheck:{reason:"JS"},regression:{command:"npm test"}}}],
+ waves:[{id:"one",dependsOn:[],locks:[],stories:[{id:$a.task,repo:"app",files:$a.test_files,
+ criteria:[{id:$a.id,command:$a.command,type:"unit",cwd:".",tests:["saves"],env:[],timeout:30}]}]}]}' "$CASE/plan/wave-gate-config.json" >"$CASE/plan/dev.json"
+run_validator >/dev/null
+sed 's/npm test/npm run wrong/g' "$CASE/plan/dev.json" >"$CASE/invalid"
+mv "$CASE/invalid" "$CASE/plan/dev.json"
+if run_validator >"$CASE/output" 2>&1; then echo "accepted dev.json command drift" >&2; exit 1; fi
+grep -q "command differs" "$CASE/output"
+
 # The dispatcher accepts a plan directory, never a PROJ-number/theme selector.
 for provider in codex claude; do
   rc=0

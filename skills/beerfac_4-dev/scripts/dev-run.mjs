@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { gate } from "./dev-gate.mjs";
+import { gate, execute } from "./dev-gate.mjs";
 import { assertEvidence, dirtyWorktree, DOC_ONLY_RE, fingerprint } from "./dev-evidence.mjs";
 import { deliver } from "./dev-delivery.mjs";
 import os from "node:os";
@@ -76,6 +76,38 @@ async function run(project, approve) {
       return {action,project,dir,planFile,factory, ...extra,
         guidance: guidance || "Follow the installed beerfac_4-dev "+phase+" instructions."};
     };
+    async function measured(check, runCheck) {
+      const start = Date.now();
+      let exit_code = 1;
+      try {
+        const result = await runCheck();
+        exit_code = 0;
+        return result;
+      } finally {
+        try {
+          call(["log","emit",x,theme,"check.completed","--duration-ms",String(Math.max(0,Date.now()-start)),
+            "--data",JSON.stringify({check,exit_code})]);
+        } catch (error) {
+          if (process.env.FACTORY_LOG_STRICT === "1") throw error;
+          console.warn("Could not log",check);
+        }
+      }
+    }
+    function reviewTask(request) {
+      const stage = ({"review-plan":"plan",integration:"implementation","review-documentation":"docs"})[request.action] ?? "qa";
+      const record = rows => call(["findings","add",x,theme,"--stage",stage],process.cwd(),
+        rows.map(({summary,severity,file,line,story_id})=>JSON.stringify({
+          source:stage==="qa" ? "qa" : "review", summary,file,line,story_id,
+          severity:severity==="suggestion" ? "low" : severity
+        })).join("\n"));
+      return measured(request.action,async ()=>{
+        try { return await worker(lock,process.cwd(),request,true,1800,record); }
+        catch (error) {
+          if (error.findings && ["plan","docs"].includes(stage)) record(error.findings);
+          throw error;
+        }
+      });
+    }
     const findings = () => JSON.parse(call(["findings","list",x,theme])).findings;
     function checkOpen() {
       const blocker = findings().find(f=>f.status==="open" && ["critical","high"].includes(f.severity));
@@ -125,13 +157,14 @@ async function run(project, approve) {
       if (action === "plan") {
         if (!fs.existsSync(planFile)) await worker(lock,planDir,task("plan"));
         const plan = json(planFile);
-        checkPlan(plan);
+        checkPlan(plan,{newPlan:true});
         const ids = plan.waves.flatMap(w => w.stories.flatMap(s => s.criteria.map(c=>c.id))).sort();
         requireThat(hash(ids) === hash(dev.criteria),"Plan must cover every reviewed criterion exactly once");
         if (configured()) call(["check","plan",planDir]);
         const before = planDigest();
-        dev.planReview = await worker(lock,process.cwd(),task("review-plan",{digest:before}),true);
+        dev.planReview = await reviewTask(task("review-plan",{digest:before}));
         requireThat(before === planDigest() && next(project).digest === dev.approval,"Plan or inputs changed during review");
+        checkOpen();
         dev.plan = before;
         move("setup","P0");
         continue;
@@ -219,7 +252,7 @@ async function run(project, approve) {
           assertEvidence(space,checks,prior.receipts,prior.digest);
           return prior;
         }
-        const receipts = await gate(space,checks,lock);
+        const receipts = await measured("acceptance",()=>gate(space,checks,lock));
         if (configured()) {
           const receiptsFile = join(os.tmpdir(),`beerfac-receipts-${process.pid}-${Date.now()}-${space.id}.json`);
           try {
@@ -242,25 +275,39 @@ async function run(project, approve) {
       }
       const assessRisk = () => {
         const risks = spaces.map(s=>({repo:s.id,profile:call(["check","risk",x,theme,"--base",s.base],s.path).toString().trim()}));
-        const profile = risks.every(r=>r.profile.split("\n")[0]==="fast") ? "fast" : "full";
-        return { risks, profile };
+        const profile = plan.risk === "small" && risks.every(r=>r.profile.split("\n")[0]==="fast") ? "fast" : "full";
+        const tier = plan.risk === "critical" || risks.some(r=>/migration\/schema|auth\/session|unescaped HTML|data persisted or deleted/i.test(r.profile))
+          ? "critical" : profile === "fast" ? "small" : "standard";
+        return { risks, profile, tier };
       };
-      const needsIntegration = () => {
-        if (plan.waves.length === 1 && plan.repos.length === 1) return false;
-        return assessRisk().profile !== "fast";
-      };
+      const needsIntegration = () => plan.repos.length > 1 || assessRisk().tier === "critical";
       async function inspect(name) {
         const snap = name === "review-documentation" ? fullSnapshot : codeSnapshot;
         const before = hash(snap());
-        const { risks, profile } = assessRisk();
-        const review = await worker(lock,process.cwd(),task(name,{spaces,risks,profile,evidence:dev.evidence,repairs:dev.repair}),true);
+        const { risks, profile, tier } = assessRisk();
+        const review = await reviewTask(task(name,{spaces,risks,profile,tier,evidence:dev.evidence,repairs:dev.repair}));
         requireThat(hash(snap())===before,"Reviewer changed workspace");
         validate();
-        return {...review,snapshot:before};
+        return {...review,tier,snapshot:before};
       }
       async function quality(space,review) {
-        if (!configured()) return;
-        const cfg = json(join(planDir,"wave-gate-config.json"));
+        const repo = plan.repos.find(r=>r.id===space.id);
+        const cfg = configured() ? json(join(planDir,"wave-gate-config.json")) : null;
+        const commands = new Set(criteria(space).filter(c=>c.cwd===".").map(c=>c.command));
+        // The configured seal already requires these exact commands and handles shared locks.
+        if (cfg) {
+          commands.add(cfg.build_cmd);
+          commands.add(cfg.lint_cmd ?? "npm run lint");
+          for (const c of cfg.phase_commands ?? []) if (c.phase==="quality") commands.add(c.command);
+        }
+        for (const kind of ["build","typecheck","lint","regression"]) {
+          const command = repo.checks?.[kind]?.command;
+          if (!command || commands.has(command)) continue;
+          await measured(kind,()=>execute({command,timeout:1800},space.path,lock))
+            .catch(error=>{ throw Error(space.id+" "+kind+" failed: "+error.message); });
+          commands.add(command);
+        }
+        if (!cfg) return;
         const env = {FACTORY_DEV_BASE:space.base,FACTORY_DEV_REPO:space.id};
         const q = (...args)=>call(["quality",x,theme,...args],space.path,undefined,env);
         const qAsync = (...args)=>callAsync(["quality",x,theme,...args],space.path,undefined,env);
@@ -295,11 +342,15 @@ async function run(project, approve) {
         call(["quality","seal",x,theme],space.path,undefined,env);
       }
       async function ensureQuality(review) {
-        if (!configured()) return;
         const current = hash(codeSnapshot());
         if (dev.qualitySnapshot === current) return;
-        if (spaces.length > 1 && !(wave.locks?.length)) await Promise.all(spaces.map(space=>quality(space,review)));
-        else for (const space of spaces) await quality(space,review);
+        if (spaces.length > 1 && !(wave.locks?.length)) {
+          const outcomes = await Promise.allSettled(spaces.map(space=>quality(space,review)));
+          const failure = outcomes.find(o=>o.status==="rejected");
+          if (failure) throw failure.reason;
+        } else for (const space of spaces) await quality(space,review);
+        validate();
+        requireThat(current===hash(codeSnapshot()),"Quality checks changed workspace");
         dev.qualitySnapshot = current;
         save();
       }
@@ -340,7 +391,7 @@ async function run(project, approve) {
           let reviewed, failedKind = "integration";
           try {
             if (name !== "integration" && needsIntegration()) dev.integration = await inspect("integration");
-            else if (name !== "integration") dev.integration = { ok: true, skipped: "single-wave-or-fast", summary: "Skipped separate integration review (covered by independent QA).", findings: [], snapshot: hash(codeSnapshot()) };
+            else if (name !== "integration") dev.integration = { ok: true, skipped: "covered-by-qa", summary: "Skipped separate integration review (covered by independent QA).", findings: [], snapshot: hash(codeSnapshot()) };
             failedKind = name;
             reviewed = await inspect(name);
           } catch (error) {
@@ -383,7 +434,7 @@ async function run(project, approve) {
           if (!dev.repair && !needsIntegration()) {
             dev.integration = {
               ok: true,
-              skipped: plan.waves.length === 1 && plan.repos.length === 1 ? "single-wave-single-repo" : "fast-risk-profile",
+              skipped: "covered-by-qa",
               summary: "Skipped separate integration review (covered by independent QA).",
               findings: [],
               snapshot: hash(codeSnapshot()),
@@ -411,7 +462,7 @@ async function run(project, approve) {
         if (!dev.documenting) {
           validate();
           requireThat(dev.qa?.snapshot===hash(codeSnapshot()),"QA stale");
-          if (configured()) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
+          if (configured() || plan.repos.some(r=>r.checks)) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
           dev.documenting=true; save();
         }
         for (const space of spaces) {
@@ -421,17 +472,24 @@ async function run(project, approve) {
           requireThat(!dirtyWorktree(space.path).length,"Inspect uncommitted work before resume");
           const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
           requireThat(files.every(f=>DOC_ONLY_RE.test(f)), "Unexpected change during documentation");
-          call(["check","caps",space.path],space.path);
+          const report = call(["check","caps",space.path],space.path).toString();
+          if (report.includes("WARN")) console.warn(report.trim());
           (dev.docs ??= []).push({id:space.id,base,head:git(space.path,"rev-parse","HEAD"),files,...result});
           save();
         }
         validate();
         requireThat(dev.qa?.snapshot===hash(codeSnapshot()),"QA stale");
-        if (dev.docs.every(d=>!d.files?.length)) {
+        const unchanged = dev.docs.every(d=>!d.files?.length);
+        const routine = dev.qa.tier !== "critical" && plan.repos.length === 1 &&
+          plan.docsRisk === "routine" && dev.docs.every(d=>d.files?.every(f=>/^README(\.md)?$/i.test(f)));
+        if (routine && !unchanged) {
+          dev.docReview = {ok:true, skipped:"routine-readme",summary:"QA covered behavior. Documentation worker verified README.",snapshot:hash(fullSnapshot())};
+        } else if (unchanged) {
           dev.docReview = { ok: true, skipped: "no-documentation-changes", summary: "No documentation files changed.", findings: [], snapshot: hash(fullSnapshot()) };
           save();
         } else {
           dev.docReview = await inspect("review-documentation");
+          checkOpen();
         }
         advance("delivery","P8"); continue;
       }
@@ -442,7 +500,7 @@ async function run(project, approve) {
             validate();
             checkOpen();
             requireThat(dev.qa?.snapshot===hash(codeSnapshot()) && dev.docReview?.snapshot===hash(fullSnapshot()),"Review stale");
-            if (configured()) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
+            if (configured() || plan.repos.some(r=>r.checks)) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
             const head = git(space.path,"rev-parse","HEAD");
             const result = await deliver({project,dir,workspace:space,mode,factory,head,draftOnly});
             if (!draftOnly) {

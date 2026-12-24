@@ -78,13 +78,13 @@ Use the [template and question format](references/concept-template.md) for both 
 
 The template is the output contract: downstream skills must be able to proceed from it without repeating discovery. Keep it product-level and decision-rich, written from the user's side; no PRDs, architecture, or implementation plan. Cap: 150 lines, not counting fenced blocks (sketches and diagrams); cut while over it, never by removing scope, success criteria or constraints.
 
-1. **Present** the feature concept from the draft in template order, scaled to complexity; ask for approval after each section when the concept is large or nuanced. Describe the experience on every UI the solution touches, with [sketches](references/sketches.md) for the screens it adds or changes. Do not over-specify implementation.
-2. **Choose the track.** For in-repo builds only, run the [compact track](references/compact-track.md) fit gate and get the user's confirmation; any failed criterion keeps the full track. On the compact track also write the PRD and architecture as that file says.
+1. **Present** the feature concept from the draft in template order, scaled to complexity; present one coherent draft and ask only about consequential open choices. Describe the experience on every UI the solution touches, with [sketches](references/sketches.md) for the screens it adds or changes. Do not over-specify implementation.
+2. **Choose the track.** For in-repo builds only, run the [compact track](references/compact-track.md) fit gate automatically. Default to compact when eligible and explain any reason for the full track. On the compact track also write the PRD and architecture as that file says.
 3. **Finish** the concept and the direction log: set `Delivery track` to `full pipeline (in-repo build)` by default, or `discovery (Linear handoff)` when the user says the PRD goes to an external developer; run the [Self-Review](references/concept-template.md#self-review); outside compact work commit with `feat(PROJ-<X>): add concept for <theme>`. Status stays `Draft` until the [user review](#user-review-and-transition). Git is optional on the discovery track: without a repository, skip the commits (or suggest an optional `git init` for a history of concept and mockup iterations); the file itself is the durable artifact.
 
 ## Automatic Cross-Review
 
-Before user review, run the structural check on the saved draft. Replace placeholders with actual values. Fix all errors and any `CONCEPT-LINE-CAP` warning before continuing. Repeat after edits.
+Before user review, run the structural check on the saved draft. Replace placeholders with actual values. Fix errors before handoff. Treat `CONCEPT-LINE-CAP` as editorial advice.
 
 ```bash
 F=@SKILLS_HOME@/beerfac_factory/scripts/factory
@@ -93,7 +93,7 @@ C="$P/1_concept/PROJ-<X>-concept.md"
 bash "$F" check concept "$C" --profile proj --strict-template
 ```
 
-**Compact** uses only the [combined review](references/compact-track.md#gates-and-one-cross-review). Otherwise invoke `beerfac_cross-review` immediately in this same turn, without asking. Include verified sources such as the stakeholder brief and product docs from the configured docs checkout. Disclose when no ground truth was available.
+**Compact** uses only the [combined review](references/compact-track.md#gates-and-one-cross-review). For settled in-repo work without changes to trust, data migration, shared contracts or system boundaries, defer independent review to the combined architecture review. Report this explicitly. For discovery, uncertainty or elevated risk invoke `beerfac_cross-review` immediately in this same turn, without asking. Include verified sources such as the stakeholder brief and product docs from the configured docs checkout. Disclose when no ground truth was available.
 
 ```bash
 artifacts=("$C")
@@ -109,7 +109,7 @@ bash "$F" review concept <X> <theme> --artifacts "${artifacts[@]}" "${args[@]}" 
   --author-provider @PROVIDER@ --author-model "<session-model>" --persist --round 1
 ```
 
-Inspect `factory findings list <X> <theme> --stage concept` even on exit 0. Use `factory findings set-status` for dispositions in `1_concept/findings.json`. Reconcile every severity and repeat checks and review through round 3 while findings remain. Stop early when clean. Failed reviews and unresolved Critical/High findings block transition. Report remaining lower-severity findings. Ask only about unresolved product decisions. Additional user-requested rounds have no limit.
+When reviewed here, inspect `factory findings list <X> <theme> --stage concept` even on exit 0. Use `factory findings set-status` for dispositions in `1_concept/findings.json`. Reconcile every severity and repeat checks and review through round 3 after blocking fixes or material changes. Stop early when clean. Failed reviews and unresolved Critical/High findings block transition. Report remaining lower-severity findings. Ask only about unresolved product decisions. Additional user-requested rounds have no limit.
 
 ## User Review And Transition
 

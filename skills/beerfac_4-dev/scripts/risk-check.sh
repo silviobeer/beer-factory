@@ -6,7 +6,7 @@
 # Output: line 1 is `fast` or `full`; every further line is `- <reason>`.
 # Exit:   0 a decision was made (read line 1); 64 invalid use; 1 infrastructure error.
 #
-# `fast` needs the compact-track marker AND no risk signal. Anything unreadable, empty or
+# `fast` needs readable scope and no risk signal. Anything unreadable, empty or
 # doubtful is `full`: the check only ever narrows QA when it can prove the change is small
 # and boring. Signals are matched on added AND removed lines (a deleted auth guard counts) of non-spec,
 # non-test, non-Markdown files, on the hunk context (the enclosing function git prints after `@@`) and on the
@@ -34,7 +34,7 @@ FILES_PER_STORY=5
 reasons=()
 full() { reasons+=("$1"); }
 finish() {
-  if [ "${#reasons[@]}" -gt 0 ]; then echo full; printf -- '- %s\n' "${reasons[@]}"; else echo fast; echo "- compact-track marker present; no risk signal in $BASE_SHA..HEAD"; fi
+  if [ "${#reasons[@]}" -gt 0 ]; then echo full; printf -- '- %s\n' "${reasons[@]}"; else echo fast; echo "- no risk signal in $BASE_SHA..HEAD"; fi
   exit 0
 }
 
@@ -46,14 +46,6 @@ PROJECTS_ROOT="${FACTORY_PROJECTS_DIR:-specs}"
 DIR="${PROJECTS_ROOT}/PROJ-${PROJ}-${THEME}"
 CONCEPT="$DIR/1_concept/PROJ-${PROJ}-concept.md"
 if [ ! -r "$CONCEPT" ]; then full "no readable concept at $CONCEPT"; finish; fi
-# The marker counts only as its own line of the Handoff Readiness section (formatting characters stripped, optional
-# `-`/`+` bullet) whose whole value is `concept compact track`: not anywhere else in the file, not as a prefix like
-# `concept compact track-disabled` and not sharing a line with
-# other text (beerfac_concept's compact track dictates two own-line bullets).
-awk '/^#+[[:space:]]/ { in_section = ($0 ~ /^#+[[:space:]]+Handoff Readiness[[:space:]]*$/); next } in_section { gsub(/[`*]/, ""); print }' "$CONCEPT" \
-  | grep -Eq '^[[:space:]]*([-+][[:space:]]+)?Authored via:[[:space:]]*concept compact track[[:space:]]*$' \
-  || { full "no 'Authored via: concept compact track' marker in the concept's Handoff Readiness (full pipeline PROJ)"; finish; }
-
 if [ -z "$BASE_SHA" ]; then
   STATE_SH="scripts/state.sh"; [ -f "$STATE_SH" ] || STATE_SH="$SCRIPT_DIR/../../beerfac_4-dev/scripts/state.sh"
   [ -f "$STATE_SH" ] && [ -f "$DIR/state.json" ] && BASE_SHA="$(bash "$STATE_SH" get "$PROJ" "$THEME" '.base_sha // empty' 2>/dev/null || true)"
@@ -78,6 +70,7 @@ if [ -d "$DIR/2_PRDs" ]; then
   stories="$(for f in "$DIR/2_PRDs/"*.md; do case "${f##*/}" in *-review-decisions.md|review-changelog.md) ;; *) [ -f "$f" ] && { cat "$f" 2>/dev/null; printf '\n'; } ;; esac; done | grep -cE '^#{2,4}[[:space:]].*US-[0-9]+' || true)"
 fi
 [ "$stories" -ge 1 ] || stories=1
+[ "$stories" -le 3 ] || full "scope: more than three stories"
 read -r changed_lines changed_files binary_files < <(git diff "${DIFF_OPTS[@]}" --numstat "$RANGE" -- . "${EXCLUDES[@]}" | awk '{ if ($1 != "-") n += $1 + $2; else b++; f++ } END { print n + 0, f + 0, b + 0 }')
 [ "$changed_files" -gt 0 ] || { full "no production-code change in $RANGE; nothing to assess"; finish; }
 [ "$binary_files" -eq 0 ] || full "binary file changed ($binary_files): the content cannot be inspected"
@@ -115,6 +108,9 @@ function scan(text, sign,    t) {
   t = tolower(text)
   gsub(/authoriz/, "authz", t); gsub(/author/, "", t) # an author field is not an auth path
   if (t ~ /innerhtml|v-html|dangerouslysetinnerhtml|\|[[:space:]]*safe|mark_safe|html_safe/) note("user input rendered (unescaped HTML sink)", sign)
+  # Ignore explicit presentation attributes while retaining application roles and credentials.
+  gsub(/role="(button|dialog|list|listitem|heading|navigation|presentation|status|alert|tab|tabpanel|img|region)"/, "", t)
+  gsub(/accessibility|accessible|allowfullscreen|design[-_ ]?tokens?/, "", t)
   if (t ~ /auth|admin|role|owner|forbidden|guard|session|permission|csrf|password|jwt|access|allow|deny|grant|permit|login|logout|signin|signup|credential|token|secret|acl|policy|(^|[^0-9])40[13]([^0-9]|$)/) note("auth/session/permission path", sign)
   if (t ~ /insert into|update [a-z0-9_."`]+ set|delete from|create table|alter table|drop table|\.(insert|upsert|update|delete|destroy|save|create|createmany|bulkcreate|insertmany|insertone|updatemany|updateone|deletemany|deleteone|replaceone|persist)\(/) note("data persisted or deleted", sign)
   if (t ~ /\.(get|post|put|patch|delete|options|head|all|use|route)\([[:space:]]*["'`]\/|\.route\(|@(get|post|put|patch|delete|route|requestmapping|getmapping|postmapping|controller)\(|@[a-z_]+\.route\(|#\[[a-z_:]*(get|post|put|patch|delete|route)\(|export (async )?function (get|post|put|patch|delete)([^a-z]|$)|export const (get|post|put|patch|delete)([^a-z]|$)|(^|[^a-z_.])path\(|urlpatterns|procedure|defineeventhandler|map(get|post|put|patch|delete)\(/) note("endpoint or route handler", sign)

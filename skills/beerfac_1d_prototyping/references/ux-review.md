@@ -12,7 +12,7 @@
 A builder misses the problems in screens it has just built: it reads its own intent into them and keeps the first
 solution that works. A subagent with a fresh context sees the screens the way a stakeholder sees them the first time.
 
-- **First build:** runs automatically, once per PROJ (once per candidate folder), in step 3. It comes after the
+- **First build:** for new or complex journeys run automatically, once per PROJ (once per candidate folder), in step 3. It comes after the
   first build's browser pass and before anyone sees the screens. Apply the findings right away (section 4). No second review run
   follows automatically.
 - **Iteration:** runs only when the user asks for it (for example "UX review", "fresh eyes"), on the screens the user

@@ -59,7 +59,7 @@ Otherwise inspect `1_concept/PROJ-<X>-concept.md` and the seed in `0_context/see
 
 ### Requirements and delivery
 
-- **beerfac_write-prd** owns ordinary product requirements until all expected `2_PRDs/PROJ-<X>-PRD-*.md` files are validated, reviewed and approved. Exclude `*-review-decisions.md`. Route returned PRD review gaps to **beerfac_review-reconcile**.
+- **beerfac_write-prd** owns ordinary product requirements until all expected `2_PRDs/PROJ-<X>-PRD-*.md` files are validated. Settled in-repo requirements within approved scope use combined review at architecture. Require separate review and approval for discovery and external delivery. Exclude `*-review-decisions.md`. Route returned PRD review gaps to **beerfac_review-reconcile**.
 - Either track may request **beerfac_handoff-package** for external recipients. This does not switch tracks. Point to the latest approved dated run under `2b_handoff/` and its ZIP if created. After source changes recommend a fresh run. Never edit a snapshot.
 - For in-repo builds, use **beerfac_architecture** until `3-4_plan/PROJ-<X>-architecture.md` is reviewed and ready for checkpoint. Then **beerfac_4-dev** owns checkpoint approval before planning, independent plan review before execution, integration, independent QA, documentation and delivery. Merge stays human.
 

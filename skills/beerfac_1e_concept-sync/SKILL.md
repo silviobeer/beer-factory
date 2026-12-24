@@ -5,7 +5,7 @@ description: "Reconcile agreed prototype changes and a chosen UI direction with 
 
 # Reconcile the concept with approved mockups
 
-Run `beerfac_concept-sync PROJ-<X>-<theme>` when mockup review changed behavior or scope, or settled a choice between candidates. Update the concept and direction log for that project, obtain approval and hand off to `beerfac_write-prd` on either delivery track.
+Run `beerfac_concept-sync PROJ-<X>-<theme>` when mockup review changed behavior or scope, or settled a choice between candidates. Update the concept and direction log for that project, resolve any conflicts and hand off to `beerfac_write-prd` on either delivery track.
 
 **Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). All paths below are relative to `<projects>/PROJ-<X>-<theme>/`. Ask for the exact existing project if unclear. Never allocate a project here.
 
@@ -36,7 +36,7 @@ Keep acceptance criteria, API or schema design and component paths out of the co
 
 Run `factory check concept <concept-file>`. Fix structural errors and missing direction-log references. Verify the selected layout, handoff and concept agree. Complete any required cross-review here.
 
-Show a short summary of the changes and reasons, presentation-only exclusions, superseded decisions and open questions. Ask one unresolved question at a time. Repeat checks after revisions. Wait for explicit confirmation that the concept matches the agreed mockups before recording readiness.
+Show a short summary of the changes and reasons, presentation-only exclusions, superseded decisions and open questions. Ask one unresolved question at a time. Repeat checks after revisions. Reuse explicit prototype decisions when the sync faithfully records them. Obtain confirmation for new scope, changed behavior without approval or contradictory evidence before recording readiness.
 
 ## 4. Record the result and hand off
 

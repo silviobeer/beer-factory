@@ -41,14 +41,14 @@ Read the returned action and any `waiting` message even on exit 0. On failure pr
 The supervisor advances these phases in the same session. Never start a phase separately. Write new artifacts in English. Preserve identifiers, evidence, approved wording and product localization.
 
 - **Plan** with the [planning contract](subskills/plan.md). For context compilation or configured wave gates use [wave planning details](references/planning.md). Require complete criterion coverage, structural validation and independent review before setup.
-- **Setup** uses [owned worktrees](subskills/setup.md) for every affected repository. **Implement, gate and integrate** follow [wave execution](subskills/implement.md). Keep test evidence per criterion. Stop on exhausted repairs or missing required checks.
-- **Validate** using [independent QA](subskills/validate.md). Reverify repairs before [documentation](subskills/document.md). Finish with [delivery and cleanup](subskills/delivery.md). Never merge automatically.
+- **Setup** uses [owned worktrees](subskills/setup.md) for every affected repository. **Implement, gate and integrate** follow [wave execution](subskills/implement.md). Keep test evidence per criterion. Run the reviewed repository checks even without a wave configuration. Reserve separate integration review for critical risks and multi-repository work. Stop on exhausted repairs or missing required checks.
+- **Validate** using [independent QA](subskills/validate.md). Record advice without blocking. Critical and High defects, unavailable verification and explicit reviewer rejection block progress. Reverify repairs before [documentation](subskills/document.md). Finish with [delivery and cleanup](subskills/delivery.md). Never merge automatically.
 
 Report the last verified action, evidence paths, blockers and any required human decision. Distinguish local results from observed remote checks. After a stop give the exact resume invocation and the condition for retry.
 
 ## Reference guide
 
-- When planning a wave, use the [plan schema](references/wave-contract.md), [test guidance](references/writing-tests.md) and [test template](references/test-template.md). For Markdown waves consult the [configuration](references/wave-gate-config.md) and [wave gate](references/wave-gate.md).
+- When planning a wave, use the [plan schema](references/wave-contract.md), [test guidance](references/writing-tests.md) and [test template](references/test-template.md). For configured waves consult the [configuration](references/wave-gate-config.md) and [wave gate](references/wave-gate.md).
 - Before verification, check the [report format](references/gate.md), [QA coverage](references/qa.md), [evidence rules](references/review-evidence.md) and [testing antipatterns](references/testing-antipatterns.md).
 - For integration use the [review checklist](references/code-reviewer.md) and configured [quality gate](references/quality-gate.md). For documentation use the [curation guide](references/documentation.md).
 - When diagnosing a stop, consult [worker lifecycle](references/worker-lifecycle.md), [debugging](references/debugging.md), [escalation](references/escalation.md) and [telemetry](references/logging.md).

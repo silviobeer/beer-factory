@@ -5,7 +5,14 @@ Write `3-4_plan/dev.json` after checkpoint approval. Keep the reviewed PRDs auth
 ```json
 {
   "delivery": "local",
-  "repos": [{"id": "app", "path": "/work/app", "base": "main"}],
+  "risk": "small",
+  "repos": [{"id": "app", "path": "/work/app", "base": "main",
+    "checks": {
+      "build": {"reason": "Plain JavaScript with no build step"},
+      "typecheck": {"reason": "Repository has no type checker"},
+      "lint": {"command": "npm run lint"},
+      "regression": {"command": "node --test"}
+    }}],
   "waves": [{
     "id": "w1", "dependsOn": [], "locks": ["catalog-db"],
     "stories": [{

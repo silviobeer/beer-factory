@@ -52,17 +52,9 @@ acceptance-criteria testability, edge and permission behavior, cross-PRD
 consistency, scope drift, and premature architecture.
 
 Follow `beerfac_cross-review`'s automatic loop: reconcile findings of any severity
-within approved scope and run `--round 2`, then `--round 3` while findings
-remain. Stop early with no findings; exit `0` may still contain Medium/Low.
+within approved scope and run `--round 2`, then `--round 3` after blocking fixes or material changes. Stop early for advice alone; exit `0` may still contain Medium/Low.
 Ask the user only for unresolved product decisions. After round 3, remaining
 Critical/High findings block handoff; report or defer remaining Medium/Low.
 Exit `1` means the review did not run: fix infrastructure before handoff.
 
-Three rounds is the automatic maximum; additional manually requested rounds
-have no limit. The review is read-only and does not replace final
-product-owner approval.
-
-After the automatic review loop, present the PRDs and review result to the user
-for approval. If the user requests changes, update the PRDs, repeat the structure
-gate and automatically run cross-review on the revised set before presenting it
-again. Final user approval remains required before handoff.
+Allow up to three automatic rounds and additional rounds on request. Present the result. Obtain explicit approval for discovery, external packages, changes in scope or behavior and revisions to sealed inputs. Revalidate requested changes and repeat review for material revisions before presenting them again.

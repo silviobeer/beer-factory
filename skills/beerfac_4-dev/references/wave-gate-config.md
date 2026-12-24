@@ -54,14 +54,14 @@ This reference covers the schema, judgment rules, and hook/resource contracts th
       "ac_commands": [
         {
           "id": "PROJ-1-PRD-1-US-1-AC-1",
-          "task": "Task PROJ-1-PRD-1-US-1-T1",
+          "task": "PROJ-1-PRD-1-US-1",
           "command": "npm test -- src/auth/password.test.ts",
           "test_files": ["src/auth/password.test.ts"],
           "auth_consuming": false
         },
         {
           "id": "PROJ-1-PRD-1-US-1-AC-2",
-          "task": "Task PROJ-1-PRD-1-US-1-T2",
+          "task": "PROJ-1-PRD-1-US-1",
           "command": "npm run test:e2e -- tests/e2e/login-callback.spec.ts",
           "test_files": ["tests/e2e/login-callback.spec.ts"],
           "auth_consuming": true,
@@ -113,7 +113,7 @@ Optional top-level keys (`lint_cmd`, `build_artifacts`, `build_final_wave_only`,
 | `resources` | object (optional) | Host admission thresholds and concurrency caps (`min_available_mb`, `max_memory_psi_full_avg10`, `wait_seconds`, `max_parallel_commands`, `test_workers`). |
 | `app_root` | relative path (optional, default `.`) | Directory without `..` holding `package.json` and lockfile in nested-app repos. |
 | `worktree_links` | `{ path, target }[]` (optional) | Non-empty array of relative paths without `..` recreating ignored dev-asset symlinks. |
-| `waves` | object (required) | Map of wave number strings (`"1"`, `"2"`, …) matching each `PROJ-*-wave-<N>-plan.md`. |
+| `waves` | object (required) | Map of wave number strings (`"1"`, `"2"`, …) matching one-based `dev.json` wave positions or legacy Markdown wave numbers. |
 
 ### Wave keys (`waves.<N>`)
 
@@ -126,7 +126,7 @@ Optional top-level keys (`lint_cmd`, `build_artifacts`, `build_final_wave_only`,
 
 **Structured entry schemas:**
 
-- **`ac_commands[]`:** requires `id`, `task`, `command` (exact match to task Gate command; single test runner, no `&&`, `||`, or `;`), `test_files` (exact set match to task `Files` `Test:`), and `auth_consuming` (boolean). Requires `wave_required_reason` (non-empty string explaining why hosted auth is needed before CI) whenever `auth_consuming: true`. Optional `external_dependency` (`{ reason, decided_by, decided_at, check_command }`, `decided_at` ISO-8601 with `Z` or `±HH:MM`).
+- **`ac_commands[]`:** requires `id`, `task` (full story ID in JSON plans, task heading for legacy Markdown), `command` (match the criterion command; single test runner, no `&&`, `||`, or `;`), `test_files` (owned story paths for JSON, exact task `Files` `Test:` set for legacy Markdown), and `auth_consuming` (boolean). Requires `wave_required_reason` (non-empty string explaining why hosted auth is needed before CI) whenever `auth_consuming: true`. Optional `external_dependency` (`{ reason, decided_by, decided_at, check_command }`, `decided_at` ISO-8601 with `Z` or `±HH:MM`).
 - **`regression_commands[]`:** requires `label`, `command` (single test runner, no `&&`, `||`, or `;`), `test_files` (non-empty; must not duplicate an AC's command + `test_files`), and `auth_consuming` (boolean). Requires `wave_required_reason` whenever `auth_consuming: true`. Optional: `require_non_empty_selection`, `reuse_passed` (forbidden with `auth_consuming: true`), `inputs` (non-empty repo-relative files/dirs, no `..` or globs except optional trailing `/**`; requires `reuse_passed: true`), `parallel_group` (non-empty string; forbidden with `auth_consuming: true`), `selection_check_cmd`.
 - **`phase_commands[]`:** requires `label`, `phase` (`"quality" | "ci" | "nightly"`), `command`, `test_files`, `auth_consuming`. `quality` entries need unique `label`s and must not duplicate `coverage_cmd`. `ci`/`nightly` entries require `workflow_file` (`.gitlab-ci.yml`, a `.github/workflows/` file, or an included file) containing that exact `command` on a non-comment line.
 - **`frontend`:** requires `routes` array; non-empty `routes` requires `dev_cmd`, `dev_url`, and `readiness` (`{ path, timeout_seconds > 0, interval_seconds > 0 }`). Each route needs `wave`, `path`, `expected_url` (pathname must match `path`), `expected_text`, `protected`. Protected routes require `auth_state` or `authenticated_e2e_test_files`; every file in `authenticated_e2e_test_files` must also appear in that wave's `ac_commands[].test_files` or `regression_commands[].test_files`.

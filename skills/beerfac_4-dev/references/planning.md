@@ -1,6 +1,6 @@
 # Planning reference
 
-Use the applicable checks under the supervisor. Only the supervisor advances phases.
+For new runs author dev.json. A configured wave gate uses the one-based wave index, full story ID as task, exact criterion command and owned test files. Use the Markdown sections below only for legacy compiler projections. Only the supervisor advances phases.
 
 ## Workflow
 

@@ -6,7 +6,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fingerprint } from './dev-evidence.mjs';
 import { browserEvidence } from './dev-browser.mjs';
 
-function execute(ac, cwd, lock) {
+export function execute(ac, cwd, lock) {
   return new Promise((resolveCommand, reject) => {
     const child = spawn('bash', ['-o', 'pipefail', '-c', ac.command], {
       cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'],

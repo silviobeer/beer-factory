@@ -74,7 +74,7 @@ Start a new system with color and type tokens, a `Button` and a labeled `Field` 
 
 - Open the showcase. Inspect each component, state and variant in every supported mode. Check the minimum controls for new systems, text contrast, keyboard focus and a matching `#pattern-<name>` section for each documented pattern.
 - In an app, verify loaded fonts, CSS variables and library theme inheritance. Run `factory render registry --check`. For nested apps use `factory render registry <app> --out docs/components.md` with `--json` for initial generation or `--check` for verification.
-- Run `factory check caps` or count lines manually in discovery. Keep `docs/DESIGN-SYSTEM.md` within 80 lines. Move examples to the showcase.
+- Run `factory check caps` or count lines manually in discovery. Aim for 80 lines in `docs/DESIGN-SYSTEM.md`. Move examples to the showcase.
 - Report paths, verified modes and check results. Finish required reviews here. For a failed or unavailable check, name the blocker and owner and stop. Obtain user approval before handoff. Where Git is available, commit project artifacts separately from code using `git -C <projects> …`.
 
 Give a copyable prompt for a new user-started session. Replace placeholders with actual paths, selected direction and outstanding decisions. Never start the next producing skill, use `/compact` or skip directly to requirements.

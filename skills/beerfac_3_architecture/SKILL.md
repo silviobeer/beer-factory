@@ -5,7 +5,7 @@ description: "Check approved PRDs against the current system, resolve prerequisi
 
 # Architecture
 
-Run `beerfac_architecture PROJ-<X>-<theme>` after requirements review and approval. Deliver one independently reviewed `3-4_plan/PROJ-<X>-architecture.md` for Step 4. Discovery ends at requirements or external handoff. Compact projects already include architecture and go directly from joint approval to Step 4.
+Run `beerfac_architecture PROJ-<X>-<theme>` after requirements validation. Deliver one independently reviewed `3-4_plan/PROJ-<X>-architecture.md` for Step 4. Discovery ends at requirements or external handoff. Compact projects already include architecture and go directly from joint approval to Step 4.
 
 **Projects folder.** `<projects>` is the path `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in this repo only when unconfigured). Artifacts live in `<projects>/PROJ-<X>-<theme>/`. Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve an existing project with `factory projects list --check`. Ask if ambiguous. Commit artifacts via `git -C <projects> …`, separate from code.
 
@@ -45,7 +45,7 @@ For technical work, require joint concept and PRD approval. Return missing conce
 
 1. Read the [input checklist](references/inputs.md) for system docs, prior artifacts, UI evidence and repository baselines. Exclude generated packages, dropped options and development outputs.
 2. Run `factory check concept <concept-file> --profile proj --json`. Require `meta.status` to be `approved` and confirm the delivery track. Route missing or incomplete product concepts to `beerfac_concept`.
-3. Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs`. Require a complete, independently reviewed and approved set. Return malformed or unapproved product requirements to `beerfac_write-prd`.
+3. Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs`. Require complete PRDs within approved scope. Accept a deferred combined review for settled in-repo work. Return malformed or out-of-scope product requirements to `beerfac_write-prd`.
 
 Stop on failed checks or missing approval. State the blocker, evidence and owner. A passing format check alone cannot establish approval.
 

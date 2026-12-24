@@ -66,10 +66,10 @@ Follow the [vision and seed templates](references/vision-templates.md) for the d
 
 ## 5. Verify, confirm and commit
 
-- Run `factory check caps` before committing. Keep `docs/PRODUCT.md` within 30 non-blank lines. If the check cannot run before setup, count the lines manually. Trim detail to meet the cap.
+- Run `factory check caps` before committing. Aim for 30 non-blank lines in `docs/PRODUCT.md`. If the check cannot run before setup, count the lines manually. Preserve important decisions even when this exceeds the target.
 - Run `factory projects list --check` again. Match the output against the approved map. Check for missing, dropped or circular prerequisites and confirm the recommended first PROJ has no outstanding dependencies.
 - Show the vision, PROJs and remaining questions to the owner. Resolve discrepancies and repeat checks after edits. If blocked, state the issue and owner and stop.
-- After confirmation, commit only the approved files in each Git repository. Use `git -C <projects> …` for a separate projects checkout. A suitable initial message is `docs: product vision — PRODUCT.md + N planned PROJs`. For revisions, commit each decision separately and name any retirements. Where Git is absent, report the saved paths.
+- Use the existing map approval unless the vision or boundaries changed materially. Commit only the approved files in each Git repository. Use `git -C <projects> …` for a separate projects checkout. A suitable initial message is `docs: product vision — PRODUCT.md + N planned PROJs`. For revisions, commit each decision separately and name any retirements. Where Git is absent, report the saved paths.
 
 ## 6. Hand off
 

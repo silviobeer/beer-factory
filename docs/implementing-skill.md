@@ -8,9 +8,24 @@ Select `FACTORY_DEV_WRITER` and `FACTORY_DEV_REVIEWER` in the launch environment
 
 1. Inspect `factory dev next PROJ-X-theme` for the action, directory and input digest. Review dependencies, scope, risks, repository targets and constraints. Get explicit approval of those inputs.
 2. Run `factory dev run PROJ-X-theme --approve DIGEST`. The supervisor checks standard artifacts, prerequisites and open findings deterministically before sealing CP1. Use the same command without approval on resume. Exit 0 means the reported stop or action succeeded, 1 indicates a blocker and 64 indicates usage.
-3. Planning writes `3-4_plan/dev.json`. Validate with `factory dev check <file>` and inspect a slice by adding its canonical story ID. See the [wave contract](../skills/beerfac_4-dev/references/wave-contract.md). The supervisor checks exact PRD coverage and requires independent review before any worktree setup. A configured Markdown wave gate additionally requires the existing wave validator and commands.
+3. Planning writes `3-4_plan/dev.json`. Validate with `factory dev check <file>` and inspect a slice by adding its canonical story ID. See the [wave contract](../skills/beerfac_4-dev/references/wave-contract.md). The supervisor checks exact PRD coverage and requires independent review before any worktree setup. The wave validator accepts dev.json directly with optional gate configuration. Map config waves by one-based position and use each story ID as task. Markdown wave plans remain supported for legacy readers.
 4. P0 records each base commit and owned sibling worktree. P5 executes ordered stories, then runs cumulative criteria per repository (deduplicating criteria that share the same `cwd` and `command`, running independent `unit` command groups concurrently, reusing verified `dev-gate` AC receipts when `wave-gate-config.json` is configured, and forwarding `FACTORY_DEV_REPO` so `record-build` feeds the Quality Gate). Require actual test identities and results as specified in the [reporter contract](../skills/beerfac_4-dev/references/gate.md). No container service is assumed. Failures stop the run. Resume to repair the wave, with three persisted attempts.
-5. Independent integration review runs for multi-wave or multi-repo full-risk projects (single-wave single-repo and `fast`-risk runs rely directly on independent QA), and `quality()` runs independent checks concurrently and re-runs after any QA code repair. P7 updates documentation, checks caps and runs independent documentation review when documentation files changed; pure documentation commits (`docs/`, `README*`, `AGENTS.md`, `CLAUDE.md`, `*/agent.md`) preserve the verified code/QA/quality evidence while any non-documentation change invalidates it. P8 checks the receipts, code/QA/quality snapshots and final documentation review snapshot before delivery.
+5. Each new plan declares repository checks, including a mandatory regression command and a command or specific inapplicability reason for build, typecheck and lint. The supervisor runs applicable checks even without wave configuration. It reuses matching root acceptance commands and configured quality commands. Changed code invalidates the snapshot. Existing sealed plans remain readable.
+6. Choose `small` for one repository with at most three settled stories and no risk signal, `critical` for sensitive boundaries, migrations or irreversible changes, otherwise `standard`. Only small plans with a clean risk scan get fast QA. Critical changes and multi-repository projects get an extra targeted review. A fresh QA session always checks acceptance evidence. Return `ok: true` for advice alone. Medium, Low and suggestions (stored as Low) enter the ledger. Critical/High findings, invalid reviews, `ok: false` and missing proof stop progress.
+7. P7 verifies documentation. Line targets warn. A separate review is required for changed documentation except single-repository README edits preclassified as `docsRisk: "routine"` without critical signals. Documentation-only commits retain verified code evidence. P8 checks final snapshots before delivery.
+
+### Measuring the gates
+
+Summarize attempts, failures and total time for each check in a project.
+
+```bash
+factory log query "$X" "$theme" --type check.completed --json |
+  jq 'group_by(.data.check) | map({check: .[0].data.check, attempts: length,
+    failures: map(select(.data.exit_code > 0)) | length,
+    measured_ms: map(.duration_ms // .data.duration_ms // empty) | add})'
+```
+
+Use `factory log query <X> <theme> --type check.completed --json` for durations and exit codes of acceptance, repository commands and reviews. Compare with stage findings, their dispositions, repair attempts and available worker usage. Count new confirmed defects separately from repeated or disputed findings. Track later escapes in follow-up reviews. Missing telemetry is unknown, never a pass.
 
 ## Delivery
 

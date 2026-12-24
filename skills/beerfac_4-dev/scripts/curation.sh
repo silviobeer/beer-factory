@@ -2,7 +2,7 @@
 # curation.sh — the two gates over the curated context (CONCEPT.md §3, §5).
 #
 #   curation.sh caps [--require-baseline] [repo-root]
-#     Hard FORM gate. Caps (deterministic definitions of the §5 limits):
+#     Editorial line targets and mandatory Traps limit:
 #       docs/PRODUCT.md        <= 30 non-blank lines   ("half page")
 #       docs/ARCHITECTURE.md   <= 200 lines
 #       docs/DESIGN-SYSTEM.md  <= 80 lines    (injected into every frontend bundle)
@@ -15,7 +15,7 @@
 #       AGENTS.md (root)       <= 40 non-blank lines   (existing beerfac_4-dev cap)
 #     This checks FORM only. TRUTH (stale claims, cap-gaming — shrinking docs by
 #     deleting true load-bearing statements) is checked by the cross-review P7
-#     pass. Curation must shrink before P7 completes.
+#     pass. Preserve necessary details even when line targets are exceeded.
 #       --require-baseline  missing capped docs are breaches instead of warnings
 #                           (used by seal; normal P7 runs on repos without an
 #                           intake baseline must not hard-fail)
@@ -29,7 +29,7 @@
 #           are working-draft syntax; every one of them was either resolved in the
 #           interview/checkpoint or must still be worked through,
 #       (c) the interview + checkpoint reconcile left D-BOOTSTRAP decisions,
-#       (d) the file caps hold (caps --require-baseline) — interview output is
+#       (d) required files and Traps pass (caps --require-baseline) — interview output is
 #           curated, not dumped.
 #     Exit: 0 sealable · 1 not sealable (report on stdout)
 #
@@ -69,9 +69,12 @@ caps() (
     local file="$1" count="$2" cap="$3" unit="$4"
     if [ "$count" -le "$cap" ]; then
       echo "OK      $file ${count}/${cap} ${unit}"
-    else
-      echo "BREACH  $file ${count}/${cap} ${unit} — curate: shrink before sealing"
+    elif [ "$unit" = entries ]; then
+      echo "BREACH  $file ${count}/${cap} $unit — curate the list"
       BREACH=1; ERRORS=$((ERRORS + 1))
+    else
+      echo "WARN    $file ${count}/${cap} ${unit} — consider shortening"
+      WARNINGS=$((WARNINGS + 1))
     fi
   }
 
@@ -153,7 +156,7 @@ caps() (
   if [ "$BREACH" -eq 0 ]; then
     echo "✓ curation caps ok"
   else
-    echo "❌ curation caps BREACHED — P7 must not seal until every file above fits its cap" >&2
+    echo "Required baseline or Traps check failed" >&2
   fi
   check_counts "$ERRORS" "$WARNINGS"
   exit "$BREACH"

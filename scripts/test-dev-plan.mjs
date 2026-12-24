@@ -17,7 +17,7 @@ function story(n, repo = "app") {
   }]};
 }
 const plan = {
-  repos: ["app", "api"].map(id => ({id, path: join(root, id), base: "origin/main"})),
+  repos: ["app", "api"].map(id => ({id, checks:{build:{reason:"No compiler"},typecheck:{reason:"Plain JS"},lint:{reason:"No linter"},regression:{command:"node --test"}}, path: join(root, id), base: "origin/main"})),
   waves: [
     {id: "w1", dependsOn: [], locks: ["db"], stories: [story(1), story(2, "api")]},
     {id: "w2", dependsOn: ["w1"], locks: [], stories: [story(3)]}
@@ -25,6 +25,15 @@ const plan = {
 };
 try {
   checkPlan(plan);
+  assert.throws(()=>checkPlan({...plan,risk:"small"}),/one repository/);
+  assert.throws(()=>checkPlan({...plan,risk:"none"}),/invalid risk/);
+  assert.throws(()=>checkPlan({...plan,docsRisk:"skip"}),/documentation risk/);
+  const legacy = structuredClone(plan);
+  delete legacy.repos[0].checks;
+  checkPlan(legacy);
+  assert.throws(()=>checkPlan(legacy,{newPlan:true}),/invalid check build/);
+  legacy.repos[0].checks = {...plan.repos[0].checks, regression:{reason:"skip"}};
+  assert.throws(()=>checkPlan(legacy,{newPlan:true}),/invalid check regression/);
   const slice = storyContext(plan, story(1).id);
   assert.deepEqual(slice.story, story(1));
   assert.equal(JSON.stringify(slice).includes(story(2).id), false);

@@ -6,7 +6,7 @@ Beer Factory turns a problem into reviewed requirements, architecture and indepe
 
 - Discovery can end at a reviewed PRD or a dated expert handoff. Preserve original packages and reconcile answers in source artifacts.
 - Technical changes begin with observable behavior and invariants. A product decision goes back to discovery.
-- Architecture hands off to one new session. The development supervisor chooses its next action from the exact project record. Independent sessions review inputs, plans, integration, QA and documentation.
+- Architecture hands off to one new session. The development supervisor chooses its next action from the exact project record. Independent sessions review inputs, the plan and acceptance evidence. Add dedicated integration or documentation review for material risk.
 - Repository commands supply evidence for each story. Worktrees isolate repositories. Approved scope, ownership, clean revisions and current verification must agree before delivery.
 - Local delivery records what was verified locally. Hosted delivery additionally needs explicit authorization, current revisions and successful checks. Neither path merges automatically.
 

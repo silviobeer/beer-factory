@@ -5,7 +5,7 @@ for Claude, Codex and (optionally) Antigravity at install time. They take a roug
 request: concept, requirements, architecture, plans, wave-by-wave
 implementation, QA, docs and delivery.
 
-Approve reviewed inputs before planning. A single development session coordinates independent plan review, isolated work, tests, QA and documentation. People decide whether to publish and merge.
+Use [five gates](docs/how-it-works.md#five-decisions) from product direction to delivery. Combine concept, requirements and architecture review for ordinary in-repo changes. Approve reviewed inputs before planning. A single development session coordinates independent plan review, isolated work, tests, QA and documentation. People decide whether to publish and merge.
 
 New here, or not a developer? Start with [docs/WHY.md](docs/WHY.md).
 

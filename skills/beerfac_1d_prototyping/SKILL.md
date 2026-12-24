@@ -42,7 +42,7 @@ Announce both choices before building.
 - Build the screens in the chosen mode. Reuse the shell and matching templates. Include the page name, project, source annotations and a sitemap backlink when available in a separate review area. Link connected screens and simulate navigation, forms, overlays and actions with visible results.
 - Start with one primary action per step. Remove optional clutter, including hidden details. Keep necessary labels, keyboard access, error recovery and responsive layouts. Show normal, empty, loading, error and success states where applicable.
 - Open every screen and state in a browser. Exercise links, interactions, refresh and deep links. Fix console errors. If blocked, report the failed check and owner without claiming verification.
-- Before showing the first build, run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate in a separate read-only subagent (never the builder's session). Give the reviewer only the prescribed brief. Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
+- For new or complex journeys, before showing the first build run the [fresh-context UX review](references/ux-review.md) once per prototype or candidate in a separate read-only subagent (never the builder's session). Give the reviewer only the prescribed brief. Apply each finding or explain its rejection. Recheck changes and report the outcome. If no reviewer can run, disclose the missing review and stop before approval. Repeat independent review during iteration only on request.
 
 ## 4. Iterate and settle the direction
 

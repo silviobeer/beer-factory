@@ -34,7 +34,7 @@ Write each **Decision Question** as one sentence ending in a question mark at th
 
 | Concept input | What to compare |
 |---|---|
-| `Selected Direction` | Show 3–4 distinct layouts for the same job. For example, should details open in a drawer, dialog or full page? |
+| `Selected Direction` | Reuse a settled layout directly. Compare distinct alternatives only when a real choice remains. For example, should details open in a drawer, dialog or full page? |
 | `Candidate Directions` | First ask which direction to pursue. Show exactly one approach per live candidate in the same familiar container. Defer the container choice until one remains. |
 
 ## 3. Build and verify both files
@@ -43,15 +43,15 @@ Write in `1b_visual-companion/`.
 
 **`layout-exploration.html`** must open offline with self-contained HTML, CSS and JavaScript. Use neutral grey boxes, borders, familiar product labels and fictional data. Keep the shortest complete task flow, including relevant error recovery.
 
-- Provide an accessible switcher and compact notes per approach. Make primary actions clickable and show visible state after each action, including save and cancel.
+- Include compact notes, with an accessible switcher for multiple approaches. Make primary actions clickable and show visible state after each action, including save and cancel.
 - Show a desktop frame and a mobile preview or responsive toggle when relevant. Remove elements that neither help the user complete the task nor answer a Decision Question.
 - Walk each approach in a browser when available. Check switching, keyboard access, completion, recovery, widths and console errors. Otherwise inspect event wiring, state changes and keyboard semantics statically and disclose that browser checks did not run.
 
-**`layout-decision.md`** follows the [decision template and question format](references/decision.md). Compare fit, flow, trade-offs and mobile behavior, recommend an approach, and record the shape brief and open questions. Leave selection pending until review.
+**`layout-decision.md`** follows the [decision template and question format](references/decision.md). Compare fit, flow, trade-offs and mobile behavior, recommend an approach, and record the shape brief and open questions. Cite any existing explicit selection. Leave new decisions pending until review.
 
 ## 4. Review with the user
 
-Link both files. Summarize each approach in one line, explain the recommendation and ask the user to choose, reject or combine layouts. For concept candidates, allow several to continue to prototyping. When one remains, settle its container in conversation or compare layout variants in the same HTML while preserving the original approaches.
+Link both files. If a single layout implements an explicitly approved choice unchanged, reuse that decision and proceed to step 5. Otherwise summarize each approach in one line, explain the recommendation and ask the user to choose, reject or combine layouts. For concept candidates, allow several to continue to prototyping. When one remains, settle its container in conversation or compare layout variants in the same HTML while preserving the original approaches.
 
 Iterate in place and repeat affected checks. **Wait for explicit approval of the selection or surviving set after review.** If blocked, name the issue and decision owner and give a restart prompt with the project and paths.
 

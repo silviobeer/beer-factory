@@ -83,13 +83,13 @@ from state.json. That is the persistent gate path: findings are added only via
 When the caller knows the author but must persist the review, pass both
 `--author-provider <claude|codex|antigravity>` and `--persist`. `--require-provider codex`
 or `claude` makes an unavailable/opposite fallback fail rather than silently
-replacing the required reviewer. For Claude-authored QA, use `qa --personas`:
+replacing the required reviewer. QA normally uses one fresh reviewer. When explicitly requested, the optional Claude-authored `qa --personas` mode works as follows.
 it launches seven separate Codex reviews (the first alone as a quota probe, the other six in parallel batches of `resources.max_parallel_commands`, default 2). If Codex is unavailable,
 the script prints a degraded-mode warning, records `degraded_fallback: true`,
 and runs the same seven personas on the strongest Claude model, even when that is
 the author model (`CLAUDE_MODEL_RANK`, default `fable opus sonnet`; override with
 `CLAUDE_REVIEW_MODEL`); the QA caller must tell the user
-that independent-provider review was unavailable. Codex-authored QA launches
+that independent-provider review was unavailable. The optional Codex-authored panel launches
 seven separate Claude reviews; when Claude is missing, unauthenticated or runtime quota-exhausted it runs seven
 separate Codex reviews instead, flagged degraded. Other Codex-authored modes
 still fail closed without Claude. Keep `--require-provider`

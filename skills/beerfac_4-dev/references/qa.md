@@ -4,16 +4,16 @@ Use the applicable checks under the supervisor. Only the supervisor advances pha
 
 ## Quality Gates And Review Sources
 
-QA has seven release gates:
+Use one independent reviewer. Select relevant checks from this list:
 - Browser behavior: E2E acceptance criteria, edge cases, and regression checks in Playwright or the active agent browser.
 - Runtime security: browser and network probes for leaks, auth bypass, injection, authorization, CSRF, and rate-limit risks.
 - UI consistency: component registry, design-system, focus, spacing, typography, and visual regression checks.
 - Simplicity: unnecessary implementation complexity that materially raises defect or maintenance risk.
-- Standards: violations of the project's own rules in `docs/GUIDELINES.md` and `AGENTS.md`, checked rule by rule against the diff by the Gruber persona, plus its smell baseline as `low` judgement calls (the finder's `### Spec vs Standards` list is its best-effort view of the same rules).
+- Standards: check applicable repository rules against the diff. Treat preferences as advice.
 - Sonar quality input: consume P5 Sonar results when present; never make QA rerun Sonar from scratch.
 - Severity merge: all confirmed Critical/High bugs block release, regardless of which stream found them.
 
-The opposite-provider persona review is a diff-level review source, not a separate QA workflow; the QA Profile above sets how many personas it runs. Its findings are normal QA bugs once deduplicated and severity-assigned. Retrospectives are advisory; bug findings are not.
+Report verified defects. Only Critical and High findings block. Record Medium and Low findings and suggestions as advice. Missing mandatory proof still blocks. Check documentation implications against actual behavior, including changed defaults and compatibility. Flag operational changes that require documentation review.
 
 ### Independent QA coverage
 
@@ -144,8 +144,6 @@ trap test (would a competent newcomer make this mistake because of a surprising 
 alongside AGENTS.md candidates. Keep the finder read-only; P7 curates proposals.
 
 Before production-readiness is decided, run a focused maintainability pass on the implementation diff since BASE_SHA. This is not a style review; it is a buildability and long-term maintenance gate.
-
-Ken Takahashi is the primary persona feeding this gate, but the gate itself belongs to QA. Marcus may contribute supporting findings, but Ken owns the minimalism lens. Do not run Ken as a second, separate gate; merge his concrete findings into the Simplicity Gate results.
 
 P5's gates already enforce structural complexity, duplication and dependency direction through the project's `complexity_cmd` and `arch_rules_cmd` (check `wave-gate-config.json`). This gate is for what tools cannot decide: code that no PRD or architecture decision requires — scope creep, premature abstraction, speculative options. When a command is configured, do not re-flag what it measures (threshold breaches, mechanical duplicates, forbidden imports); otherwise judge them here.
 

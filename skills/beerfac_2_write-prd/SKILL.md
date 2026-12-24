@@ -5,7 +5,7 @@ description: "Turn an approved concept and applicable UI contracts into reviewed
 
 # Write requirements
 
-Turn one approved product concept into English PRDs under `<projects>/PROJ-<X>-<theme>/2_PRDs/`. Finish validation, independent review and explicit user approval in this session. Discuss decisions in the user's language. Preserve identifiers, paths, verbatim evidence and intended product localization.
+Turn one approved product concept into English PRDs under `<projects>/PROJ-<X>-<theme>/2_PRDs/`. Validate the set and route review according to step 4. Discuss decisions in the user's language. Preserve identifiers, paths, verbatim evidence and intended product localization.
 
 **Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Confirm the existing project with `factory projects list`. Ask if ambiguous. Paths below are relative to its folder unless stated otherwise.
 
@@ -42,18 +42,21 @@ Follow the [PRD template](references/prd-template.md) for splitting, numbering, 
 
 Use `meta.deliveryTrack` to select the UI notes and destination.
 
-| Track | UI Implementation Notes | After approval |
+| Track | UI Implementation Notes | Next step |
 |---|---|---|
 | Full pipeline (in-repo build) | Screen references and a pointer to the handoff | Architecture |
 | Discovery (Linear handoff) | Mockup references only. Never invent repository paths or component locations. | Deliver approved files for Linear and stop. Skip architecture. |
 
-## 4. Validate and obtain approval
+## 4. Validate and route review
 
-Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict` after every edit. Immediately follow the [requirements review](references/requirements-review.md) for the complete set. Reconcile findings and obtain explicit user approval. Stop on a failed check, unavailable review, unresolved Critical/High finding, pending product decision or missing approval. Name the blocker and owner.
+Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict` on the final set and after corrections. Resolve failed checks, open decisions and Critical/High findings before handoff.
+
+- For settled in-repo work within the approved concept, commit the validated set and identify it as awaiting combined review at architecture. No additional PRD approval is needed.
+- For discovery, external packages, changed scope, trust boundaries, migration or unresolved contract risk, follow the [requirements review](references/requirements-review.md) immediately. Require product approval for changes in behavior or scope and for external handoff. Never infer approval for changed sealed inputs.
 
 ## 5. Hand off
 
-Commit only approved project artifacts with `git -C <projects>` where Git is available. Report paths, review evidence and dependencies. Give the applicable prompt with real values for a **new user-started session**. Never start another producing skill or use `/compact` for handoff.
+Commit only validated project artifacts covered by the applicable approvals with `git -C <projects>` where Git is available. Report paths, review evidence and dependencies. Give the applicable prompt with real values for a **new user-started session**. Never start another producing skill or use `/compact` for handoff.
 
 **Full pipeline**
 

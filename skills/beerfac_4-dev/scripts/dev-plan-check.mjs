@@ -40,7 +40,8 @@ function checkCriterion(ac, story) {
   list(ac.env, id + " env", key => text(key) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(key), true);
 }
 
-export function checkPlan(plan) {
+export function checkPlan(plan, {newPlan = false} = {}) {
+  requirePlan(["small","standard","critical"].includes(plan?.risk ?? "standard"), "invalid risk");
   requirePlan(plan && (plan.delivery === undefined || ["local", "github", "gitlab"].includes(plan.delivery)), "invalid delivery");
   const repos = new Set();
   const roots = new Set();
@@ -49,6 +50,15 @@ export function checkPlan(plan) {
     requirePlan(text(repo.base) && repo.base !== "@" && !/^[-/.]|[\x00-\x1f\x7f\s~^:?*\[\\]|\.\.|@\{|\/\/|\/\.|\.lock(?:\/|$)|[./]$/.test(repo.base), repo.id + ": base ref");
     if (plan.delivery && plan.delivery !== "local")
       requirePlan(text(repo.origin) && /^(?:(?:https:\/\/|ssh:\/\/git@)[a-zA-Z0-9.-]+(?::\d+)?\/|git@[a-zA-Z0-9.-]+:)[a-zA-Z0-9_.\/-]+$/.test(repo.origin) && !repo.origin.includes(".."), "Hosted plan requires credential-free origin");
+    // Old sealed plans remain readable. New plans must account for every check.
+    if (newPlan || repo.checks !== undefined) {
+      for (const kind of ["build","typecheck","lint","regression"]) {
+        const entry = repo.checks?.[kind];
+        requirePlan(entry && typeof entry === "object" && !Array.isArray(entry) &&
+          (Object.hasOwn(entry,"command") ? text(entry.command) && !Object.hasOwn(entry,"reason")
+            : kind !== "regression" && text(entry.reason)), repo.id + ": missing or invalid check " + kind);
+      }
+    }
     repos.add(repo.id);
     roots.add(resolve(repo.path));
   }
@@ -67,6 +77,7 @@ export function checkPlan(plan) {
       const match = /^(PROJ-\d+)-PRD-\d+-US-\d+$/.exec(story.id);
       requirePlan(match && (!project || project === match[1]) && !stories.has(story.id), story.id + ": invalid or duplicate story");
       project = match[1];
+      if (story.releaseSteps !== undefined) list(story.releaseSteps, "release steps", step => /^R[0-9]+$/.test(step), true);
       stories.add(story.id);
       requirePlan(repos.has(story.repo), story.id + ": unknown repository");
       used.add(story.repo);
@@ -80,6 +91,8 @@ export function checkPlan(plan) {
     }
     earlier.set(wave.id, ancestors);
   }
+  if (plan.risk === "small") requirePlan(repos.size === 1 && stories.size <= 3, "small risk requires one repository and at most three stories");
+  requirePlan(["routine","substantive"].includes(plan.docsRisk ?? "substantive"), "invalid documentation risk");
   requirePlan(used.size === repos.size, "repository without stories");
   return plan;
 }
@@ -101,7 +114,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   } else {
     try {
       const plan = JSON.parse(readFileSync(file, "utf8"));
-      console.log(JSON.stringify(story ? storyContext(plan, story) : { waves: checkPlan(plan).waves.length }));
+      console.log(JSON.stringify(story ? storyContext(plan, story) : { waves: checkPlan(plan,{newPlan:true}).waves.length }));
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;

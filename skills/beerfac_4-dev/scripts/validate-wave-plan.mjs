@@ -39,7 +39,7 @@ function storiesMain(planFile) {
   }
 }
 
-function validateMain(args) {
+async function validateMain(args) {
   if (args[0] === "--stories") return storiesMain(args[1]);
   if (!args[0]) {
     console.error("usage: validate-wave-plan.mjs <3-4_plan-directory> [repository-root]");
@@ -71,12 +71,35 @@ function validateMain(args) {
     .filter((name) => /^PROJ-.+-wave-\d+-plan\.md$/.test(name))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-  if (planFiles.length === 0) fail("no PROJ-*-wave-<N>-plan.md files found");
+  const devFile = path.join(planDir, "dev.json");
+  const jsonOnly = !planFiles.length && fs.existsSync(devFile);
+  if (!planFiles.length && !jsonOnly) fail("no PROJ-*-wave-<N>-plan.md files found and no dev.json");
 
   const plans = new Map();
   const allPlanAcs = new Map();
   const wordedAcs = [];
   const unmaskedPlanTexts = [];
+
+  // New supervisor plans reference the approved PRD by ID. No second copy of its wording.
+  if (jsonOnly) {
+    const {checkPlan} = await import("./dev-plan-check.mjs");
+    const dev = checkPlan(JSON.parse(fs.readFileSync(devFile, "utf8")), {newPlan:true});
+    dev.waves.forEach(({stories}, index) => {
+      const wave = String(index + 1);
+      const acceptanceCriteria = new Set(), tasks = new Map();
+      for (const story of stories) {
+        const commands = new Map();
+        for (const ac of story.criteria) {
+          commands.set(ac.id, ac.command);
+          acceptanceCriteria.add(ac.id);
+          allPlanAcs.set(ac.id, wave);
+        }
+        for (const step of story.releaseSteps ?? []) unmaskedPlanTexts.push("Release Plan " + step);
+        tasks.set(story.id, {fulfills:new Set(commands.keys()), commands, owned:new Set(story.files)});
+      }
+      plans.set(wave, {acceptanceCriteria, tasks});
+    });
+  }
 
   for (const file of planFiles) {
     const planText = fs.readFileSync(path.join(planDir, file), "utf8");
@@ -332,7 +355,9 @@ function validateMain(args) {
         }
         if (task && Array.isArray(entry.test_files) && entry.test_files.every(isText)) {
           const configuredFiles = new Set(entry.test_files.map(clean));
-          if (!sameSet(configuredFiles, task.testFiles)) {
+          if (task.owned) {
+            for (const file of configuredFiles) if (!task.owned.has(file)) fail(`${label}: test file ${file} outside story ownership`);
+          } else if (!sameSet(configuredFiles, task.testFiles)) {
             fail(`${label}: test_files differ from ${entry.task} Files/Test entries (config: ${[...configuredFiles].join(", ")}; plan: ${[...task.testFiles].join(", ")})`);
           }
         }
@@ -681,4 +706,4 @@ async function logCheckOnExit(check, step) {
 
 const isMain = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
 if (isMain() && process.argv[2] !== "--stories") await logCheckOnExit("wave-plan", "4");
-if (isMain()) validateMain(process.argv.slice(2));
+if (isMain()) await validateMain(process.argv.slice(2));
