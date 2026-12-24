@@ -71,7 +71,7 @@ function inputs() {
   const local = fs.readdirSync('.').filter(name => name === '.env' || name.startsWith('.env.'));
   for (const name of ['node_modules/.package-lock.json', 'node_modules/.modules.yaml']) if (fs.existsSync(name)) local.push(name);
   const installEpoch = fs.existsSync('node_modules') ? fs.statSync('node_modules').mtimeMs : null;
-  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE', 'FACTORY_RUN_ID', 'FACTORY_GATE_ROUND_ID'].includes(name) && !/^FACTORY_LOG(_|$)/.test(name)).sort(), process.version, process.platform, process.arch]));
+  return hash(JSON.stringify([tree, local.sort().map(name => [name, hash(fs.readFileSync(name))]), installEpoch, Object.entries(process.env).filter(([name]) => !['_', 'SHLVL', 'PWD', 'OLDPWD', 'FACTORY_RESOURCE_HEARTBEAT_FILE', 'FACTORY_RUN_ID', 'FACTORY_GATE_ROUND_ID', 'WAVE_BASE_SHA'].includes(name) && !/^FACTORY_LOG(_|$)/.test(name)).sort(), process.version, process.platform, process.arch]));
 }
 function artifacts(names) {
   if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !name.trim())) throw new Error('artifact paths must be non-empty strings');
@@ -112,6 +112,7 @@ function carriedForward(text, kind) {
   return next ? rest.slice(0, next.index) : rest;
 }
 function write(key, record) {
+  fs.mkdirSync(progress, { recursive: true });
   const target = evidencePath(key), temp = `${target}.${randomUUID()}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(record, null, 2) + '\n'); fs.renameSync(temp, target);
 }
@@ -170,19 +171,32 @@ function qualitySection(text) {
   return { start: heading.index, end: next ? heading.index + heading[0].length + next.index : text.length, headingEnd: heading.index + heading[0].length };
 }
 const STATUS_BLOCK = /<!-- quality-status:[^\n]*-->[\s\S]*?<!-- \/quality-status -->/g;
-function refreshProgress(config, fingerprint) {
+async function withProgressLock(fn) {
+  let withLock;
+  try { ({ withLock } = await import('./log.mjs')); } catch { return fn(); }
+  return withLock(`${progress}/.quality.lock`, fn, {
+    waitMs: 30_000,
+    timeoutMessage: `quality progress lock timed out: ${progress}/.quality.lock`,
+  });
+}
+async function refreshProgress(config, fingerprint) {
   if (!fs.existsSync(progressFile)) return;
-  const block = statusBlock(config, fingerprint);
-  let text = fs.readFileSync(progressFile, 'utf8');
-  const section = qualitySection(text);
-  if (!section) text = `${text.replace(STATUS_BLOCK, '').replace(/\n*$/, '\n')}\n## Quality Gate — PROJ-${proj}\n\n${block}\n`;
-  else {
-    let inner = text.slice(section.start, section.end), seen = false;
-    inner = inner.replace(STATUS_BLOCK, () => seen++ ? '' : block); // first block updated, duplicates dropped
-    if (!seen) inner = inner.replace(/^(## Quality Gate —.*)$/m, (line) => `${line}\n\n${block}`);
-    text = text.slice(0, section.start).replace(STATUS_BLOCK, '') + inner + text.slice(section.end).replace(STATUS_BLOCK, '');
-  }
-  fs.writeFileSync(progressFile, text);
+  await withProgressLock(() => {
+    if (!fs.existsSync(progressFile)) return;
+    const block = statusBlock(config, fingerprint);
+    let text = fs.readFileSync(progressFile, 'utf8');
+    const section = qualitySection(text);
+    if (!section) text = `${text.replace(STATUS_BLOCK, '').replace(/\n*$/, '\n')}\n## Quality Gate — PROJ-${proj}\n\n${block}\n`;
+    else {
+      let inner = text.slice(section.start, section.end), seen = false;
+      inner = inner.replace(STATUS_BLOCK, () => seen++ ? '' : block); // first block updated, duplicates dropped
+      if (!seen) inner = inner.replace(/^(## Quality Gate —.*)$/m, (line) => `${line}\n\n${block}`);
+      text = text.slice(0, section.start).replace(STATUS_BLOCK, '') + inner + text.slice(section.end).replace(STATUS_BLOCK, '');
+    }
+    const tmp = `${progressFile}.${process.pid}.${randomUUID()}.tmp`;
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, progressFile);
+  });
 }
 // Same rules as env-local.sh (sourced by every other gate): .env.local fills only unset variables, quotes stripped once per side.
 function loadEnvLocal() {
@@ -215,7 +229,7 @@ async function main() {
   const fingerprint = inputs();
   if (!['snapshot', 'record-build', 'seal'].includes(action)) {
     await act(config, fingerprint); // a failed action leaves the block alone, so a wrong environment cannot overwrite a green report
-    refreshProgress(config, fingerprint);
+    await refreshProgress(config, fingerprint);
   } else await act(config, fingerprint);
 }
 async function act(config, fingerprint) {

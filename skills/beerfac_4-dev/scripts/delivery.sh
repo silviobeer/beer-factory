@@ -236,13 +236,16 @@ poll() (
   RED="select(${RED_TEST})"
 
   DEADLINE=$(( $(date +%s) + TIMEOUT ))
+  POLL_STEPS=(5 10 15 30)
+  POLL_IDX=0
   while :; do
     latest_pipelines
     note_finished
     TOTAL=$(jq 'length' <<<"$RUNS")
     PENDING=$(jq "[.[] | $UNFINISHED] | length" <<<"$RUNS")
     [ "$TOTAL" -gt 0 ] && [ "$PENDING" -eq 0 ] && break
-    if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+    NOW_S=$(date +%s)
+    if [ "$NOW_S" -ge "$DEADLINE" ]; then
       if [ "$TOTAL" -eq 0 ]; then
         echo "❌ TIMEOUT: no CI run appeared for ${HEAD_SHA:0:7}; nothing verified this commit." >&2
       else
@@ -253,7 +256,16 @@ poll() (
       exit 2
     fi
     echo "   [$(date +%H:%M:%S)] ${TOTAL} run(s), ${PENDING} not finished — waiting"
-    sleep 30
+    if [ -n "${FACTORY_POLL_SECONDS:-}" ]; then
+      sleep "$FACTORY_POLL_SECONDS"
+    else
+      WAIT_S="${POLL_STEPS[$POLL_IDX]}"
+      REMAIN_S=$(( DEADLINE - NOW_S ))
+      [ "$WAIT_S" -le "$REMAIN_S" ] || WAIT_S="$REMAIN_S"
+      [ "$WAIT_S" -gt 0 ] || WAIT_S=1
+      sleep "$WAIT_S"
+      [ "$POLL_IDX" -ge $(( ${#POLL_STEPS[@]} - 1 )) ] || POLL_IDX=$(( POLL_IDX + 1 ))
+    fi
   done
 
   FAILED=$(jq -r ".[] | $RED | \"\(.id) \(.source) \(.status)\"" <<<"$RUNS")

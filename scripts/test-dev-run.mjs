@@ -29,6 +29,7 @@ if(q.action==="implement"||q.action==="repair"){
 if(q.action==="document"){
  fs.writeFileSync("README.md","Updated instructions");git("add","README.md");git("commit","-qm","docs");
 }
+if(q.action==="validate") fs.appendFileSync(process.env.HOME+"/validate-calls","1\\n");
 if(q.action==="validate" && (q.profile!=="full"||!q.risks.length))process.exit(5);
 if(q.action==="validate" && process.env.DEFECT){
  console.log(JSON.stringify({session:q.session,ok:false,findings:[{severity:"high",summary:"Regression",story_id:"PROJ-902-PRD-1-US-1"}]}));process.exit(0);
@@ -160,7 +161,11 @@ Reuse API.
    call(["findings","set-status","902","demo-concept",finding.id,"fixed"]);
  }
  const result=JSON.parse(call(run));
- if(!multi)assert.equal(state().dev.attempts[0],2);
+ if(!multi){
+   assert.equal(state().dev.attempts[0],2);
+   // Validate ran 3 times (initial STOP:validate, DEFECT=1, post-repair pass) — NOT a 4th time after doc-only commit.
+   assert.equal(fs.readFileSync(join(tmp,"validate-calls"),"utf8").trim().split("\n").length,3);
+ }
  assert.match(fs.readFileSync(result.deliveries[0].report,"utf8"),/README.md/);
  assert.equal(result.action,"cleanup");assert.equal(result.deliveries.length,repos.length);
  assert.ok(result.deliveries.every(d=>delivery==="local" ? d.ci==="not-run" && !d.ready : d.ci==="passed" && d.ready));

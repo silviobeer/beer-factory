@@ -7,17 +7,20 @@ import path from "node:path";
 
 export function lease(dir) {
   const file = path.join(dir, ".dev-lease");
-  const identity = { host: os.hostname(), pid: process.pid, id: randomUUID() };
-  const temp = file + "." + identity.id;
+  const identity = { host: os.hostname(), pid: process.pid, id: randomUUID(), workers: [] };
+  const activeWorkers = new Set();
+  let writeSeq = 0;
+  const nextTemp = () => `${file}.${identity.id}.${++writeSeq}`;
   const read = () => JSON.parse(fs.readFileSync(file));
-  const write = () => fs.writeFileSync(temp, JSON.stringify(identity), { flag: "wx", mode: 0o600 });
+  const writeTo = target => fs.writeFileSync(target, JSON.stringify(identity), { flag: "wx", mode: 0o600 });
+  const temp = nextTemp();
   const pruneRecover = keepId => {
     for (const name of fs.readdirSync(dir)) {
       if (!name.startsWith(".dev-lease.recover-") || name === ".dev-lease.recover-" + keepId) continue;
       try { fs.unlinkSync(path.join(dir, name)); } catch (e) { if (e.code !== "ENOENT") throw e; }
     }
   };
-  write();
+  writeTo(temp);
   try {
     try { fs.linkSync(temp, file); }
     catch (error) {
@@ -29,7 +32,8 @@ export function lease(dir) {
         throw e;
       }
       if (old.host !== identity.host) throw Error("Verify the supervisor on " + old.host);
-      for (const pid of [old.pid, old.worker && -old.worker].filter(Boolean)) {
+      const pids = new Set([old.pid, old.worker && -old.worker, ...(old.workers ?? []).map(p => -p)].filter(Boolean));
+      for (const pid of pids) {
         try { process.kill(pid, 0); throw Error("Active development lease " + pid); }
         catch (e) { if (e.code !== "ESRCH") throw e; }
       }
@@ -54,8 +58,17 @@ export function lease(dir) {
     }
     pruneRecover(identity.id);
   } finally { fs.unlinkSync(temp); }
+  const persist = () => {
+    identity.workers = [...activeWorkers];
+    identity.worker = identity.workers[0] ?? null;
+    const t = nextTemp();
+    writeTo(t);
+    fs.renameSync(t, file);
+  };
   return {
-    worker(pid) { identity.worker = pid; write(); fs.renameSync(temp, file); },
+    addWorker(pid) { if (pid) { activeWorkers.add(pid); persist(); } },
+    removeWorker(pid) { if (pid && activeWorkers.delete(pid)) persist(); },
+    worker(pid) { activeWorkers.clear(); if (pid) activeWorkers.add(pid); persist(); },
     release() {
       try { if (read().id === identity.id) fs.unlinkSync(file); }
       catch (e) { if (e.code !== "ENOENT") throw e; }
@@ -78,7 +91,7 @@ export async function worker(lock, cwd, task, review = false, timeout = 1800) {
   else if (!path.isAbsolute(provider)) throw Error(key + " must select codex, claude or an absolute adapter");
   const child = spawn(provider, args, { cwd, detached: true, stdio: ["pipe","pipe","inherit"],
     env: { ...process.env, FACTORY_DEV_ACTIVE: session } });
-  if (child.pid) lock.worker(child.pid);
+  if (child.pid) (lock.addWorker ? lock.addWorker(child.pid) : lock.worker(child.pid));
   const chunks = [];
   let size = 0, failure;
   const stop = () => {
@@ -112,6 +125,6 @@ export async function worker(lock, cwd, task, review = false, timeout = 1800) {
   } finally {
     clearTimeout(timer);
     for (const signal of ["SIGTERM","SIGINT"]) process.off(signal, stop);
-    lock.worker(null);
+    if (child.pid) (lock.removeWorker ? lock.removeWorker(child.pid) : lock.worker(null));
   }
 }

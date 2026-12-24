@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
+import os from 'node:os';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fingerprint } from './dev-evidence.mjs';
 import { browserEvidence } from './dev-browser.mjs';
@@ -11,7 +12,7 @@ function execute(ac, cwd, lock) {
       cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, FACTORY_DEV_ACTIVE: '1' },
     });
-    if (child.pid) lock?.worker(child.pid);
+    if (child.pid) (lock?.addWorker ? lock.addWorker(child.pid) : lock?.worker?.(child.pid));
     const chunks = [];
     let failure, size = 0;
     function abort(reason) {
@@ -37,7 +38,7 @@ function execute(ac, cwd, lock) {
     child.on('error', e => { failure = e.message; });
     child.on('close', (exit, signal) => {
       clearTimeout(timer);
-      lock?.worker(null);
+      if (child.pid) (lock?.removeWorker ? lock.removeWorker(child.pid) : lock?.worker?.(null));
       process.off('SIGTERM', interrupt);
       process.off('SIGINT', interrupt);
       if (failure || exit !== 0) reject(Error(failure || 'command exit ' + (signal || exit)));
@@ -77,7 +78,10 @@ export async function gate(workspace, criteria, lock) {
   }
   if (!Array.isArray(criteria) || !criteria.length) throw Error('No acceptance checks');
   const hash = fingerprint(workspace, criteria);
-  const receipts = [];
+  // Validate every criterion contract upfront and compute the strictest timeout per (cwd, command)
+  // so identical commands run once per gate pass while still enforcing every criterion's timeout.
+  const prepared = [];
+  const minTimeouts = new Map();
   for (const ac of criteria) {
     const { id, type, command, tests, cwd, timeout, proof } = ac;
     try {
@@ -89,16 +93,75 @@ export async function gate(workspace, criteria, lock) {
         throw Error('Invalid verification contract');
       const working = directory(cwd);
       for (const key of ac.env ?? []) if (!process.env[key]) throw Error('Missing required environment ' + key);
-      const start = Date.now();
-      const output = await execute(ac, working, lock);
-      const actual = results(output);
+      const runKey = JSON.stringify([working, command]);
+      minTimeouts.set(runKey, Math.min(minTimeouts.get(runKey) ?? timeout, timeout));
+      prepared.push({ ac, browser, working, runKey });
+    } catch (e) { throw Error(id + ': ' + e.message); }
+  }
+  // Group identical (cwd, command) executions once per gate pass with the strictest timeout.
+  const groups = new Map();
+  for (const item of prepared) {
+    const existing = groups.get(item.runKey);
+    if (!existing) {
+      groups.set(item.runKey, {
+        runKey: item.runKey,
+        firstId: item.ac.id,
+        command: item.ac.command,
+        working: item.working,
+        timeout: minTimeouts.get(item.runKey),
+        unitOnly: item.ac.type === 'unit',
+      });
+    } else if (item.ac.type !== 'unit') {
+      existing.unitOnly = false;
+    }
+  }
+  const runs = new Map();
+  const runGroup = async group => {
+    const start = Date.now();
+    try {
+      const output = await execute({ command: group.command, timeout: group.timeout }, group.working, lock);
+      runs.set(group.runKey, {
+        actual: results(output),
+        outputDigest: createHash('sha256').update(output).digest('hex'),
+        durationMs: Date.now() - start,
+        claimed: false,
+      });
+    } catch (e) { throw Error(group.firstId + ': ' + e.message); }
+  };
+  const unitGroups = [...groups.values()].filter(g => g.unitOnly);
+  const serialGroups = [...groups.values()].filter(g => !g.unitOnly);
+  const rawConc = Number(process.env.FACTORY_DEV_GATE_CONCURRENCY);
+  const concurrency = Number.isInteger(rawConc) && rawConc > 0
+    ? rawConc
+    : Math.min(4, Math.max(2, os.cpus().length));
+  if (unitGroups.length > 1 && concurrency > 1) {
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(concurrency, unitGroups.length) }, async () => {
+      while (cursor < unitGroups.length) {
+        const nextGroup = unitGroups[cursor++];
+        await runGroup(nextGroup);
+      }
+    });
+    await Promise.all(workers);
+  } else {
+    for (const group of unitGroups) await runGroup(group);
+  }
+  for (const group of serialGroups) await runGroup(group);
+
+  const receipts = [];
+  for (const { ac, browser, runKey } of prepared) {
+    const { id, type, command, tests, cwd, timeout, proof } = ac;
+    try {
+      const run = runs.get(runKey);
+      const durationMs = run.claimed ? 0 : run.durationMs;
+      run.claimed = true;
       for (const name of tests) {
-        const matches = actual.filter(test => test.name === name);
+        const matches = run.actual.filter(test => test.name === name);
         if (matches.length !== 1) throw Error('Missing or ambiguous passing test: ' + name);
         if (browser) browserEvidence(ac, matches[0]);
       }
       receipts.push({ fingerprint: hash, id, type, command, tests, cwd, exit: 0, timeout, ...(proof && { proof }),
-        durationMs: Date.now() - start, outputDigest: createHash('sha256').update(output).digest('hex') });
+        durationMs, outputDigest: run.outputDigest });
     } catch (e) { throw Error(id + ': ' + e.message); }
   }
   return receipts;

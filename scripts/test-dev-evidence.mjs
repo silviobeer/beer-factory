@@ -56,6 +56,28 @@ try {
   git("commit", "-m", "repair");
   assert.throws(() => check(), /stale/);
   assert.throws(() => assertEvidence(space, [ac], [row], fingerprint(space, [ac])), /receipt/);
+  // Doc-only commits preserve verified code evidence when validated with docOnlyFrom, while non-doc or env changes fail.
+  const codeHead = git("rev-parse", "HEAD");
+  const codeHash = fingerprint(space, [ac]);
+  const codeRow = { ...ac, exit: 0, durationMs: 12, outputDigest: "1".repeat(64), fingerprint: codeHash };
+  fs.mkdirSync(join(path, "docs"), { recursive: true });
+  fs.writeFileSync(join(path, "README.md"), "Updated docs\n");
+  fs.writeFileSync(join(path, "docs", "guide.md"), "Guide\n");
+  git("add", "README.md", "docs/guide.md");
+  git("commit", "-m", "docs");
+  assert.throws(() => assertEvidence(space, [ac], [codeRow], codeHash), /stale/);
+  assertEvidence(space, [ac], [codeRow], codeHash, { docOnlyFrom: codeHead });
+  assert.equal(fingerprint(space, [ac], { docOnlyFrom: codeHead }), codeHash);
+  process.env.FIXTURE_INPUT = "changed";
+  assert.throws(() => assertEvidence(space, [ac], [codeRow], codeHash, { docOnlyFrom: codeHead }), /stale/);
+  process.env.FIXTURE_INPUT = "one";
+  fs.writeFileSync(join(path, "README.md"), "dirty doc\n");
+  assert.throws(() => assertEvidence(space, [ac], [codeRow], codeHash, { docOnlyFrom: codeHead }), /dirty/);
+  git("checkout", "--", "README.md");
+  fs.writeFileSync(join(path, "src.js"), "code\n");
+  git("add", "src.js");
+  git("commit", "-m", "sneaky code");
+  assert.throws(() => assertEvidence(space, [ac], [codeRow], codeHash, { docOnlyFrom: codeHead }), /non-documentation/);
   console.log("dev-evidence: ok");
 } finally {
   fs.rmSync(path, { recursive: true, force: true });

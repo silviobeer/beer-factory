@@ -52,5 +52,31 @@ try {
     report({});
     await run({ type, command: browser.command, tests: ['save'] });
   }
+  // Criteria sharing the same (cwd, command) execute once per gate pass and still emit individual receipts.
+  const counter = join(path, 'app/runs.count');
+  const sharedCmd = 'echo x >> runs.count && node --test example.test.mjs';
+  fixture("('rejects', () => {});");
+  const pair = await gate({ path }, [
+    { ...check, id: 'AC-1', command: sharedCmd, tests: ['saves'], timeout: 10 },
+    { ...check, id: 'AC-2', command: sharedCmd, tests: ['rejects'], timeout: 30 },
+  ]);
+  assert.equal(pair.length, 2);
+  assert.equal(pair[0].outputDigest, pair[1].outputDigest);
+  assert.equal(pair[1].durationMs, 0);
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync(counter, 'utf8').trim().split('\n').length, 1);
+  // Strictest timeout in a deduplicated group is enforced.
+  await assert.rejects(gate({ path }, [
+    { ...check, id: 'AC-1', command: 'sleep 10', tests: ['saves'], timeout: 30 },
+    { ...check, id: 'AC-2', command: 'sleep 10', tests: ['rejects'], timeout: 1 },
+  ]), /timeout/);
+  // Independent unit commands execute concurrently (deterministic barrier, immune to CPU load).
+  const barrier = (me, peer) =>
+    `touch ${me}.started && for i in $(seq 1 100); do [ -e ${peer}.started ] && break; sleep 0.05; done && [ -e ${peer}.started ] && node --test example.test.mjs`;
+  const concurrent = await gate({ path }, [
+    { ...check, id: 'AC-1', command: barrier('a', 'b'), tests: ['saves'], timeout: 10 },
+    { ...check, id: 'AC-2', command: barrier('b', 'a'), tests: ['rejects'], timeout: 10 },
+  ]);
+  assert.equal(concurrent.length, 2);
   console.log('dev-gate: ok');
 } finally { rmSync(path, { recursive: true, force: true }); }

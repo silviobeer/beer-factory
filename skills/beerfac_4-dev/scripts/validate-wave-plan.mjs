@@ -445,6 +445,9 @@ function validateMain(args) {
   for (const key of ["build_artifacts", "coverage_artifacts"]) {
     if (config[key] !== undefined && (!Array.isArray(config[key]) || !config[key].length || !config[key].every(isText))) fail(`${key} must be a non-empty string array`);
   }
+  if (config.build_final_wave_only !== undefined && typeof config.build_final_wave_only !== "boolean") {
+    fail("build_final_wave_only must be a boolean");
+  }
   if (config.coverage_cmd && !config.coverage_artifacts?.length) fail("coverage_cmd requires coverage_artifacts");
 
   const phaseCommands = config.phase_commands;

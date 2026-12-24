@@ -31,7 +31,7 @@ Export `FACTORY_DEV_WRITER` and `FACTORY_DEV_REVIEWER` in the launching shell. E
 
 Default to local reports with `FACTORY_DEV_PUBLISH` unset. For explicitly authorized hosted delivery, verify each origin and target branch and set this variable to the reviewed plan's `github` or `gitlab` destination.
 
-- At checkpoint run `factory dev run PROJ-<X>-<theme> --approve DIGEST` with the approved digest. The supervisor validates inputs and requests independent review before sealing approval.
+- At checkpoint run `factory dev run PROJ-<X>-<theme> --approve DIGEST` with the approved digest. The supervisor validates the approved inputs and prerequisites before sealing CP1.
 - For an eligible resume run `factory dev run PROJ-<X>-<theme>` without flags.
 
 Read the returned action and any `waiting` message even on exit 0. On failure preserve evidence and worktrees. Resolve the reported blocker and repeat step 1. Never reset state, delete a lease, bypass a check or carry approval across changed inputs.

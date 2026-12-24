@@ -10,14 +10,26 @@ AUTH_BUDGET_NEGATIVE_CONTROL=false
 AC_ONLY=false
 AC_ONLY_FAILED=false
 EXTERNAL_BLOCKED=false
-case "${1:-}" in
-  --status) STATUS_ONLY=true; shift ;;
-  --auth-budget-negative-control) AUTH_BUDGET_NEGATIVE_CONTROL=true; shift ;;
-  --ac-only) AC_ONLY=true; shift ;;
-esac
+VERIFIED_RECEIPTS_FILE=""
+while [[ $# -gt 0 ]]; do
+  case "${1:-}" in
+    --status) STATUS_ONLY=true; shift ;;
+    --auth-budget-negative-control) AUTH_BUDGET_NEGATIVE_CONTROL=true; shift ;;
+    --ac-only) AC_ONLY=true; shift ;;
+    --verified-receipts)
+      [[ $# -ge 2 && -n "$2" ]] || { echo "Usage: $0 [--status|--auth-budget-negative-control|--ac-only] [--verified-receipts <file>] <wave-number> <proj-x> <theme>" >&2; exit 64; }
+      VERIFIED_RECEIPTS_FILE="$2"; shift 2 ;;
+    --*) echo "Usage: $0 [--status|--auth-budget-negative-control|--ac-only] [--verified-receipts <file>] <wave-number> <proj-x> <theme>" >&2; exit 64 ;;
+    *) break ;;
+  esac
+done
 WAVE="${1:-}"; PROJ="${2:-}"; THEME="${3:-}"
-if [[ -z "$WAVE" || -z "$PROJ" || -z "$THEME" || ! "$WAVE" =~ ^[1-9][0-9]*$ ]]; then
-  echo "Usage: $0 [--status|--auth-budget-negative-control|--ac-only] <wave-number> <proj-x> <theme>" >&2
+if [[ -z "$WAVE" || -z "$PROJ" || -z "$THEME" || $# -gt 3 || ! "$WAVE" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Usage: $0 [--status|--auth-budget-negative-control|--ac-only] [--verified-receipts <file>] <wave-number> <proj-x> <theme>" >&2
+  exit 64
+fi
+if [[ -n "$VERIFIED_RECEIPTS_FILE" && ! -f "$VERIFIED_RECEIPTS_FILE" ]]; then
+  echo "wave-gate: verified receipts file not found: $VERIFIED_RECEIPTS_FILE" >&2
   exit 64
 fi
 
@@ -1086,6 +1098,28 @@ for index in "${AC_ORDER[@]}"; do
     echo "   ✓ AC ${id} command already green for this code (fingerprint ${CODE_FP:0:12}) at ${VERIFIED_HEAD}; reused"
     continue
   fi
+  if [[ "$has_ext" != true && -n "$VERIFIED_RECEIPTS_FILE" ]]; then
+    vr_hit=$(jq -r --arg id "$id" --arg command "$command" --arg head "$VERIFIED_HEAD" '
+      def norm: gsub("[[:space:]]+"; " ") | sub("^ "; "") | sub(" $"; "");
+      [.[]? | select(
+        type == "object" and .id == $id and .exit == 0 and .head == $head
+        and ((.cwd // ".") == "." or (.cwd // ".") == "./")
+        and ((.command // "") | norm) == ($command | norm)
+        and (.tests | type == "array" and length > 0)
+        and (.outputDigest | type == "string" and test("^[0-9a-f]{64}$"))
+      )][0] | if . == null then empty else [(.tests | length | tostring), .outputDigest] | @tsv end
+    ' "$VERIFIED_RECEIPTS_FILE" 2>/dev/null || true)
+    if [[ -n "$vr_hit" ]]; then
+      IFS=$'\t' read -r vr_selected vr_digest <<<"$vr_hit"
+      assert_verified_head; assert_clean_worktree
+      vr_log="${BASE}/5_progress/ralph-wave-${WAVE}-ac-$((index+1))-dev-gate.log"
+      printf 'Verified by dev-gate\nid: %s\nhead: %s\noutputDigest: %s\nselected: %s\ncommand: %s\n' \
+        "$id" "$VERIFIED_HEAD" "$vr_digest" "$vr_selected" "$command" >"$vr_log"
+      record_ac "$index" "$id" "$task" "$command" "$tests" "$auth" 1 0 "$vr_selected" passed "$vr_log" "$VERIFIED_HEAD" 0 true
+      echo "   ✓ AC ${id} already verified by dev-gate at ${VERIFIED_HEAD} (digest ${vr_digest:0:12}); reused"
+      continue
+    fi
+  fi
   failed=$(jq -r --arg pass "$PASS_ID" --arg command "$command" --argjson tests "$tests" --argjson auth "$auth" '
     [.commands[]? | select(.pass_id==$pass and .command==$command and .test_files==$tests and .auth_consuming==$auth and (.status=="failed" or .status=="failed_empty_selection" or .status=="stalled"))][0]
     | if . == null then empty else [(.attempts|tostring), (.rc|tostring), (.selected|tostring), .status, .log] | @tsv end' "$RALPH_STATE")
@@ -1452,8 +1486,18 @@ else echo "   (component registry unavailable/not applicable — skipped)"; fi
 
 step "5–6/6 Build and CodeRabbit wave review (last so environmental smoke failures cost no review)"
 BUILD_CMD=$(jq -r '.build_cmd // empty' "$CFG"); [[ -n "$BUILD_CMD" ]] || fail "build_cmd missing"
+BUILD_FINAL_ONLY=$(jq -r 'if .build_final_wave_only == true then "true" else "false" end' "$CFG")
+SKIP_BUILD=false
+if [[ "$BUILD_FINAL_ONLY" == true && "$LAST_WAVE" != true ]]; then
+  SKIP_BUILD=true
+  echo "   (build deferred to final wave: build_final_wave_only=true)"
+fi
 if [[ "$CODERABBIT_ENABLED" != true ]]; then
-  echo "⚠ CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config) — no automatic wave code review runs; build still runs"
+  if [[ "$SKIP_BUILD" == true ]]; then
+    echo "⚠ CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config) — no automatic wave code review runs"
+  else
+    echo "⚠ CodeRabbit: DISABLED (opt-in, coderabbit.enabled is not true in wave-gate-config) — no automatic wave code review runs; build still runs"
+  fi
 fi
 # An attempt number is free only if neither CodeRabbit nor build evidence uses it (a disabled run leaves only a build log).
 next_attempt 1 \
@@ -1467,12 +1511,15 @@ BUILD_LOG="${BASE}/5_progress/build-wave-${WAVE}-attempt-${attempt}.log"
 CR_STDERR="${BASE}/5_progress/coderabbit-wave-${WAVE}-attempt-${attempt}.stderr.log"
 # Commands overlap when capacity permits; the coordinator checks results and writes the ledger.
 # Without --foreground, timeout contains each command's children in its own group.
-BUILD_INPUTS=$(node "$SCRIPT_DIR/quality.mjs" "$PROJ" "$THEME" snapshot)
+BUILD_INPUTS=""
+BUILD_RC=0
 started=$(date +%s)
 COMMAND_CAP=$(jq -r '.resources.max_parallel_commands // 2' "$CFG")
-"${SETSID_BIN[@]}" bash -c "$TIMED_RESOURCE_RUN" _ "$SCRIPT_DIR/compat.sh" "${BUILD_LOG}.duration" "$CFG" build "${TIMEOUT_BIN[@]}" --kill-after=5s "$BUILD_TIMEOUT" bash -c "$BUILD_CMD" >"$BUILD_LOG" 2>&1 & BUILD_PID=$!
-BUILD_RC=0
-if [[ "$COMMAND_CAP" == 1 ]]; then wait "$BUILD_PID" || BUILD_RC=$?; BUILD_PID=""; fi
+if [[ "$SKIP_BUILD" != true ]]; then
+  BUILD_INPUTS=$(node "$SCRIPT_DIR/quality.mjs" "$PROJ" "$THEME" snapshot)
+  "${SETSID_BIN[@]}" bash -c "$TIMED_RESOURCE_RUN" _ "$SCRIPT_DIR/compat.sh" "${BUILD_LOG}.duration" "$CFG" build "${TIMEOUT_BIN[@]}" --kill-after=5s "$BUILD_TIMEOUT" bash -c "$BUILD_CMD" >"$BUILD_LOG" 2>&1 & BUILD_PID=$!
+  if [[ "$COMMAND_CAP" == 1 ]]; then wait "$BUILD_PID" || BUILD_RC=$?; BUILD_PID=""; fi
+fi
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
   echo "   CodeRabbit range: ${REVIEW_LABEL} [${REVIEW_MODE}]"
   "${SETSID_BIN[@]}" bash -c "$TIMED_RESOURCE_RUN" _ "$SCRIPT_DIR/compat.sh" "${CR_RAW}.duration" "$CFG" review "${TIMEOUT_BIN[@]}" --kill-after=5s "$CODERABBIT_TIMEOUT" coderabbit review --agent --base-commit "$REVIEW_BASE" >"$CR_RAW" 2>"$CR_STDERR" & CR_PID=$!
@@ -1480,21 +1527,27 @@ fi
 if [[ -n "$BUILD_PID" ]]; then wait "$BUILD_PID" || BUILD_RC=$?; BUILD_PID=""; fi
 CR_RC=0
 if [[ -n "$CR_PID" ]]; then wait "$CR_PID" || CR_RC=$?; CR_PID=""; fi
-BUILD_DURATION=$(read_duration "${BUILD_LOG}.duration")
+[[ "$SKIP_BUILD" == true ]] || BUILD_DURATION=$(read_duration "${BUILD_LOG}.duration")
 [[ "$CODERABBIT_ENABLED" != true ]] || CR_DURATION=$(read_duration "${CR_RAW}.duration")
 [[ "$BUILD_RC" != 77 && "$CR_RC" != 77 ]] || infra_fail "build/review resource admission failed" 77
-[[ "$BUILD_RC" -eq 124 ]] || warn_headroom "build" "$BUILD_DURATION" "$BUILD_TIMEOUT"
+[[ "$SKIP_BUILD" == true || "$BUILD_RC" -eq 124 ]] || warn_headroom "build" "$BUILD_DURATION" "$BUILD_TIMEOUT"
 [[ "$CODERABBIT_ENABLED" != true || "$CR_RC" -eq 124 ]] || warn_headroom "CodeRabbit" "$CR_DURATION" "$CODERABBIT_TIMEOUT"
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
-  echo "   Build exit ${BUILD_RC}; CodeRabbit exit ${CR_RC}; build/review phase $(( $(date +%s) - started ))s"
+  if [[ "$SKIP_BUILD" == true ]]; then
+    echo "   Build deferred (build_final_wave_only); CodeRabbit exit ${CR_RC}; review phase $(( $(date +%s) - started ))s"
+  else
+    echo "   Build exit ${BUILD_RC}; CodeRabbit exit ${CR_RC}; build/review phase $(( $(date +%s) - started ))s"
+  fi
   [[ ! -s "$CR_STDERR" ]] || cat "$CR_STDERR" >&2
-else
+elif [[ "$SKIP_BUILD" != true ]]; then
   echo "   Build exit ${BUILD_RC}; CodeRabbit DISABLED (not run); build phase $(( $(date +%s) - started ))s"
 fi
 assert_verified_head; assert_clean_worktree
-[[ "$BUILD_RC" -ne 124 ]] || fail "build timed out (log: $BUILD_LOG)"
-[[ "$BUILD_RC" -eq 0 ]] || { cat "$BUILD_LOG" >&2; fail "build failed with exit ${BUILD_RC} (log: $BUILD_LOG)"; }
-node "$SCRIPT_DIR/quality.mjs" "$PROJ" "$THEME" record-build "$BUILD_LOG" "$VERIFIED_HEAD" "$BUILD_INPUTS"
+if [[ "$SKIP_BUILD" != true ]]; then
+  [[ "$BUILD_RC" -ne 124 ]] || fail "build timed out (log: $BUILD_LOG)"
+  [[ "$BUILD_RC" -eq 0 ]] || { cat "$BUILD_LOG" >&2; fail "build failed with exit ${BUILD_RC} (log: $BUILD_LOG)"; }
+  node "$SCRIPT_DIR/quality.mjs" "$PROJ" "$THEME" record-build "$BUILD_LOG" "$VERIFIED_HEAD" "$BUILD_INPUTS"
+fi
 if [[ "$CODERABBIT_ENABLED" == true ]]; then
   : >"$CR_NORMALIZED"
   if ! jq -c 'select(.type=="finding") | {source:"coderabbit",severity:((.severity // null)|if type=="string" then ascii_downcase | if .=="blocker" then "critical" elif .=="major" then "high" elif .=="minor" or .=="trivial" or .=="info" then "low" elif .=="moderate" then "medium" else . end else . end),category:(.category // null),summary:((.codegenInstructions // null)|if type=="string" then gsub("^(\\*\\*)?🤖?[[:space:]]*Prompt for AI Agents:?\\*\\*?[[:space:]]*";"") | sub("^Verify each finding against the latest code and only fix it if needed\\.[[:space:]]*";"") else . end),file:(.fileName // null),line:(.line // .startLine // null),anchor:(.anchor // null)}' "$CR_RAW" >"$CR_NORMALIZED"; then
@@ -1552,6 +1605,11 @@ stage_close
 TIMINGS_LINE="Timings: ${STAGE_TIMINGS} ; total $(fmt_duration $((SECONDS - GATE_START)))"
 WAVE_PLAN="${BASE}/3-4_plan/PROJ-${PROJ}-wave-${WAVE}-plan.md"
 STORIES=$({ [[ -f "$WAVE_PLAN" ]] && awk '/^## /{p=($0=="## User Stories in this Wave")} p' "$WAVE_PLAN" | grep -oE 'PROJ-[A-Za-z0-9-]+-(PRD-[0-9]+|ENG)-US-[0-9]+' | sort -u -t- -k2,2n -k4,4n -k6,6n | paste -sd, - | sed 's/,/, /g'; } || true)
+if [[ "$SKIP_BUILD" == true ]]; then
+  BUILD_LINE="deferred to final wave (build_final_wave_only)"
+else
+  BUILD_LINE="\`${BUILD_CMD}\`"
+fi
 cat >>"$PROGRESS" <<EOF
 
 ### Wave ${WAVE} Gate — PASSED ($TS)
@@ -1560,7 +1618,7 @@ cat >>"$PROGRESS" <<EOF
 - [x] Declared broad regressions: ${REG_COUNT} commands green${REG_REUSED_NOTE}
 - [x] Complexity: ${COMPLEXITY_LINE}
 - [x] Architecture rules: ${ARCH_RULES_LINE}
-- [x] Build: \`${BUILD_CMD}\`
+- [x] Build: ${BUILD_LINE}
 - [x] ${CODERABBIT_LINE}
 - [x] Component registry: checked
 - [x] Smoke/authenticated E2E: ${ROUTES_STR}

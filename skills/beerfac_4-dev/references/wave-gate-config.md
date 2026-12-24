@@ -84,7 +84,7 @@ This reference covers the schema, judgment rules, and hook/resource contracts th
 }
 ```
 
-Optional top-level keys (`lint_cmd`, `build_artifacts`, `coverage_cmd` + `coverage_artifacts`, `complexity_cmd`, `arch_rules_cmd`, `mutation_cmd`, `coderabbit`, `ac_only_defer_after_red`, `sonar_required`, `resources`, `app_root`, `worktree_links`) are omitted until needed. `resources.test_workers` has no default and is omitted deliberately so it is not copied blindly.
+Optional top-level keys (`lint_cmd`, `build_artifacts`, `build_final_wave_only`, `coverage_cmd` + `coverage_artifacts`, `complexity_cmd`, `arch_rules_cmd`, `mutation_cmd`, `coderabbit`, `ac_only_defer_after_red`, `sonar_required`, `resources`, `app_root`, `worktree_links`) are omitted until needed. `resources.test_workers` has no default and is omitted deliberately so it is not copied blindly.
 
 ## Schema Reference
 
@@ -93,6 +93,7 @@ Optional top-level keys (`lint_cmd`, `build_artifacts`, `coverage_cmd` + `covera
 | Key | Type / Required | Purpose |
 | --- | --- | --- |
 | `build_cmd` | string (required by gate) | Project build command run in the build/review phase. |
+| `build_final_wave_only` | boolean (optional, default `false`) | Defer `build_cmd` to the final wave when `true`, skipping redundant builds on intermediate waves. |
 | `sonar_cmd` | non-empty string (required) | Real Sonar entry point for the PROJ-end Quality Gate; keep non-empty even when unconfigured. |
 | `sonar_required` | boolean (optional) | Forces mandatory Sonar analysis (`false` never overrides root `sonar-project.properties`). |
 | `timeouts` | object (required by gate) | Required: `ac_seconds`, `build_seconds`, `browser_seconds` (+ `coderabbit_seconds` if CodeRabbit enabled; enforced by gate, not validator). Optional: `ralph_stall_seconds`, `complexity_seconds`, `arch_rules_seconds` (default `ac_seconds`), `mutation_seconds`. |

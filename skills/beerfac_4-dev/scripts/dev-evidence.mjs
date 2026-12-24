@@ -34,7 +34,9 @@ export function dirtyWorktree(cwd, env = process.env) {
     .filter(line => line && !/(^|\/)PROJ-\d+-[^/]+\/logs\//.test(line.slice(3)));
 }
 
-function snapshot(workspace, criteria) {
+export const DOC_ONLY_RE = /^(docs\/|README(?:\.|$)|AGENTS\.md$|CLAUDE\.md$)|\/agent\.md$/;
+
+function snapshot(workspace, criteria, options = {}) {
   const { path, id, branch, base } = workspace;
   const git = (...args) => execFileSync("git", args, {
     cwd: path, encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
@@ -45,6 +47,14 @@ function snapshot(workspace, criteria) {
   const ref = git("rev-parse", "--abbrev-ref", "HEAD").trim();
   if (branch && ref !== branch) throw Error("unexpected evidence branch");
   if (base) git("merge-base", "--is-ancestor", base, head);
+  let effectiveHead = head;
+  if (options.docOnlyFrom && options.docOnlyFrom !== head) {
+    git("merge-base", "--is-ancestor", options.docOnlyFrom, head);
+    const diff = git("diff", "--no-renames", "--name-only", "-z", options.docOnlyFrom, head)
+      .split("\0").filter(Boolean);
+    if (!diff.every(file => DOC_ONLY_RE.test(file))) throw Error("non-documentation change since verified head");
+    effectiveHead = options.docOnlyFrom;
+  }
   const dirty = dirtyWorktree(path);
   const changes = dirty.map(line => [line, fileInput(join(root, line.slice(3)))]);
   const env = [...new Set(criteria.flatMap(ac => ac.env ?? []))].sort()
@@ -56,16 +66,16 @@ function snapshot(workspace, criteria) {
     if (rel === ".." || rel.startsWith(".." + sep) || !statSync(cwd).isDirectory()) throw Error("Unsafe cwd");
     return [dir, rel, ...[".env", ".env.local", "wave-gate-config.json"].map(name => fileInput(join(cwd, name), true))];
   });
-  const inputs = { id, root, base, head, ref, changes, criteria, env, config };
+  const inputs = { id, root, base, head: effectiveHead, ref, changes, criteria, env, config };
   return { hash: digest(JSON.stringify(stable(inputs))), dirty };
 }
 
-export function fingerprint(workspace, criteria) {
-  return snapshot(workspace, criteria).hash;
+export function fingerprint(workspace, criteria, options) {
+  return snapshot(workspace, criteria, options).hash;
 }
 
-export function assertEvidence(workspace, criteria, receipts, expectedHash) {
-  const { hash, dirty } = snapshot(workspace, criteria);
+export function assertEvidence(workspace, criteria, receipts, expectedHash, options) {
+  const { hash, dirty } = snapshot(workspace, criteria, options);
   if (dirty.length) throw Error("dirty worktree: " + workspace.id);
   if (hash !== expectedHash) throw Error("stale verification inputs: " + workspace.id);
   if (!Array.isArray(receipts) || !criteria.length || receipts.length !== criteria.length ||

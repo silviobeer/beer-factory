@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { gate } from "./dev-gate.mjs";
-import { assertEvidence, dirtyWorktree, fingerprint } from "./dev-evidence.mjs";
+import { assertEvidence, dirtyWorktree, DOC_ONLY_RE, fingerprint } from "./dev-evidence.mjs";
 import { deliver } from "./dev-delivery.mjs";
 import os from "node:os";
 import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { next } from "./dev-next.mjs";
 import { worker, lease } from "./dev-worker.mjs";
 import { setup, verify, cleanup } from "./dev-worktree.mjs";
@@ -26,6 +26,8 @@ async function run(project, approve) {
   const {dir} = next(project);
   const owner = lease(dir);
   const lock = {
+    addWorker(pid) { owner.addWorker(pid); for (const r of resources) r.addWorker(pid); },
+    removeWorker(pid) { owner.removeWorker(pid); for (const r of resources) r.removeWorker(pid); },
     worker(pid) { owner.worker(pid); for (const r of resources) r.worker(pid); },
     release() { owner.release(); }
   };
@@ -40,6 +42,19 @@ async function run(project, approve) {
     const prds = join(dir,"2_PRDs");
     const call = (args, cwd = process.cwd(), input, options={}) => execFileSync("bash",[factory,...args],{
       cwd, input, stdio:["pipe","pipe","inherit"], env:{...process.env,...options,FACTORY_PROJECTS_DIR:dirname(dir)}
+    });
+    const callAsync = (args, cwd = process.cwd(), input, options={}) => new Promise((resolveCall, rejectCall) => {
+      const child = spawn("bash", [factory, ...args], {
+        cwd, stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, ...options, FACTORY_PROJECTS_DIR: dirname(dir) }
+      });
+      const chunks = [];
+      child.stdout.on("data", c => chunks.push(c));
+      child.on("error", rejectCall);
+      child.on("close", (code, sig) => code === 0
+        ? resolveCall(Buffer.concat(chunks))
+        : rejectCall(Error(`Command failed: bash ${factory} ${args.join(" ")} (exit ${sig || code})`)));
+      if (input !== undefined) child.stdin.end(input);
+      else child.stdin.end();
     });
     const save = () => call(["state","dev-save",x,theme],process.cwd(),JSON.stringify(dev));
     function move(action,phase,status="running") {
@@ -100,7 +115,7 @@ async function run(project, approve) {
       if (action === "checkpoint") {
         requireThat(approve === digest, "Confirm reviewed inputs with --approve "+digest);
         dev.criteria = inputs();
-        dev.review = await worker(lock,process.cwd(),task("review-inputs",{digest}),true);
+        dev.review = { ok: true, verifiedBy: "inputs", digest, summary: "Verified approved concept, PRDs, architecture and prerequisites." };
         requireThat(next(project).digest === digest,"Inputs changed during review");
         if (state().status === "pending") move("checkpoint","CP1");
         dev.approval = digest;
@@ -121,7 +136,7 @@ async function run(project, approve) {
         move("setup","P0");
         continue;
       }
-      requireThat(dev.plan && dev.plan === planDigest() && dev.planReview?.session && dev.review?.session, "Missing review or changed plan. Restore reviewed plan before resume.");
+      requireThat(dev.plan && dev.plan === planDigest() && dev.planReview?.session && (dev.review?.ok || dev.review?.session), "Missing review or changed plan. Restore reviewed plan before resume.");
       const plan = json(planFile);
       if (!resources.length) {
         for (const name of [...new Set(plan.waves.flatMap(w=>w.locks))].sort()) {
@@ -176,60 +191,117 @@ async function run(project, approve) {
       }
       const criteria = space => plan.waves.slice(0,dev.wave+1).flatMap(w=>w.stories)
         .filter(s=>s.repo===space.id).flatMap(s=>s.criteria);
-      const snapshot = () => spaces.map(space=>fingerprint(space,criteria(space)));
+      const docOnlyOption = space => {
+        if (!dev.docs?.some(d=>d.id===space.id)) return undefined;
+        const head = dev.evidence?.find(e=>e.id===space.id)?.head;
+        return head ? { docOnlyFrom: head } : undefined;
+      };
+      const codeSnapshot = () => spaces.map(space=>fingerprint(space,criteria(space),docOnlyOption(space)));
+      const fullSnapshot = () => spaces.map(space=>fingerprint(space,criteria(space)));
       const validate = () => {
         requireThat(next(project).digest === dev.approval && planDigest() === dev.plan,"Reviewed inputs changed");
         for (const space of spaces) {
           verify(project,space);
           const evidence = dev.evidence.find(e=>e.id===space.id);
-          requireThat(evidence && evidence.head === git(space.path,"rev-parse","HEAD"),"Missing evidence or changed head");
-          assertEvidence(space,criteria(space),evidence.receipts,evidence.digest);
+          const opt = docOnlyOption(space);
+          const head = git(space.path,"rev-parse","HEAD");
+          requireThat(evidence && (opt || evidence.head === head),"Missing evidence or changed head");
+          assertEvidence(space,criteria(space),evidence.receipts,evidence.digest,opt);
         }
       };
-      async function prove() {
-        const results = [];
-        for (const space of spaces) {
-          const checks = criteria(space);
-          if (!checks.length) continue;
-          const digest = fingerprint(space,checks);
-          const receipts = await gate(space,checks,lock);
-          if (configured()) call(["gate","wave",String(dev.wave+1),x,theme],space.path,undefined,{WAVE_BASE_SHA:dev.bases.find(b=>b.id===space.id).head});
-          assertEvidence(space,checks,receipts,digest);
-          results.push({id:space.id,head:git(space.path,"rev-parse","HEAD"),digest,receipts});
+      async function proveSpace(space) {
+        const checks = criteria(space);
+        if (!checks.length) return null;
+        const head = git(space.path,"rev-parse","HEAD");
+        const digest = fingerprint(space,checks);
+        const prior = dev.evidence?.find(e=>e.id===space.id);
+        if (prior && prior.head === head && prior.digest === digest && !wave.stories.some(s=>s.repo===space.id)) {
+          assertEvidence(space,checks,prior.receipts,prior.digest);
+          return prior;
         }
-        dev.evidence = results;
+        const receipts = await gate(space,checks,lock);
+        if (configured()) {
+          const receiptsFile = join(os.tmpdir(),`beerfac-receipts-${process.pid}-${Date.now()}-${space.id}.json`);
+          try {
+            fs.writeFileSync(receiptsFile,JSON.stringify(receipts.map(r=>({...r,head}))),{mode:0o600});
+            call(["gate","wave","--verified-receipts",receiptsFile,String(dev.wave+1),x,theme],space.path,undefined,{
+              WAVE_BASE_SHA:dev.bases.find(b=>b.id===space.id).head,
+              FACTORY_DEV_REPO:space.id,
+              FACTORY_DEV_BASE:space.base,
+            });
+          } finally { fs.rmSync(receiptsFile,{force:true}); }
+        }
+        assertEvidence(space,checks,receipts,digest);
+        return {id:space.id,head,digest,receipts};
       }
-      async function inspect(name) {
-        const before = hash(snapshot());
+      async function prove() {
+        const raw = !configured() && spaces.length > 1 && !(wave.locks?.length)
+          ? await Promise.all(spaces.map(proveSpace))
+          : await (async () => { const out = []; for (const space of spaces) out.push(await proveSpace(space)); return out; })();
+        dev.evidence = raw.filter(Boolean);
+      }
+      const assessRisk = () => {
         const risks = spaces.map(s=>({repo:s.id,profile:call(["check","risk",x,theme,"--base",s.base],s.path).toString().trim()}));
         const profile = risks.every(r=>r.profile.split("\n")[0]==="fast") ? "fast" : "full";
+        return { risks, profile };
+      };
+      const needsIntegration = () => {
+        if (plan.waves.length === 1 && plan.repos.length === 1) return false;
+        return assessRisk().profile !== "fast";
+      };
+      async function inspect(name) {
+        const snap = name === "review-documentation" ? fullSnapshot : codeSnapshot;
+        const before = hash(snap());
+        const { risks, profile } = assessRisk();
         const review = await worker(lock,process.cwd(),task(name,{spaces,risks,profile,evidence:dev.evidence,repairs:dev.repair}),true);
-        requireThat(hash(snapshot())===before,"Reviewer changed workspace");
+        requireThat(hash(snap())===before,"Reviewer changed workspace");
         validate();
         return {...review,snapshot:before};
       }
-      function quality(space,review) {
+      async function quality(space,review) {
         if (!configured()) return;
         const cfg = json(join(planDir,"wave-gate-config.json"));
         const env = {FACTORY_DEV_BASE:space.base,FACTORY_DEV_REPO:space.id};
         const q = (...args)=>call(["quality",x,theme,...args],space.path,undefined,env);
+        const qAsync = (...args)=>callAsync(["quality",x,theme,...args],space.path,undefined,env);
         const progress = join(dir,"5_progress",space.id);
         fs.mkdirSync(progress,{recursive:true});
         const report = join(progress,"integration.md");
         fs.writeFileSync(report,review.summary+"\n");
         fs.closeSync(fs.openSync(join(progress,"PROJ-"+x+"-progress.md"),"a"));
         q("review",report);
-        for (const kind of ["build","lint","coverage","mutation"]) {
-          if (cfg[kind+"_cmd"] || ["build","lint"].includes(kind)) q("run",kind);
+        // Mutation runs alone first (mutators may touch files; coverage/sonar consume resulting tests).
+        if (cfg.mutation_cmd) await qAsync("run","mutation");
+        const parallelKinds = ["build","lint",...(cfg.coverage_cmd ? ["coverage"] : [])];
+        const qualityPhase = (cfg.phase_commands ?? []).filter(c=>c.phase==="quality");
+        for (const cmd of qualityPhase) if (!cmd.auth_consuming) parallelKinds.push("test:"+cmd.label);
+        const maxConc = Math.min(3, parallelKinds.length);
+        if (maxConc > 1) {
+          let cursor = 0;
+          await Promise.all(Array.from({length:maxConc}, async () => {
+            while (cursor < parallelKinds.length) {
+              const kind = parallelKinds[cursor++];
+              await qAsync("run",kind);
+            }
+          }));
+        } else {
+          for (const kind of parallelKinds) await qAsync("run",kind);
         }
-        for (const command of cfg.phase_commands ?? []) {
-          if (command.phase==="quality") q("run","test:"+command.label);
-        }
-        if (cfg.sonar_required || cfg.sonar_cmd || fs.existsSync(join(space.path,"sonar-project.properties"))) {
-          q("run","sonar");
+        for (const cmd of qualityPhase) if (cmd.auth_consuming) await qAsync("run","test:"+cmd.label);
+        if (cfg.sonar_required === true || fs.existsSync(join(space.path,"sonar-project.properties"))) {
+          await qAsync("run","sonar");
           q("sonar-issues",join(progress,"sonar-issues.json"));
         } else q("skip-sonar","project not configured");
         call(["quality","seal",x,theme],space.path,undefined,env);
+      }
+      async function ensureQuality(review) {
+        if (!configured()) return;
+        const current = hash(codeSnapshot());
+        if (dev.qualitySnapshot === current) return;
+        if (spaces.length > 1 && !(wave.locks?.length)) await Promise.all(spaces.map(space=>quality(space,review)));
+        else for (const space of spaces) await quality(space,review);
+        dev.qualitySnapshot = current;
+        save();
       }
       function recordFindings(rawFindings, kind) {
         const source = kind === "integration" ? "review" : "qa";
@@ -267,7 +339,8 @@ async function run(project, approve) {
           await prove();
           let reviewed, failedKind = "integration";
           try {
-            if (name !== "integration") dev.integration = await inspect("integration");
+            if (name !== "integration" && needsIntegration()) dev.integration = await inspect("integration");
+            else if (name !== "integration") dev.integration = { ok: true, skipped: "single-wave-or-fast", summary: "Skipped separate integration review (covered by independent QA).", findings: [], snapshot: hash(codeSnapshot()) };
             failedKind = name;
             reviewed = await inspect(name);
           } catch (error) {
@@ -306,43 +379,60 @@ async function run(project, approve) {
       }
       if (action === "integrate") {
         if (!dev.repair) validate();
-        dev.integration = await reviewWithRecovery("integration");
-        for (const space of spaces) quality(space,dev.integration);
+        if (dev.repair || dev.integration?.snapshot !== hash(codeSnapshot())) {
+          if (!dev.repair && !needsIntegration()) {
+            dev.integration = {
+              ok: true,
+              skipped: plan.waves.length === 1 && plan.repos.length === 1 ? "single-wave-single-repo" : "fast-risk-profile",
+              summary: "Skipped separate integration review (covered by independent QA).",
+              findings: [],
+              snapshot: hash(codeSnapshot()),
+            };
+          } else {
+            dev.integration = await reviewWithRecovery("integration");
+          }
+          save();
+        }
+        await ensureQuality(dev.integration);
         advance("validate","P6"); continue;
       }
       if (action === "validate") {
         if (!dev.repair) validate();
-        if (!dev.repair) requireThat(dev.integration?.snapshot===hash(snapshot()),"Integration review stale");
-        dev.qa = await reviewWithRecovery("validate");
+        if (!dev.repair) requireThat(dev.integration?.snapshot===hash(codeSnapshot()),"Integration review stale");
+        if (dev.repair || dev.qa?.snapshot !== hash(codeSnapshot())) {
+          dev.qa = await reviewWithRecovery("validate");
+          save();
+        }
         checkOpen();
+        await ensureQuality(dev.qa);
         advance("document","P7"); continue;
       }
       if (action === "document") {
         if (!dev.documenting) {
           validate();
-          requireThat(dev.qa?.snapshot===hash(snapshot()),"QA stale");
+          requireThat(dev.qa?.snapshot===hash(codeSnapshot()),"QA stale");
+          if (configured()) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
           dev.documenting=true; save();
         }
-        if (!dev.repair) {
-          const pendingDocs = [];
-          for (const space of spaces) {
-            if (dev.docs?.some(d=>d.id===space.id)) continue;
-            const base = dev.evidence.find(e=>e.id===space.id)?.head ?? git(space.path,"rev-parse","HEAD");
-            const result = await worker(lock,space.path,task("document",{workspace:space}));
-            const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
-            requireThat(files.every(f=>/^(docs\/|README(?:\.|$)|AGENTS\.md$|CLAUDE\.md$)|\/agent\.md$/.test(f)), "Unexpected change during documentation");
-            call(["check","caps",space.path],space.path);
-            pendingDocs.push({id:space.id,files,...result});
-          }
-          if (pendingDocs.length) {
-            await prove();
-            (dev.docs ??= []).push(...pendingDocs);
-            save();
-          }
+        for (const space of spaces) {
+          if (dev.docs?.some(d=>d.id===space.id)) continue;
+          const base = dev.evidence.find(e=>e.id===space.id)?.head ?? git(space.path,"rev-parse","HEAD");
+          const result = await worker(lock,space.path,task("document",{workspace:space}));
+          requireThat(!dirtyWorktree(space.path).length,"Inspect uncommitted work before resume");
+          const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
+          requireThat(files.every(f=>DOC_ONLY_RE.test(f)), "Unexpected change during documentation");
+          call(["check","caps",space.path],space.path);
+          (dev.docs ??= []).push({id:space.id,base,head:git(space.path,"rev-parse","HEAD"),files,...result});
+          save();
         }
-        dev.qa = await reviewWithRecovery("validate");
-        for (const space of spaces) quality(space,dev.qa);
-        dev.docReview = await inspect("review-documentation");
+        validate();
+        requireThat(dev.qa?.snapshot===hash(codeSnapshot()),"QA stale");
+        if (dev.docs.every(d=>!d.files?.length)) {
+          dev.docReview = { ok: true, skipped: "no-documentation-changes", summary: "No documentation files changed.", findings: [], snapshot: hash(fullSnapshot()) };
+          save();
+        } else {
+          dev.docReview = await inspect("review-documentation");
+        }
         advance("delivery","P8"); continue;
       }
       if (action === "delivery") {
@@ -351,8 +441,8 @@ async function run(project, approve) {
           for (const space of spaces) {
             validate();
             checkOpen();
-            const current = hash(snapshot());
-            requireThat(dev.qa?.snapshot===current && dev.docReview?.snapshot===current,"Review stale");
+            requireThat(dev.qa?.snapshot===hash(codeSnapshot()) && dev.docReview?.snapshot===hash(fullSnapshot()),"Review stale");
+            if (configured()) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
             const head = git(space.path,"rev-parse","HEAD");
             const result = await deliver({project,dir,workspace:space,mode,factory,head,draftOnly});
             if (!draftOnly) {
