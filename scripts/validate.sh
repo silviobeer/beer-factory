@@ -248,6 +248,7 @@ harness dev-evidence node "$ROOT/scripts/test-dev-evidence.mjs"
 harness dev-delivery node "$ROOT/scripts/test-dev-delivery.mjs"
 harness dev-status node "$ROOT/scripts/test-dev-status.mjs"
 harness wave-gate-range2       bash "$ROOT/scripts/test-wave-gate.sh" --shard range2
+harness debt-markdown node "$ROOT/scripts/test-debt-markdown.mjs"
 harness debt-graph node "$ROOT/scripts/test-debt-graph.mjs"
 harness debt-maps node "$ROOT/scripts/test-debt-maps.mjs"
 harness document-validators    node "$ROOT/scripts/test-document-validators.mjs"

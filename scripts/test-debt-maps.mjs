@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { symlinkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
@@ -26,7 +26,17 @@ function testProfile(skills, kind, prefix, file, reference) {
   mkdirSync(run, { recursive: true });
   const page = join(run, file + '.html');
   const guide = readFileSync(join(skills, 'beerfac_debt-collector_' + kind, 'references', reference + '.md'), 'utf8');
-  writeFileSync(join(run, 'debt-collector-report.md'), guide.match(/## Opportunity 1: [^`]+/)[0] + '\n');
+  const sources = ['pipeline-input', 'adr-candidates', 'fitness-functions', 'evidence-index'];
+  if (kind === 'security') sources.push('threat-surface');
+  if (kind === 'tests') sources.push('baseline', 'orientation');
+  const urgent = kind === 'security' ? '## Urgent Active Findings\nRedacted handoff\n' : '';
+  const report = '# Review\n' + urgent + '## Scores\n| ID | Score |\n|---|---|\n| 1 | 32 |\n' +
+    guide.match(/## Opportunity 1: [^`]+/)[0] + '\n### Implementation\n1. Confirm behavior.\n' +
+    '## Hand-off\n<script>unsafe()</script>\n~~~\n## Opportunity 1: Example only\n~~~';
+  writeFileSync(join(run, 'debt-collector-report.md'), report);
+  for (const name of sources) writeFileSync(join(run, name + '.md'), 'Content from ' + name);
+  writeFileSync(join(run, 'raw.md'), 'Never embed this');
+  for (const name of ['packages','execution-report']) rmSync(join(run,name+'.md'),{force:true});
   const model = JSON.parse(guide.split('```json')[1].split('```')[0]);
   function render(input, error) {
     writeFileSync(join(run, file + '.json'), JSON.stringify(input));
@@ -47,6 +57,22 @@ function testProfile(skills, kind, prefix, file, reference) {
   const data = render(model);
   assert.equal(data.title, model.title);
   assert.equal(data.kind, kind);
+  const html = readFileSync(page, 'utf8');
+  assert.match(html, /id="opportunity-1"/);
+  assert.match(html, /<table>.*32<\/td>/s);
+  assert.match(html, /Confirm behavior/);
+  assert.doesNotMatch(html, /<script>unsafe|Never embed this|id="packages"/);
+  for (const name of sources) assert.ok(html.includes('Content from ' + name));
+  if (urgent) assert.ok(html.includes('Redacted handoff') && html.indexOf('Redacted handoff') < html.indexOf('id="map"'));
+  for (const name of ['packages','execution-report']) writeFileSync(join(run,name+'.md'), 'Verified ' + name);
+  render(model);
+  assert.match(readFileSync(page,'utf8'), /Verified packages.*Verified execution-report/s);
+  rmSync(join(run,'pipeline-input.md'));
+  render(model, /Missing or unsafe report source/);
+  symlinkSync('raw.md',join(run,'pipeline-input.md'));
+  render(model, /Missing or unsafe report source/);
+  rmSync(join(run,'pipeline-input.md'));
+  writeFileSync(join(run,'pipeline-input.md'), 'Content from pipeline-input');
   if (model.theme) assert.equal(data.theme.accent, model.theme.accent);
   render({ ...model, privateNotes: 'omitted' }, /unexpected field/);
   if (kind !== 'code') {

@@ -101,7 +101,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Mandatory Explicit User Approval Gate
 
-Present a concise package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a concise package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | action | files | controls (neg / pos) | risk | model tier | reviewer | verification |
@@ -224,7 +224,13 @@ Never trust a worker's summary alone. After every worker finishes:
 3. **Commit the updated run folder in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-security/<run-id>/packages.md _debt-collector-security/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-security): record execution report for <run-id>"
+run="_debt-collector-security/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/control-map.json" ]; then
+  files+=("$run/control-map.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-security): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 4. **Branch handoff:**
@@ -235,4 +241,4 @@ git -C <projects> add _debt-collector-security/<run-id>/packages.md _debt-collec
      - Baseline vs. after verification status (including positive/negative controls)
      - Second-opinion reviewer verdict(s) and reviewer model(s)
      - Any manual security follow-ups
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `control-map.html` (or `execution-report.md` for Markdown-only runs)

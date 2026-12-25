@@ -74,6 +74,8 @@ Open `debt-collector-report.md` with the run frame, followed immediately by **Ur
 ```markdown
 # Security Debt Report — SDEBT-YYYYMMDD-HHMM-<scope-slug>
 
+[Open the complete offline report](control-map.html)
+
 ## Run Frame
 
 - **Scope:** <whole repository | specific modules, routes, workflows, or subsystems>
@@ -417,4 +419,4 @@ Provide a compact, traceable index of everything supporting the security report.
 
 ## 7–8. Current and proposed controls
 
-Follow the [control map guide](map.md) for `control-map.json` and generated `control-map.html`. In the evidence index name the compiler and independent reviewer, coverage limits, unresolved differences and any local fallback. Reconcile the displayed counts with the mapped subset. Keep urgent handoffs in the report even if there are no planned opportunities.
+Follow the [control map guide](map.md) for the discovery graph in `control-map.json` and complete offline report in `control-map.html`. In the evidence index name the compiler and independent reviewer, coverage limits, unresolved differences and any local fallback. Reconcile the displayed counts with the mapped subset. Keep urgent handoffs in the report even if there are no planned opportunities.

@@ -1,11 +1,13 @@
 ---
 name: beerfac_debt-collector_security
-description: "Map current and proposed defensive controls in interactive HTML, prioritize hardening and route urgent findings. Execute only approved bounded changes."
+description: "Report current and proposed controls in a complete offline HTML review. Prioritize hardening and route urgent findings. Execute only approved bounded changes."
 ---
 
 # Assess security debt
 
 Use a defensive static audit to separate urgent defects from planned hardening. For a single reported defect, use `beerfac_bugfixing`. For feature verification, stay in `beerfac_4-dev`.
+
+**Primary report.** Open `control-map.html` for the complete offline review. Retain Markdown and JSON as sources for follow-up work. Redact every source before rendering. Keep the report local and never publish or share it externally.
 
 **Projects folder.** Resolve `<projects>` with `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Store English records in `<projects>/_debt-collector-security/SDEBT-YYYYMMDD-HHMM-<scope-slug>/`. Keep run records separate from code. No mode creates a PROJ or edits project state.
 
@@ -52,11 +54,13 @@ Have the second wave challenge impact, scope, reversibility and verification. Re
 
 Follow the [scoring rules and six Markdown templates](references/artifacts.md). Complete `threat-surface.md` and `debt-collector-report.md`. Write `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md`. If no opportunity qualifies, state why and omit the seed.
 
-Follow the [offline control map guide](references/map.md). Use read-only subagents to compile documented control evidence and independently review the result. The lead writes `control-map.json` and runs `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-security <run-folder>` to generate `control-map.html`. Keep urgent items out of both files. Resolve discrepancies and check redaction across all eight files before committing only the run folder with `git -C <projects>`.
+Follow the [offline control map guide](references/map.md). Use read-only subagents to compile documented control evidence and independently review the result. The lead writes `control-map.json` and runs `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-security <run-folder>` to generate `control-map.html`. Keep urgent items out of the graph and JSON. Show the redacted urgent handoff first in the local report. Have an independent read-only subagent check both views and every embedded section against its source. Resolve discrepancies and check redaction across all eight files before committing only the run folder with `git -C <projects>`.
 
 Report urgent findings first, then the run path and direct HTML link, up to three recommendations, limitations and relevant handoffs. Give the exact next action for each eligible opportunity, such as `Execute Opportunity <N> from <run-folder>` or `Promote Opportunity <N> from <run-folder>`. Stop before edits.
 
 ## Execute
+
+When `control-map.json` exists, rerender and verify `control-map.html` after each package or execution report update, including before approval. Commit the refreshed HTML with the execution records. Keep older Markdown-only runs usable.
 
 Follow the [eight eligibility gates and execution procedure](references/execute.md). A request to execute starts planning only.
 

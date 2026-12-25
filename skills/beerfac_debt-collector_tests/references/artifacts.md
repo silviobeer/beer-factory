@@ -15,7 +15,7 @@ Every Discover run writes nine English files into one run folder:
   test-map.html
 ```
 
-Follow the [test map guide](map.md) for the two discovery snapshots. Execute and Promote still accept older Markdown-only runs.
+Follow the [test map guide](map.md) for the discovery graph and complete offline report. Execute and Promote still accept older Markdown-only runs.
 
 Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_tech-concept` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
 
@@ -123,7 +123,7 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 ```markdown
 # Test Debt Report — TDEBT-YYYYMMDD-HHMM-<repo-slug>
 
-[Explore current and proposed test protection](test-map.html)
+[Open the complete offline report](test-map.html)
 
 ## Run Frame
 

@@ -98,7 +98,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Explicit User Approval Gate
 
-Present a short package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a short package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | action | files | risk | model tier | verification |
@@ -214,7 +214,13 @@ Every non-trivial package — any `standard` or `strong` package, and any packag
 3. **Commit the updated run folder in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-code/<run-id>/packages.md _debt-collector-code/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-code): record execution report for <run-id>"
+run="_debt-collector-code/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/architecture.json" ]; then
+  files+=("$run/architecture.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-code): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 4. **Branch handoff:**
@@ -224,4 +230,4 @@ git -C <projects> add _debt-collector-code/<run-id>/packages.md _debt-collector-
      - Commits created (one per package)
      - Baseline vs. after verification status
      - Second-opinion reviewer verdict(s)
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `architecture.html` (or `execution-report.md` for Markdown-only runs)

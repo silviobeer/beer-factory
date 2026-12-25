@@ -1,11 +1,13 @@
 ---
 name: beerfac_debt-collector_tests
-description: "Map current and proposed test protection in interactive HTML. Find slow, flaky or missing tests. Execute bounded test-only repairs or promote test infrastructure work."
+description: "Produce a complete offline HTML report with current and proposed test protection. Find slow, flaky or missing tests. Execute bounded test-only repairs or promote test infrastructure work."
 ---
 
 # Find and reduce test debt
 
 Use this skill to rank slow, flaky or redundant tests and gaps in protection in one repository. Measure the cost and the behavior protected before proposing changes. Work outside the feature pipeline. Never create a PROJ or modify project records.
+
+**Primary report.** Open `test-map.html` for the complete offline review. Retain Markdown and JSON as sources for follow-up work. Redact every source before rendering. Keep the report local unless the user authorizes sharing.
 
 **Projects folder.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` to resolve `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Keep reports under `<projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/`. Commit only run artifacts with `git -C <projects>`, separately from branch changes.
 
@@ -41,10 +43,12 @@ For Execute and Promote, confirm the repository, run and selected IDs. Ask if am
 2. **Measure.** Run each suite once with normal workers and coverage once if configured. Wait for long runs. Capture wall time, pass/fail/skip counts, the 20 slowest files and coverage in `baseline.md`. Retain machine-readable evidence when available. Rerun each failure alone once. Distinguish setup problems, suspected flakes, product defects and unknown causes. Report unavailable measurements and limits.
 3. **Investigate and challenge.** Follow [discovery phases 2–4](references/discovery.md), [scout assignments](references/scouts.md) and the [test map guide](references/map.md). Spawn four read-only discovery subagents. Verify evidence locally and draft current and proposed maps with repository design tokens where available. Spawn two independent review subagents to challenge both maps, protection and savings. Batch within concurrency limits. If delegation is unavailable, perform the passes locally and disclose the limitation.
 4. **Rank and reconcile.** Use the [scoring rubric and Markdown templates](references/artifacts.md). Rank up to five verified opportunities. Complete the seven Markdown files and reconcile `test-map.json` with final IDs, evidence, measurements and protected decisions. Record disagreement and gaps. Without supported opportunities recommend no action and show the same map in both views.
-5. **Render and verify.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-tests <run-folder>` and check `test-map.html` against both maps. Correct the source and rerender on error. Stop before committing an incomplete run.
-6. **Commit and report.** Commit the run folder. Link to the HTML and report. Summarize the baseline, up to three actions with exact IDs and mode prompts, protected decisions, limitations and any code-debt handoff. Stop unless pre-approved execution applies.
+5. **Render and verify.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-tests <run-folder>` and have a read-only subagent check `test-map.html` against both maps and every Markdown source. Correct the source and rerender on error. Stop before committing an incomplete run.
+6. **Commit and report.** Commit the run folder. Link directly to the HTML. Summarize the baseline, up to three actions with exact IDs and mode prompts, protected decisions, limitations and any code-debt handoff. Stop unless pre-approved execution applies.
 
 ## Execute
+
+When `test-map.json` exists, rerender and verify `test-map.html` after each package or execution report update, including before approval. Commit the refreshed HTML with the execution records. Keep older Markdown-only runs usable.
 
 Follow the [eligibility checks, package and report templates](references/execute.md) in order.
 

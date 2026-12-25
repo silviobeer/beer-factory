@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { renderBlocks, renderMarkdown } from './debt-markdown.mjs';
 import { graphStats } from './debt-graph.mjs';
 
 function check(ok, message) {
@@ -84,6 +85,55 @@ const profiles = new Map([
   ['security', ['S', 'control-map']]
 ]);
 
+// Embed only the run's documented deliverables. Never collect raw logs, scanner
+// output or other neighboring files. Source text is escaped by renderMarkdown.
+function reportSections(kind, read) {
+  const sources = [
+    ['pipeline-input', 'Next action'],
+    ...(kind === 'tests' ? [['baseline', 'Test baseline'], ['orientation', 'Test environment']] : []),
+    ...(kind === 'security' ? [['threat-surface', 'Threat surface']] : []),
+    ['adr-candidates', 'Proposed decisions'],
+    ['fitness-functions', 'Verification checks'],
+    ['evidence-index', 'Evidence and measurements'],
+    ['packages', 'Implementation packages', true],
+    ['execution-report', 'Execution results', true]
+  ];
+  const opportunities = new Set();
+  const parts = [];
+  for (const block of renderBlocks(read('debt-collector-report.md'))) {
+    if (!parts.length || block.startsWith('<h2>')) parts.push([]);
+    parts.at(-1).push(block);
+  }
+  let urgent = '', summary = '', details = '';
+  for (const [index, blocks] of parts.entries()) {
+    const part = blocks.join('\n');
+    const match = part.match(/^<h2>Opportunity (\d+):/);
+    if (match) {
+      const id = Number(match[1]);
+      check(Number.isSafeInteger(id) && id > 0 && !opportunities.has(id), 'Invalid or duplicate opportunity ' + id);
+      opportunities.add(id);
+      details += chapter('opportunity-' + id, '', part);
+    } else if (kind === 'security' && /^<h2>Urgent Active Findings\s*<\/h2>/i.test(part)) {
+      urgent += part;
+    } else if (opportunities.size) {
+      details += chapter('notes-' + index, '', part);
+    } else summary += part;
+  }
+  check(kind !== 'security' || urgent, 'Missing ## Urgent Active Findings in security report');
+  for (const [id, title, optional] of sources) {
+    const markdown = read(id + '.md', optional);
+    if (markdown) details += chapter(id, title, renderMarkdown(markdown));
+  }
+  const overview = (urgent ? chapter('urgent', '', urgent) : '') +
+    (summary ? chapter('summary', 'Review summary', summary) : '');
+  return { overview, details, opportunities };
+}
+
+function chapter(id, title, content) {
+  return '<section class="panel chapter" id="' + id + '">' +
+    (title ? '<h2>' + title + '</h2>' : '') + content + '</section>\n';
+}
+
 async function render(kind, run) {
   check(profiles.has(kind) && run && process.argv.length === 4, 'Usage: factory render debt-{code,tests,security} <run-folder>');
   const [prefix, file] = profiles.get(kind);
@@ -93,9 +143,16 @@ async function render(kind, run) {
   const root = realpathSync(projectsRoot());
   const folder = realpathSync(run);
   check(dirname(folder) === join(root, '_debt-collector-' + kind) && basename(folder).startsWith(prefix) && /^[CTS]DEBT-\d{8}-\d{4}-.+/.test(basename(folder)), 'Expected a matching debt run in the projects folder');
-  const read = file => readFileSync(join(folder, file), 'utf8');
-  const report = read('debt-collector-report.md');
-  const opportunities = new Set(Array.from(report.matchAll(/^## Opportunity (\d+):/gm), m => Number(m[1])));
+  function read(name, optional = false) {
+    const path = join(folder, name);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat && optional) return null;
+    check(stat?.isFile(), 'Missing or unsafe report source: ' + name);
+    const source = readFileSync(path, 'utf8');
+    check(source.trim(), 'Empty report source: ' + name);
+    return source;
+  }
+  const { overview, details, opportunities } = reportSections(kind, read);
   const data = JSON.parse(read(file + '.json'));
   shape(data, 'title scope limitations theme current proposed changes', file);
   fields(data, 'title scope limitations', file);
@@ -111,7 +168,8 @@ async function render(kind, run) {
   else validateGraph(data.proposed, 'proposed', opportunities);
   check(isDeepStrictEqual(data.current, data.proposed) === !data.changes.length, 'Explain graph differences through changes or omit the unchanged proposal');
   const template = readFileSync(new URL('debt-view.html', import.meta.url), 'utf8');
-  const html = template.replace('__DATA__', () => JSON.stringify(data).replaceAll('<', '\\u003c'));
+  const slots = { overview, details, data: JSON.stringify(data).replaceAll('<', '\\u003c') };
+  const html = template.replace(/__(overview|details|data)__/g, (_, key) => slots[key]);
   const output = join(folder, file + '.html');
   const temp = output + '.' + process.pid;
   writeFileSync(temp, html, { flag: 'wx' });

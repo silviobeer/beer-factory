@@ -124,6 +124,8 @@ All three collectors default to **Discover**, a read-only scan of the target rep
 
 | Skill | Purpose |
 |---|---|
-| [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Map architecture drift and prioritize reversible refactors. Four discovery scouts and two reviewers inform an offline `architecture.html` comparing current and proposed modules, dependencies, findings and metrics. Rebuild from `architecture.json` with `factory render debt-code <run-folder>`. |
+| [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Map architecture drift and prioritize reversible refactors. Four discovery scouts and two reviewers inform an offline `architecture.html` comparing current and proposed modules, dependencies, findings and metrics. Rebuild from the Markdown records and `architecture.json` with `factory render debt-code <run-folder>`. |
 | [`beerfac_debt-collector_tests`](../skills/beerfac_debt-collector_tests/SKILL.md) | Compare current and proposed test protection in `test-map.html`, measure suite health, isolate flaky or slow tests and repair test coverage. |
 | [`beerfac_debt-collector_security`](../skills/beerfac_debt-collector_security/SKILL.md) | Compare documented controls and planned verification in `control-map.html`. Route urgent findings and verify hardening with positive and negative controls and independent review. |
+
+Each collector's HTML file is the primary offline report. Search the contents or follow a map finding to its numbered recommendation. The renderer includes the full Markdown report, next action, decision proposals, verification checks, evidence and any suite baseline, orientation or threat surface. Execute refreshes it with packages and results when available. Keep the source records for automation and review. Security reports include redacted urgent handoffs outside the graph and must stay local.
