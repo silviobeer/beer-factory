@@ -104,7 +104,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Approval Gate & Pre-Approved Mode
 
-Present a short package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a short package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | lever | area | time saved | protection | model | reviewer |
@@ -229,10 +229,16 @@ Every package that **deletes or merges tests** — plus every `standard` or `str
 - <skipped, reverted, or deferred packages and the reason, or `None.`>
 ```
 
-4. **Commit `packages.md` and `execution-report.md` in `<projects>`:**
+4. **Commit the updated run records in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-tests/<run-id>/packages.md _debt-collector-tests/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-tests): record execution report for <run-id>"
+run="_debt-collector-tests/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/test-map.json" ]; then
+  files+=("$run/test-map.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-tests): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 5. **Cleanup & Branch Handoff:**
@@ -244,5 +250,5 @@ git -C <projects> add _debt-collector-tests/<run-id>/packages.md _debt-collector
      - Coverage change and 3–5× flake stress-run result
      - Second-opinion reviewer verdict(s)
      - Branch name, worktree path, and commits created
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `test-map.html` (or `execution-report.md` for Markdown-only runs)
      - Any protected items or product bugs waiting for their decision

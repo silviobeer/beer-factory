@@ -49,8 +49,12 @@ This illustrative example corresponds to a report heading `## Opportunity 1: Cen
 - Include measured complexity, cohesion, duplication, change frequency and oversized responsibilities where useful. Give method, scope, command and evidence in the index. Prefer concrete observations over uncalibrated scores. The page derives incoming/outgoing counts, cyclic groups (including self-links) and depth (longest path in hops after collapsing cycles) from the displayed model. These describe mapped dependencies only.
 - With no supported change, set `changes` to `[]` and omit `proposed`. The renderer repeats the current graph. With no mappable source use empty node and edge arrays and explain the gap.
 
-## Render and check
+## Render and check the complete report
 
 Run `factory render debt-code <run-folder>` with the run directory under `<projects>/_debt-collector-code/`. Fix rejected input in the JSON or source report. Regenerate after every change. Keep the HTML unedited.
 
 Check both views against the report and evidence index. Trace at least one critical path through both, verify the direction of changed links, check filtering, zoom, file details and narrow-screen readability in an available browser. Confirm the page works offline. Disclose any unverified interactions.
+
+The HTML embeds every standard Markdown document and any `packages.md` and `execution-report.md` present. Check all sources for redaction first. Keep each `## Opportunity <N>: <Name>` heading unique and stable so map findings can open the right details.
+
+Have the independent reviewer compare the offline sections with the source files, especially the ranking, migration steps and rollback plans. Check search, navigation and links from findings to opportunities. Verify unmapped items remain accessible, even with an empty graph. Record any local fallback or unverified checks. Fix omissions at the source and regenerate before committing.

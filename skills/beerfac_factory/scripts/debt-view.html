@@ -49,6 +49,40 @@ article p{max-width:85ch}
 .metric{border-bottom:1px solid #e6ebef;padding:6px 0}
 #changes{margin:14px 0}
 @media(max-width:850px){.workspace{grid-template-columns:1fr}aside{max-height:none}}
+.report-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:clamp(16px,2.5vw,40px);align-items:start}
+nav{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;padding:16px 0}
+nav input{width:100%;font:inherit;color:inherit;border:1px solid #cad2dd;border-radius:var(--radius);padding:9px 10px;margin:6px 0 14px}
+a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+nav a{display:block;font-size:14px;padding:8px 10px;text-decoration:none;border-left:3px solid transparent;color:#415369}
+nav a:hover,nav a[aria-current]{border-color:var(--accent);background:white;color:var(--accent)}
+nav small{display:block;font-weight:400}
+section{scroll-margin-top:16px}
+.chapter{padding:clamp(16px,2.4vw,36px);line-height:1.65}
+.chapter :is(h1,h2,h3,h4){line-height:1.35;margin:1.4em 0 .6em}
+.chapter h1{font-size:17px;letter-spacing:0;color:#526273}
+.chapter h2{font-size:19px}
+.chapter h2:first-child{margin-top:0;font-size:23px;color:var(--accent)}
+.chapter h3{font-size:17px}
+.chapter :is(p,li,blockquote){max-width:88ch}
+.chapter :is(ul,ol){padding-left:1.5rem}
+.chapter li>p{margin:0}
+.chapter .task{list-style:none}
+.chapter code{display:inline;padding:2px 4px;border-radius:4px;background:#f2f5f8}
+.chapter pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#f2f5f8;border-radius:var(--radius)}
+.chapter blockquote{margin:12px 0;padding-left:16px;border-left:3px solid var(--accent)}
+.table-scroll{overflow:auto;margin:16px 0}
+.chapter table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.chapter :is(th,td){padding:10px 12px;border-bottom:1px solid #dde3eb;min-width:7em;vertical-align:top}
+.chapter th{background:#eef2f7}
+.chapter tr:nth-child(even){background:#fafbfd}
+#urgent{border-left:5px solid #ae4c08}
+#urgent h2{color:#813408}
+#contents{margin-top:6px}
+#report-body{min-width:0}
+#return{position:fixed;right:16px;bottom:16px;background:var(--accent);color:white;border-radius:var(--radius);padding:8px 12px;text-decoration:none;z-index:2}
+@media(max-width:1200px){.workspace{grid-template-columns:1fr}}
+@media(max-width:950px){.report-layout{display:block}nav{position:static;max-height:none}#contents{max-height:200px;overflow:auto}}
+@media print{nav,#return,.tools button{display:none}.report-layout,.workspace{display:block}aside,.table-scroll{max-height:none;overflow:visible}.chapter h2,.chapter h3{break-after:avoid}}
 </style>
 <main>
 <header>
@@ -57,7 +91,16 @@ article p{max-width:85ch}
 <p id="scope"></p>
 <details><summary>Scope limits &amp; design source</summary><p id="limits"></p><small id="source"></small></details>
 </header>
-<section>
+<div class="report-layout">
+<nav id="navigation" aria-label="Report contents">
+<label for="search" class="kicker">Report contents</label>
+<input type="search" id="search" placeholder="Search sections…">
+<small id="matches" role="status"></small>
+<div id="contents"></div>
+</nav>
+<div id="report-body">
+__overview__
+<section id="map" data-label="Interactive map">
 <div class="row between">
 <div class="row"><button id="current">Current</button><button id="proposed">Proposed</button></div>
 <small id="mode"></small>
@@ -78,7 +121,7 @@ article p{max-width:85ch}
 <aside class="panel" id="detail" aria-live="polite"></aside>
 </div>
 </section>
-<section class="panel">
+<section class="panel" id="issues" data-label="Map findings">
 <div class="row between"><h2 id="count">Findings</h2>
 <div class="row">
 <select id="severity" aria-label="Severity"><option value="">All severities</option></select>
@@ -86,8 +129,12 @@ article p{max-width:85ch}
 </div></div>
 <div id="findings"></div>
 </section>
+__details__
+</div>
+</div>
+<a href="#search" id="return" hidden>↑ Contents</a>
 </main>
-<script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="data">__data__</script>
 <script>
 'use strict';
 const data = JSON.parse(document.getElementById('data').textContent);
@@ -135,7 +182,8 @@ for (const level of Object.keys(colors)) {
 }
 for (const change of data.changes) {
   const line = add(el('changes'),'div','','metric');
-  add(line,'strong','Opportunity '+change.opportunity+' · ');
+  opportunityLink(line,change.opportunity);
+  add(line,'span',' · ');
   add(line,'span',change.summary);
 }
 if (!data.changes.length) add(el('changes'),'p','No changes proposed.');
@@ -165,7 +213,7 @@ function issueCard(parent, item, issue, clickable) {
   const row = add(card,'div','','row');
   badge(row,item.severity);
   add(row,'strong',issue.category);
-  if (issue.opportunity) add(row,'small','Opportunity '+issue.opportunity);
+  if (issue.opportunity) opportunityLink(row,issue.opportunity);
   if (clickable) link(card,nameOf(item),item);
   add(card,'p',issue.problem);
   add(card,'code',issue.evidence);
@@ -183,7 +231,7 @@ function filter() {
   el('count').textContent = 'Findings · '+list.childElementCount+' of '+findings.length;
   if (!list.childElementCount) add(list,'p',findings.length ? 'No matching findings.' : 'No findings recorded in this view.');
 }
-el('severity').onchange = el('category').onchange = filter;
+el('severity').onchange = el('category').onchange = () => { filter(); indexReport(); };
 function select(item, reveal=false) {
   selected = item;
   draw();
@@ -369,8 +417,41 @@ function show(mode) {
   zoom(Math.min(1,Math.max(.8,viewport.clientWidth/width)));
   viewport.scrollTo(0,0);
 }
-el('current').onclick = () => show('current');
-el('proposed').onclick = () => show('proposed');
+for (const mode of ['current','proposed']) el(mode).onclick = () => { show(mode); indexReport(); };
 show('current');
+function opportunityLink(parent, id) {
+  add(parent,'a','Opportunity '+id).href = '#opportunity-'+id;
+}
+const chapters = [...document.querySelectorAll('#report-body > section')];
+const search = el('search');
+function indexReport() {
+  const query = search.value.trim().toLowerCase();
+  el('contents').replaceChildren();
+  for (const chapter of chapters) {
+    const name = chapter.dataset.label || chapter.querySelector('h2').textContent;
+    const text = chapter.innerText.replace(/\s+/g,' ');
+    const match = text.toLowerCase().indexOf(query);
+    if (match < 0 && !name.toLowerCase().includes(query)) continue;
+    const anchor = add(el('contents'),'a',name);
+    anchor.href = '#'+chapter.id;
+    if (query && match >= 0) add(anchor,'small',text.slice(Math.max(0,match-30),match+query.length+65));
+  }
+  el('matches').textContent = query ? el('contents').childElementCount+' matching sections' : '';
+  updateLocation();
+}
+function updateLocation() {
+  const visible = chapters.filter(section=>section.getBoundingClientRect().top<=80).at(-1);
+  for (const link of el('contents').children) {
+    if (visible && link.hash==='#'+visible.id) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+  el('return').hidden = scrollY < 400;
+}
+search.oninput = indexReport;
+search.onkeydown = event => {
+  if (event.key==='Enter') el('contents').firstElementChild?.click();
+};
+addEventListener('scroll',updateLocation,{passive:true});
+indexReport();
 </script>
 </html>

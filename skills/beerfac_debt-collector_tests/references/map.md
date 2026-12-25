@@ -43,8 +43,12 @@ Replace these illustrative values with run evidence. The matching report heading
 - Use `high` for major demonstrated impact, `medium` for recurring friction and `low` for bounded concerns. Each flagged node or link requires issues with category, problem, evidence and action. Link the numeric opportunity where applicable. Use `healthy` for reviewed items without supported problems and `unknown` for unassessed items. Neither takes issues.
 - Without a supported change omit `proposed` and use `"changes":[]`. Both views will show the current map. Without mappable evidence use empty node and edge arrays and explain why. Counts describe mapped items, links, unassessed and flagged elements and findings. They do not measure suite coverage.
 
-## Generate and verify
+## Generate and verify the complete report
 
 Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-tests <run-folder>` in the analyzed repository. Supply the run directory under `<projects>/_debt-collector-tests/`. Fix rejected input in the source report or JSON and regenerate. Leave `test-map.html` unedited.
 
 Check both views against the baseline, protected list and report. Trace a critical behavior to its assertion or documented gap. With an available browser, check offline loading, filters, zoom, details and narrow-screen readability. Disclose unverified checks.
+
+The HTML embeds every standard Markdown document and any `packages.md` and `execution-report.md` present. Check all sources for redaction first. Keep each `## Opportunity <N>: <Name>` heading unique and stable so map findings can open the right details.
+
+Have the independent reviewer compare the offline sections with the source files, especially the baseline, protected tests and proposed checks. Check search, navigation and links from findings to opportunities. Verify unmapped items remain accessible, even with an empty graph. Record any local fallback or unverified checks. Fix omissions at the source and regenerate before committing.

@@ -13,7 +13,7 @@ Every Discovery run writes seven English files into one run folder:
   architecture.html
 ```
 
-Use the [architecture guide](architecture.md) for the two map files. They are discovery snapshots. Execute and Promote still work with earlier Markdown-only runs.
+Use the [architecture guide](architecture.md) for the discovery graph and complete offline report. Execute and Promote still work with earlier Markdown-only runs.
 
 Keep raw transcripts out of the report. Cite concrete file paths, commands, and metrics in `evidence-index.md`, and keep every opportunity concrete enough to promote directly into `beerfac_tech-concept` (pure refactor) or seed `beerfac_concept` (product/behavior change).
 
@@ -28,7 +28,7 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 ```markdown
 # Code Debt Report — CDEBT-YYYYMMDD-HHMM-<scope-slug>
 
-[Explore current and proposed architecture](architecture.html)
+[Open the complete offline report](architecture.html)
 
 ## Run Frame
 
