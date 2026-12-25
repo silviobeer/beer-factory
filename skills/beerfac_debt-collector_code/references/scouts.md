@@ -59,6 +59,8 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Structure summary:** concise map of top-level domains/layers and their entry points.
+- **Map evidence:** stable module IDs, responsibilities, representative files and directed dependencies with caller path and line. Include reviewed boundaries without findings and flag uncertain links.
+- **Design system:** cite local theme or component tokens for accent, typography and corners, or report missing sources.
 - **Top boundary smells (max 7):** for each, give `id`, `smell`, `files` (exact paths), `evidence` (imports, fan-in, churn, or size), and `impact` (why changes hurt here).
 - **Candidate target boundaries:** simplest cleaner module shape or ownership seam for the worst smells.
 
@@ -71,6 +73,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Flow summaries (2–5 flows):** for each, give `flow_name`, `path` (ordered file/module hop list), and `pain_points` with file evidence.
+- **Dependency checks:** cite the call site for each hop, distinguishing direct imports from runtime calls and unresolved dispatch.
 - **Structural causes:** recurring flow problems (e.g., duplicated validation, scattered state mutation, hidden side effects).
 - **Refactor candidates:** concrete flow simplifications that would make future feature work clearer and safer.
 
@@ -83,6 +86,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Decision timeline:** brief chronological list of pivotal architectural shifts with commit/doc references.
+- **Boundary checks:** identify intended dependency directions, ownership and exceptions with sources. Flag conflicts with observed code.
 - **Strained or superseded decisions:** for each, give `original_rationale`, `what_changed`, `evidence` (paths/commits/docs), and `current_friction`.
 - **ADR candidates:** list of undocumented or conflicted decisions needing explicit recording (`title`, `context`, `alternatives`, `related_paths`).
 
@@ -94,6 +98,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Simplification opportunities (max 7):** for each, give `id`, `pattern` (e.g., single-caller wrapper, parallel abstraction, dead scaffolding), `files`, `evidence`, and `action` (`delete`, `merge`, `inline`, or `rename`).
+- **Hotspot measurements:** cite reproducible counts or tool output for complexity and duplication. Describe cohesion through responsibilities and reasons to change. Flag unavailable measures.
 - **Essential complexity preserved:** short note of complex areas inspected and deliberately left alone (and why).
 - **Simplification risks:** hidden callers, dynamic imports, reflection/config references, or behavioral subtleties to verify before touching.
 
@@ -101,7 +106,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis)
 
-Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunities. Skip Wave 2 if none survive. Pass every Wave 2 scout the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunities. Review the maps even with zero candidates. Pass each reviewer both draft graphs and the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
 
 ### 5. Refactor Safety Reviewer
 
@@ -113,6 +118,7 @@ Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunit
 - Do **not** audit the test suite's general health, speed, or structure, and do **not** run a dedicated security audit. If you notice test-suite debt or security issues while checking candidate files, capture them in one line per item for the `beerfac_debt-collector_tests` or `beerfac_debt-collector_security` hand-off.
 
 **Required Return Format:**
+- **Map safety review:** independently trace critical edges and suspected cycles. Check the proposed graph for lost callers, new cycles, broken ownership or omitted constraints. Return corrections with evidence or state coverage gaps.
 - **Per-candidate safety review:** for each Opportunity `N`, provide:
   - `risk_level` (`low | medium | high`) and `reversibility` (`easy | moderate | hard`)
   - `unprotected_seams`: files/behaviors lacking safety coverage
@@ -142,6 +148,7 @@ Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunit
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
+- **Map impact review:** challenge severity, scope, metric interpretation and claimed benefits. Check that readers can trace each proposed change to a problem and an opportunity. Flag unsupported improvements or missing context.
 - **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose pure-refactor status is questionable (hidden UX, API, or data-contract change) and whether it can be narrowed to a pure slice.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.

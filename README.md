@@ -68,6 +68,8 @@ discovery** track stops at Step 2 and hands the PRD over:
 `beerfac_supabase-local-dev`. `beerfac_cross-review` is called automatically
 by the producing skills, never directly.
 
+`beerfac_debt-collector_code` includes an offline, interactive [architecture map](skills/beerfac_debt-collector_code/references/architecture.md). Compare current and proposed dependencies, inspect hotspots and trace each recommendation to code.
+
 Full flow, session boundaries and optional skills:
 [docs/skill-pipeline.md](docs/skill-pipeline.md).
 

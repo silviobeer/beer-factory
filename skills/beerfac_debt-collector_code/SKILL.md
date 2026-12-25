@@ -1,11 +1,11 @@
 ---
 name: beerfac_debt-collector_code
-description: "Find architecture drift and prioritize behavior-preserving refactors. Execute approved small changes or promote larger work."
+description: "Map current and proposed architecture in interactive HTML and prioritize behavior-preserving refactors. Execute approved small changes or promote larger work."
 ---
 
 # Assess production code debt
 
-Find structural problems that slow delivery and rank up to five evidence-backed refactors. Work outside the feature pipeline. **No mode creates a PROJ or edits project state.**
+Show how the codebase fits together, where changes hurt and how up to five evidence-backed refactors could help. Discovery writes an offline HTML comparison and supporting evidence in the run folder below. Work outside the feature pipeline. **No mode creates a PROJ or edits project state.**
 
 **Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Run `factory projects` to resolve `<projects>` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repository). Keep reports under `<projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/`. Commit only the run files via `git -C <projects>` separately from code. Write artifacts in English.
 
@@ -13,7 +13,7 @@ Find structural problems that slow delivery and rank up to five evidence-backed 
 
 | Request | Action |
 |---|---|
-| Survey architecture drift, complex flows or duplicated abstractions | **Discover** by default. Read the repository and write a new report. |
+| Map architecture, survey drift, trace complex flows or find duplicated abstractions | **Discover** by default. Read the repository and write a new report. |
 | `Execute Opportunity <N> from <run-folder>` | **Execute** only a small, reversible, low-risk pure refactor after explicit package approval. |
 | `Promote Opportunity <N> from <run-folder>` | **Promote** larger behavior-preserving work with a read-only handoff to `beerfac_tech-concept`. |
 
@@ -27,9 +27,10 @@ For Execute or Promote, resolve the exact run and selected IDs first. Ask if amb
 
 1. **Frame the scan.** Default to a deep whole-repository scan, moderate risk appetite and medium to large opportunities. Ask only about constraints that would materially change the ranking. Read `AGENTS.md`, `README.md`, available product, architecture, decision, review and guideline docs, and system docs from `factory config FACTORY_DOCS_DIR` when configured. Inspect manifests, schemas, routes and existing projects. Exclude work already covered by active projects or known debt unless new evidence changes its priority.
 2. **Start a fresh run.** Avoid overwriting prior evidence. Open `debt-collector-report.md` with a Run Frame covering scope, assumptions, evidence sources, protected behavior and exclusions. Require migration and rollback plans for proposals affecting data, APIs, authentication, billing or deployment.
-3. **Gather and challenge evidence.** Follow [discovery phases 2–4](references/discovery.md) and the [scout briefs and model tiers](references/scouts.md). Run four read-only discovery roles, verify claims locally and consolidate overlaps. Give surviving candidates to two independent evaluation roles to challenge impact, safety and reversibility. Record dissent and missing coverage. If delegation is unavailable, perform the passes locally and disclose the limitation.
-4. **Rank and verify.** Apply the [scoring rubric and five templates](references/artifacts.md). Check that the report, `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md` agree on IDs, evidence and next actions. With no supported opportunity, record why and recommend no action. Never invent candidates to meet a quota.
-5. **Commit and report.** Commit the run folder. Give its path, up to three recommendations with routes, limitations and relevant sibling handoffs. Include an exact Execute or Promote request where eligible. Stop for the user's choice.
+3. **Map and challenge the design.** Follow [discovery phases 2–4](references/discovery.md), [scout briefs and model tiers](references/scouts.md) and the [architecture model and rendering guide](references/architecture.md). Spawn four read-only discovery subagents. Verify their evidence locally and draft both maps using the repository’s design tokens where available. Spawn two independent review subagents to challenge the maps, impact, safety and reversibility. Batch within concurrency limits. If delegation is unavailable, perform the passes locally and disclose the limitation.
+4. **Rank and reconcile.** Apply the [scoring rubric and Markdown templates](references/artifacts.md). Record dissent and missing coverage. Finalize `architecture.json` against the report, pipeline input, ADR candidates, fitness functions and evidence index. Keep IDs, evidence and next actions consistent. With no supported opportunity, explain why, recommend no action and show the same architecture in both views.
+5. **Render and verify.** Run `factory render debt-code <run-folder>` and check `architecture.html` against both maps. Correct the source and rerender on error. Stop before committing an incomplete run.
+6. **Commit and report.** Commit the run folder. Link directly to the HTML and report, summarize up to three recommendations with routes, limitations and relevant sibling handoffs. Include an exact Execute or Promote request where eligible. Stop for the user's choice.
 
 ## Execute
 

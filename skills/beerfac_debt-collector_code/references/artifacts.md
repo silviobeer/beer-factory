@@ -1,6 +1,6 @@
 # Debt Collector: Code — Artifacts & Templates
 
-Every Discovery run writes five English files into one run folder:
+Every Discovery run writes seven English files into one run folder:
 
 ```text
 <projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/
@@ -9,7 +9,11 @@ Every Discovery run writes five English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  architecture.json
+  architecture.html
 ```
+
+Use the [architecture guide](architecture.md) for the two map files. They are discovery snapshots. Execute and Promote still work with earlier Markdown-only runs.
 
 Keep raw transcripts out of the report. Cite concrete file paths, commands, and metrics in `evidence-index.md`, and keep every opportunity concrete enough to promote directly into `beerfac_tech-concept` (pure refactor) or seed `beerfac_concept` (product/behavior change).
 
@@ -23,6 +27,8 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 
 ```markdown
 # Code Debt Report — CDEBT-YYYYMMDD-HHMM-<scope-slug>
+
+[Explore current and proposed architecture](architecture.html)
 
 ## Run Frame
 
@@ -312,6 +318,12 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 ## Key Metrics
 - <hotspots, git churn counts, large file line counts, fan-in/fan-out, or coverage of touched production code>
 
+## Architecture Coverage
+- <mapped boundaries, exclusions, unresolved dynamic links and evidence gaps>
+- <metric definitions, commands and scope, separating measurements from projections>
+- <design token source paths or reason for fallback>
+- <review challenges to current and proposed maps, resulting corrections and remaining dissent>
+
 ## Scout Summaries
 - **Codebase Cartographer:** <concise findings and top paths>
 - **Feature Flow Tracer:** <concise flow summaries and pain points>
@@ -319,5 +331,5 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 - **Simplicity Refactorer:** <concise simplification targets and risks>
 - **Refactor Safety Reviewer:** <concise safety net, fitness candidates, and any test-debt or security-debt hand-off notes>
 - **Delivery Impact Strategist:** <concise ranking rationale and recommended entry>
-- **Execution note:** <parallel subagents used | ran locally because subagents were unavailable>
+- **Execution note:** <roles delegated, batched or completed locally and any limitations>
 ```

@@ -33,7 +33,7 @@ Give a one-line reason and let the user choose. Ask only what remains unclear. R
 | Exploratory coding before concept approval | **beerfac_vibecoder** for a disposable experiment |
 | Questions a stakeholder will answer later | **beerfac_stakeholder-questions** for asynchronous collection and reconciliation |
 | A technical problem, proposed solution or promoted debt with settled product behavior | **beerfac_tech-concept** for scope, prerequisites and reviewed artifacts. Return any new product decision to **beerfac_concept**. |
-| A code, test or security debt survey | **beerfac_debt-collector_code**, **beerfac_debt-collector_tests** or **beerfac_debt-collector_security**. Discovery leaves application code untouched. Require approval for execution or promotion. Hand promoted opportunities to `beerfac_tech-concept` before project allocation. |
+| A code architecture map, code, test or security debt survey | **beerfac_debt-collector_code**, **beerfac_debt-collector_tests** or **beerfac_debt-collector_security**. Discovery leaves application code untouched. Require approval for execution or promotion. Hand promoted opportunities to `beerfac_tech-concept` before project allocation. |
 | A stakeholder still needs to explain the problem | **beerfac_clarification**. For a confirmed `<projects>/_clarification/*-stakeholder_brief.md`, pass its path to **beerfac_concept**. Surface blocking questions for an unconfirmed brief. |
 | A new feature or product change | **beerfac_concept**. It checks compact eligibility after choosing a direction. Compact requires an in-repo build, existing modules, one PRD, at most three stories and all exclusions checked. |
 
