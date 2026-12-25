@@ -124,6 +124,6 @@ All three collectors default to **Discover**, a read-only scan of the target rep
 
 | Skill | Purpose |
 |---|---|
-| [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Identify architecture drift and prioritize reversible, behavior-preserving refactors. |
-| [`beerfac_debt-collector_tests`](../skills/beerfac_debt-collector_tests/SKILL.md) | Measure suite health, isolate flaky or slow tests and repair test coverage. |
-| [`beerfac_debt-collector_security`](../skills/beerfac_debt-collector_security/SKILL.md) | Route urgent findings and verify hardening with positive and negative controls and independent review. |
+| [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Map architecture drift and prioritize reversible refactors. Four discovery scouts and two reviewers inform an offline `architecture.html` comparing current and proposed modules, dependencies, findings and metrics. Rebuild from `architecture.json` with `factory render debt-code <run-folder>`. |
+| [`beerfac_debt-collector_tests`](../skills/beerfac_debt-collector_tests/SKILL.md) | Compare current and proposed test protection in `test-map.html`, measure suite health, isolate flaky or slow tests and repair test coverage. |
+| [`beerfac_debt-collector_security`](../skills/beerfac_debt-collector_security/SKILL.md) | Compare documented controls and planned verification in `control-map.html`. Route urgent findings and verify hardening with positive and negative controls and independent review. |

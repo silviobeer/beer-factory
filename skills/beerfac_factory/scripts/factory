@@ -50,6 +50,9 @@ check|ci|delivery.sh|Gate|poll
 pr|create|delivery.sh|Environment|create
 pr|view|delivery.sh|Environment|view
 pr|comments|delivery.sh|Environment|comments
+render|debt-code|render-debt-map.mjs|Renderer|code
+render|debt-tests|render-debt-map.mjs|Renderer|tests
+render|debt-security|render-debt-map.mjs|Renderer|security
 render|context|compile-context.mjs|Renderer
 render|slice|story-slice.mjs|Renderer
 render|registry|gen-component-registry.mjs|Renderer

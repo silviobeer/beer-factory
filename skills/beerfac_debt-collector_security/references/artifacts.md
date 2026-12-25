@@ -1,6 +1,6 @@
 # Debt Collector: Security — Artifacts & Templates
 
-Every Discovery run writes six English files into one run folder:
+Every Discovery run writes eight English files into one run folder:
 
 ```text
 <projects>/_debt-collector-security/SDEBT-YYYYMMDD-HHMM-<scope-slug>/
@@ -10,9 +10,11 @@ Every Discovery run writes six English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  control-map.json
+  control-map.html
 ```
 
-**Hard safety rule across all six files:** Never include raw secrets, credentials, session tokens, private keys, real PII, or weaponized exploit payloads in any artifact. Cite redacted identifiers, file paths, line numbers, verified reachability preconditions, and defensive verification criteria only. Keep raw tool dumps out of the report; cite concrete commands, report paths, and metrics in `evidence-index.md`.
+**Hard safety rule across all eight files:** Never include raw secrets, credentials, session tokens, private keys, real PII, or weaponized exploit payloads in any artifact. Cite redacted identifiers, file paths, line numbers, verified reachability preconditions, and defensive verification criteria only. Keep raw tool dumps out of the report; cite concrete commands, report paths, and metrics in `evidence-index.md`.
 
 ---
 
@@ -411,3 +413,8 @@ Provide a compact, traceable index of everything supporting the security report.
 - **Remediation & Risk Strategist:** <concise prioritization rationale, urgent bugfixing flags, and recommended pipeline entries>
 - **Execution note:** <parallel subagents used | ran locally because subagents were unavailable>
 ```
+
+
+## 7–8. Current and proposed controls
+
+Follow the [control map guide](map.md) for `control-map.json` and generated `control-map.html`. In the evidence index name the compiler and independent reviewer, coverage limits, unresolved differences and any local fallback. Reconcile the displayed counts with the mapped subset. Keep urgent handoffs in the report even if there are no planned opportunities.

@@ -1,6 +1,6 @@
 # Debt Collector: Tests — Artifacts & Templates
 
-Every Discover run writes seven English files into one run folder:
+Every Discover run writes nine English files into one run folder:
 
 ```text
 <projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/
@@ -11,7 +11,11 @@ Every Discover run writes seven English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  test-map.json
+  test-map.html
 ```
+
+Follow the [test map guide](map.md) for the two discovery snapshots. Execute and Promote still accept older Markdown-only runs.
 
 Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_tech-concept` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
 
@@ -118,6 +122,8 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 
 ```markdown
 # Test Debt Report — TDEBT-YYYYMMDD-HHMM-<repo-slug>
+
+[Explore current and proposed test protection](test-map.html)
 
 ## Run Frame
 
@@ -253,7 +259,7 @@ If scouts noticed no production-code issues, write the single line `None observe
 | Main gap is missing or outdated test strategy, local test setup, or decision documentation | `documentation owner` | Ask the documentation owner to bring docs in sync. |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
-Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).
+With no supported opportunity, record the evidence gaps and `none` without an action prompt. Otherwise use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).
 
 ### Template A — Test-Debt Action Seed (for Execute or Promote -> `beerfac_tech-concept`)
 
@@ -415,6 +421,11 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 
 ## Key Baseline Metrics
 - <wall-clock duration per suite, top bottlenecks, pass/fail/skip totals, critical-module coverage, pre-existing failures>
+
+## Test Map Evidence
+- <scope, behavior-to-assertion checks, dependency evidence and measurement gaps>
+- <design token sources or fallback reason>
+- <review disagreements, corrections and remaining limitations>
 
 ## Scout Summaries
 - **Structure & Time Scout:** <concise bottlenecks, config/isolation findings, and estimated time savings>

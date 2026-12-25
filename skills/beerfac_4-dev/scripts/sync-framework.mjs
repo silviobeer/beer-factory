@@ -8,6 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const inventory = [
+  ...["render-debt-map.mjs", "debt-graph.mjs", "debt-view.html"].map(name => [`beerfac_factory/scripts/${name}`, `scripts/${name}`]),
   ...["checkpoint","plan","implement","validate","document"].map(name =>
     [`beerfac_4-dev/subskills/${name}.md`, `templates/dev/subskills/${name}.md`]),
   ...["gate","wave-contract","review-evidence","qa","documentation","testing-antipatterns","planning"].map(name =>

@@ -1,6 +1,6 @@
 ---
 name: beerfac_debt-collector_security
-description: "Assess defensive security controls, prioritize hardening and route urgent findings. Execute only approved bounded changes."
+description: "Map current and proposed defensive controls in interactive HTML, prioritize hardening and route urgent findings. Execute only approved bounded changes."
 ---
 
 # Assess security debt
@@ -13,7 +13,7 @@ Use a defensive static audit to separate urgent defects from planned hardening. 
 
 | Request | Action |
 |---|---|
-| Audit or unspecified | **Discover** by default. Read the target repository and write only the six run artifacts. |
+| Audit or unspecified | **Discover** by default. Read the target repository and write only the eight run artifacts. |
 | Execute a selected opportunity | **Execute** only after eligibility checks and explicit package approval. |
 | Promote a selected opportunity | **Promote** read-only. Hand off to `beerfac_tech-concept` for project allocation and joint review. |
 
@@ -50,9 +50,11 @@ Have the second wave challenge impact, scope, reversibility and verification. Re
 
 ### 3. Record and report
 
-Follow the [scoring rules and six templates](references/artifacts.md). Complete `threat-surface.md` and `debt-collector-report.md`. Write `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md`. If no opportunity qualifies, state why and omit the seed. Check redaction before committing only the run folder with `git -C <projects>`.
+Follow the [scoring rules and six Markdown templates](references/artifacts.md). Complete `threat-surface.md` and `debt-collector-report.md`. Write `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md`. If no opportunity qualifies, state why and omit the seed.
 
-Report urgent findings first, then the run path, up to three recommendations, limitations and relevant handoffs. Give the exact next action for each eligible opportunity, such as `Execute Opportunity <N> from <run-folder>` or `Promote Opportunity <N> from <run-folder>`. Stop before edits.
+Follow the [offline control map guide](references/map.md). Use read-only subagents to compile documented control evidence and independently review the result. The lead writes `control-map.json` and runs `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-security <run-folder>` to generate `control-map.html`. Keep urgent items out of both files. Resolve discrepancies and check redaction across all eight files before committing only the run folder with `git -C <projects>`.
+
+Report urgent findings first, then the run path and direct HTML link, up to three recommendations, limitations and relevant handoffs. Give the exact next action for each eligible opportunity, such as `Execute Opportunity <N> from <run-folder>` or `Promote Opportunity <N> from <run-folder>`. Stop before edits.
 
 ## Execute
 

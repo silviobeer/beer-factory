@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Debt review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#192534;font:15px/1.55 var(--font,system-ui);overflow-wrap:anywhere}
+main{max-width:1540px;margin:auto;padding:clamp(14px,3vw,48px)}
+h1,h2,h3,p{margin:0 0 .5em}
+h1{font-size:clamp(26px,3.2vw,42px);letter-spacing:-.035em;line-height:1.16}
+h2{font-size:21px;letter-spacing:-.02em}
+h3{font-size:16px}
+small,.muted,summary{color:#526273;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+details{margin:12px 0}
+code{font:13px/1.6 ui-monospace,monospace;color:#374863;display:block}
+.kicker{font-size:12px;color:var(--accent);font-weight:bold;letter-spacing:.12em;text-transform:uppercase}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.between{justify-content:space-between}
+button,select{max-width:100%;font:inherit;color:inherit;cursor:pointer;padding:7px 13px;border:1px solid #ccd4de;border-radius:var(--radius);background:white}
+button:hover,select:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent)}
+.panel{background:white;border:1px solid #d9e0e7;border-radius:var(--radius);padding:18px;min-width:0}
+section{margin-top:24px}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:16px 0}
+#stats div{padding:12px 16px}
+#stats b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,28%);gap:14px}
+.map{padding:0;overflow:hidden}
+.tools{padding:12px 16px}
+.tools button{padding:4px 11px}
+#viewport{display:flex;height:clamp(260px,var(--map-height,57vh),min(65vh,730px));overflow:auto;position:relative;border-block:1px solid #d9e0e7;background:radial-gradient(#d9e0e7 1px,transparent 1px) 0 0/18px 18px,#fafbfd;cursor:grab}
+#extent{flex:none;position:relative;overflow:hidden;margin:auto}
+#canvas,svg,.node{position:absolute;top:0;left:0;transform-origin:0 0}
+.node{width:202px;height:92px;text-align:left;border-left:5px solid var(--tone);box-shadow:0 3px 6px #132e4910}
+.node strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.28}
+.selected{outline:3px solid var(--accent);outline-offset:2px}
+.dim{opacity:.3}
+.badge{font-weight:600;font-size:13px;color:var(--tone);display:inline-flex;align-items:center;gap:6px}
+.badge:before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+aside{max-height:calc(clamp(420px,57vh,730px) + 135px);overflow:auto}
+.link{border:0;color:var(--accent);text-align:left;padding:3px 0;display:block;font-weight:600;background:transparent;text-decoration:underline;text-underline-offset:3px}
+article{padding:14px 0;border-top:1px solid #d9e0e7}
+article:last-child{padding-bottom:0}
+article p{max-width:85ch}
+.metric{border-bottom:1px solid #e6ebef;padding:6px 0}
+#changes{margin:14px 0}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}aside{max-height:none}}
+</style>
+<main>
+<header>
+<p class="kicker" id="kicker"></p>
+<h1 id="title"></h1>
+<p id="scope"></p>
+<details><summary>Scope limits &amp; design source</summary><p id="limits"></p><small id="source"></small></details>
+</header>
+<section>
+<div class="row between">
+<div class="row"><button id="current">Current</button><button id="proposed">Proposed</button></div>
+<small id="mode"></small>
+</div>
+<div id="stats"></div>
+<div class="panel" id="changes"><h2>What would change?</h2></div>
+<div class="workspace">
+<div class="panel map">
+<div class="row between tools">
+<h2 id="heading" style="margin:0"></h2>
+<div class="row"><button id="clear">Clear focus</button><button id="minus" aria-label="Zoom out">−</button><small id="zoom"></small><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+</div>
+<div id="viewport" tabindex="0" aria-label="Relationship map. Scroll or drag to pan.">
+<div id="extent"><div id="canvas"></div></div>
+</div>
+<div class="tools"><div class="row" id="legend"></div><small><span id="direction"></span> Select an item or arrow to inspect it. Drag the background to pan.</small></div>
+</div>
+<aside class="panel" id="detail" aria-live="polite"></aside>
+</div>
+</section>
+<section class="panel">
+<div class="row between"><h2 id="count">Findings</h2>
+<div class="row">
+<select id="severity" aria-label="Severity"><option value="">All severities</option></select>
+<select id="category" aria-label="Category"><option value="">All categories</option></select>
+</div></div>
+<div id="findings"></div>
+</section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('data').textContent);
+const el = id => document.getElementById(id);
+const code = data.kind === 'code';
+const view = {
+  code: ['Code debt / Architecture review', 'Dependencies', 'Caller → dependency.', 'Module', 'Healthy'],
+  tests: ['Test debt / Protection review', 'Test protection', 'Behavior → test → supporting fixture or dependency.', 'Test map', 'Reviewed'],
+  security: ['Security debt / Control review', 'Documented controls', 'Area → required control or evidence. Local, redacted snapshot.', 'Control', 'Reviewed']
+}[data.kind];
+const [kicker, heading, direction, noun, reviewed] = view;
+el('kicker').textContent = kicker;
+el('heading').textContent = heading;
+el('direction').textContent = direction;
+const colors = {high:'#b42336', medium:'#ae4c08', low:'#896600', healthy:'#12734f', unknown:'#586b80'};
+const labels = {high:'High', medium:'Medium', low:'Low', healthy:reviewed, unknown:'Unassessed'};
+function add(parent, tag, text, className='') {
+  const item = document.createElement(tag);
+  item.className = className;
+  item.textContent = text;
+  parent.append(item);
+  return item;
+}
+function badge(parent, level) {
+  add(parent,'span',labels[level],'badge').style.setProperty('--tone',colors[level]);
+}
+function link(parent, label, item) {
+  add(parent,'button',label,'link').onclick = () => select(item,true);
+}
+function option(parent, value, label=value) {
+  add(parent,'option',label).value = value;
+}
+const {accent,radius,font,source} = data.theme;
+const style = document.documentElement.style;
+style.setProperty('--accent',accent);
+style.setProperty('--radius',radius+'px');
+style.setProperty('--font',font);
+document.title = el('title').textContent = data.title;
+el('scope').textContent = data.scope;
+el('limits').textContent = data.limitations;
+el('source').textContent = 'Design · '+source;
+for (const level of Object.keys(colors)) {
+  badge(el('legend'),level);
+  if (['high','medium','low'].includes(level)) option(el('severity'),level,labels[level]);
+}
+for (const change of data.changes) {
+  const line = add(el('changes'),'div','','metric');
+  add(line,'strong','Opportunity '+change.opportunity+' · ');
+  add(line,'span',change.summary);
+}
+if (!data.changes.length) add(el('changes'),'p','No changes proposed.');
+// Compare topology by stable IDs. A renamed module may still be the same dependency.
+function differences(a,b,heading) {
+  const names = new Map(a.nodes.map(n=>[n.id,n.label]));
+  const ids = new Set(b.nodes.map(n=>n.id));
+  const pairs = new Set(b.edges.map(e=>e.from+'>'+e.to));
+  const rows = [
+    ...a.nodes.filter(n=>!ids.has(n.id)).map(n=>'Item · '+n.label),
+    ...a.edges.filter(e=>!pairs.has(e.from+'>'+e.to)).map(e=>names.get(e.from)+' → '+names.get(e.to)+' · '+e.label)
+  ];
+  if (!rows.length) return;
+  const list = add(el('changes'),'details','');
+  add(list,'summary',heading+' ('+rows.length+')');
+  for (const row of rows) add(list,'div',row);
+}
+differences(data.current,data.proposed,'Removed in proposal');
+differences(data.proposed,data.current,'Added in proposal');
+let graph, nodes, selected, findings, width, height, scale;
+const viewport = el('viewport'), canvas = el('canvas');
+const positions = new Map();
+const isNode = item => !!item && nodes.get(item.id) === item;
+const nameOf = item => isNode(item) ? item.label : nodes.get(item.from).label+' → '+nodes.get(item.to).label+' · '+item.label;
+function issueCard(parent, item, issue, clickable) {
+  const card = add(parent,'article','');
+  const row = add(card,'div','','row');
+  badge(row,item.severity);
+  add(row,'strong',issue.category);
+  if (issue.opportunity) add(row,'small','Opportunity '+issue.opportunity);
+  if (clickable) link(card,nameOf(item),item);
+  add(card,'p',issue.problem);
+  add(card,'code',issue.evidence);
+  add(card,'strong','Recommendation');
+  add(card,'p',issue.action);
+}
+function filter() {
+  const list = el('findings');
+  list.replaceChildren();
+  for (const [item, issue] of findings) {
+    if (el('severity').value && el('severity').value !== item.severity) continue;
+    if (el('category').value && el('category').value !== issue.category) continue;
+    issueCard(list,item,issue,true);
+  }
+  el('count').textContent = 'Findings · '+list.childElementCount+' of '+findings.length;
+  if (!list.childElementCount) add(list,'p',findings.length ? 'No matching findings.' : 'No findings recorded in this view.');
+}
+el('severity').onchange = el('category').onchange = filter;
+function select(item, reveal=false) {
+  selected = item;
+  draw();
+  const panel = el('detail');
+  panel.replaceChildren();
+  panel.scrollTop = 0;
+  if (!item) {
+    add(panel,'h2',noun+' index');
+    if (!graph.nodes.length) {
+      add(panel,'p',data.limitations);
+      return;
+    }
+    add(panel,'p','Select an item for files, metrics and related findings.','muted');
+    for (const node of graph.nodes) {
+      const row = add(panel,'div','','metric');
+      badge(row,node.severity);
+      link(row,node.label,node);
+    }
+    return;
+  }
+  badge(panel,item.severity);
+  add(panel,'h2',nameOf(item));
+  if (isNode(item)) {
+    add(panel,'p',item.description);
+    const inbound = graph.edges.filter(e=>e.to===item.id);
+    const outbound = graph.edges.filter(e=>e.from===item.id);
+    for (const [label, value] of [[code?'Fan-in':'Incoming links',new Set(inbound.map(e=>e.from)).size],[code?'Fan-out':'Outgoing links',new Set(outbound.map(e=>e.to)).size],...item.metrics.map(m=>[m.label,m.value])]) {
+      const row = add(panel,'div','','row between metric');
+      add(row,'span',label);
+      add(row,'strong',value);
+    }
+    const files = add(panel,'details','');
+    add(files,'summary','Files ('+item.files.length+')');
+    for (const file of item.files) add(files,'code',file);
+    for (const [label, edges] of [[code?'Depends on':'Outgoing',outbound],[code?'Used by':'Incoming',inbound]]) {
+      if (!edges.length) continue;
+      const group = add(panel,'details','');
+      group.open = edges.length <= 3;
+      add(group,'summary',label+' ('+edges.length+')');
+      for (const edge of edges) link(group,nameOf(edge),edge);
+    }
+  } else {
+    add(panel,'code',item.evidence);
+    for (const id of [item.from,item.to]) link(panel,nodes.get(id).label,nodes.get(id));
+  }
+  for (const issue of item.issues) issueCard(panel,item,issue,false);
+  if (reveal) {
+    const pos = positions.get(isNode(item) ? item.id : item.from);
+    viewport.scrollTo(pos.x*scale-viewport.clientWidth/2,pos.y*scale-viewport.clientHeight/2);
+  }
+  if (reveal || (item && matchMedia('(max-width:850px)').matches)) panel.scrollIntoView({block:'nearest'});
+}
+// Preserve the report's module order. Reserve gutters on both axes for long edges.
+function layout() {
+  positions.clear();
+  const columns = Math.min(4,Math.ceil(Math.sqrt(graph.nodes.length || 1)));
+  width = columns*288;
+  height = Math.max(1,Math.ceil(graph.nodes.length/columns))*190;
+  viewport.style.setProperty('--map-height',height+'px');
+  graph.nodes.forEach(({id},i) => positions.set(id,{
+    x:144+288*(i%columns), y:95+190*Math.floor(i/columns)
+  }));
+}
+function route(edge,index) {
+  const a = positions.get(edge.from), b = positions.get(edge.to);
+  const dx = Math.sign(b.x-a.x), dy = Math.sign(b.y-a.y);
+  const lane = (index%5)*5;
+  if (!dx && !dy) return 'M'+a.x+' '+(a.y-46)+' c0 -50 82 -50 82 -2';
+  if (!dy && Math.abs(a.x-b.x)===288)
+    return 'M'+(a.x+dx*101)+' '+(a.y-dx*(10+lane))+' h'+dx*82;
+  if (!dx && Math.abs(a.y-b.y)===190)
+    return 'M'+(a.x+dy*(20+lane))+' '+(a.y+dy*46)+' v'+dy*94;
+  if (!dy)
+    return 'M'+a.x+' '+(a.y-dx*46)+' v'+(-dx*(16+lane))+' H'+b.x+' V'+(b.y-dx*50);
+  if (!dx)
+    return 'M'+(a.x+dy*101)+' '+a.y+' h'+dy*(12+lane)+' V'+b.y+' H'+(b.x+dy*105);
+  return 'M'+(a.x+dx*101)+' '+a.y+' H'+(a.x+dx*(115+lane))+
+    ' V'+(b.y-dy*(62+lane))+' H'+(b.x-dx*50)+' V'+(b.y-dy*50);
+}
+function svg(parent, tag, attrs) {
+  const item = document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for (const [key,value] of Object.entries(attrs)) item.setAttribute(key,value);
+  parent.append(item);
+  return item;
+}
+function draw() {
+  canvas.replaceChildren();
+  canvas.style.width = width+'px';
+  canvas.style.height = height+'px';
+  if (!graph.nodes.length) {
+    add(canvas,'p','No items mapped.','tools');
+    return;
+  }
+  const sheet = svg(canvas,'svg',{width,height,fill:'none'});
+  const defs = svg(sheet,'defs',{});
+  for (const [level,fill] of Object.entries(colors)) {
+    const marker = svg(defs,'marker',{id:level,markerWidth:12,markerHeight:12,refX:10,refY:5,orient:'auto',markerUnits:'userSpaceOnUse'});
+    svg(marker,'path',{fill,d:'M0 0 L10 5 L0 10 Z'});
+  }
+  const neighbors = new Set();
+  const active = e => !selected || e===selected || (isNode(selected) && (e.from===selected.id || e.to===selected.id));
+  graph.edges.map((edge,i)=>({edge,i})).sort((a,b)=>active(a.edge)-active(b.edge)).forEach(({edge,i})=>{
+    const focus = active(edge);
+    if (focus) { neighbors.add(edge.from); neighbors.add(edge.to); }
+    const line = svg(sheet,'g',{opacity:focus ? 1 : .13,cursor:'pointer'});
+    svg(line,'title',{}).textContent = nameOf(edge)+' · '+labels[edge.severity];
+    const d = route(edge,i);
+    svg(line,'path',{d,stroke:'transparent','stroke-width':14});
+    svg(line,'path',{d,stroke:colors[edge.severity],'stroke-width':edge===selected ? 4 : 2.4,'marker-end':'url(#'+edge.severity+')'});
+    line.onclick = () => select(edge);
+  });
+  for (const node of graph.nodes) {
+    const {x,y} = positions.get(node.id);
+    const card = add(canvas,'button','','node');
+    card.title = node.label+' · '+node.description;
+    card.style.left = x-101+'px';
+    card.style.top = y-46+'px';
+    card.style.setProperty('--tone',colors[node.severity]);
+    card.classList.toggle('selected',selected===node);
+    card.classList.toggle('dim',!!selected && selected!==node && !neighbors.has(node.id));
+    add(card,'strong',node.label);
+    badge(card,node.severity);
+    card.onclick = () => { select(node); canvas.querySelector('.selected').focus({preventScroll:true}); };
+  }
+
+}
+function zoom(value) {
+  scale = Math.min(2, Math.max(.05,value));
+  el('zoom').textContent = Math.round(100*scale)+'%';
+  canvas.style.transform = 'scale('+scale+')';
+  el('extent').style.width = width*scale+'px';
+  el('extent').style.height = height*scale+'px';
+}
+el('minus').onclick = () => zoom(scale/1.2);
+el('plus').onclick = () => zoom(scale*1.2);
+el('fit').onclick = () => zoom(Math.min(viewport.clientWidth/width,viewport.clientHeight/height,1.2));
+el('clear').onclick = () => select(null);
+let drag;
+viewport.onpointerdown = event => {
+  if (event.pointerType==='touch' || event.target.closest('button,g')) return;
+  drag = {x:event.clientX+viewport.scrollLeft,y:event.clientY+viewport.scrollTop};
+  viewport.setPointerCapture(event.pointerId);
+};
+viewport.onpointermove = event => {
+  if (drag) viewport.scrollTo(drag.x-event.clientX,drag.y-event.clientY);
+};
+viewport.onlostpointercapture = () => drag = null;
+function show(mode) {
+  graph = data[mode];
+  nodes = new Map(graph.nodes.map(node=>[node.id,node]));
+  const items = [...graph.nodes,...graph.edges];
+  findings = items.flatMap(item=>item.issues.map(issue=>[item,issue]));
+  const order = Object.keys(colors);
+  findings.sort(([a],[b])=>order.indexOf(a.severity)-order.indexOf(b.severity));
+  for (const id of ['current','proposed']) el(id).setAttribute('aria-pressed',id===mode);
+  el('mode').textContent = mode==='current' ? 'Observed in the reviewed scope' : 'Suggested design · projected values, pending verification';
+  el('stats').replaceChildren();
+  const metrics = [
+    [code?'Modules':'Items',g=>g.nodes.length],
+    [code?'Dependencies':'Links',g=>g.edges.length],
+    ...(code ? [
+      ['Cyclic groups',g=>g.stats.cycles],
+      ['Depth in hops',g=>g.stats.depth]
+    ] : [
+      ['Unassessed items',g=>g.nodes.filter(n=>n.severity==='unknown').length],
+      ['Flagged items',g=>g.nodes.filter(n=>n.issues.length).length]
+    ]),
+    ['Findings',g=>[...g.nodes,...g.edges].reduce((sum,item)=>sum+item.issues.length,0)]
+  ];
+  for (const [label,measure] of metrics) {
+    const tile = add(el('stats'),'div','','panel');
+    add(tile,'small',label).title = label==='Depth in hops' ? 'Longest dependency path after collapsing cycles' : label;
+    const value = add(tile,'b',measure(graph));
+    const other = mode==='current' ? 'proposed' : 'current';
+    if (measure(graph)!==measure(data[other])) add(value,'small','   '+other+' '+measure(data[other]));
+  }
+  el('category').length = 1;
+  el('severity').value = '';
+  for (const category of new Set(findings.map(([,issue])=>issue.category))) option(el('category'),category);
+  filter();
+  layout();
+  select(null);
+  zoom(Math.min(1,Math.max(.8,viewport.clientWidth/width)));
+  viewport.scrollTo(0,0);
+}
+el('current').onclick = () => show('current');
+el('proposed').onclick = () => show('proposed');
+show('current');
+</script>
+</html>

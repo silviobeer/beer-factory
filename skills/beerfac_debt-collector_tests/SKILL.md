@@ -1,6 +1,6 @@
 ---
 name: beerfac_debt-collector_tests
-description: "Find slow, flaky or missing tests. Execute bounded test-only repairs or promote test infrastructure work."
+description: "Map current and proposed test protection in interactive HTML. Find slow, flaky or missing tests. Execute bounded test-only repairs or promote test infrastructure work."
 ---
 
 # Find and reduce test debt
@@ -13,7 +13,7 @@ Use this skill to rank slow, flaky or redundant tests and gaps in protection in 
 
 | Request | Action | Writes |
 |---|---|---|
-| Review or clean up tests, or unspecified | **Discover** by default | Seven files in a fresh run folder |
+| Map test protection, review or clean up tests, or unspecified | **Discover** by default | Nine files in a fresh run folder |
 | `Execute Opportunity <N> from <run-folder>` | **Execute** after eligibility and approval | Tests and test infrastructure on an isolated branch, packages and report in the existing run |
 | `Promote Opportunity <N> from <run-folder>` | **Promote** after scope confirmation | A copyable prompt only |
 
@@ -39,8 +39,10 @@ For Execute and Promote, confirm the repository, run and selected IDs. Ask if am
 
 1. **Orient.** Default to all suites and test infrastructure. Ask about exclusions or priorities only when they affect the result. Create a fresh run folder without overwriting a prior run. Inspect manifests, runner configs, CI, repository instructions, `git worktree list` and applicable PRDs. Record the revision, commands, services, locks, worker settings, fixtures and protected items in `orientation.md`. Start the Run Frame in `debt-collector-report.md` with scope, assumptions, evidence, constraints and non-goals.
 2. **Measure.** Run each suite once with normal workers and coverage once if configured. Wait for long runs. Capture wall time, pass/fail/skip counts, the 20 slowest files and coverage in `baseline.md`. Retain machine-readable evidence when available. Rerun each failure alone once. Distinguish setup problems, suspected flakes, product defects and unknown causes. Report unavailable measurements and limits.
-3. **Investigate and challenge.** Follow [discovery phases 2–4](references/discovery.md) and the [scout assignments](references/scouts.md). Four read-only scouts inspect time, redundant tests, consolidation and coverage. Verify their claims locally and merge overlaps. Two independent reviewers challenge protection, savings and reversibility. Record disagreement and missing evidence.
-4. **Rank and report.** Use the [scoring rubric and seven templates](references/artifacts.md). Aim for 3–5 verified opportunities without padding. Complete the report and write `pipeline-input.md`, `adr-candidates.md`, `fitness-functions.md` and `evidence-index.md`. Commit the run folder. Report its path, baseline, top three actions with exact IDs and mode prompts, protected decisions, limitations and any code-debt handoff. Stop unless pre-approved execution applies.
+3. **Investigate and challenge.** Follow [discovery phases 2–4](references/discovery.md), [scout assignments](references/scouts.md) and the [test map guide](references/map.md). Spawn four read-only discovery subagents. Verify evidence locally and draft current and proposed maps with repository design tokens where available. Spawn two independent review subagents to challenge both maps, protection and savings. Batch within concurrency limits. If delegation is unavailable, perform the passes locally and disclose the limitation.
+4. **Rank and reconcile.** Use the [scoring rubric and Markdown templates](references/artifacts.md). Rank up to five verified opportunities. Complete the seven Markdown files and reconcile `test-map.json` with final IDs, evidence, measurements and protected decisions. Record disagreement and gaps. Without supported opportunities recommend no action and show the same map in both views.
+5. **Render and verify.** Run `bash @SKILLS_HOME@/beerfac_factory/scripts/factory render debt-tests <run-folder>` and check `test-map.html` against both maps. Correct the source and rerender on error. Stop before committing an incomplete run.
+6. **Commit and report.** Commit the run folder. Link to the HTML and report. Summarize the baseline, up to three actions with exact IDs and mode prompts, protected decisions, limitations and any code-debt handoff. Stop unless pre-approved execution applies.
 
 ## Execute
 
