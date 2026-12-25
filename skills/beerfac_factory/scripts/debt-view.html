@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Architecture review</title>
+<title>Debt review</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f6f8;color:#192534;font:15px/1.55 var(--font,system-ui);overflow-wrap:anywhere}
@@ -52,7 +52,7 @@ article p{max-width:85ch}
 </style>
 <main>
 <header>
-<p class="kicker">Code debt / Architecture review</p>
+<p class="kicker" id="kicker"></p>
 <h1 id="title"></h1>
 <p id="scope"></p>
 <details><summary>Scope limits &amp; design source</summary><p id="limits"></p><small id="source"></small></details>
@@ -67,13 +67,13 @@ article p{max-width:85ch}
 <div class="workspace">
 <div class="panel map">
 <div class="row between tools">
-<h2 style="margin:0">Dependencies</h2>
+<h2 id="heading" style="margin:0"></h2>
 <div class="row"><button id="clear">Clear focus</button><button id="minus" aria-label="Zoom out">−</button><small id="zoom"></small><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
 </div>
-<div id="viewport" tabindex="0" aria-label="Dependency map. Scroll or drag to pan.">
+<div id="viewport" tabindex="0" aria-label="Relationship map. Scroll or drag to pan.">
 <div id="extent"><div id="canvas"></div></div>
 </div>
-<div class="tools"><div class="row" id="legend"></div><small>Caller → dependency. Select a module or arrow to inspect it. Drag the background to pan.</small></div>
+<div class="tools"><div class="row" id="legend"></div><small><span id="direction"></span> Select an item or arrow to inspect it. Drag the background to pan.</small></div>
 </div>
 <aside class="panel" id="detail" aria-live="polite"></aside>
 </div>
@@ -92,8 +92,18 @@ article p{max-width:85ch}
 'use strict';
 const data = JSON.parse(document.getElementById('data').textContent);
 const el = id => document.getElementById(id);
+const code = data.kind === 'code';
+const view = {
+  code: ['Code debt / Architecture review', 'Dependencies', 'Caller → dependency.', 'Module', 'Healthy'],
+  tests: ['Test debt / Protection review', 'Test protection', 'Behavior → test → supporting fixture or dependency.', 'Test map', 'Reviewed'],
+  security: ['Security debt / Control review', 'Documented controls', 'Area → required control or evidence. Local, redacted snapshot.', 'Control', 'Reviewed']
+}[data.kind];
+const [kicker, heading, direction, noun, reviewed] = view;
+el('kicker').textContent = kicker;
+el('heading').textContent = heading;
+el('direction').textContent = direction;
 const colors = {high:'#b42336', medium:'#ae4c08', low:'#896600', healthy:'#12734f', unknown:'#586b80'};
-const labels = {high:'High', medium:'Medium', low:'Low', healthy:'Healthy', unknown:'Unassessed'};
+const labels = {high:'High', medium:'Medium', low:'Low', healthy:reviewed, unknown:'Unassessed'};
 function add(parent, tag, text, className='') {
   const item = document.createElement(tag);
   item.className = className;
@@ -128,14 +138,14 @@ for (const change of data.changes) {
   add(line,'strong','Opportunity '+change.opportunity+' · ');
   add(line,'span',change.summary);
 }
-if (!data.changes.length) add(el('changes'),'p','No structural changes proposed.');
+if (!data.changes.length) add(el('changes'),'p','No changes proposed.');
 // Compare topology by stable IDs. A renamed module may still be the same dependency.
 function differences(a,b,heading) {
   const names = new Map(a.nodes.map(n=>[n.id,n.label]));
   const ids = new Set(b.nodes.map(n=>n.id));
   const pairs = new Set(b.edges.map(e=>e.from+'>'+e.to));
   const rows = [
-    ...a.nodes.filter(n=>!ids.has(n.id)).map(n=>'Module · '+n.label),
+    ...a.nodes.filter(n=>!ids.has(n.id)).map(n=>'Item · '+n.label),
     ...a.edges.filter(e=>!pairs.has(e.from+'>'+e.to)).map(e=>names.get(e.from)+' → '+names.get(e.to)+' · '+e.label)
   ];
   if (!rows.length) return;
@@ -181,12 +191,12 @@ function select(item, reveal=false) {
   panel.replaceChildren();
   panel.scrollTop = 0;
   if (!item) {
-    add(panel,'h2','Module index');
+    add(panel,'h2',noun+' index');
     if (!graph.nodes.length) {
       add(panel,'p',data.limitations);
       return;
     }
-    add(panel,'p','Select a module for files, metrics and related findings.','muted');
+    add(panel,'p','Select an item for files, metrics and related findings.','muted');
     for (const node of graph.nodes) {
       const row = add(panel,'div','','metric');
       badge(row,node.severity);
@@ -200,7 +210,7 @@ function select(item, reveal=false) {
     add(panel,'p',item.description);
     const inbound = graph.edges.filter(e=>e.to===item.id);
     const outbound = graph.edges.filter(e=>e.from===item.id);
-    for (const [label, value] of [['Fan-in',new Set(inbound.map(e=>e.from)).size],['Fan-out',new Set(outbound.map(e=>e.to)).size],...item.metrics.map(m=>[m.label,m.value])]) {
+    for (const [label, value] of [[code?'Fan-in':'Incoming links',new Set(inbound.map(e=>e.from)).size],[code?'Fan-out':'Outgoing links',new Set(outbound.map(e=>e.to)).size],...item.metrics.map(m=>[m.label,m.value])]) {
       const row = add(panel,'div','','row between metric');
       add(row,'span',label);
       add(row,'strong',value);
@@ -208,7 +218,7 @@ function select(item, reveal=false) {
     const files = add(panel,'details','');
     add(files,'summary','Files ('+item.files.length+')');
     for (const file of item.files) add(files,'code',file);
-    for (const [label, edges] of [['Depends on',outbound],['Used by',inbound]]) {
+    for (const [label, edges] of [[code?'Depends on':'Outgoing',outbound],[code?'Used by':'Incoming',inbound]]) {
       if (!edges.length) continue;
       const group = add(panel,'details','');
       group.open = edges.length <= 3;
@@ -264,7 +274,7 @@ function draw() {
   canvas.style.width = width+'px';
   canvas.style.height = height+'px';
   if (!graph.nodes.length) {
-    add(canvas,'p','No modules mapped.','tools');
+    add(canvas,'p','No items mapped.','tools');
     return;
   }
   const sheet = svg(canvas,'svg',{width,height,fill:'none'});
@@ -332,10 +342,15 @@ function show(mode) {
   el('mode').textContent = mode==='current' ? 'Observed in the reviewed scope' : 'Suggested design · projected values, pending verification';
   el('stats').replaceChildren();
   const metrics = [
-    ['Modules',g=>g.nodes.length],
-    ['Dependencies',g=>g.edges.length],
-    ['Cyclic groups',g=>g.stats.cycles],
-    ['Depth in hops',g=>g.stats.depth],
+    [code?'Modules':'Items',g=>g.nodes.length],
+    [code?'Dependencies':'Links',g=>g.edges.length],
+    ...(code ? [
+      ['Cyclic groups',g=>g.stats.cycles],
+      ['Depth in hops',g=>g.stats.depth]
+    ] : [
+      ['Unassessed items',g=>g.nodes.filter(n=>n.severity==='unknown').length],
+      ['Flagged items',g=>g.nodes.filter(n=>n.issues.length).length]
+    ]),
     ['Findings',g=>[...g.nodes,...g.edges].reduce((sum,item)=>sum+item.issues.length,0)]
   ];
   for (const [label,measure] of metrics) {

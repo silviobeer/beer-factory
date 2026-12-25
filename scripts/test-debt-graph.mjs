@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { graphStats } from '../skills/beerfac_debt-collector_code/scripts/debt-graph.mjs';
+import { graphStats } from '../skills/beerfac_factory/scripts/debt-graph.mjs';
 
 function stats(ids, links) {
   return graphStats({

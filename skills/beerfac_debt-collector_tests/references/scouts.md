@@ -55,6 +55,8 @@ All scouts and the lead judge proposals against the same test-suite principles:
 
 Launch all four scouts together in Phase 2 (or split by large suite area when a suite is huge). Every Wave 1 scout receives the Run Frame, the Phase 1 orientation notes, the Phase 1 baseline timings/coverage, and the initial protected-item list.
 
+Alongside findings, return concise map evidence even for areas without problems. Structure & Time supplies measured suite costs and local theme token sources. Worthless Tests identifies weak assertions and protected proofs. Merge & Refactor traces fixture dependencies. Coverage & AC Gaps cites behaviors, named assertions and gaps with paths and lines.
+
 ### 1. Structure & Time Scout
 
 **Mission:**
@@ -135,7 +137,7 @@ For every gap, specify the **behaviour** to protect, the **cheapest layer** to t
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis, strong tier)
 
-Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate opportunities and consolidated the protected-item list. Pass both Wave 2 scouts the full **Phase 3 Candidate List**, the Phase 1 baseline, the consolidated protected-item list, and the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has synthesized the candidate list and consolidated the protected-item list. Review both maps even with zero candidates. Pass both Wave 2 scouts the draft maps, the full **Phase 3 Candidate List**, the Phase 1 baseline, the consolidated protected-item list, and the Run Frame.
 
 ### 5. Protection & Regression Reviewer
 
@@ -146,6 +148,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Do **not** propose production-code refactors as test opportunities. If a testability or flakiness root cause lives in production code, capture it in one line per item for the **`beerfac_debt-collector_code` hand-off**.
 
 **Required Return Format:**
+- **Map review:** independently trace critical behavior-to-assertion links and protected tests across both views. Cite corrections and unresolved gaps.
 - **Per-candidate protection & flake review:** for each Opportunity `N`, provide:
   - `risk_level` (`low | medium | high`) and `reversibility` (`easy | moderate | hard`)
   - `protection_audit`: any unique coverage or assertion at risk of loss, and whether second-opinion diff review is required
@@ -178,6 +181,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
+- **Map review:** verify fixture relationships and timing claims against the baseline. Flag unsupported projections and changes without opportunities.
 - **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`test-only bounded | architectural test initiative | product bug / code debt / behavior change`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`), `est_time_saved`, `protection_effect` (`none | risk | gain`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose `test-only bounded` status fails an Execute eligibility gate (hidden production-code edit, runner replacement, baseline override, or protected-item conflict) and whether a safe bounded slice can be split out.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
