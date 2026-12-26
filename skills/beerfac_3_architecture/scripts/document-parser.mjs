@@ -1,17 +1,15 @@
 // Pure document readers; importing this module performs no I/O.
 export function slice(text, heading) {
   const lines = text.split("\n");
+  const cleanLines = lines.map(line => line.replace(/\r$/, "")); // CRLF plans: match without the CR, output stays byte-exact
+  const fenced = fenceMask(cleanLines);
   const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = new RegExp(`^## ${escaped}(?::|\\s|$)`);
   const starts = [];
-  let fence = null, end = null;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(/\r$/, "");   // CRLF plans: match without the CR, output stays byte-exact
-    // CommonMark: a fence closes only on the same char, at least as long, bare.
-    const [, marker, info] = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/) ?? [];
-    if (marker && !fence) fence = marker;
-    else if (marker && marker[0] === fence[0] && marker.length >= fence.length && !info.trim()) { fence = null; continue; }
-    if (fence || !line.startsWith("## ")) continue;
+  let end = null;
+  for (let i = 0; i < cleanLines.length; i++) {
+    const line = cleanLines[i];
+    if (fenced[i] || !line.startsWith("## ")) continue;
     if (own.test(line)) starts.push(i);
     else if (starts.length === 1 && end === null) end = i;
   }
@@ -32,6 +30,8 @@ export function fenceMask(lines) {
   });
 }
 
+const cells = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+
 // Data rows of a Markdown table inside a section ({ lines, positions }), with their source
 // line. The header row (the one above a |---| separator) and the separators are skipped.
 // Cells split on unescaped pipes only; `\\|` inside a cell reads as a literal `|`.
@@ -39,10 +39,8 @@ export function tableRows(section) {
   const rows = section.lines.map((text, i) => ({ text: text.trim(), line: section.positions[i] })).filter(r => r.text.startsWith("|"));
   const separator = (r) => /^\|(\s*:?-{3,}:?\s*\|)+$/.test(r?.text ?? "");
   return rows.filter((r, i) => !separator(r) && !separator(rows[i + 1]))
-    .map(r => ({ line: r.line, cells: r.text.replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|")) }));
+    .map(r => ({ line: r.line, cells: cells(r.text) }));
 }
-
-const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
 
 // Rows of the `## User Stories in this Wave` table with raw (trimmed) cells, or null
 // without such a table. Columns resolve by header name; a missing column is undefined.
@@ -103,7 +101,7 @@ export function parseStories(text, format = PLAN_FORMAT) {
     }
     const level = line.match(/^(#+)\s/)?.[1].length;
     const id = level && line.match(format.story)?.[1];
-    if (id || (story && level <= story.level)) {
+    if (id || (story && level !== undefined && level <= story.level)) {
       closeAc();
       story = id ? { id, heading: line.replace(/^#+\s*/, "").trim(), line: i + 1, level, scope: null, agent: null, split: null, acs: [] } : null;
       if (story) stories.push(story);
@@ -125,7 +123,7 @@ export function parseStories(text, format = PLAN_FORMAT) {
       story.scope = name.trim();
       story.agent = agent.length ? agent.join("→").trim() : null;
     }
-    const split = line.match(/^\*\*Split:\*\*\s*`?([^\s+`]+)/);
+    const split = line.match(/^\*\*Split:\*\*\s*`?([^\s`]+)/);
     if (split && story.split === null) story.split = split[1];
     if (ac && !boundary) ac.text += `\n${line.replace(/\s+$/, "")}`;
   });
@@ -233,7 +231,13 @@ export function headingAnchors(text) {
     seen.set(base, count + 1);
     anchors.add(count === 0 ? base : `${base}-${count}`);
   }
-  for (const match of text.matchAll(/^- \[[ x]\] (Q-\d+-\d+)\b/gm)) anchors.add(match[1].toLowerCase());
+  const lines = text.split("\n").map(line => line.replace(/\r$/, ""));
+  const fenced = fenceMask(lines);
+  lines.forEach((line, i) => {
+    if (fenced[i]) return;
+    const match = line.match(/^- \[[ x]\] (Q-\d+-\d+)\b/);
+    if (match) anchors.add(match[1].toLowerCase());
+  });
   return anchors;
 }
 
@@ -296,7 +300,7 @@ function parseQuestionItem(raw) {
   const parts = box[2].split(SEPARATOR);
   const idMatch = parts[0].match(/^Q-([1-9]\d*)-(\d+)$/);
   if (!idMatch) {
-    const separator = parts[0].match(/^Q-[1-9]\d*-\d+\s+\S/);
+    const separator = parts[0].match(/^Q-[1-9]\d*-\d+(?:\s+|·)/);
     if (separator) problem("OQ-MALFORMED-LINE", `fields are separated by " · " (U+00B7 with one space on each side): ${parts[0].slice(0, 60)}`);
     else problem("OQ-BAD-ID", `bad question id (need Q-<proj>-<nn>, e.g. Q-17-04): ${parts[0].slice(0, 60)}`);
     return item;
@@ -322,8 +326,8 @@ function parseQuestionItem(raw) {
   if (!item.text) problem("OQ-MISSING-TEXT", `${item.id}: missing question text`);
   const tail = parts.slice(next + 1);
   if (item.answered) {
-    const answered = tail[0]?.match(/^answered: (\d{4}-\d{2}-\d{2})$/);
-    const ref = tail[1]?.match(/^ref: (\S.*)$/);
+    const answered = tail[0]?.match(/^answered:\s*(\d{4}-\d{2}-\d{2})$/);
+    const ref = tail[1]?.match(/^ref:\s*(\S.*)$/);
     if (!answered || !ref || tail.length !== 2) problem("OQ-ANSWERED-INCOMPLETE", `${item.id}: an answered question needs exactly \`answered: YYYY-MM-DD · ref: <target>\` after the text`);
     else {
       const parsed = new Date(`${answered[1]}T00:00:00Z`);

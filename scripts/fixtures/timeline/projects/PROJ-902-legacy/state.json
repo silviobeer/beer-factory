@@ -1,0 +1,34 @@
+{
+  "proj": "PROJ-902",
+  "theme": "legacy",
+  "lifecycle": "building",
+  "phase": "P7",
+  "status": "running",
+  "updated_at": "2026-10-05T15:00:00+00:00",
+  "degraded": false,
+  "waves": { "current": 2, "total": 2, "stories": { "PROJ-902-PRD-1-US-1": "done", "PROJ-902-PRD-1-US-2": "done", "PROJ-902-PRD-1-US-3": "done" } },
+  "lanes": [
+    { "provider": "codex", "role": "writer", "phase": "P5", "started_at": "2026-10-04T10:00:00+00:00", "ended_at": "2026-10-04T12:00:00+00:00", "exit_code": 0, "tokens": 50210 },
+    { "provider": "claude", "role": "peer", "phase": "P6", "started_at": "2026-10-04T15:00:00+00:00", "ended_at": "2026-10-04T15:40:00+00:00", "exit_code": 0 }
+  ],
+  "authorship": {},
+  "cross_review": [
+    { "mode": "plan", "round": 1, "reviewer_provider": "codex", "findings_added": 3, "at": "2026-10-04T08:30:00+00:00" },
+    { "mode": "plan", "round": 2, "reviewer_provider": "codex", "findings_added": 0, "at": "2026-10-04T08:50:00+00:00" }
+  ],
+  "stops": [ { "phase": "P5", "from": "P5:running", "at": "2026-10-04T11:00:00+00:00", "reason": "flaky e2e environment", "stop_at": null } ],
+  "pr": { "ci_rounds": [ { "at": "2026-10-05T10:00:00+00:00", "result": "red", "failing": ["lint"] }, { "at": "2026-10-05T10:20:00+00:00", "result": "green" } ] },
+  "history": [
+    { "from": "CP1:pending", "to": "CP1:running", "at": "2026-10-04T08:00:00+00:00" },
+    { "from": "CP1:running", "to": "CP1:approved", "at": "2026-10-04T09:00:00+00:00" },
+    { "from": "CP1:approved", "to": "P0:running", "at": "2026-10-04T09:10:00+00:00" },
+    { "from": "P0:running", "to": "P0:done", "at": "2026-10-04T09:40:00+00:00" },
+    { "from": "P0:done", "to": "P5:running", "at": "2026-10-04T10:00:00+00:00" },
+    { "from": "P5:running", "to": "P5:blocked", "at": "2026-10-04T11:00:00+00:00" },
+    { "from": "P5:blocked", "to": "P5:running", "at": "2026-10-04T11:30:00+00:00" },
+    { "from": "P5:running", "to": "P5:done", "at": "2026-10-04T14:00:00+00:00" },
+    { "from": "P5:done", "to": "P6:running", "at": "2026-10-04T15:00:00+00:00" },
+    { "from": "P6:running", "to": "P6:done", "at": "2026-10-04T17:00:00+00:00" },
+    { "from": "P6:done", "to": "P7:running", "at": "2026-10-05T09:00:00+00:00" }
+  ]
+}

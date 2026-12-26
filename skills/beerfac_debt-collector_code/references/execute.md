@@ -6,7 +6,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
 
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
-- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop and route to **Promote → `beerfac_architecture`** or **`beerfac_concept`**.
+- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop and route to **Promote → `beerfac_tech-concept`** or **`beerfac_concept`**.
 - Never edit the main checkout or another active worktree. All code edits happen on a newly created isolated git worktree branch.
 - Write all execution notes and reports (`packages.md`, `execution-report.md`) inside `<projects>/_debt-collector-code/CDEBT-.../`, **never** inside the code worktree.
 - Never spawn an editing worker before the user explicitly approves the work-package plan.
@@ -35,7 +35,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
    - Existing automated verification commands (tests, typecheck, lint, build) are available in the repo (verified green in Step 2 inside the clean worktree before any package is drafted)
 4. **Hard stop on any failure:** If **any** criterion fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
    - **`beerfac_debt-collector_security`** when the work is primarily security hardening or touches auth/tenancy/security controls,
-   - **Promote → `beerfac_architecture`** when it is still a behavior-preserving production-code refactor (e.g., medium/large effort, moderate/high risk, cross-boundary impact, or a `docs/ARCHITECTURE.md` change), or
+   - **Promote → `beerfac_tech-concept`** when it is still a behavior-preserving production-code refactor (e.g., medium/large effort, moderate/high risk, cross-boundary impact, or a `docs/ARCHITECTURE.md` change), or
    - **`beerfac_concept`** when it changes observable product behavior, UI, or public contracts.
 5. Check active branches and worktrees (`git worktree list`) so this execution stays completely out of the way of any in-flight PROJ or parallel work. If target files overlap with an active worktree or in-flight branch, warn the user and stop rather than colliding with ongoing work.
 
@@ -98,7 +98,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Explicit User Approval Gate
 
-Present a short package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a short package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | action | files | risk | model tier | verification |
@@ -214,7 +214,13 @@ Every non-trivial package — any `standard` or `strong` package, and any packag
 3. **Commit the updated run folder in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-code/<run-id>/packages.md _debt-collector-code/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-code): record execution report for <run-id>"
+run="_debt-collector-code/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/architecture.json" ]; then
+  files+=("$run/architecture.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-code): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 4. **Branch handoff:**
@@ -224,4 +230,4 @@ git -C <projects> add _debt-collector-code/<run-id>/packages.md _debt-collector-
      - Commits created (one per package)
      - Baseline vs. after verification status
      - Second-opinion reviewer verdict(s)
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `architecture.html` (or `execution-report.md` for Markdown-only runs)

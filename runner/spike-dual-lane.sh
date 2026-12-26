@@ -196,8 +196,8 @@ step "runner mechanics: stubbed writer failure -> peer cancelled, run parked"
 RWORK="$(mktemp -d)"
 STUB="$RWORK/stub-bin"
 mkdir -p "$STUB" "$RWORK/repo/specs/PROJ-98-spike" "$RWORK/repo/scripts"
-cp "$REPO_ROOT/skills/beerfac_factory/scripts/factory" "$REPO_ROOT/skills/beerfac_5_implementing/scripts/state.sh" "$RWORK/repo/scripts/"
-cp "$REPO_ROOT/skills/beerfac_6_qa/scripts/findings.mjs" "$RWORK/repo/scripts/findings.mjs"
+cp "$REPO_ROOT/skills/beerfac_factory/scripts/factory" "$REPO_ROOT/skills/beerfac_4-dev/scripts/state.sh" "$RWORK/repo/scripts/"
+cp "$REPO_ROOT/skills/beerfac_4-dev/scripts/findings.mjs" "$RWORK/repo/scripts/findings.mjs"
 cat >"$STUB/claude" <<'STUBEOF'
 #!/bin/sh
 # stub writer lane: mimics a lane that starts the phase, then crashes

@@ -3,15 +3,16 @@ set -euo pipefail
 export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (projects and docs folders) must not change the results
 export FACTORY_ENV=/dev/null # the developer's factory .env must not change the results
 export FACTORY_POLL_SECONDS=0.02 # stubs return instantly; production default stays
+export FACTORY_LOG_STRICT=1 # every review event must be valid and written
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/lib-portable.sh"
 # Instruction contracts: supported UI baseline and sealed-language migration.
 for provider in codex claude; do
-  qa="$ROOT/skills/beerfac_6_qa/SKILL.md"
+  qa="$ROOT/skills/beerfac_4-dev/references/qa.md"
   grep -q 'Discover the documented component-review surface and supported themes' "$qa"
   ! grep -q '/dev/components' "$qa"
-  for skill in beerfac_2_write-prd beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4_plan-implementation beerfac_5_implementing beerfac_6_qa beerfac_7_documentation beerfac_8_delivery; do
+  for skill in beerfac_2_write-prd beerfac_2b_handoff-package beerfac_2c_review-reconcile beerfac_3_architecture beerfac_4-dev; do
     file="$ROOT/skills/$skill/SKILL.md"
     grep -q 'Before CP1 approval' "$file"
     grep -q 'verbatim; a newer language policy alone must not reopen approval' "$file"
@@ -281,3 +282,44 @@ quota_review docs 1 test --artifacts artifact.md --author-provider claude --pers
 [ ! -s "$CASE/calls" ]
 [ "$(jq '.cross_review|length' specs/PROJ-1-test/state.json)" -eq "$before" ]
 grep -q '"classification":"infrastructure"' "$CASE/out"
+
+# Telemetry: one review.completed per call; no loop event at all (no loop.iteration, no cross_review or p6_qa_fix
+# loop.closed), whichever round ends the loop; nothing outside a PROJ folder.
+unset FACTORY_MEMINFO_FILE FACTORY_CGROUP_DIR FACTORY_RESOURCE_LOCK_DIR
+rm -f specs/PROJ-1-test/3-4_plan/wave-gate-config.json
+mkdir -p specs/PROJ-2-tele
+EV=specs/PROJ-2-tele/logs/events.jsonl
+tele() { PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" "$1" 2 tele --artifacts artifact.md --author-provider claude "${@:2}"; }
+ev() { jq -se "$1" "$EV" >/dev/null || { echo "telemetry: $2" >&2; cat "$EV" >&2; exit 1; }; }
+rc=0
+REVIEW_OUTPUT='{"severity":"high","category":"gap","summary":"missing decision","file":"artifact.md"}
+{"severity":"low","category":"wording","summary":"unclear term","file":"artifact.md"}' tele architecture --round 1 >"$CASE/out" 2>&1 || rc=$?
+[ "$rc" -eq 3 ] || { cat "$CASE/out" >&2; exit 1; }
+ev '[.[] | select(.type == "review.completed")] | length == 1 and (.[0] | .status == "blocked" and .step == "3"
+  and .refs.review_mode == "architecture" and .data.mode == "architecture" and .data.round == 1 and .data.findings_added == 2
+  and .data.blocking == 1 and .data.advisory == 1 and .data.open_blocking == 1 and .data.reviewer_provider == "codex"
+  and .data.persisted == false and .data.omissions == 0 and .data.payload_bytes > 0 and .data.prompt_bytes > .data.payload_bytes
+  and (.duration_ms | type) == "number")' "review.completed of a blocking round"
+node "$ROOT/skills/beerfac_4-dev/scripts/findings.mjs" set-status 2 tele "$(jq -r '.findings[] | select(.severity == "high") | .id' specs/PROJ-2-tele/3-4_plan/findings.json)" fixed >/dev/null
+REVIEW_OUTPUT='{"severity":"medium","category":"wording","summary":"second term","file":"artifact.md"}' tele architecture --round 2 >"$CASE/out" 2>&1
+tele architecture --round 3 >"$CASE/out" 2>&1 # the clean round at the automatic cap
+tele architecture --round 1 >"$CASE/out" 2>&1 # a clean first round
+rc=0; tele qa --round 2 >"$CASE/out" 2>&1 || rc=$? # a qa round (the P6 fix loop)
+[ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || { cat "$CASE/out" >&2; exit 1; }
+ev '[.[] | select(.type == "review.completed") | .data.mode + ":" + (.data.round | tostring)] == ["architecture:1", "architecture:2", "architecture:3", "architecture:1", "qa:2"]
+  and ([.[] | select(.type != "review.completed" and .type != "finding.lifecycle")] | length == 0)' \
+  "a review call logs review.completed (and its findings' lifecycle) only: no loop.iteration, no loop.closed"
+# A failed adapter logs a failed review.completed with its exit code and no round.
+mkdir -p "$CASE/badcodex"
+printf '#!/usr/bin/env bash\nif [[ "${1:-} ${2:-}" == "login status" ]]; then exit 0; fi\ncat >/dev/null; echo broken >&2; exit 2\n' >"$CASE/badcodex/codex"
+chmod +x "$CASE/badcodex/codex"
+before="$(jq -s 'length' "$EV")"
+rc=0; PATH="$CASE/badcodex:$PATH" bash "$SCRIPT" docs 2 tele --artifacts artifact.md --author-provider claude --round 1 >"$CASE/out" 2>&1 || rc=$?
+[ "$rc" -eq 1 ] || { cat "$CASE/out" >&2; exit 1; }
+ev ".[-1] | .type == \"review.completed\" and .status == \"failed\" and .data.mode == \"docs\" and .data.exit_code > 0 and (.data | has(\"findings_added\") | not)" \
+  "a failed adapter must log a failed review.completed"
+[ "$(jq -s 'length' "$EV")" -eq $((before + 1)) ] || { echo "a failed review must log its failed review.completed only" >&2; exit 1; }
+# A free-standing review (no PROJ folder) logs nothing and creates nothing.
+PATH="$CASE/bin:$PATH" PROMPT_CAPTURE="$CASE/prompt" bash "$SCRIPT" docs 3 none --artifacts artifact.md --author-provider claude >"$CASE/out" 2>&1
+[ ! -e specs/PROJ-3-none ] || { echo "a free-standing review created a PROJ folder" >&2; exit 1; }
+echo 'cross-review telemetry tests passed'

@@ -5,7 +5,7 @@
 #
 # Works from a synchronized repo (`scripts/factory`, helpers next to it) and from
 # an installed skill tree (`<skills>/beerfac_factory/scripts/factory`, helpers in the
-# sibling skills' `scripts/` folders and in `beerfac_5_implementing/runner/`). It lives in its own
+# sibling skills' `scripts/` folders and in `beerfac_4-dev/runner/`). It lives in its own
 # `beerfac_factory` skill because every skill calls it; that skill also holds factory-env.sh.
 #
 # `factory --list` prints the table, `factory --where <verb> [sub]` the resolved path.
@@ -26,8 +26,13 @@ set -euo pipefail
 # setup) and Review (reviewer adapter).
 table() {
   cat <<'EOF'
+dev|status|dev-status.mjs|Renderer
+dev|next|dev-next.mjs|Gate
+dev|run|dev-run.mjs|Environment
+dev|check|dev-plan-check.mjs|Gate
 state||state.sh|Record
 findings||findings.mjs|Record
+log||log.mjs|Record
 quality||quality.mjs|Record
 quality|seal|quality.mjs|Gate|seal
 gate|wave|wave-gate.sh|Gate
@@ -45,6 +50,9 @@ check|ci|delivery.sh|Gate|poll
 pr|create|delivery.sh|Environment|create
 pr|view|delivery.sh|Environment|view
 pr|comments|delivery.sh|Environment|comments
+render|debt-code|render-debt-map.mjs|Renderer|code
+render|debt-tests|render-debt-map.mjs|Renderer|tests
+render|debt-security|render-debt-map.mjs|Renderer|security
 render|context|compile-context.mjs|Renderer
 render|slice|story-slice.mjs|Renderer
 render|registry|gen-component-registry.mjs|Renderer
@@ -95,13 +103,13 @@ if [ "${1:-}" = "--where" ]; then where=1; shift; fi # print the resolved script
 verb="${1:-}"
 case "$verb" in
   "" | -h | --help) usage ;;
-  --list) table; exit 0 ;;
+  --list) [ "$where" = 0 ] && [ $# -eq 1 ] || usage; table; exit 0 ;;
 esac
 shift
 
 sub="${1:-}"
-row="$(table | awk -F'|' -v v="$verb" -v s="$sub" '$1 == v && $2 == s && s != "" { print; exit }')"
-if [ -n "$row" ]; then shift; else row="$(table | awk -F'|' -v v="$verb" '$1 == v && $2 == "" { print; exit }')"; fi
+row="$(table | FACTORY_V="$verb" FACTORY_S="$sub" awk -F'|' '$1 == ENVIRON["FACTORY_V"] && $2 == ENVIRON["FACTORY_S"] && ENVIRON["FACTORY_S"] != "" { print; exit }')"
+if [ -n "$row" ]; then shift; else row="$(table | FACTORY_V="$verb" awk -F'|' '$1 == ENVIRON["FACTORY_V"] && $2 == "" { print; exit }')"; fi
 [ -n "$row" ] || { echo "factory: unknown verb '$verb${sub:+ $sub}'" >&2; usage; }
 
 script="$(cut -d'|' -f3 <<<"$row")"; lead="$(cut -d'|' -f5 <<<"$row")"

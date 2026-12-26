@@ -34,7 +34,8 @@ export function validateArchitectureItems(sections, file) {
         return;
       }
       const field = line.match(/^\*\*(Affects|Summary|Changes baseline):\*\*\s*(.*)$/);
-      if (!field || !items.length) return;
+      if (!field) return;
+      if (!items.length) fail(positions[i], `**${field[1]}:** under ## ${heading} appears before any '### ${kind} N: <title>' item`);
       const key = field[1] === "Changes baseline" ? "baseline" : field[1].toLowerCase();
       const item = items.at(-1);
       if (item[key] !== undefined) fail(positions[i], `${item.id} has two **${field[1]}:** lines`);
@@ -42,9 +43,11 @@ export function validateArchitectureItems(sections, file) {
       item.fields[key] = positions[i];
       if (key === "baseline" && !item[key]) fail(positions[i], `${item.id} **Changes baseline:** must be nonempty`);
     });
-    if (!items.length && lines.some(l => l.trim()))
+    const uncommented = lines.join("\n").replace(/<!--[\s\S]*?-->/g, "").trim();
+    if (!items.length && uncommented)
       fail(section.line, `## ${heading} has content but no '### ${kind} N: <title>' items — implementers would get none of it`);
     for (const d of items) {
+      if (!d.title) fail(d.line, `${d.id} needs a title`);
       if (!d.summary || !d.affects) fail(d.line, `${d.id} needs both an **Affects:** and a **Summary:** line`);
       if (!/\ball\b/i.test(d.affects) && !/PRD-\d+/.test(d.affects))
         fail(d.fields.affects, `${d.id} **Affects:** names no PRD-n and not 'all' — it would reach no wave`);

@@ -15,6 +15,11 @@ The filename (`PROJ-<X>-architecture.md`) and the document's single H1 heading (
 ## PRDs Covered
 - PROJ-<X>-PRD-1: <short description>
 
+## Prerequisites
+<Use None. when clear, otherwise include only applicable rows below>
+- Enabling work: <story, evidence, owner, required contract, resolution and test>
+- Blocking: <owner and unresolved decision or unshipped prerequisite, omit when clear>
+
 ## Repositories Touched
 | Repository | Change | PRDs | Baseline | Depends on |
 |---|---|---|---|---|
@@ -179,8 +184,8 @@ When a live-data migration decision can only be verified with DDL-level detail (
 
 Workers never read `PROJ-<X>-architecture.md` raw; `factory render context` compiles a bounded implementer view from it:
 
-- **Included verbatim (fenced blocks stripped):** `Overview`, `Repositories Touched`, `Data Model`, `Release Plan`, `Cross-PROJ Dependencies`, `Dependencies`, and — for non-backend roles only — `UI Implementation Constraints`. Keep these sections tight because they consume every worker's token budget (checked by `beerfac_plan-implementation` once waves exist).
-- **Dropped:** `PRDs Covered`, `Implementation on the Current System`, `System Boundaries`, `Quality Attributes`, and every fenced code block / diagram. (`Implementation on the Current System` is consumed by approvers, reviewers, and `beerfac_plan-implementation`, which translates it into wave tasks.)
+- **Included verbatim (fenced blocks stripped):** `Overview`, `Repositories Touched`, `Data Model`, `Release Plan`, `Cross-PROJ Dependencies`, `Dependencies`, and — for non-backend roles only — `UI Implementation Constraints`. Keep these sections tight because they consume every worker's token budget (checked by `beerfac_4-dev` once waves exist).
+- **Dropped:** `PRDs Covered`, `Implementation on the Current System`, `System Boundaries`, `Quality Attributes`, and every fenced code block / diagram. (`Implementation on the Current System` is consumed by approvers, reviewers, and `beerfac_4-dev`, which translates it into wave tasks.)
 - **Collapsed & wave-filtered:** Each `### Decision N` and `### Flow N` becomes a single line — `- **Decision N: <title>** (Affects: <affects>) — <summary>` (and similarly for `Flow N`), plus an override note when `**Changes baseline:**` is set — filtered to items whose `Affects` matches a PRD of the running wave (or `all`).
 - **Fail-closed parsing:** Compilation fails rather than silently dropping content on any malformed `### Decision N:` / `### Flow N:` heading, missing or duplicate `**Affects:**` / `**Summary:**` line, duplicate or empty `**Changes baseline:**` line, an `Affects` naming no `PRD-<n>` or `all`, non-empty `Key Flows` or `Cross-Cutting Tech Decisions` section with no valid items, or (during `check`) an item whose `Affects` reaches no wave.
 - **Authoring rule:** Put everything an implementer must obey — including existing parts they must build on or avoid duplicating, baseline overrides, and any `migration-design.md` pointer — inside a decision or flow `**Summary:**`.

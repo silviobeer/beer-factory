@@ -1,0 +1,307 @@
+{
+  "proj": "PROJ-902",
+  "theme": "legacy",
+  "status": "P7:running",
+  "wall": 111600000,
+  "running": 46800000,
+  "blocked": 1800000,
+  "idle": 63000000,
+  "phases": [
+    {
+      "phase": "CP1",
+      "started": "2026-10-04T08:00:00.000Z",
+      "wall_ms": 4200000,
+      "running_ms": 3600000,
+      "blocked_ms": 0,
+      "idle_ms": 600000,
+      "open": false,
+      "review_rounds": [
+        {
+          "mode": "plan",
+          "round": 1,
+          "findings_added": 3,
+          "degraded_fallback": false
+        },
+        {
+          "mode": "plan",
+          "round": 2,
+          "findings_added": 0,
+          "degraded_fallback": false
+        }
+      ],
+      "commits": 0,
+      "lanes": 0,
+      "lane_ms": 0,
+      "failed_lanes": 0,
+      "tokens": null,
+      "stops": 0
+    },
+    {
+      "phase": "P0",
+      "started": "2026-10-04T09:10:00.000Z",
+      "wall_ms": 3000000,
+      "running_ms": 1800000,
+      "blocked_ms": 0,
+      "idle_ms": 1200000,
+      "open": false,
+      "review_rounds": [],
+      "commits": 0,
+      "lanes": 0,
+      "lane_ms": 0,
+      "failed_lanes": 0,
+      "tokens": null,
+      "stops": 0
+    },
+    {
+      "phase": "P5",
+      "started": "2026-10-04T10:00:00.000Z",
+      "wall_ms": 18000000,
+      "running_ms": 12600000,
+      "blocked_ms": 1800000,
+      "idle_ms": 3600000,
+      "open": false,
+      "review_rounds": [],
+      "commits": 0,
+      "lanes": 1,
+      "lane_ms": 7200000,
+      "failed_lanes": 0,
+      "tokens": 50210,
+      "stops": 1
+    },
+    {
+      "phase": "P6",
+      "started": "2026-10-04T15:00:00.000Z",
+      "wall_ms": 64800000,
+      "running_ms": 7200000,
+      "blocked_ms": 0,
+      "idle_ms": 57600000,
+      "open": false,
+      "review_rounds": [],
+      "commits": 0,
+      "lanes": 1,
+      "lane_ms": 2400000,
+      "failed_lanes": 0,
+      "tokens": null,
+      "stops": 0
+    },
+    {
+      "phase": "P7",
+      "started": "2026-10-05T09:00:00.000Z",
+      "wall_ms": 21600000,
+      "running_ms": 21600000,
+      "blocked_ms": 0,
+      "idle_ms": 0,
+      "open": true,
+      "review_rounds": [],
+      "commits": 0,
+      "lanes": 0,
+      "lane_ms": 0,
+      "failed_lanes": 0,
+      "tokens": null,
+      "stops": 0
+    },
+    {
+      "phase": "P8",
+      "started": null,
+      "wall_ms": 0,
+      "running_ms": 0,
+      "blocked_ms": 0,
+      "idle_ms": 0,
+      "open": false,
+      "review_rounds": [],
+      "commits": 0,
+      "lanes": 0,
+      "lane_ms": 0,
+      "failed_lanes": 0,
+      "tokens": null,
+      "stops": 0
+    }
+  ],
+  "tokens": {
+    "total": 50210,
+    "lanes_reporting": 1,
+    "lanes": 2
+  },
+  "counter_metrics": {
+    "qa_findings": 2,
+    "qa_findings_per_story": 0.67,
+    "stories": 3,
+    "findings_by_source": {
+      "review": {
+        "total": 1,
+        "open": 0,
+        "fixed": 1,
+        "deferred": 0,
+        "falsePositive": 0,
+        "attempts": 1
+      },
+      "qa": {
+        "total": 2,
+        "open": 0,
+        "fixed": 1,
+        "deferred": 1,
+        "falsePositive": 0,
+        "attempts": 1
+      }
+    },
+    "finding_lifecycle": {
+      "fixed": 2,
+      "time_to_fix_median_ms": 3600000,
+      "time_to_fix_known": 2,
+      "reopened": 0
+    },
+    "commits_total": null,
+    "rework_commits_after_cp1": null,
+    "rework": [],
+    "first_pass_yield": {
+      "waves": [
+        {
+          "wave": 1,
+          "acs": 2,
+          "passed": 2,
+          "first_pass": 1,
+          "basis": "round",
+          "round": 1
+        },
+        {
+          "wave": 2,
+          "acs": 2,
+          "passed": 2,
+          "first_pass": 2,
+          "basis": "attempt",
+          "round": null
+        }
+      ],
+      "acs": 4,
+      "first_pass": 3,
+      "rate": 0.75
+    },
+    "outer_ralph": {
+      "recorded": true,
+      "waves": [
+        {
+          "wave": 1,
+          "ac_only_rounds": 2,
+          "full_rounds": 1,
+          "rounds": [
+            {
+              "round": 1,
+              "mode": "ac-only",
+              "outcome": "failed",
+              "duration_seconds": 300,
+              "acs": {
+                "total": 2,
+                "run": 2,
+                "reused": 0,
+                "shared_failed": 0,
+                "failed": [
+                  "PROJ-902-PRD-1-US-1-AC-2"
+                ],
+                "deferred": [],
+                "runs": [
+                  {
+                    "id": "PROJ-902-PRD-1-US-1-AC-1",
+                    "status": "passed"
+                  },
+                  {
+                    "id": "PROJ-902-PRD-1-US-1-AC-2",
+                    "status": "failed"
+                  }
+                ]
+              }
+            },
+            {
+              "round": 2,
+              "mode": "ac-only",
+              "outcome": "passed",
+              "duration_seconds": 120,
+              "acs": {
+                "total": 2,
+                "run": 1,
+                "reused": 1,
+                "shared_failed": 0,
+                "failed": [],
+                "deferred": [],
+                "runs": [
+                  {
+                    "id": "PROJ-902-PRD-1-US-1-AC-2",
+                    "status": "passed"
+                  }
+                ]
+              }
+            },
+            {
+              "round": 3,
+              "mode": "full",
+              "outcome": "passed",
+              "duration_seconds": 900,
+              "acs": {
+                "total": 2,
+                "run": 0,
+                "reused": 2,
+                "shared_failed": 0,
+                "failed": [],
+                "deferred": [],
+                "runs": []
+              }
+            }
+          ]
+        }
+      ],
+      "totals": {
+        "rounds": 3,
+        "ac_only_rounds": 2,
+        "full_rounds": 1,
+        "duration_seconds": 1320
+      }
+    },
+    "gate_commands": {
+      "executed": 3,
+      "reused": 0,
+      "slowest": [
+        {
+          "kind": "regression",
+          "name": "unit suite",
+          "wave": 1,
+          "duration_seconds": 210,
+          "reused": false
+        },
+        {
+          "kind": "ac",
+          "name": "PROJ-902-PRD-1-US-1-AC-2",
+          "wave": 1,
+          "duration_seconds": 75,
+          "reused": false
+        },
+        {
+          "kind": "ac",
+          "name": "PROJ-902-PRD-1-US-1-AC-1",
+          "wave": 1,
+          "duration_seconds": 40,
+          "reused": false
+        }
+      ]
+    },
+    "ci": {
+      "polls": 2,
+      "red": 1,
+      "to_green_ms": 1200000,
+      "recorded": true
+    },
+    "attention": {
+      "stops": 1,
+      "resumes": 1,
+      "cp1_decisions": null,
+      "manual_review_rounds": 0
+    },
+    "degraded_review_rounds": 0,
+    "stops": [
+      {
+        "phase": "P5",
+        "at": "2026-10-04T11:00:00+00:00",
+        "reason": "flaky e2e environment",
+        "parked_ms": 1800000
+      }
+    ]
+  }
+}

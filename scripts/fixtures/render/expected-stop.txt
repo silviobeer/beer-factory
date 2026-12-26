@@ -16,7 +16,7 @@
 - Branch: `—` (base —)
 - Worktree: `/nonexistent/wt` from control `/nonexistent/repo` (retained — ci red)
 - Isolation: dependencies installed; .env.local linked; database/auth infrastructure shared; dev port 3001
-- Waves: 1/2; stories: PROJ-1-PRD-1-US-1=[object Object], PROJ-1-PRD-1-US-2=gap
+- Waves: 1/2; stories: PROJ-1-PRD-1-US-1=Register — complete — wave 1, PROJ-1-PRD-1-US-2=gap
 - lane claude/writer (P5): exit 1 — output: o.out
 - External prerequisite (declaration, not a pass): AC-1 / wave 1 — needs sso; decided by me at 2026. Readiness: `curl x`; evidence: 5_progress/ralph-wave-1.json.
 

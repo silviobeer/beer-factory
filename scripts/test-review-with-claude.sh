@@ -93,7 +93,15 @@ if run --timeout 3 >/dev/null 2>&1; then echo "FAIL: timed-out adapter exited 0"
 sleep 1
 [ "$(wc -l <"$CASE/pids")" -eq 2 ] || { echo "FAIL: the timeout stub did not start" >&2; exit 1; }
 while read -r pid; do
-  ! kill -0 "$pid" 2>/dev/null || { kill "$pid"; echo "FAIL: adapter timeout left process $pid alive" >&2; exit 1; }
+  # Container init may not have reaped an exited child yet. kill -0 still
+  # succeeds for zombies, so distinguish them from a surviving process.
+  status="$(ps -p "$pid" -o stat= 2>/dev/null || true)"
+  [[ "$status" =~ ^[[:space:]]*Z ]] && continue
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    echo "FAIL: adapter timeout left process $pid alive (stat: ${status:-unknown})" >&2
+    exit 1
+  fi
 done <"$CASE/pids"
 
 echo "review-with-claude max-turns and protocol tests passed"

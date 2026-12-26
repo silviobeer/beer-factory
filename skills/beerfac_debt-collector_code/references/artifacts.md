@@ -1,6 +1,6 @@
 # Debt Collector: Code — Artifacts & Templates
 
-Every Discovery run writes five English files into one run folder:
+Every Discovery run writes seven English files into one run folder:
 
 ```text
 <projects>/_debt-collector-code/CDEBT-YYYYMMDD-HHMM-<scope-slug>/
@@ -9,9 +9,13 @@ Every Discovery run writes five English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  architecture.json
+  architecture.html
 ```
 
-Keep raw transcripts out of the report. Cite concrete file paths, commands, and metrics in `evidence-index.md`, and keep every opportunity concrete enough to promote directly into `beerfac_architecture` (pure refactor) or seed `beerfac_concept` (product/behavior change).
+Use the [architecture guide](architecture.md) for the discovery graph and complete offline report. Execute and Promote still work with earlier Markdown-only runs.
+
+Keep raw transcripts out of the report. Cite concrete file paths, commands, and metrics in `evidence-index.md`, and keep every opportunity concrete enough to promote directly into `beerfac_tech-concept` (pure refactor) or seed `beerfac_concept` (product/behavior change).
 
 ---
 
@@ -23,6 +27,8 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 
 ```markdown
 # Code Debt Report — CDEBT-YYYYMMDD-HHMM-<scope-slug>
+
+[Open the complete offline report](architecture.html)
 
 ## Run Frame
 
@@ -51,7 +57,7 @@ Include a summary scoring table at the top of the report. Mark an opportunity `r
 
 ### Opportunity Template (Architecture & PRD-Ready)
 
-Every opportunity must carry enough structure and testable criteria to enter `beerfac_architecture` via Promote (for pure refactors) or `beerfac_concept` (when behavior changes):
+Every opportunity must carry enough structure and testable criteria to enter `beerfac_tech-concept` via Promote (for pure refactors) or `beerfac_concept` (when behavior changes):
 
 ```markdown
 ## Opportunity <N>: <Name>
@@ -63,7 +69,7 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none
+**Recommended pipeline entry:** direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none
 
 ### Problem
 <What no longer fits the current product/codebase and why it slows delivery or raises risk.>
@@ -92,9 +98,9 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 **And** <automated fitness checks guard against regression or drift>
 
 **Acceptance Criteria:**
-- [ ] AC-1: <Behavior preservation — existing user flows, outputs, and public contracts remain unchanged>
-- [ ] AC-2: <Structural target — target boundary, ownership, or simplified data flow is in place and superseded paths are removed>
-- [ ] AC-3: <Fitness function — automated check fails if the old coupling or drift returns>
+- [ ] AC-1: Positive — <Behavior preservation — existing user flows, outputs, and public contracts remain unchanged>
+- [ ] AC-2: Positive — <Structural target — target boundary, ownership, or simplified data flow is in place and superseded paths are removed>
+- [ ] AC-3: Negative — <Fitness function — automated check fails if the old coupling or drift returns>
 
 *(Add `US-2`, `US-3`, … when the refactor naturally separates characterization safety net, structural cutover, cleanup, and fitness checks.)*
 
@@ -147,25 +153,25 @@ If scouts noticed no security issues, write the single line `None observed.` und
 | Condition | Recommended Pipeline Entry | Action |
 |---|---|---|
 | Small, low-risk, easily reversible pure refactor (single repo, bounded disjoint file set, no DB/API/auth/tenancy/security/billing/baseline changes, no new runtime dependencies, green automated verification) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered refactor packages on an isolated git worktree branch without PROJ overhead. |
-| Medium/large or architectural behavior-preserving production-code refactor (**default**) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to create the PROJ and validated refactor PRD and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
+| Medium/large or architectural behavior-preserving production-code refactor (**default**) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Changes observable user/product behavior, UI, or breaking public contracts, or needs product-level scope/trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting technical decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture | `beerfac_plan-implementation` | Feed into wave planning for that PROJ. |
-| Main gap is missing or outdated documentation | `beerfac_documentation` | Run `beerfac_documentation` to bring docs in sync. |
+| Existing PROJ already has approved PRDs and approved architecture | `beerfac_4-dev` | Feed into wave planning for that PROJ. |
+| Main gap is missing or outdated documentation | `documentation owner` | Ask the documentation owner to bring docs in sync. |
 | Finding is primarily security hardening rather than structural code debt | `beerfac_debt-collector_security` | Hand off to `beerfac_debt-collector_security` (do not run as a code-debt refactor). |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
-Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends both a pure refactor and a product-changing opportunity, use the template for the primary recommendation and note the secondary entry briefly). When the top recommendation is `direct execute (via Execute)`, Template A can still be used (adjusting `Recommended Next Action` to `Execute Opportunity <N>`) so the scope, invariants, and verification commands are ready in one place.
+When no candidate survives, record the evidence gaps and `none` in the seed, with no execution or promotion prompt. Otherwise use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends both a pure refactor and a product-changing opportunity, use the template for the primary recommendation and note the secondary entry briefly). When the top recommendation is `direct execute (via Execute)`, Template A can still be used (adjusting `Recommended Next Action` to `Execute Opportunity <N>`) so the scope, invariants, and verification commands are ready in one place.
 
-### Template A — Refactor Seed (for Promote -> `beerfac_architecture`)
+### Template A — Refactor Seed (for Promote -> `beerfac_tech-concept`)
 
 ```markdown
 # Pipeline Input — CDEBT-YYYYMMDD-HHMM-<scope-slug>
 
 ## Recommended Next Action
 
-Promote Opportunity <N> into `beerfac_architecture` because this is a behavior-preserving production-code refactor with strong evidence and no product-behavior changes.
-Say `Promote Opportunity <N>` to allocate the PROJ, generate `0_context/seed.md` and the validated refactor PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`.
+Promote Opportunity <N> into `beerfac_tech-concept` because this is a behavior-preserving production-code refactor with strong evidence and no product-behavior changes.
+Say `Promote Opportunity <N>` to verify eligibility and prepare the handoff to `beerfac_tech-concept`.
 
 ## Refactor Seed
 
@@ -312,6 +318,12 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 ## Key Metrics
 - <hotspots, git churn counts, large file line counts, fan-in/fan-out, or coverage of touched production code>
 
+## Architecture Coverage
+- <mapped boundaries, exclusions, unresolved dynamic links and evidence gaps>
+- <metric definitions, commands and scope, separating measurements from projections>
+- <design token source paths or reason for fallback>
+- <review challenges to current and proposed maps, resulting corrections and remaining dissent>
+
 ## Scout Summaries
 - **Codebase Cartographer:** <concise findings and top paths>
 - **Feature Flow Tracer:** <concise flow summaries and pain points>
@@ -319,5 +331,5 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 - **Simplicity Refactorer:** <concise simplification targets and risks>
 - **Refactor Safety Reviewer:** <concise safety net, fitness candidates, and any test-debt or security-debt hand-off notes>
 - **Delivery Impact Strategist:** <concise ranking rationale and recommended entry>
-- **Execution note:** <parallel subagents used | ran locally because subagents were unavailable>
+- **Execution note:** <roles delegated, batched or completed locally and any limitations>
 ```

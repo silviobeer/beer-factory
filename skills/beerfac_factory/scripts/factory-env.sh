@@ -24,6 +24,12 @@
 # FACTORY_FORGE (github | gitlab): the host the delivery talks to (gh or glab); unset: taken from the host of `origin`.
 FACTORY_SETTINGS="FACTORY_FORGE FACTORY_WORKSPACE_DIR FACTORY_PROJECTS_DIR FACTORY_DOCS_DIR"
 
+_factory_is_setting() {
+  local s
+  for s in $FACTORY_SETTINGS; do [ "$s" = "$1" ] && return 0; done
+  return 1
+}
+
 factory_env_file() {
   local file
   if [ -n "${FACTORY_ENV+set}" ]; then # set: only that file; not a file (e.g. /dev/null) means no settings
@@ -52,9 +58,10 @@ factory_env_target() {
 _factory_env_read() {
   local line key value
   while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in ''|'#'*) continue ;; esac
+    line="${line%$'\r'}"
+    case "$line" in ''|'#'*) continue ;; *=*) ;; *) continue ;; esac
     key="${line%%=*}"; value="${line#*=}"
-    case " $FACTORY_SETTINGS " in *" $key "*) ;; *) continue ;; esac
+    _factory_is_setting "$key" || continue
     value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
     case "$value" in "~/"*) value="$HOME/${value#\~/}" ;; esac
     printf '%s=%s\n' "$key" "$value"
@@ -68,14 +75,17 @@ _factory_abs() {
 
 # load_factory_env: export the settings (a variable already set in the environment wins).
 load_factory_env() {
-  local file real checkout_parent ws entry key value
+  local file real checkout_parent ws entry key value env_locked=" "
   file="$(factory_env_file)" || return 0
   real="$(factory_env_target)"
   checkout_parent="$(cd "$(dirname "$real")/.." 2>/dev/null && pwd)" || checkout_parent=""
+  for key in $FACTORY_SETTINGS; do
+    [ -z "${!key:-}" ] || env_locked+="$key "
+  done
   # the workspace first: every other relative folder resolves against it
   ws="${FACTORY_WORKSPACE_DIR:-}"
   if [ -z "$ws" ]; then
-    ws="$(_factory_env_read "$file" | sed -n 's/^FACTORY_WORKSPACE_DIR=//p' | tail -n 1)"
+    ws="$(_factory_env_read "$file" | awk '/^FACTORY_WORKSPACE_DIR=./ { v=substr($0, 23) } END { print v }')"
     ws="$(_factory_abs "$checkout_parent" "$ws")"
     [ ! -d "$ws" ] || ws="$(cd "$ws" && pwd)" # ../ collapsed, for the paths printed and WORKSPACE.md
     [ -z "$ws" ] || export FACTORY_WORKSPACE_DIR="$ws"
@@ -84,8 +94,8 @@ load_factory_env() {
   while IFS= read -r entry; do
     key="${entry%%=*}"; value="${entry#*=}"
     [ "$key" = FACTORY_WORKSPACE_DIR ] && continue
+    case "$env_locked" in *" $key "*) continue ;; esac
     case "$key" in *_DIR) value="$(_factory_abs "$ws" "$value")" ;; esac
-    [ -n "${!key:-}" ] && continue
     [ -n "$value" ] && export "$key=$value"
   done < <(_factory_env_read "$file")
 }
@@ -115,28 +125,32 @@ _factory_ws_name() {
 # checkout's file behind the link, never the link). set replaces the active line, else fills a commented-out
 # `# KEY=` line, else appends; unset comments every active line out. Other lines and comments stay as they are.
 factory_config_write() {
-  local action="$1" key="${2:-}" value="${3:-}" real tmp line done=0
+  local action="$1" key="${2:-}" value="${3:-}" real
   if [ "$action" = set ]; then [ $# -eq 3 ] && [ -n "$value" ] || { echo "Usage: factory config set KEY VALUE" >&2; return 64; }
   else [ $# -eq 2 ] || { echo "Usage: factory config unset KEY" >&2; return 64; }; fi
-  case " $FACTORY_SETTINGS " in *" $key "*) ;; *) echo "factory config $action: unknown setting '$key' (known: $FACTORY_SETTINGS)" >&2; return 64 ;; esac
+  _factory_is_setting "$key" || { echo "factory config $action: unknown setting '$key' (known: $FACTORY_SETTINGS)" >&2; return 64; }
   case "$value" in *$'\n'*|*$'\r'*) echo "factory config set: the value must be one line" >&2; return 64 ;; esac
   real="$(factory_env_target)" && [ -f "$real" ] \
     || { echo "factory config $action: no factory .env found; run ./install.sh in your factory checkout first" >&2; return 1; }
-  tmp="$(mktemp)"
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-      "$key="*)
-        if [ "$action" = unset ]; then printf '# %s\n' "$line"
-        elif [ "$done" = 0 ]; then printf '%s=%s\n' "$key" "$value"; done=1
-        fi ;; # a second active line of the key is dropped: one value per key
-      "# $key="*|"#$key="*)
-        if [ "$action" = set ] && [ "$done" = 0 ] && ! grep -q "^$key=" "$real"; then printf '%s=%s\n' "$key" "$value"; done=1
-        else printf '%s\n' "$line"; fi ;;
-      *) printf '%s\n' "$line" ;;
-    esac
-  done <"$real" >"$tmp"
-  [ "$action" = unset ] || [ "$done" = 1 ] || printf '%s=%s\n' "$key" "$value" >>"$tmp"
-  cat "$tmp" >"$real"; rm -f "$tmp" # write through: keeps the file, its mode and every link to it
+  (
+    local tmp line done=0
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        "$key="*)
+          if [ "$action" = unset ]; then printf '# %s\n' "$line"
+          elif [ "$done" = 0 ]; then printf '%s=%s\n' "$key" "$value"; done=1
+          fi ;; # a second active line of the key is dropped: one value per key
+        "# $key="*|"#$key="*)
+          if [ "$action" = set ] && [ "$done" = 0 ] && ! grep -q "^$key=" "$real"; then printf '%s=%s\n' "$key" "$value"; done=1
+          else printf '%s\n' "$line"; fi ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done <"$real" >"$tmp"
+    [ "$action" = unset ] || [ "$done" = 1 ] || printf '%s=%s\n' "$key" "$value" >>"$tmp"
+    cat "$tmp" >"$real" # write through: keeps the file, its mode and every link to it
+  ) || return $?
   if [ "$action" = set ]; then echo "set $key=$value in $real"; else echo "unset $key in $real"; fi
   [ -z "${!key:-}" ] || echo "note: $key is also set in your shell (${!key}); the shell wins until you unset it there" >&2
 }
@@ -144,7 +158,7 @@ factory_config_write() {
 # factory workspace init [--force]: write WORKSPACE.md (and, where missing, AGENTS.md and CLAUDE.md pointers)
 # into the base folder, so the multi-repo workspace is recognisable from its top folder.
 factory_workspace_init() {
-  local force="${1:-}" base marker='<!-- beer-factory:workspace -->' file name
+  local force="${1:-}" base marker='<!-- beer-factory:workspace -->' file name env_target factory_dir="factory"
   [ -n "${FACTORY_PROJECTS_DIR:-}" ] || { echo "factory workspace: FACTORY_PROJECTS_DIR is not set; this is single-repo mode, there is no workspace to mark (docs/modes.md)" >&2; return 1; }
   base="$(factory_base_dir)"
   [ -n "$base" ] || { echo "factory workspace: no factory .env found; run ./install.sh in your factory checkout first" >&2; return 1; }
@@ -152,6 +166,9 @@ factory_workspace_init() {
   file="$base/WORKSPACE.md"
   if [ -e "$file" ] && ! grep -qF "$marker" "$file" && [ "$force" != --force ]; then
     echo "factory workspace: $file exists and was not written by this command; pass --force to replace it" >&2; return 1
+  fi
+  if env_target="$(factory_env_target 2>/dev/null)" && [ -n "$env_target" ]; then
+    factory_dir="$(cd "$(dirname "$env_target")" 2>/dev/null && pwd || echo factory)"
   fi
   {
     echo "$marker"
@@ -165,11 +182,11 @@ factory_workspace_init() {
     echo "|---|---|"
     printf '| `%s` | %s |\n' "$(_factory_ws_name "$base" "$FACTORY_PROJECTS_DIR")" "projects: one \`PROJ-<X>-<theme>/\` folder per PROJ, with its specs and prototypes (\`FACTORY_PROJECTS_DIR\`)"
     [ -z "${FACTORY_DOCS_DIR:-}" ] || printf '| `%s` | %s |\n' "$(_factory_ws_name "$base" "$FACTORY_DOCS_DIR")" "system docs: source of truth for the current state of the product (\`FACTORY_DOCS_DIR\`)"
-    printf '| `%s` | %s |\n' "$(_factory_ws_name "$base" "$(cd "$(dirname "$(factory_env_target)")" 2>/dev/null && pwd || echo factory)")" "the skills and their scripts"
+    printf '| `%s` | %s |\n' "$(_factory_ws_name "$base" "$factory_dir")" "the skills and their scripts"
     echo
     echo "Working here:"
     echo
-    echo "- Run \`bash ~/.claude/skills/beerfac_factory/scripts/factory mode\` in any repo to see whether it runs multi-repo"
+    echo "- Run \`factory mode\` (\`bash scripts/factory mode\` in a synced repo, or \`bash <skills-home>/beerfac_factory/scripts/factory mode\`) in any repo to see whether it runs multi-repo"
     echo "  (artifacts in \`factory-projects\`) or single-repo (artifacts in its own \`specs/\`), and why."
     echo "- Commit PROJ artifacts in \`factory-projects\` (\`git -C <projects> …\`), code in the code repo."
     echo "- \`FACTORY_PROJECTS_DIR\` applies in every repo you run the factory in; the code repos sit next to these folders."
@@ -196,9 +213,11 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exit 0
   fi
   if [ "${1:-}" = workspace ]; then
+    [ $# -le 2 ] || { echo "Usage: factory workspace init [--force]" >&2; exit 64; }
     case "${2:-}" in ""|--force) factory_workspace_init "${2:-}"; exit $? ;; *) echo "Usage: factory workspace init [--force]" >&2; exit 64 ;; esac # the dispatcher consumed "init"
   fi
   if [ "${1:-}" = mode ]; then # which of the two modes the current repo runs in, and why
+    [ $# -eq 1 ] || { echo "Usage: factory mode" >&2; exit 64; }
     if [ -n "${FACTORY_PROJECTS_DIR:-}" ]; then
       echo "mode: multi-repo"
       echo "projects: $(factory_projects_root)   (the factory-projects checkout; one PROJ-<X>-<theme>/ folder per PROJ)"
@@ -218,8 +237,9 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exit 0
   fi
   [ "${1:-}" = print ] && shift
+  [ $# -le 1 ] || { echo "Usage: factory config [KEY]" >&2; exit 64; }
   if [ $# -gt 0 ]; then
-    case " $FACTORY_SETTINGS " in *" $1 "*) ;; *) echo "factory config: unknown setting '$1' (known: $FACTORY_SETTINGS)" >&2; exit 64 ;; esac
+    _factory_is_setting "$1" || { echo "factory config: unknown setting '$1' (known: $FACTORY_SETTINGS)" >&2; exit 64; }
     printf '%s\n' "${!1:-}"
     exit 0
   fi

@@ -242,7 +242,7 @@ farm; SEED_RETIRED=1_brainstorming run
 ! grep -q 'Run them now' "$TMP/err" || fail "prompted with nothing missing"
 for provider in claude codex; do
   [ -f "$TMP/home/.${provider/codex/agents}/skills/beerfac_0_guide/SKILL.md" ] || fail "$provider skills not installed"
-  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_5_implementing/runner" ] || fail "$provider runner not installed"
+  [ -d "$TMP/home/.${provider/codex/agents}/skills/beerfac_4-dev/runner" ] || fail "$provider runner not installed"
 done
 ! grep -q 'plugin' "$LOG" || fail "a fresh install must never run a plugin command: $(cat "$LOG")"
 ! grep -q 'newly installed' "$TMP/err" || fail "sign-in reminder without new installs"
@@ -261,7 +261,7 @@ grep -q 'install: Antigravity not found' "$TMP/err" || fail "antigravity hint mi
 farm; printf '#!/bin/sh\necho "agy $*" >>"$FAKE_LOG"\n' >"$BIN/agy"; chmod +x "$BIN/agy"; run
 [ "$rc" = 0 ] || fail "install with agy should exit 0, got $rc: $(cat "$TMP/err")"
 [ -f "$TMP/home/.gemini/config/skills/beerfac_0_guide/SKILL.md" ] || fail "antigravity skills not installed with agy on PATH"
-[ -d "$TMP/home/.gemini/config/skills/beerfac_5_implementing/runner" ] || fail "antigravity runner not installed"
+[ -d "$TMP/home/.gemini/config/skills/beerfac_4-dev/runner" ] || fail "antigravity runner not installed"
 ! grep -q 'Antigravity not found' "$TMP/err" || fail "antigravity hint despite agy"
 ! grep -q '^agy' "$LOG" || fail "agy ran: $(cat "$LOG")"
 farm; SEED_AG_CONFIG=1 run
@@ -278,7 +278,11 @@ grep -q 'Antigravity reads the same .*/.agents/skills as Codex' "$TMP/err" || fa
 
 # A global install creates the checkout's .env from .env.example once and never overwrites it
 # (on a copy of the tracked files; the other cases pass FACTORY_ENV so the real checkout stays as is).
-mkdir -p "$TMP/repo"; git -C "$ROOT" ls-files -z | (cd "$ROOT" && xargs -0 tar cf -) | tar xf - -C "$TMP/repo"
+# The CI container runs as a different user from the checkout owner. Trust only
+# this checkout for this read. Generate the list first so Git failures stop here.
+mkdir -p "$TMP/repo"
+git -C "$ROOT" -c safe.directory="$ROOT" ls-files -z >"$TMP/tracked"
+tar -C "$ROOT" -cf - --null -T "$TMP/tracked" | tar xf - -C "$TMP/repo"
 farm; KEEP_ENV=1 INSTALL_ROOT="$TMP/repo" run
 [ "$rc" = 0 ] || fail "install from the copy should exit 0, got $rc: $(cat "$TMP/err")"
 cmp -s "$TMP/repo/.env" "$TMP/repo/.env.example" || fail "install did not create .env from .env.example"

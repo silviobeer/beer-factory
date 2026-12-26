@@ -6,7 +6,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
 
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
-- Enforce all 8 hard eligibility criteria in Step 1 strictly; if **any** criterion fails, stop immediately and route to `beerfac_bugfixing`, **Promote → `beerfac_architecture`**, or **`beerfac_concept`**.
+- Enforce all 8 hard eligibility criteria in Step 1 strictly; if **any** criterion fails, stop immediately and route to `beerfac_bugfixing`, **Promote → `beerfac_tech-concept`**, or **`beerfac_concept`**.
 - Never edit the main checkout or another active worktree. All code, config, and test edits happen on a newly created isolated git worktree branch.
 - Write all execution notes and reports (`packages.md`, `execution-report.md`) inside `<projects>/_debt-collector-security/SDEBT-.../`, **never** inside the code worktree.
 - Never spawn an editing worker before the user explicitly approves the work-package plan (no silent or pre-approved execution).
@@ -37,7 +37,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
    8. Every hardening package includes both positive-control and negative-control verification (proving the tightened control blocks the unsafe case while preserving legitimate callers)
 4. **Hard stop on any failure:** If **any** of the 8 criteria fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
    - **`beerfac_bugfixing`** when it is an active Critical/High incident or exposed secret needing immediate remediation (plus manual rotation/revocation),
-   - **Promote → `beerfac_architecture`** when it is a behavior-preserving hardening initiative that exceeds Execute bounds (medium/large effort, moderate/high risk, auth/RLS/service/baseline design, or major dependency migration), or
+   - **Promote → `beerfac_tech-concept`** when it is a behavior-preserving hardening initiative that exceeds Execute bounds (medium/large effort, moderate/high risk, auth/RLS/service/baseline design, or major dependency migration), or
    - **`beerfac_concept`** when it changes observable UX/UI, user-visible roles/permissions, privacy flows, or breaking public API/auth contracts.
 5. Check active branches and worktrees (`git worktree list`) so this execution stays completely disjoint from any in-flight PROJ or parallel work. If target files overlap with an active worktree or in-flight branch, warn the user and stop rather than colliding with ongoing work.
 
@@ -101,7 +101,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Mandatory Explicit User Approval Gate
 
-Present a concise package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a concise package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | action | files | controls (neg / pos) | risk | model tier | reviewer | verification |
@@ -224,7 +224,13 @@ Never trust a worker's summary alone. After every worker finishes:
 3. **Commit the updated run folder in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-security/<run-id>/packages.md _debt-collector-security/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-security): record execution report for <run-id>"
+run="_debt-collector-security/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/control-map.json" ]; then
+  files+=("$run/control-map.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-security): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 4. **Branch handoff:**
@@ -235,4 +241,4 @@ git -C <projects> add _debt-collector-security/<run-id>/packages.md _debt-collec
      - Baseline vs. after verification status (including positive/negative controls)
      - Second-opinion reviewer verdict(s) and reviewer model(s)
      - Any manual security follow-ups
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `control-map.html` (or `execution-report.md` for Markdown-only runs)

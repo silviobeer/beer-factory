@@ -19,10 +19,7 @@ Ownership boundary — never blur it:
    wave gates and QA lanes already wrote theirs). Get the picture with
    `bash scripts/factory findings stats <X> <theme>` and the fix queue with
    `bash scripts/factory findings queue <X> <theme>` (open Critical/High, clustered by file).
-   On the first entry for this finder report, run QA's opposite-provider
-   persona panel on it (`beerfac_6_qa` § Required Persona Cross-Review, `--persist
-   --round 1`, artifact `bash scripts/factory state get <X> <theme> .qa.finder_report`)
-   before triage; its findings join the same ledger.
+   Use the independent finder report directly. Request specialist verification only for concrete risk or missing evidence. Record advisory findings without starting another round.
 2. **Verifier batches:** spawn read-only verifier agents per cluster to
    weed out false positives. You
    receive only verdicts. False positives →
@@ -41,16 +38,19 @@ Ownership boundary — never blur it:
    `not scriptable: <reason>`. One cluster
    (one file) per fixer; bugs in the same file run sequentially, and a
    bug spanning files goes to its primary file's cluster. Only after the fix is verified:
-   `bash scripts/factory findings set-status <X> <theme> <id> fixed <commit-sha>`.
+   `bash scripts/factory findings set-status <X> <theme> <id> fixed <commit-sha>`,
+   optionally with the attribution the fix revealed (`--root-cause
+   concept|prd|architecture|plan|implementation|tooling_env`, `--story <ID>`,
+   `--author-role <role>`, `--author-model <model>`, `--axis <axis>`).
 4. **Re-verification, scripts first:** rerun each fixer's reported
    regression test yourself; red or missing (without an accepted
    `not scriptable` reason) = failed attempt, no opposite check needed.
    If no existing `regression_commands` entry would pick the test up,
    note it in your final output. **Fresh opposite re-verification:**
    after each fix batch, ONE fresh reviewer from the provider (or in
-   degraded mode: model) opposite the fixer — not the persona panel — gets
+   degraded mode: model) opposite the fixer gets
    the fixed findings' text and the fix diff (`bash scripts/factory review qa
-   <X> <theme> --persist --round N`, no `--personas`), checks that each fix
+   <X> <theme> --persist --round N`), checks that each fix
    resolves its finding without breaking the touched code, and reruns only
    the affected checks that a test does not already prove — findings whose fixer
    reported `not scriptable`, plus the batch as a whole where the test

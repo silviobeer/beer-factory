@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 process.env.FACTORY_ENV ??= "/dev/null"; // the developer's factory .env (projects and docs folders) must not change the results
+process.env.FACTORY_LOG_STRICT = '1'; // a telemetry write that fails must fail the command here (in production it only warns)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +18,7 @@ try {
     const write = (name, value) => fs.writeFileSync(path.join(cwd, name), value);
     const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
     const factory = path.join(root, 'skills/beerfac_factory/scripts/factory');
-    const qualityScript = path.join(root, 'skills/beerfac_5_implementing/scripts/quality.mjs');
+    const qualityScript = path.join(root, 'skills/beerfac_4-dev/scripts/quality.mjs');
     let qualityEnv = process.env;
     const call = (...args) => spawnSync(process.execPath, [qualityScript, '1', 'test', ...args], { cwd, encoding: 'utf8', env: qualityEnv });
     const ok = (...args) => { const r = call(...args); assert.equal(r.status, 0, r.stderr); return r.stdout; };
@@ -51,24 +52,52 @@ try {
     const block = () => progressText().match(/<!-- quality-status:[\s\S]*?<!-- \/quality-status -->/)?.[0];
     const edited = (from, to) => { const text = progressText(); assert.ok(text.includes(from), from); write(`${progress}/PROJ-1-progress.md`, text.replace(from, to)); return text; };
     const restore = text => write(`${progress}/PROJ-1-progress.md`, text);
+    // Records and the event stream (logs/events.jsonl, written by log.mjs only).
+    const record = key => JSON.parse(fs.readFileSync(path.join(cwd, `${progress}/quality-${key}.json`), 'utf8'));
+    const eventsFile = path.join(cwd, base, 'logs/events.jsonl');
+    const events = type => fs.existsSync(eventsFile) ? fs.readFileSync(eventsFile, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(event => event.type === type) : [];
+    const runs = key => events('quality.run').filter(event => event.data.key === key);
+    const timed = (rec, { attempt, reused = false, measured = true }) => {
+      assert.equal(rec.attempt, attempt); assert.equal(rec.reused, reused);
+      assert.ok(Date.parse(rec.started_at) <= Date.parse(rec.ended_at), 'started_at precedes ended_at');
+      if (measured) assert.ok(typeof rec.duration_seconds === 'number' && rec.duration_seconds >= 0); else assert.equal(rec.duration_seconds, null);
+    };
     if (runPart('core')) {
     bad('check'); ok('run', 'build'); assert.match(ok('run', 'build'), /reused/);
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/counter.log`), 'utf8'), 'build\n');
+    // Timing and attempt in the record; one quality.run per call (check is no run), the reuse included.
+    timed(record('build'), { attempt: 1 });
+    assert.equal(events('quality.run').length, 2, 'check emits nothing; run and reuse one event each');
+    const [builtRun, reusedRun] = runs('build');
+    assert.equal(builtRun.status, 'ok'); assert.equal(builtRun.data.stream, 'build'); assert.equal(builtRun.data.exit_code, 0); assert.equal(builtRun.data.attempt, 1);
+    assert.equal(builtRun.refs.log, record('build').log, 'the raw log is referenced'); assert.ok(builtRun.duration_ms >= 0);
+    assert.equal(reusedRun.status, 'reused'); assert.equal(reusedRun.data.reused, true); assert.equal(reusedRun.refs.log, record('build').log);
     // A wave's operational heartbeat path must not invalidate its recorded build.
     write(`${progress}/wave-build.log`, 'wave build passed\n');
     qualityEnv = { ...process.env, FACTORY_RESOURCE_HEARTBEAT_FILE: `${progress}/gate-heartbeat` };
     const waveInputs = ok('snapshot').trim();
     ok('record-build', `${progress}/wave-build.log`, git('rev-parse', 'HEAD').toString().trim(), waveInputs);
     qualityEnv = process.env;
+    timed(record('build'), { attempt: 2, reused: true, measured: false }); // the wave gate's build: taken over, its duration unknown
+    assert.deepEqual([runs('build').at(-1).data.action, runs('build').at(-1).refs.log], ['record-build', `${progress}/wave-build.log`]);
     assert.match(ok('run', 'build'), /reused/, 'quality must reuse the wave build without its heartbeat path');
     assert.equal(fs.readFileSync(path.join(cwd, `${progress}/counter.log`), 'utf8'), 'build\n');
     write('out/build', 'tampered'); assert.doesNotMatch(ok('run', 'build'), /reused/);
     fs.rmSync(path.join(cwd, 'out'), { recursive: true }); assert.doesNotMatch(ok('run', 'build'), /reused/);
     write('.env.local', 'SETTING=new'); assert.doesNotMatch(ok('run', 'build'), /reused/);
     bad('run', 'sonar'); // coverage must finish first
+    assert.equal(runs('sonar').at(-1).status, 'failed', 'a refused run is logged too'); assert.ok(runs('sonar').at(-1).data.error);
     ok('run', 'coverage'); assert.match(ok('run', 'coverage'), /reused/);
     scan(); ok('run', 'lint'); ok('run', 'test:integration');
     write(`${progress}/review.md`, 'Reviewed integration; no P0/P1 findings.'); ok('review', `${progress}/review.md`);
+    timed(record('review'), { attempt: 1 }); assert.equal(record('review').findings, undefined);
+    // review takes the report only: the former per-axis counts (--spec-p0..p3, --standards-p0..p3) are refused.
+    for (const flags of [['--spec-p0', '0'], ['--standards-p3', '1'], ['--spec-p0']]) assert.match(bad('review', `${progress}/review.md`, ...flags), /usage: review REPORT/);
+    assert.equal(record('review').attempt, 1, 'a refused review leaves the record alone'); assert.equal(runs('review').at(-1).status, 'failed');
+    ok('review', `${progress}/review.md`);
+    assert.equal(record('review').findings, undefined); assert.equal(record('review').attempt, 2);
+    assert.equal(runs('review').at(-1).data.findings, undefined); assert.equal(runs('review').at(-1).refs.log, `${progress}/review.md`);
+    assert.equal(runs('sonar-issues').at(-1).data.open_issues, 0); assert.equal(runs('test:integration').at(-1).data.stream, 'test.integration');
     ok('check');
     for (const row of ['Code Review | passed', 'Mutation | skipped (not configured)', 'Build | passed', 'Tests | passed', 'Lint | passed', 'SonarCloud | ran']) assert.match(block(), new RegExp(`\\| ${row.replace(/[()|]/g, '\\$&')} \\|`));
     assert.match(progressText(), /^## Quality Gate — PROJ-1$/m); assert.ok(progressText().startsWith('# PROJ-1 Progress\n\n## US-1: story\n'));
@@ -83,7 +112,28 @@ try {
     fs.rmSync(path.join(cwd, '.env.local')); // re-verify all commands with one environment
     ok('run', 'build'); ok('run', 'coverage'); scan(); ok('run', 'lint'); ok('run', 'test:integration'); ok('review', `${progress}/review.md`);
     assert.equal(proof().status, 0, proof().stderr);
+    // Telemetry settings never invalidate evidence: logging off, another run id, or a gate round id seals the same green result.
+    const telemetry = spawnSync(process.execPath, [qualityScript, 'seal', '1', 'test'], { cwd, encoding: 'utf8', env: { ...qualityEnv, FACTORY_LOG: 'off', FACTORY_LOG_LOCK_TIMEOUT_MS: '50', FACTORY_RUN_ID: 'another-run', FACTORY_GATE_ROUND_ID: 'rnd_1700000000000-99' } });
+    assert.equal(telemetry.status, 0, telemetry.stderr);
+    // A sealable seal logs nothing: no quality_mutation, quality_sonar or quality_review_build_lint loop.closed, and the scan
+    // history carries no per-scan open count.
+    assert.equal(JSON.parse(fs.readFileSync(path.join(cwd, `${progress}/quality-sonar-rounds.json`), 'utf8')).some(round => 'open' in round), false);
+    const before = fs.readFileSync(eventsFile, 'utf8'); assert.equal(proof().status, 0, proof().stderr);
+    assert.equal(fs.readFileSync(eventsFile, 'utf8'), before, 'seal writes no event');
+    assert.deepEqual(events('loop.closed'), [], 'no quality loop is closed');
     commit(); ok('check'); // committing operational evidence preserves code proof
+    fs.mkdirSync(path.join(cwd, `${base}/logs`), { recursive: true }); write(`${base}/logs/events.jsonl`, '{}\n');
+    ok('check'); commit(); ok('check'); // the event log (factory log) is telemetry, never code: neither dirty nor a code change
+    // .findings.lock/owner and .findings.lock.stale-* are transient lock artifacts, never code or dirty tree.
+    fs.mkdirSync(path.join(cwd, `${base}/.findings.lock`), { recursive: true });
+    fs.mkdirSync(path.join(cwd, `${base}/.findings.lock.stale-123-abcd`), { recursive: true });
+    write(`${base}/.findings.lock/owner`, '{"pid":1,"host":"test","token":"t"}\n');
+    write(`${base}/.findings.lock.stale-123-abcd/owner`, '{"pid":2,"host":"test","token":"old"}\n');
+    ok('check'); assert.equal(proof().status, 0, proof().stderr);
+    commit(); ok('check'); assert.equal(proof().status, 0, proof().stderr);
+    fs.rmSync(path.join(cwd, `${base}/.findings.lock`), { recursive: true, force: true });
+    fs.rmSync(path.join(cwd, `${base}/.findings.lock.stale-123-abcd`), { recursive: true, force: true });
+    commit(); ok('check');
     write('source.txt', 'two'); bad('check'); assert.notEqual(proof().status, 0, 'stale evidence must fail the seal'); bad('run', 'build'); commit(); bad('check');
     assert.doesNotMatch(ok('run', 'build'), /reused/);
     config.phase_commands[0].command = 'echo no-tests'; saveConfig(); commit(); bad('run', 'test:integration');
@@ -91,8 +141,8 @@ try {
     config.coverage_cmd = 'mkdir -p coverage; echo lcov > coverage/lcov.info; echo "# tests 2"';
     config.sonar_cmd = 'true'; saveConfig(); commit(); ok('run', 'coverage'); bad('run', 'sonar');
     fs.mkdirSync(path.join(cwd, 'scripts'));
-    fs.copyFileSync(path.join(root, 'skills/beerfac_5_implementing/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
-    fs.copyFileSync(path.join(root, 'skills/beerfac_5_implementing/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_4-dev/scripts/worktree.sh'), path.join(cwd, 'scripts/worktree.sh'));
+    fs.copyFileSync(path.join(root, 'skills/beerfac_4-dev/scripts/compat.sh'), path.join(cwd, 'scripts/compat.sh'));
     config.auth_budget = { preflight_cmd: 'true' };
     config.phase_commands = [{ label: 'auth', phase: 'quality', auth_consuming: true, command: `(test -e /dev/fd/8 || test -d "$(git rev-parse --git-common-dir)/factory-shared-resources.lock.d") && echo called >> ${progress}/auth-calls.log && echo "# tests 1"` }];
     saveConfig(); commit(); ok('run', 'test:auth');
@@ -119,6 +169,7 @@ try {
     assert.match(mutationLog, /base=[0-9a-f]{40}/); assert.match(mutationLog, /source\.txt/);
     ok('run', 'build'); ok('run', 'lint'); scan(); ok('review', `${progress}/review.md`); ok('check');
     ok('check'); assert.match(block(), /\| Mutation \| ran \|/); assert.equal(seal().status, 0, seal().stderr);
+    timed(record('mutation'), { attempt: 2 }); // the run without a mutant count was attempt 1
     const rendered = progressText();
     edited('| Mutation | ran |', '| Mutation | skipped (not configured) |'); assert.match(seal().stderr, /or edited/); restore(rendered);
     edited('| Mutation | ran |', '| Mutation | pending |'); assert.notEqual(seal().status, 0); restore(rendered);
@@ -135,6 +186,7 @@ try {
     assert.equal(progressText().match(/<!-- quality-status:/g).length, 1); assert.equal(seal().status, 0, seal().stderr);
     restore(rendered);
     assert.equal(seal().status, 0, seal().stderr);
+    assert.deepEqual(events('loop.closed'), [], 'a seal with mutation configured closes no quality_mutation loop');
     // Only exit 1 means survivors; a crash or timeout with a printed count is a failed run.
     config.mutation_cmd = 'echo "Mutants: 5"; exit 2'; saveConfig(); commit();
     bad('run', 'mutation'); bad('check');
@@ -152,6 +204,7 @@ try {
     bad('run', 'mutation'); rerun(); bad('check');
     config.mutation_cmd = 'echo "Mutants: 5"; echo "Survivors: 2"; exit 1'; saveConfig(); commit();
     assert.match(bad('run', 'mutation'), /surviving mutants/); assert.equal(mutationRecord().rc, 1); assert.equal(mutationRecord().survivors, 2);
+    assert.deepEqual([runs('mutation').at(-1).status, runs('mutation').at(-1).data.exit_code, runs('mutation').at(-1).data.mutants, runs('mutation').at(-1).data.survivors], ['failed', 1, 5, 2]);
     rerun(); ok('check');
     assert.match(block(), /\| Mutation \| ran \(2 survivors carried forward\) \|/);
     const section = '### Carried Forward (Mutation, 3 tests-only rounds exhausted)';
@@ -229,12 +282,13 @@ try {
     restore(notes(open.map(issue => `X${issue.key}`))); assert.match(seal().stderr, /missing from/, "a longer key ending in the key is not the key");
     restore(`${plain}\n## Notes\n${open.map(issue => `- ${issue.key}`).join('\n')}\n\n${carried}\n\n- nothing here\n`); assert.notEqual(seal().status, 0, 'keys outside the section do not count');
     restore(notes(open.map(issue => issue.key))); assert.equal(seal().status, 0, seal().stderr);
+    assert.deepEqual(events('loop.closed'), [], 'a seal carrying Sonar issues forward closes no quality_sonar loop');
     // Zero open issues after a single scan seal without notes.
     restore(plain); fs.rmSync(roundsPath); scan(); ok('check'); assert.equal(scans(), 1); assert.match(block(), /\| SonarCloud \| ran \|/); assert.equal(seal().status, 0, seal().stderr);
 
     // The seal runs in a plain environment but the commands ran with .env.local sourced: the seal loads it the same way.
     write('.env.local', '# comment\nA_KEY="quoted value"\nB_KEY=\'single\'\nBARE\n');
-    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beerfac_5_implementing/scripts/env-local.sh'), 'bash', factory, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+    const sourced = (...args) => { const r = spawnSync('bash', ['-c', 'source "$1"; shift; exec "$@"', '_', path.join(root, 'skills/beerfac_4-dev/scripts/env-local.sh'), 'bash', factory, 'quality', '1', 'test', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
     sourced('run', 'build'); sourced('run', 'lint'); sourced('run', 'sonar'); sourced('sonar-issues', issuesFile()); sourced('review', `${progress}/review.md`); sourced('check');
     bad('check'); // a plain environment is a different environment ...
     assert.equal(seal().status, 0, seal().stderr); // ... which the seal reproduces from .env.local
@@ -248,10 +302,12 @@ try {
     assert.notEqual(spawnSync('bash', ['-c', 'command -v sonar && command -v sonar-scanner'], { env: qualityEnv }).status, 0, 'fixture PATH must omit a Sonar CLI');
     ok('run', 'build'); ok('run', 'lint'); ok('review', `${progress}/review.md`);
     ok('skip-sonar', 'sonar CLI unavailable'); ok('check');
+    assert.deepEqual([runs('sonar-skip').at(-1).status, runs('sonar-skip').at(-1).data.reason], ['skipped', 'sonar CLI unavailable']);
     assert.equal(seal().status, 0, seal().stderr);
     ok('skip-sonar', 'project not configured'); ok('check');
     assert.match(block(), /\| SonarCloud \| skipped \(project not configured\) \|/);
     assert.equal(seal().status, 0, seal().stderr);
+    assert.deepEqual(events('loop.closed'), [], 'a seal with Sonar skipped closes no loop');
     for (const policy of ['required', 'configured', 'false-configured', 'malformed']) {
       delete config.sonar_required;
       if (policy === 'required') config.sonar_required = true;

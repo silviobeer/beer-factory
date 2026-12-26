@@ -21,12 +21,12 @@ cd "$FIX"
 git init -q -b main; git config user.email t@local; git config user.name t
 printf '# Architecture\nsrc/queue.js implements exponential backoff with a dead-letter queue for failed events.\n' >docs/ARCHITECTURE.md
 printf '# Rules\n- rule 1\n' >AGENTS.md
-for s in beerfac_factory/scripts/factory beerfac_5_implementing/scripts/render.mjs beerfac_5_implementing/scripts/state.sh beerfac_5_implementing/scripts/compat.sh beerfac_factory/scripts/factory-env.sh beerfac_5_implementing/scripts/compile-context.mjs beerfac_5_implementing/scripts/document-parser.mjs beerfac_5_implementing/scripts/architecture-parser.mjs \
-         beerfac_6_qa/scripts/findings.mjs beerfac_6_qa/scripts/findings-store.mjs beerfac_6_qa/scripts/projects-root.mjs beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
+for s in beerfac_factory/scripts/factory beerfac_4-dev/scripts/render.mjs beerfac_4-dev/scripts/state.sh beerfac_4-dev/scripts/compat.sh beerfac_factory/scripts/factory-env.sh beerfac_4-dev/scripts/compile-context.mjs beerfac_4-dev/scripts/document-parser.mjs beerfac_4-dev/scripts/architecture-parser.mjs \
+         beerfac_4-dev/scripts/findings.mjs beerfac_4-dev/scripts/findings-store.mjs beerfac_4-dev/scripts/projects-root.mjs beerfac_cross-review/scripts/cross-review.sh beerfac_cross-review/scripts/review-with-claude.sh \
          beerfac_cross-review/scripts/review-with-codex.sh; do
   cp "$SKILLS/$s" scripts/
 done
-cp "$SKILLS/beerfac_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beerfac_5_implementing/templates/{morning,stop}-report.md.tmpl templates/
+cp "$SKILLS/beerfac_cross-review/templates/cross-review-prompt.md.tmpl" "$SKILLS"/beerfac_4-dev/templates/{morning,stop}-report.md.tmpl templates/
 chmod +x scripts/*.sh scripts/factory
 git add -A; git commit -qm base
 factory() { bash scripts/factory "$@"; }
@@ -136,7 +136,7 @@ rc=0; review docs 96 stage2 --artifacts docs/ARCHITECTURE.md --author-key docs-d
 rc=0; review qa 96 stage2 --artifacts docs/ARCHITECTURE.md --author-provider claude --joint --personas weber >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 64 ] || die "--personas must stay invalid with --joint (rc=$rc)"
 
-# Panel escalation (beerfac_6_qa § QA Profile): a fast panel that exits 3 is followed by one more call for the skipped personas.
+# Panel escalation (beerfac_4-dev § QA Profile): a fast panel that exits 3 is followed by one more call for the skipped personas.
 # Persona-aware stub: only the persona named in PANEL_HIGH reports a high finding, everyone else is clean.
 PSTUB="$CASE/panel-stub"; mkdir -p "$PSTUB"
 cat >"$PSTUB/claude" <<'EOS'

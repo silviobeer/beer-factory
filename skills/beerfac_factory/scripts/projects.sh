@@ -125,7 +125,7 @@ case "$cmd" in
       jq -r '.[] | [
           .proj, .theme,
           (if .state | not then "-" elif .lifecycle_recorded then .lifecycle else .lifecycle + "?" end),
-          (if .state and .phase != null then .phase + ":" + .status else "-" end),
+          (if .state and (.phase != null or .status != null) then (.phase // "-") + ":" + (.status // "-") else "-" end),
           (if (.depends_on | length) > 0 then .depends_on | join(",") else "-" end),
           (if (.waits_for | length) > 0 then . as $p | [.waits_for[] | . + (if ($p.dropped_dependencies | index(.)) != null then "(dropped)" else "" end)] | join(",") else "-" end)
         ] | @tsv' <<<"$all" | while IFS=$'\t' read -r proj theme life run deps waits; do

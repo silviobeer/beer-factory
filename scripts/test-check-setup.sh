@@ -75,13 +75,13 @@ has_line "1 problem(s): run ./install.sh to fix them."
 mv "$CO/scripts/requirements.sh.bak" "$CO/scripts/requirements.sh"
 
 # A pull changes a skill: that folder is flagged for both providers, until each is reinstalled.
-echo "pulled change" >>"$CO/skills/beerfac_6_qa/SKILL.md"
+echo "pulled change" >>"$CO/skills/beerfac_4-dev/SKILL.md"
 run
 [ "$rc" = 1 ] || fail "changed skill should exit 1, got $rc"
-has_line "  ✗ claude: changed in this checkout: beerfac_6_qa"; has_line "  ✗ codex: changed in this checkout: beerfac_6_qa"
+has_line "  ✗ claude: changed in this checkout: beerfac_4-dev"; has_line "  ✗ codex: changed in this checkout: beerfac_4-dev"
 HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CO/scripts/install-claude.sh" >/dev/null
 run
-has_line "  ✓ claude: $total skills match"; has_line "  ✗ codex: changed in this checkout: beerfac_6_qa"
+has_line "  ✓ claude: $total skills match"; has_line "  ✗ codex: changed in this checkout: beerfac_4-dev"
 HOME="$H" AGENTS_HOME="$H/.agents" bash "$CO/scripts/install-codex.sh" >/dev/null
 run; [ "$rc" = 0 ] || fail "reinstalling should clear the changed skill: $(cat "$TMP/out")"
 
@@ -111,12 +111,12 @@ install_all; HOME="$H" ANTIGRAVITY_HOME="$H/.gemini/config" bash "$CO/scripts/in
 run
 [ "$rc" = 0 ] || fail "up-to-date antigravity install should exit 0, got $rc: $(cat "$TMP/out")"
 has_line "  ✓ antigravity: $total skills match"
-echo "pulled change" >>"$CO/skills/beerfac_6_qa/SKILL.md"
+echo "pulled change" >>"$CO/skills/beerfac_4-dev/SKILL.md"
 HOME="$H" CLAUDE_HOME="$H/.claude" bash "$CO/scripts/install-claude.sh" >/dev/null
 HOME="$H" AGENTS_HOME="$H/.agents" bash "$CO/scripts/install-codex.sh" >/dev/null
 run
 [ "$rc" = 1 ] || fail "changed antigravity skill should exit 1, got $rc"
-has_line "  ✗ antigravity: changed in this checkout: beerfac_6_qa"; has_line "1 problem(s)"
+has_line "  ✗ antigravity: changed in this checkout: beerfac_4-dev"; has_line "1 problem(s)"
 rm -rf "$H/.gemini/config/skills"/*; run
 has_line "  ✗ antigravity: not installed in $H/.gemini/config/skills"
 

@@ -46,7 +46,7 @@ All scouts and the lead judge proposals against the same test-suite principles:
 - **Rarer gates are a legitimate tool:** slow volume or load tests that prove a bound a single change seldom moves can move to a once-per-release command, as long as they still run somewhere and the owner of that decision agrees.
 - **Scope and routing boundaries:**
   - **`test-only bounded`** — edits tests, test config, fixtures, or helpers only, stays inside one repository disjoint from active worktrees/branches, needs no runner/framework replacement, no new external/containerized test service, and no architecture-baseline override → eligible for **Execute**.
-  - **`architectural test initiative`** — test-runner/framework replacement, new containerized DB/contract harness, multi-repo test architecture, or architecture-baseline change → eligible for **Promote** straight into `beerfac_architecture`.
+  - **`architectural test initiative`** — test-runner/framework replacement, new containerized DB/contract harness, multi-repo test architecture, or architecture-baseline change → eligible for **Promote** straight into `beerfac_tech-concept`.
   - **`product bug / code debt / behavior change`** — failing tests caused by a product bug route to `beerfac_bugfixing`; production-code testability refactors go to **Code-debt hand-off** (`beerfac_debt-collector_code`); product-behavior or acceptance-criteria changes route to `beerfac_concept`.
 
 ---
@@ -54,6 +54,8 @@ All scouts and the lead judge proposals against the same test-suite principles:
 ## Wave 1: Discovery Scouts (run in parallel, standard tier)
 
 Launch all four scouts together in Phase 2 (or split by large suite area when a suite is huge). Every Wave 1 scout receives the Run Frame, the Phase 1 orientation notes, the Phase 1 baseline timings/coverage, and the initial protected-item list.
+
+Alongside findings, return concise map evidence even for areas without problems. Structure & Time supplies measured suite costs and local theme token sources. Worthless Tests identifies weak assertions and protected proofs. Merge & Refactor traces fixture dependencies. Coverage & AC Gaps cites behaviors, named assertions and gaps with paths and lines.
 
 ### 1. Structure & Time Scout
 
@@ -135,7 +137,7 @@ For every gap, specify the **behaviour** to protect, the **cheapest layer** to t
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis, strong tier)
 
-Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate opportunities and consolidated the protected-item list. Pass both Wave 2 scouts the full **Phase 3 Candidate List**, the Phase 1 baseline, the consolidated protected-item list, and the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has synthesized the candidate list and consolidated the protected-item list. Review both maps even with zero candidates. Pass both Wave 2 scouts the draft maps, the full **Phase 3 Candidate List**, the Phase 1 baseline, the consolidated protected-item list, and the Run Frame.
 
 ### 5. Protection & Regression Reviewer
 
@@ -146,6 +148,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Do **not** propose production-code refactors as test opportunities. If a testability or flakiness root cause lives in production code, capture it in one line per item for the **`beerfac_debt-collector_code` hand-off**.
 
 **Required Return Format:**
+- **Map review:** independently trace critical behavior-to-assertion links and protected tests across both views. Cite corrections and unresolved gaps.
 - **Per-candidate protection & flake review:** for each Opportunity `N`, provide:
   - `risk_level` (`low | medium | high`) and `reversibility` (`easy | moderate | hard`)
   - `protection_audit`: any unique coverage or assertion at risk of loss, and whether second-opinion diff review is required
@@ -168,17 +171,18 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
   5. Test and coverage commands available in the repo
 - Assign the exact pipeline entry point per candidate:
   - `direct execute (via Execute)` — bounded test-only opportunity passing all five Execute eligibility gates
-  - `beerfac_architecture (via Promote)` — large or architectural test-infrastructure initiative (runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, architecture-baseline change) with clear evidence and zero product-behavior change
+  - `beerfac_tech-concept (via Promote)` — large or architectural test-infrastructure initiative (runner/framework replacement, containerized DB/contract harness, multi-repo test architecture, architecture-baseline change) with clear evidence and zero product-behavior change
   - `beerfac_architecture (existing PROJ)` — changes cross-cutting test architecture for an existing PROJ that already has approved PRDs
-  - `beerfac_plan-implementation` — existing PROJ already has approved PRDs and approved architecture
+  - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved architecture
   - `beerfac_bugfixing` — failing test exposes an actual product bug
   - `beerfac_debt-collector_code` — root cause is production-code coupling or testability debt requiring production refactors
   - `beerfac_concept` — requires changing product behavior or acceptance criteria
-  - `beerfac_documentation` — primary gap is missing or stale test/system documentation
+  - `documentation owner` — primary gap is missing or stale test/system documentation
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`test-only bounded | architectural test initiative | product bug / code debt / behavior change`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_plan-implementation | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | beerfac_documentation | none`), `est_time_saved`, `protection_effect` (`none | risk | gain`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Map review:** verify fixture relationships and timing claims against the baseline. Flag unsupported projections and changes without opportunities.
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`test-only bounded | architectural test initiative | product bug / code debt / behavior change`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_4-dev | beerfac_bugfixing | beerfac_debt-collector_code | beerfac_concept | documentation owner | none`), `est_time_saved`, `protection_effect` (`none | risk | gain`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose `test-only bounded` status fails an Execute eligibility gate (hidden production-code edit, runner replacement, baseline override, or protected-item conflict) and whether a safe bounded slice can be split out.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Sequencing note:** confirm cheap/safe/high-saving work first and gap-filling last, and highlight which 1–2 opportunities give the highest leverage or unlock the rest.

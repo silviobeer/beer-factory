@@ -11,13 +11,13 @@ Every script is reached through one entry point, **`factory <verb> [<sub>] [args
 
 ## The five script kinds
 
-Every dispatcher action belongs to exactly one kind. A script can implement actions of different kinds: `factory quality` records evidence while `factory quality seal` checks it. Only Record actions directly write `state.json`, `findings.json` and `quality-*.json`; other helpers delegate changes to those writers. Other outputs, such as `ralph-wave-N.json`, belong to the gate producing them; Renderers write only their output documents (`factory render context` also refreshes the `factory-*` agent files); Gates answer with an exit code and a report.
+Every dispatcher action belongs to exactly one kind. A script can implement actions of different kinds: `factory quality` records evidence while `factory quality seal` checks it. Only Record actions directly write `state.json`, `findings.json`, `quality-*.json` and the event log `logs/events.jsonl`; other helpers delegate changes to those writers. Other outputs, such as `ralph-wave-N.json`, belong to the gate producing them; Renderers write only their output documents (`factory render context` also refreshes the `factory-*` agent files); Gates answer with an exit code and a report.
 
 | Kind | Contract | `factory` verbs → script |
 |---|---|---|
-| **Record** | The only way to write one file. Validates every write. | `factory state` → state.sh · `factory findings` (with `factory findings harvest`) → findings.mjs · `factory quality` → quality.mjs |
-| **Gate** | Refuses to continue: exit 0 or non-zero, report on stdout. | `factory gate wave` → wave-gate.sh · `factory check risk` → risk-check.sh (always exit 0, the `fast`/`full` verdict is line 1) · `factory quality seal` → quality.mjs · `factory check prds` → validate-prds.mjs · `factory check architecture` → validate-architecture.mjs · `factory check plan` → validate-wave-plan.mjs · `factory check concept` → validate-concept.mjs (template headings of the concept; `--profile proj` adds the Open Questions block across the PROJ's documents) · `factory check preflight` → preflight.sh · `factory check migrations` → migration-drift-check.sh · `factory check caps` and `factory check intake` → curation.sh · `factory check conflicts` and `factory check ci` → delivery.sh |
-| **Renderer** | Turns data into a document. Never writes `state.json`, `findings.json` or `quality-*.json`. | `factory render context` → compile-context.mjs · `factory render slice` → story-slice.mjs · `factory render registry` → gen-component-registry.mjs · `factory render pr` and `factory render report` → render.mjs · `factory timeline <X> <theme>` and `factory timeline --all` → timeline.mjs (read-only efficiency report) · `factory projects list` → projects.sh (every PROJ folder with its project status, run and open dependencies) |
+| **Record** | The only way to write one file. Validates every write. | `factory state` → state.sh · `factory findings` (with `factory findings harvest`) → findings.mjs · `factory quality` → quality.mjs · `factory log` → log.mjs (`emit`, `worker`, `recovery`, `loop`, `query`, `path` (the PROJ's log file), `absorb` (merges a second copy of the log, idempotent), and `collect-usage`, which records each worker's real token usage from the Claude subagent transcripts and Codex rollouts, binding via `session_id`/`attempt_id` first and falling back to verified brief-read heuristics: the PROJ's event log `logs/events.jsonl`, telemetry only, never gate evidence; a failed write warns and exits 0) |
+| **Gate** | Refuses to continue: exit 0 or non-zero, report on stdout. | `factory gate wave` → wave-gate.sh · `factory check risk` → risk-check.sh (always exit 0, the `fast`/`full` verdict is line 1) · `factory quality seal` → quality.mjs · `factory check prds` → validate-prds.mjs · `factory check architecture` → validate-architecture.mjs · `factory check plan` → validate-wave-plan.mjs · `factory check concept` → validate-concept.mjs (template headings of the concept; `--profile proj` adds the Open Questions block across the PROJ's documents) · `factory check preflight` → preflight.sh · `factory check migrations` → migration-drift-check.sh (with `<X> <theme>` it also logs a `check.completed` event) · `factory check caps` and `factory check intake` → curation.sh · `factory check conflicts` and `factory check ci` → delivery.sh (`--proj <X> --theme <theme>` logs the CI rounds) |
+| **Renderer** | Turns data into a document. Never writes `state.json`, `findings.json` or `quality-*.json`. | `factory render debt-code <run-folder>`, `factory render debt-tests <run-folder>` and `factory render debt-security <run-folder>` → render-debt-map.mjs · `factory render context` → compile-context.mjs · `factory render slice` → story-slice.mjs · `factory render registry` → gen-component-registry.mjs · `factory render pr` and `factory render report` → render.mjs · `factory timeline <X> <theme>` and `factory timeline --all [--last N] [--format md|json]` → timeline.mjs (read-only efficiency report and PROJ overview, from `logs/events.jsonl` with a fallback to the evidence files) · `factory projects list` → projects.sh (every PROJ folder with its project status, run and open dependencies) |
 | **Environment** | Changes the repo or the machine: worktree lifecycle, helper sync; reads the developer's settings. | `factory pr create`, `factory pr view` and `factory pr comments` → delivery.sh (GitHub pull request or GitLab merge request) · `factory worktree` → worktree.sh · `factory sync` → sync-framework.mjs · `factory config [KEY]` → factory-env.sh (prints the factory `.env` settings in effect) · `factory config set` and `factory config unset` → factory-env.sh (edit one setting in the `.env` behind the link) · `factory projects` → factory-env.sh (prints the projects folder every artifact goes to) · `factory mode` → factory-env.sh (prints whether the repo runs single-repo or multi-repo, and why) · `factory workspace init` → factory-env.sh (writes `WORKSPACE.md` into the top folder of a multi-repo workspace) · `factory projects pull` → projects.sh (fast-forwards the repository that holds the projects folder; `beerfac_concept` runs it first) · `factory projects next` → projects.sh (the next free PROJ number, read from the PROJ folders) |
 | **Review** | Starts a reviewer from the opposite provider and normalizes what it returns. | `factory review` → cross-review.sh · `factory review claude` → review-with-claude.sh · `factory review codex` → review-with-codex.sh |
 
@@ -25,49 +25,13 @@ Stack-specific add-ons are separate scripts on purpose, so projects without that
 
 Not behind `factory`: `env-local.sh` and `compat.sh` (libraries the gates `source`), `merge-project-settings.sh` (Claude only, run once per project by hand), and the phase runner `runner/run-phase.sh`, which drives unattended runs.
 
-Document structure is checked where it is produced: Step 2 runs `factory check prds <prd-directory>` before user/provider review and after edits. Step 3 validates its PRD inputs, then runs `factory check architecture <architecture-file> <prd-directory>` before architecture review. Step 4 checks both inputs before planning and checks its plan/config output. CP1 repeats all three gates before approval. These gates do not judge completeness or technical sense. New validators exit 0 for valid structure, 1 for invalid documents, 2 for unreadable input and 64 for wrong invocation; they write nothing.
+Document structure is checked where it is produced: Step 2 runs `factory check prds <prd-directory>` before user/provider review and after edits. Step 3 validates its PRD inputs, then runs `factory check architecture <architecture-file> <prd-directory>` before architecture review. At CP1 the supervisor revalidates concept, PRDs and architecture before sealing the approved inputs. It then validates the plan and any wave configuration before independent plan review. These gates do not judge completeness or technical sense. New validators exit 0 for valid structure, 1 for invalid documents, 2 for unreadable input and 64 for wrong invocation; they write nothing.
 
 The shared document and architecture readers do no I/O or process control. Their adjacent copies are byte-checked, and sync installs one copy of each into the project's flat scripts directory. Context compilation and story slicing use the same readers. Malformed artifacts passed back into Steps 3, 4 or CP1 must be corrected by the owning skill.
 
-## The phases at a glance
+## Internal phases
 
-The state machine in `state.json` has the phases `CP1 → P0 → P5 → P6 → P7 → P8 → done`. Every PROJ folder carries a `state.json`: `beerfac_product-vision` creates it for a `planned` PROJ, step 1 (concept) with the PROJ folder otherwise. Next to the run it holds the project status (`lifecycle`: `planned | concept | building | shipped | dropped`) and `depends_on`; `factory projects list` prints both for every PROJ, and `factory projects next` the next free PROJ number. There is no roadmap file. New state stays `CP1:pending` until Checkpoint 1 approves architecture and plans. The phase numbers P5–P8 follow the step numbers 5–8, and P0 is the setup that precedes step 5's implementation work.
-
-| Phase | Call | Reads | Writes |
-|---|---|---|---|
-| **CP1** — approve the plan | `factory check prds`, `factory check architecture`, `factory check plan`, `factory render context check`, then `factory state transition … CP1 approved` | wave plans, `wave-gate-config.json`, PRDs | `state.json` via `factory state` (phase, and the path of the decision log); the log itself, `decisions.md`, is written by the checkpoint subskill |
-| **P0** — setup | see the P0 diagram below | the approved plans, `docs/` | worktree, `state.json`, `scripts/`, worker files |
-| **P5** wave start | git tag `wave-N-start-PROJ-X`, `factory render context compile <X> <theme> --wave N` | the wave plan, `progress.md` | `context/workers/wave-N/*.md` |
-| **P5** worker | reads its one file; `factory worktree with-shared-lock -- <cmd>` for migrations and auth commands | its worker file | code and tests |
-| **P5** wave gate | `factory gate wave --ac-only N`, then `factory gate wave N`, then `factory state set … .waves` | code, `wave-gate-config.json` | `ralph-wave-N.json`, the `### Wave N Gate — PASSED` block in `progress.md` |
-| **P5** quality gate | `factory quality <X> <theme> run build\|coverage\|sonar\|lint`, `factory quality <X> <theme> review <report>`, `factory quality seal` | build, tests, Sonar, the integration review | `5_progress/quality-*.json`, the rendered `### Gate Status` block of the `## Quality Gate` section in `progress.md`, then `factory state transition … P5 done` |
-| **P6** — QA | `factory review qa`, `factory findings add`, `factory findings stats` | the diff `BASE_SHA..HEAD`, PRDs, architecture | `findings.json`; the runner stores the finder's text report |
-| **P7** — documentation | `factory check caps`, `factory review docs`, `factory state set … .authorship` | `docs/*`, `AGENTS.md`, the QA report | `docs/*` |
-| **P8** — delivery | `factory check conflicts`, `factory findings harvest`, `factory findings auto-defer`, `factory findings stats`, `factory render pr`, `factory check ci`, `factory worktree cleanup` | `state.json`, `findings.json` | the PR body (rendered), `.pr` in `state.json`, the removed worktree |
-
-The lead orchestrates these calls, creates the wave-start tags and maintains the narrative in `progress.md`; gate scripts append their own result blocks. Record commands are the only writers of the three JSON records listed below, regardless of who invokes them. P8 creates the PR and checks its final head; CP2 lets the human review and merge; it is a human handoff, not another machine phase. P8 can finish its autonomous checks while the PR is open. Worktree cleanup follows the merge and repeated safety checks, as specified in [delivery](../skills/beerfac_8_delivery/SKILL.md).
-
-## P0: one setup run
-
-P0 runs once per PROJ, right after CP1. Scripts check fixed rules; the setup agent validates the ground-file assumptions and chooses a safe fallback negative control when needed. There are no questions to the user.
-
-```mermaid
-flowchart TD
-  CP1["CP1:approved"] --> A["1 · factory check plan<br/>plan consistency · exit 0/1"]
-  A --> B["2 · factory worktree prepare<br/>worktree, branch proj/PROJ-X, tag proj-PROJ-X-base<br/>state: .worktree .base_sha .branch"]
-  B --> C["3 · factory sync<br/>scripts/*, templates/*, .factory-helpers.json"]
-  C --> D["4 · factory check preflight<br/>tools, auth, migrations<br/>state: .preflight .degraded"]
-  D --> E["5 · checkpoint commit, then verify the verifier<br/>factory gate wave --auth-budget-negative-control,<br/>or one safe controlled failure"]
-  E --> F["6 · ground-file.md<br/>assumptions checked against the code"]
-  F --> G["7 · factory render context compile<br/>worker files for every wave, once"]
-  G --> H["8 · factory state transition … P0 done<br/>seal commit"]
-```
-
-The checkpoint commit in step 5 is an ordinary Git commit that gives the verifier a clean working tree; it is separate from the human approvals CP1 and CP2. “Verify the verifier” means exercising a safe, expected failure through the real gate: the auth-budget negative control where configured, otherwise a temporarily broken assertion, policy or build followed by restoration and a green rerun. The setup agent records commands and outcomes in `progress.md`; an unexplained failure does not count. It also writes the ground file after checking its assumptions against the code. See the [setup procedure](../skills/beerfac_5_implementing/subskills/setup.md) for the exact commands.
-
-P0 compiles all worker files once after the ground file exists. At each P5 wave start, the lead refreshes that wave's files from the current sources before dispatching workers. This refresh is separate from the single P0 compile.
-
-The permission setup (`merge-project-settings.sh`, Claude only) is a separate manual one-time step. It installs an allowlist with `defaultMode: acceptEdits`; full bypass (`--dangerously-skip-permissions`, or `FACTORY_SKIP_PERMISSIONS=1` for the runner) is an explicit opt-in, never the default.
+The [development supervisor](implementing-skill.md) owns CP1 (input approval and planning), P0 (setup), P5 (waves and integration), P6 (QA), P7 (documentation) and P8 (delivery and cleanup). The phase names preserve existing telemetry. The public entry is `beerfac_4-dev`. The following compiler details apply to repositories with configured Markdown wave plans.
 
 ## What a worker file contains
 
@@ -89,11 +53,11 @@ The nine baseline files are root `AGENTS.md`, plus `docs/PRODUCT.md`,
 `security-baseline.md`, `test-conventions.md` and `review-checklist.md`.
 DESIGN-SYSTEM and components are required only when component directories exist.
 GUIDELINES contains target-state rules plus ≤10 top-level `## Traps` entries within
-120 lines. The required review-checklist is capped at 80 lines, with project-specific
+a target of 120 lines. The required review-checklist targets 80 lines, with project-specific
 Antipatterns (detection signal + severity) and Known Debt (do not re-flag, do not spread).
 Generic Don’ts stay in factory role manifests, without duplicates in project Traps.
 Reviewers receive a checklist path reference; QA reads it with its generic Simplicity
-catalog. Every implementer bundle excludes it; Inner Ralph reads it by path only
+catalog. Every implementer bundle excludes it; the implementer reads it by path only
 after writing. See the [trap test](../CONCEPT.md#trap-test-and-rule-placement).
 
 ## Three files, three writers
@@ -101,45 +65,35 @@ after writing. See the [trap test](../CONCEPT.md#trap-test-and-rule-placement).
 | File | Only writer | Never |
 |---|---|---|
 | `<projects>/PROJ-X-theme/state.json` — project status (`lifecycle`), dependencies, phase, status, worktree, preflight, cross-review rounds, PR | `factory state` (schema-checked, illegal phase transitions refused) | hand edits, raw `jq` writes |
-| `<projects>/PROJ-X-theme/findings.json` — the findings ledger | `factory findings` (deduplicates, normalizes severity) | hand edits, raw `jq` writes |
+| `<projects>/PROJ-X-theme/findings.json` — the findings ledger | `factory findings` (deduplicates, normalizes severity; owner-checked `.findings.lock`) | hand edits, raw `jq` writes |
 | `<projects>/PROJ-X-theme/5_progress/quality-*.json` — command evidence of the quality gate | `factory quality` (records command, commit, input fingerprint, exit result, log hash; renders the status block that `factory quality seal` compares with the records) | fabricated evidence |
+
+A fourth file is telemetry, not a record: `<projects>/PROJ-X-theme/logs/events.jsonl`, written only by `factory log` (owner-checked `.events.lock` — live writers are never evicted; atomic takeover only on a dead local PID or 2-minute orphan fallback — secrets and absolute paths scrubbed), contract [events.schema.json](../runner/schemas/events.schema.json). It is never gate evidence: code fingerprints and clean-worktree checks exclude `logs/`, and a failed write only warns (`FACTORY_LOG_STRICT=1` makes it fail, `FACTORY_LOG=off` turns it off). There is one log per PROJ: in a single-repo layout the PROJ worktree writes the control checkout's copy, which outlives the worktree and is committed on main, never on the PROJ branch; `factory log path` prints it, and `factory worktree cleanup` absorbs a worktree-local copy into it before the removal (or retains the worktree).
 
 Reports and the PR body are rendered from these files by `factory render report` and `factory render pr`, never written or edited by hand. The PR body opens with the three things a reviewer needs to judge the merge: the summary (`.summary`, optional `.summary_visual`, and the tree of changed files computed from `base_sha`), the before/after test evidence (`.evidence`) and the merge danger (`.merge_danger`: one-way or two-way door, blast radius, plus signals the renderer finds in the diff, such as migrations). Free text enters the body only through those `state.json` fields. The reading side is free: any skill may read the three files.
 
-## Which gate is a script, which a review
+## Five decisions
 
-A gate is either a **script** (deterministic, same answer every time), an **LLM review** (a reviewer from the opposite provider, whose findings go into the ledger), or a **human** approval. The unattended runner re-checks the script gates itself. In an interactive run, the lead follows the same gate order. First the AC-only pass checks the wave's acceptance criteria; only a green result permits the full wave gate, and only that gate passing permits the next wave.
+| Gate | Evidence and owner |
+|---|---|
+| G1 Product | The product owner chooses the direction. Ask for further decisions when scope or relevant UX choices change. |
+| G2 Ready to build | For ordinary in-repo work one independent review compares concept, PRDs and architecture. CP1 approves the exact inputs before planning. Validate the plan and independently review coverage, risk and test assertions before setup. |
+| G3 Working software | Isolated worktrees, ownership, cumulative acceptance receipts, repository checks and any configured wave or quality checks. |
+| G4 Independent QA | One fresh reviewer tests the claims against evidence. Add targeted review for critical risks or multiple repositories. Verify documentation and review substantive changes independently. Critical/High findings and missing proof block. |
+| G5 Delivery | Require current fingerprints, clean revisions and no blocking findings. Hosted delivery additionally requires authorization and CI on the final head. A human merges. |
 
-| Gate | Kind | Call |
-|---|---|---|
-| Plan consistency (CP1, P0) | Script | `factory check plan` |
-| Plan, concept, requirements, architecture review | LLM review | `factory review plan` (and the other modes) |
-| Checkpoint 1 approval | Human | the checkpoint subskill; nothing is approved on the user's behalf |
-| Tool and auth preflight, migration drift | Script | `factory check preflight` |
-| Acceptance-criteria checks inside Outer Ralph | Script | `factory gate wave --ac-only N` |
-| Wave gate: ACs, regressions, build, browser smoke | Script (CodeRabbit runs inside it as an optional input, off by default) | `factory gate wave N` |
-| Integration review at the end of P5 | LLM review | a reviewer worker; its report is bound with `factory quality … review` |
-| Quality gate evidence | Script | `factory quality seal` |
-| QA: acceptance, security, seven-persona panel (incl. standards vs GUIDELINES.md/AGENTS.md) | LLM review | `factory review qa` |
-| No open Critical or High finding (P6, P8) | Script | `factory findings stats` |
-| Documentation form (line caps) | Script | `factory check caps` |
-| Documentation truth | LLM review | `factory review docs` |
-| Intake baseline seal | Script | `factory check intake` |
-| Merge conflicts against main | Script | `factory check conflicts` |
-| CI on the final head | Script | `factory check ci` |
-| Checkpoint 2 (PR review comments) | Human | the checkpoint subskill via delivery |
+See [development and recovery](implementing-skill.md) for commands, risk profiles and legacy compatibility. The optional phase runner keeps its own workflow checks.
 
 ## Glossary
 
 - **PROJ** — one numbered unit of work with its own concept, PRDs, architecture, plans, execution, QA and docs, under `<projects>/PROJ-<X>-<theme>/`.
-- **CP1 / CP2** — Checkpoint 1 is the single human approval of the planning package before any code; Checkpoint 2 reconciles the review comments on the PR.
+- **CP1 / CP2** — Checkpoint 1 is human approval of reviewed inputs before planning; Checkpoint 2 reconciles the review comments on the PR.
 - **PR** — the GitHub pull request or GitLab merge request that delivers a PROJ. The factory keeps the name PR for it in `state.json` (`.pr`), in `factory render pr` and in the skills; `gh` or `glab` (by `FACTORY_FORGE` or the host of `origin`) creates and reads it, through `factory pr view`, `factory pr create` and `factory pr comments`.
 - **P0 … P8** — the framework phases. P0 setup, P5 implementation, P6 QA, P7 documentation, P8 delivery. Each ends with a script-verified seal in `state.json` (`P5:done`).
 - **Wave** — a dependency-ordered group of stories that can be built together. Wave N+1 starts only after wave N's gate passed.
 - **Worker file** — the one compiled context file a worker reads (see above).
 - **Ground file** — assumptions the plans rely on, each validated against the codebase, limited to what `docs/` does not already say.
-- **Ralph** — the bounded verification loop. *Inner Ralph* is one self-review by each worker; *Outer Ralph* is the lead's wave-scoped pass over the acceptance criteria with four fixed recovery stages.
-- **Quality Gate** — the PROJ-level gate after the last wave: declared quality commands, build, coverage, lint, Sonar and an integration review of `BASE_SHA..HEAD`, sealed by `factory quality seal`.
+- **Quality Gate** — final repository checks plus configured coverage, mutation, analysis or integration requirements.
 - **Ledger** — the stage-local `findings.json` files, read together as one PROJ fix queue.
 - **Cross-review** — a review by an opposite-vendor provider (Claude ↔ Codex; an Antigravity author routes by `--author-model` to Claude or Codex), started with `factory review`.
 - **degraded** — set in `state.json` when Codex is missing or unauthenticated: the run continues single-provider with a model-opposite review, flagged in the morning report and the PR body, never silent.
@@ -159,3 +113,7 @@ default is implementation. Concept and requirements persist without runtime
 state; `--persist` additionally records a review round in existing state.json.
 Outside a PROJ directory, cross-review prints findings without saving files or
 creating a project. Clean reviews do not create an empty findings file.
+
+## Development commands
+
+Use `factory dev status PROJ-X-theme` for a project report and `factory dev next PROJ-X-theme` for a read-only decision. Validate a proposed plan with `factory dev check <file>`. The supervisor behind `factory dev run PROJ-X-theme` handles the complete run. See [development](implementing-skill.md).

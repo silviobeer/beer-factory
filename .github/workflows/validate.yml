@@ -19,8 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install jq
         run: apt-get update -qq && apt-get install -y -qq jq >/dev/null
-      - name: Git identity (the delivery harness merges in throwaway repos without its own committer identity)
-        run: |
-          git config --global user.name "GitHub Actions"
-          git config --global user.email ci@example.invalid
-      - run: ./scripts/validate.sh
+      - name: Validate provider renders and disposable workflows
+        env:
+          FACTORY_ENV: /dev/null
+        run: ./scripts/validate.sh

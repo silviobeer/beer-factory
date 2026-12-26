@@ -22,8 +22,8 @@ OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 ✓ curation caps ok
 --- stderr
-### caps breach docs/PRODUCT.md (exit 1)
-BREACH  docs/PRODUCT.md 31/30 non-blank lines — curate: shrink before sealing
+### caps breach docs/PRODUCT.md (exit 0)
+WARN    docs/PRODUCT.md 31/30 non-blank lines — consider shortening
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
@@ -32,11 +32,11 @@ OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach docs/ARCHITECTURE.md (exit 1)
+### caps breach docs/ARCHITECTURE.md (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
-BREACH  docs/ARCHITECTURE.md 201/200 lines — curate: shrink before sealing
+WARN    docs/ARCHITECTURE.md 201/200 lines — consider shortening
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
 OK      docs/security-baseline.md 60/60 lines
@@ -44,96 +44,83 @@ OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach docs/GUIDELINES.md (exit 1)
+### caps breach docs/GUIDELINES.md (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
-BREACH  docs/GUIDELINES.md 121/120 lines — curate: shrink before sealing
+WARN    docs/GUIDELINES.md 121/120 lines — consider shortening
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach docs/security-baseline.md (exit 1)
+### caps breach docs/security-baseline.md (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
-BREACH  docs/security-baseline.md 61/60 lines — curate: shrink before sealing
+WARN    docs/security-baseline.md 61/60 lines — consider shortening
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach docs/review-checklist.md (exit 1)
-OK      docs/PRODUCT.md 30/30 non-blank lines
-OK      docs/ARCHITECTURE.md 200/200 lines
-OK      AGENTS.md 40/40 non-blank lines
-OK      docs/GUIDELINES.md 120/120 lines
-OK      docs/security-baseline.md 60/60 lines
-OK      docs/test-conventions.md 60/60 lines
-BREACH  docs/review-checklist.md 81/80 lines — curate: shrink before sealing
-OK      docs/GUIDELINES.md § Traps 0/10 entries
-OK      src/feature/agent.md 100/100 lines
---- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach docs/test-conventions.md (exit 1)
-OK      docs/PRODUCT.md 30/30 non-blank lines
-OK      docs/ARCHITECTURE.md 200/200 lines
-OK      AGENTS.md 40/40 non-blank lines
-OK      docs/GUIDELINES.md 120/120 lines
-OK      docs/security-baseline.md 60/60 lines
-BREACH  docs/test-conventions.md 61/60 lines — curate: shrink before sealing
-OK      docs/review-checklist.md 80/80 lines
-OK      docs/GUIDELINES.md § Traps 0/10 entries
-OK      src/feature/agent.md 100/100 lines
---- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach AGENTS.md (exit 1)
-OK      docs/PRODUCT.md 30/30 non-blank lines
-OK      docs/ARCHITECTURE.md 200/200 lines
-BREACH  AGENTS.md 41/40 non-blank lines — curate: shrink before sealing
-OK      docs/GUIDELINES.md 120/120 lines
-OK      docs/security-baseline.md 60/60 lines
-OK      docs/test-conventions.md 60/60 lines
-OK      docs/review-checklist.md 80/80 lines
-OK      docs/GUIDELINES.md § Traps 0/10 entries
-OK      src/feature/agent.md 100/100 lines
---- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps breach src/feature/agent.md (exit 1)
+### caps breach docs/review-checklist.md (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
-OK      docs/review-checklist.md 80/80 lines
-OK      docs/GUIDELINES.md § Traps 0/10 entries
-BREACH  src/feature/agent.md 101/100 lines — curate: shrink before sealing
---- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps product 31 non-blank (exit 1)
-BREACH  docs/PRODUCT.md 31/30 non-blank lines — curate: shrink before sealing
-OK      docs/ARCHITECTURE.md 200/200 lines
-OK      AGENTS.md 40/40 non-blank lines
-OK      docs/GUIDELINES.md 120/120 lines
-OK      docs/security-baseline.md 60/60 lines
-OK      docs/test-conventions.md 60/60 lines
-OK      docs/review-checklist.md 80/80 lines
+WARN    docs/review-checklist.md 81/80 lines — consider shortening
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-### caps design-system breach (exit 1)
+### caps breach docs/test-conventions.md (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
-BREACH  docs/DESIGN-SYSTEM.md 81/80 lines — curate: shrink before sealing
+OK      AGENTS.md 40/40 non-blank lines
+OK      docs/GUIDELINES.md 120/120 lines
+OK      docs/security-baseline.md 60/60 lines
+WARN    docs/test-conventions.md 61/60 lines — consider shortening
+OK      docs/review-checklist.md 80/80 lines
+OK      docs/GUIDELINES.md § Traps 0/10 entries
+OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
+--- stderr
+### caps breach AGENTS.md (exit 0)
+OK      docs/PRODUCT.md 30/30 non-blank lines
+OK      docs/ARCHITECTURE.md 200/200 lines
+WARN    AGENTS.md 41/40 non-blank lines — consider shortening
+OK      docs/GUIDELINES.md 120/120 lines
+OK      docs/security-baseline.md 60/60 lines
+OK      docs/test-conventions.md 60/60 lines
+OK      docs/review-checklist.md 80/80 lines
+OK      docs/GUIDELINES.md § Traps 0/10 entries
+OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
+--- stderr
+### caps breach src/feature/agent.md (exit 0)
+OK      docs/PRODUCT.md 30/30 non-blank lines
+OK      docs/ARCHITECTURE.md 200/200 lines
+OK      AGENTS.md 40/40 non-blank lines
+OK      docs/GUIDELINES.md 120/120 lines
+OK      docs/security-baseline.md 60/60 lines
+OK      docs/test-conventions.md 60/60 lines
+OK      docs/review-checklist.md 80/80 lines
+OK      docs/GUIDELINES.md § Traps 0/10 entries
+WARN    src/feature/agent.md 101/100 lines — consider shortening
+✓ curation caps ok
+--- stderr
+### caps product 31 non-blank (exit 0)
+WARN    docs/PRODUCT.md 31/30 non-blank lines — consider shortening
+OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
 OK      docs/security-baseline.md 60/60 lines
@@ -141,8 +128,21 @@ OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+### caps design-system breach (exit 0)
+OK      docs/PRODUCT.md 30/30 non-blank lines
+OK      docs/ARCHITECTURE.md 200/200 lines
+WARN    docs/DESIGN-SYSTEM.md 81/80 lines — consider shortening
+OK      AGENTS.md 40/40 non-blank lines
+OK      docs/GUIDELINES.md 120/120 lines
+OK      docs/security-baseline.md 60/60 lines
+OK      docs/test-conventions.md 60/60 lines
+OK      docs/review-checklist.md 80/80 lines
+OK      docs/GUIDELINES.md § Traps 0/10 entries
+OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
+--- stderr
 ### caps design-system at cap (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
@@ -156,7 +156,7 @@ OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 ✓ curation caps ok
 --- stderr
-### caps second agent.md breach (exit 1)
+### caps second agent.md breach (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
@@ -166,9 +166,9 @@ OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
-BREACH  src/other/agent.md 101/100 lines — curate: shrink before sealing
+WARN    src/other/agent.md 101/100 lines — consider shortening
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ### caps empty repo warns (exit 0)
 WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
 WARN    docs/ARCHITECTURE.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
@@ -182,7 +182,7 @@ BREACH  docs/ARCHITECTURE.md missing (required baseline file)
 BREACH  AGENTS.md missing (required baseline file)
 BREACH  docs/review-checklist.md missing (required baseline file)
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### caps missing product warns (exit 0)
 WARN    docs/PRODUCT.md missing — no baseline yet (not a breach; run beerfac_0b_intake on existing code, beerfac_0c_bootstrap after 0a for a new repo)
 OK      docs/ARCHITECTURE.md 200/200 lines
@@ -206,7 +206,7 @@ OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### caps missing checklist warns (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
@@ -230,7 +230,7 @@ BREACH  docs/review-checklist.md missing (required baseline file)
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### caps ten multiline numbered Traps (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
@@ -251,10 +251,10 @@ OK      docs/GUIDELINES.md 12/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### intake eleven Traps breach (exit 1)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
@@ -273,10 +273,10 @@ OK      docs/GUIDELINES.md 12/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### caps empty Traps (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
@@ -310,10 +310,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### intake eleven Traps at indent 0 (exit 1)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
@@ -332,10 +332,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### caps ten Traps at indent 1 (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
@@ -357,10 +357,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### intake eleven Traps at indent 1 (exit 1)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
@@ -379,10 +379,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### caps ten Traps at indent 2 (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
@@ -404,10 +404,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### intake eleven Traps at indent 2 (exit 1)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
@@ -426,10 +426,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### caps ten Traps at indent 3 (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
@@ -451,10 +451,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ### intake eleven Traps at indent 3 (exit 1)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
@@ -473,10 +473,10 @@ OK      docs/GUIDELINES.md 22/120 lines
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
-BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate: shrink before sealing
+BREACH  docs/GUIDELINES.md § Traps 11/10 entries — curate the list
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### caps numbered Traps with mixed top-level indentation (exit 0)
 OK      docs/PRODUCT.md 30/30 non-blank lines
@@ -688,7 +688,7 @@ OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake missing docs/ARCHITECTURE.md (exit 1)
 OK      docs/PRODUCT.md exists
@@ -711,7 +711,7 @@ OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake missing docs/GUIDELINES.md (exit 1)
 OK      docs/PRODUCT.md exists
@@ -755,7 +755,7 @@ BREACH  docs/review-checklist.md missing (required baseline file)
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake missing docs/security-baseline.md (exit 1)
 OK      docs/PRODUCT.md exists
@@ -822,7 +822,7 @@ OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake marker [extracted: src/a.ts] (exit 1)
 OK      docs/PRODUCT.md exists
@@ -839,14 +839,14 @@ OK      specs/intake/decisions.md carries D-BOOTSTRAP reconcile decisions
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
-BREACH  docs/GUIDELINES.md 121/120 lines — curate: shrink before sealing
+WARN    docs/GUIDELINES.md 121/120 lines — consider shortening
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake marker [assumed] (exit 1)
 OK      docs/PRODUCT.md exists
@@ -863,14 +863,14 @@ OK      specs/intake/decisions.md carries D-BOOTSTRAP reconcile decisions
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
-BREACH  docs/GUIDELINES.md 121/120 lines — curate: shrink before sealing
+WARN    docs/GUIDELINES.md 121/120 lines — consider shortening
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake marker [gap: who owns this] (exit 1)
 OK      docs/PRODUCT.md exists
@@ -887,14 +887,14 @@ OK      specs/intake/decisions.md carries D-BOOTSTRAP reconcile decisions
 OK      docs/PRODUCT.md 30/30 non-blank lines
 OK      docs/ARCHITECTURE.md 200/200 lines
 OK      AGENTS.md 40/40 non-blank lines
-BREACH  docs/GUIDELINES.md 121/120 lines — curate: shrink before sealing
+WARN    docs/GUIDELINES.md 121/120 lines — consider shortening
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
 ❌ intake baseline NOT sealable — fix the items above first
 ### intake no decisions file (exit 1)
 OK      docs/PRODUCT.md exists
@@ -1015,7 +1015,7 @@ OK      src/feature/agent.md 100/100 lines
 ✓ curation caps ok
 --- stderr
 ❌ intake baseline NOT sealable — fix the items above first
-### intake cap breach (exit 1)
+### intake cap breach (exit 0)
 OK      docs/PRODUCT.md exists
 OK      docs/ARCHITECTURE.md exists
 OK      docs/GUIDELINES.md exists
@@ -1027,7 +1027,7 @@ OK      docs/DESIGN-SYSTEM.md, docs/components.md not required — no src/compon
 OK      no residual provenance markers
 OK      specs/intake/decisions.md carries D-BOOTSTRAP reconcile decisions
 OK      docs/PRODUCT.md 30/30 non-blank lines
-BREACH  docs/ARCHITECTURE.md 201/200 lines — curate: shrink before sealing
+WARN    docs/ARCHITECTURE.md 201/200 lines — consider shortening
 OK      AGENTS.md 40/40 non-blank lines
 OK      docs/GUIDELINES.md 120/120 lines
 OK      docs/security-baseline.md 60/60 lines
@@ -1035,9 +1035,9 @@ OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
+✓ curation caps ok
+✓ intake baseline is sealable — commit it: docs: intake baseline — initial curated docs
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
-❌ intake baseline NOT sealable — fix the items above first
 ### intake everything wrong (exit 1)
 MISSING docs/PRODUCT.md — the intake must draft every baseline file (a thin file with a pointer beats an absent one)
 OK      docs/ARCHITECTURE.md exists
@@ -1053,12 +1053,12 @@ MISSING specs/intake/decisions.md with D-BOOTSTRAP-<NN> entries — no evidence 
 BREACH  docs/PRODUCT.md missing (required baseline file)
 OK      docs/ARCHITECTURE.md 200/200 lines
 BREACH  AGENTS.md missing (required baseline file)
-BREACH  docs/GUIDELINES.md 121/120 lines — curate: shrink before sealing
+WARN    docs/GUIDELINES.md 121/120 lines — consider shortening
 OK      docs/security-baseline.md 60/60 lines
 OK      docs/test-conventions.md 60/60 lines
 OK      docs/review-checklist.md 80/80 lines
 OK      docs/GUIDELINES.md § Traps 0/10 entries
 OK      src/feature/agent.md 100/100 lines
 --- stderr
-❌ curation caps BREACHED — P7 must not seal until every file above fits its cap
+Required baseline or Traps check failed
 ❌ intake baseline NOT sealable — fix the items above first

@@ -6,6 +6,8 @@ export FACTORY_ENV="${FACTORY_ENV-/dev/null}" # the developer's factory .env (pr
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+# Agent homes of the tests only: the telemetry suite plants a worker transcript there that the gate must never scan.
+export CLAUDE_CONFIG_DIR="$TMP/claude-home" CODEX_HOME="$TMP/codex-home"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 expect_fail() { set +e; "$@" >"$GATE_OUT" 2>&1; local rc=$?; set -e; [[ "$rc" -ne 0 ]] || fail "$LABEL: expected failure"; }
@@ -485,7 +487,7 @@ run_suite_coderabbit() {
 
   case_dir coderabbit-archive
   config=$(default_config | jq '.waves["1"].advisory_severities=["high","low"]')
-  write_config "$config"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$config"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   CR_FIXTURE="$TMP/$PLATFORM-coderabbit.jsonl"; export CR_FIXTURE
   printf '%s\n' \
     '{"type":"status","message":"reviewing"}' \
@@ -534,13 +536,13 @@ run_suite_coderabbit() {
   unset CR_FIXTURE
 
   case_dir ledger-cumulative
-  write_config "$(default_config)"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$(default_config)"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   printf '%s\n' '{"source":"review","severity":"high","summary":"earlier blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail run_gate; grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: earlier ledger blocker did not block a zero-finding review"
   grep -q 'already in the ledger' "$GATE_OUT" && [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: ledger blocker was not caught in the pre-checks, before the AC stage"
 
   case_dir ledger-deferred
-  config=$(default_config); write_config "$config"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  config=$(default_config); write_config "$config"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   printf '%s\n' '{"source":"coderabbit","severity":"major","summary":"same defect","file":"src/a.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   id=$(jq -r '.findings[0].id' "$CASE/specs/PROJ-1-test/5_progress/findings.json"); (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings set-status 1 test "$id" deferred) >/dev/null
   CR_FIXTURE="$TMP/$PLATFORM-coderabbit-deferred.jsonl"; export CR_FIXTURE
@@ -606,7 +608,7 @@ run_suite_coderabbit() {
   ! grep -q 'Gate — PASSED' "$CASE/specs/PROJ-1-test/5_progress/PROJ-1-progress.md" || fail "$LABEL: failed build certified"
 
   case_dir coderabbit-disabled-ledger
-  write_config "$(default_config | jq '.coderabbit={enabled:false}')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$(default_config | jq '.coderabbit={enabled:false}')"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   printf '%s\n' '{"source":"review","severity":"low","summary":"earlier finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: open ledger finding did not block while CodeRabbit is disabled"
@@ -614,11 +616,11 @@ run_suite_coderabbit() {
 
   # advisory_severities is independent of CodeRabbit: honored when present even while it is off, strict when absent.
   case_dir advisory-without-coderabbit
-  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   printf '%s\n' '{"source":"review","severity":"low","summary":"old low finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_rc 0 env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   case_dir advisory-without-coderabbit-high
-  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
+  write_config "$(default_config | jq '.coderabbit={enabled:false} | .waves["1"].advisory_severities=["low"]')"; cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"; commit_case
   printf '%s\n' '{"source":"review","severity":"high","summary":"old high finding","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
   expect_fail env PATH="$CASE/bin:$NOCR_PATH" bash -c 'cd "$1" && bash "$2" 1 1 test' _ "$CASE" "$GATE"
   grep -q 'cumulative/current open blocking' "$GATE_OUT" || fail "$LABEL: non-advisory finding did not block while CodeRabbit is disabled"
@@ -994,11 +996,20 @@ run_suite_fp() {
   fp_counts() { printf 'ac=%s a=%s b=%s reg=%s build=%s' "$(cnt "$CASE_LOG")" "$(cnt "$FP_A")" "$(cnt "$FP_B")" "$(cnt "$FP_REG")" "$(cnt "$FP_BUILD")"; }
   fp_commit() { git -C "$CASE" add -A; git -C "$CASE" commit -qm "$1"; }
 
-  # Positive: an evidence-only commit (context file, state.json, an earlier wave's review output, a ledger) reuses everything.
+  # Positive: an evidence-only commit (context file, state.json, an earlier wave's review output, a ledger, the event log,
+  # and .findings.lock/owner + .findings.lock.stale-* lock artifacts) reuses everything, and untracked lock/log files are not a dirty tree.
   fp_case fingerprint-evidence-only
-  mkdir -p "$CASE/specs/PROJ-1-test/context/workers"; printf 'x\n' >"$CASE/specs/PROJ-1-test/context/workers/w.md"
+  mkdir -p "$CASE/specs/PROJ-1-test/context/workers" "$CASE/specs/PROJ-1-test/logs" "$CASE/specs/PROJ-1-test/.findings.lock" "$CASE/specs/PROJ-1-test/.findings.lock.stale-99-abcd"
+  printf 'x\n' >"$CASE/specs/PROJ-1-test/context/workers/w.md"
   printf '{}\n' >"$CASE/specs/PROJ-1-test/state.json"; printf '{"findings":[]}\n' >"$CASE/specs/PROJ-1-test/findings.json"
+  printf '{"pid":1,"host":"test","token":"tok"}\n' >"$CASE/specs/PROJ-1-test/.findings.lock/owner"
+  printf '{"pid":2,"host":"test","token":"old"}\n' >"$CASE/specs/PROJ-1-test/.findings.lock.stale-99-abcd/owner"
+  printf '{}\n' >"$CASE/specs/PROJ-1-test/logs/events.jsonl"
   printf 'e\n' >"$FP_P/coderabbit-wave-0-attempt-1.jsonl"; fp_commit evidence-only
+  printf '{}\n' >>"$CASE/specs/PROJ-1-test/logs/events.jsonl"
+  printf '{"pid":3,"host":"test","token":"live"}\n' >"$CASE/specs/PROJ-1-test/.findings.lock/owner"
+  mkdir -p "$CASE/specs/PROJ-1-test/.findings.lock.stale-100-ef01"
+  printf '{"pid":4,"host":"test","token":"stale"}\n' >"$CASE/specs/PROJ-1-test/.findings.lock.stale-100-ef01/owner"
   expect_rc 0 run_gate
   [[ "$(fp_counts)" == 'ac=1 a=1 b=1 reg=1 build=1' ]] || fail "$LABEL: evidence-only commit: $(fp_counts) (AC and static checks must not rerun; regression and build must run)"
   grep -q 'AC AC-1 command already green for this code' "$GATE_OUT" || fail "$LABEL: AC reuse not reported"
@@ -1082,13 +1093,13 @@ run_suite_rounds() {
   expect_rc 0 ac_only_gate
   expect_rc 0 run_gate
   head=$(git -C "$CASE" rev-parse HEAD)
-  jq -e '(.rounds | length)==3 and ([.rounds[].round] == [1,2,3]) and ([.rounds[].mode] == ["ac-only","ac-only","full"]) and ([.rounds[].outcome] == ["failed","passed","passed"]) and ([.rounds[].exit_code] == [1,0,0]) and ([.rounds[].pass_id] | unique | length)==3' "$state_file" >/dev/null || fail "$LABEL: round numbers/modes/outcomes wrong: $(jq -c '[.rounds[] | {round,mode,outcome,exit_code}]' "$state_file")"
-  jq -e --arg head "$head" '.rounds[0] | (.order==["AC-1","AC-2","AC-3"]) and .previously_failed==[] and .acs.total==3 and .acs.run==3 and .acs.reused==0 and .acs.shared_failed==0 and .acs.failed==["AC-1","AC-3"] and .acs.deferred==[]
+  jq -e '(.rounds | length)==3 and ([.rounds[].round] == [1,2,3]) and ([.rounds[].mode] == ["ac-only","ac-only","full"]) and ([.rounds[].outcome] == ["failed","passed","passed"]) and ([.rounds[].exit_code] == [1,0,0]) and ([.rounds[].pass_id] | unique | length)==3 and ([.rounds[].round_id] | unique | length)==3 and all(.rounds[]; (.round_id | startswith("rnd_")) and .wave_id=="PROJ-1-w1")' "$state_file" >/dev/null || fail "$LABEL: round numbers/ids/modes/outcomes wrong: $(jq -c '[.rounds[] | {round,round_id,wave_id,mode,outcome,exit_code}]' "$state_file")"
+  jq -e --arg head "$head" '.rounds[0] | (.order==["AC-1","AC-2","AC-3"]) and .previously_failed==[] and .acs.total==3 and .acs.run==3 and .acs.reused==0 and .acs.shared_failed==0 and .acs.passed==["AC-2"] and .acs.failed==["AC-1","AC-3"] and .acs.deferred==[] and .acs.untested==[]
     and ([.acs.runs[] | .id]==["AC-1","AC-2","AC-3"]) and ([.acs.runs[] | .status]==["failed","passed","failed"]) and all(.acs.runs[]; (.duration_seconds|type)=="number")
     and (.duration_seconds|type)=="number" and (.started_at|type)=="string" and (.ended_at|type)=="string" and (.code_fp|length)>0 and (.config_hash|length)>0 and (.head|length)>0
-    and .static_checks=={run:[],reused:[],failed:[],skipped_reason:null}' "$state_file" >/dev/null || fail "$LABEL: round 1 record wrong: $(round_of 0)"
-  jq -e --arg head "$head" '.rounds[1] | .head==$head and .previously_failed==["AC-1","AC-3"] and .acs.run==3 and .acs.reused==0 and .acs.failed==[]' "$state_file" >/dev/null || fail "$LABEL: round 2 record wrong: $(round_of 1)"
-  jq -e '.rounds[2] | .mode=="full" and .acs.run==0 and .acs.reused==3 and .previously_failed==[]' "$state_file" >/dev/null || fail "$LABEL: the full gate round did not record its reused ACs: $(round_of 2)"
+    and (.static_checks | {run,reused,failed,skipped_reason})=={run:[],reused:[],failed:[],skipped_reason:null}' "$state_file" >/dev/null || fail "$LABEL: round 1 record wrong: $(round_of 0)"
+  jq -e --arg head "$head" '.rounds[1] | .head==$head and .previously_failed==["AC-1","AC-3"] and .acs.run==3 and .acs.reused==0 and .acs.passed==["AC-1","AC-3","AC-2"] and .acs.failed==[] and .acs.untested==[]' "$state_file" >/dev/null || fail "$LABEL: round 2 record wrong: $(round_of 1)"
+  jq -e '.rounds[2] | .mode=="full" and .acs.run==0 and .acs.reused==3 and .acs.passed==["AC-1","AC-2","AC-3"] and .acs.untested==[] and .previously_failed==[]' "$state_file" >/dev/null || fail "$LABEL: the full gate round did not record its reused ACs: $(round_of 2)"
   [[ "$(jq -r '.commands[0].duration_seconds' "$state_file")" == 0 ]] && jq -e '.rounds[0].acs.runs[0].duration_seconds >= 0' "$state_file" >/dev/null || fail "$LABEL: rounds must keep the duration record_ac overwrote"
 
   case_dir rounds-shared-failure
@@ -1131,11 +1142,11 @@ run_suite_rounds() {
   expect_rc 0 ac_only_gate
   printf 'e\n' >"$CASE/specs/PROJ-1-test/5_progress/coderabbit-wave-0-attempt-1.jsonl"; git -C "$CASE" add -A; git -C "$CASE" commit -qm evidence-only
   expect_rc 0 run_gate
-  jq -e '.rounds[0].static_checks=={run:[],reused:[],failed:[],skipped_reason:"acs_red"} and .rounds[1].static_checks=={run:["complexity","arch-rules"],reused:[],failed:[],skipped_reason:null} and .rounds[2].static_checks=={run:[],reused:["complexity","arch-rules"],failed:[],skipped_reason:null}' "$state_file" >/dev/null || fail "$LABEL: static check counts per round wrong: $(jq -c '[.rounds[].static_checks]' "$state_file")"
+  jq -e '(.rounds[0].static_checks | {run,reused,failed,skipped_reason})=={run:[],reused:[],failed:[],skipped_reason:"acs_red"} and (.rounds[1].static_checks | {run,reused,failed,skipped_reason})=={run:["complexity","arch-rules"],reused:[],failed:[],skipped_reason:null} and (.rounds[2].static_checks | {run,reused,failed,skipped_reason})=={run:[],reused:["complexity","arch-rules"],failed:[],skipped_reason:null}' "$state_file" >/dev/null || fail "$LABEL: static check counts per round wrong: $(jq -c '[.rounds[].static_checks]' "$state_file")"
   case_dir rounds-static-failure
   write_config "$(default_config | jq '.complexity_cmd="echo Analysed 2 files; echo too complex; exit 3" | .arch_rules_cmd="echo 3 modules cruised"')"; commit_case
   expect_rc 1 ac_only_gate
-  jq -e '.rounds[0] | .outcome=="failed" and .acs.failed==[] and .static_checks=={run:["arch-rules"],reused:[],failed:["complexity"],skipped_reason:null}' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: failed static check not recorded in the round: $(round_of 0)"
+  jq -e '.rounds[0] | .outcome=="failed" and .acs.failed==[] and (.static_checks | {run,reused,failed,skipped_reason})=={run:["arch-rules"],reused:[],failed:["complexity"],skipped_reason:null}' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: failed static check not recorded in the round: $(round_of 0)"
 
   case_dir rounds-full-gate-failure
   write_config "$(default_config | jq '.waves["1"].regression_commands[0].command="exit 4"')"; commit_case
@@ -1156,6 +1167,177 @@ run_suite_rounds() {
   expect_fail ac_only_gate
   expect_rc 0 status_gate
   jq -e '(.rounds|length)==1' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: a gate that stopped before step 1 (dirty tree, --status) recorded a round"
+}
+
+run_suite_telemetry() {
+  GATE="$1"; PLATFORM="$2"
+  # --- Telemetry: rounds[] stages/regressions/coderabbit/friction and the gate.round, gate.friction and loop.closed events
+  # the gate appends to logs/events.jsonl (log.mjs). FACTORY_LOG_STRICT=1 so a rejected event shows in the output.
+  export FACTORY_LOG_STRICT=1
+  EV_FILE() { printf '%s' "$CASE/specs/PROJ-1-test/logs/events.jsonl"; }
+  ev_ok() { [[ -f "$(EV_FILE)" ]] && jq -s -e "$1" "$(EV_FILE)" >/dev/null; }
+  ev_dump() { [[ -f "$(EV_FILE)" ]] && jq -sc "map({type,status,wave,data:(.data | {round,kind,outcome,iterations_used,convergence,red_acs,wait_ms})})" "$(EV_FILE)"; }
+  valid_events() { # every line passes the writer's own validation (runner/schemas/events.schema.json mirror)
+    node --input-type=module -e '
+      import { readFileSync } from "node:fs";
+      const { validateEvent } = await import(process.argv[2]); // argv[1] is not log.mjs, so importing it never runs its CLI
+      const bad = readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).flatMap((l) => validateEvent(JSON.parse(l)));
+      if (bad.length) { console.error(bad.join("\n")); process.exit(1); }' "$(EV_FILE)" "$ROOT/skills/beerfac_4-dev/scripts/log.mjs" || fail "$LABEL: invalid events in $(EV_FILE)"
+  }
+  local state_file fp
+
+  # 1. Outer Ralph red -> green, then the full gate; the gate's own events never invalidate its evidence.
+  case_dir telemetry-loops
+  write_config "$(ac_config "$(ac_entry AC-1 a fixable)" "$(ac_entry AC-2 b pass)" "$(ac_entry AC-3 c fixable)" | jq '.waves["1"].regression_commands[0].reuse_passed=true')"; commit_case
+  state_file="$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json"
+  # A finished wave-1 worker transcript of this PROJ for this checkout (factory log collect-usage would match it): the gate
+  # never scans transcripts, collect-usage is a manual diagnostic only.
+  local transcripts
+  transcripts="$CLAUDE_CONFIG_DIR/projects/$(cd "$CASE" && pwd -P | sed 's/[^A-Za-z0-9]/-/g')"
+  mkdir -p "$transcripts"; cp -R "$ROOT/scripts/fixtures/log-usage/claude/session-0001" "$transcripts/"
+  expect_rc 1 ac_only_gate
+  ev_ok 'map(select(.type=="gate.round")) | length==1 and (.[0] | .status=="failed" and .wave==1 and .actor.kind=="script" and (.span_id | startswith("rnd_")) and .refs.round_id==.span_id and .data.round_id==.span_id and .data.wave_id=="PROJ-1-w1" and .data.round==1 and .data.mode=="ac-only" and .data.outcome=="failed" and .data.red_acs==2 and .data.acs.passed==["AC-2"] and .data.acs.failed==["AC-1","AC-3"] and .data.acs.untested==[] and (.duration_ms|type)=="number")' \
+    || fail "$LABEL: gate.round of the red round wrong: $(ev_dump)"
+  ev_ok 'map(select(.type=="loop.closed")) | length==0' || fail "$LABEL: a red round under the cap closed a loop: $(ev_dump)"
+  jq -e '.rounds[0] | .regressions==null and .coderabbit==null and .friction=={auth_pacing_sleep_s:0,rate_limit_retries:0,rate_limit_backoff_s:0,headroom_warnings:[]}
+    and (.stages | .acs_s>=0 and (.selection_s|type)=="number" and .prechecks_s==null and .regressions_s==null and .build_s==null)' "$state_file" >/dev/null \
+    || fail "$LABEL: --ac-only round telemetry wrong: $(jq -c '.rounds[0]' "$state_file")"
+  mkdir -p "$CASE/src"; printf 'fix\n' >"$CASE/src/fix.ts"; git -C "$CASE" add -A; git -C "$CASE" commit -qm 'fix: code change'
+  expect_rc 0 ac_only_gate
+  ev_ok '([.[] | select(.type=="gate.round") | .span_id]) as $rids | map(select(.type=="loop.closed")) | length==1 and (.[0] | .status=="ok" and .wave==1 and (.data | .kind=="outer_ralph" and .outcome=="resolved" and .start_reason=="ac_verification_started" and .end_reason=="all_checks_passed" and .round_ids==$rids[0:2] and .cap==5 and .iterations_used==2 and .convergence==[2,0] and .convergence_shape=="solved" and .entered=={blocking:2,advisory:0} and .resolved.fixed==2 and .cap_hit==false and .first_pass==false and .leftover_items==[]))' \
+    || fail "$LABEL: outer_ralph loop not closed as resolved: $(ev_dump)"
+  expect_rc 0 run_gate
+  jq -e '.rounds[2] | .mode=="full" and .outcome=="passed"
+    and (.stages | (.prechecks_s|type)=="number" and (.selection_s|type)=="number" and .acs_s>=0 and .static_checks_s==null and (.regressions_s|type)=="number" and (.smoke_s|type)=="number"
+      and .dev_server_ready_s==null and (.registry_s|type)=="number" and (.build_review_s|type)=="number" and (.build_s|type)=="number" and (.coderabbit_s|type)=="number" and .migration_drift_s==null)
+    and .regressions.total==1 and .regressions.run==1 and .regressions.reused==0 and .regressions.reused_same_code==[] and .regressions.reused_cross_wave==[] and .regressions.failed==[]
+    and ([.regressions.runs[] | {label,status}]==[{label:"broad",status:"passed"}]) and (.regressions.runs[0].duration_seconds|type)=="number"
+    and (.coderabbit | .enabled==true and .mode=="full" and (.fallback_reason|test("no findings ledger")) and (.files_in_scope|type)=="number" and (.duration_s|type)=="number" and .raw_findings==0)
+    and .static_checks.duration_seconds==null and .static_checks.runs==[]' "$state_file" >/dev/null \
+    || fail "$LABEL: full round telemetry wrong: $(jq -c '.rounds[2]' "$state_file")"
+  ev_ok '([.[] | select(.type=="gate.round") | .span_id]) as $rids | [.[] | select(.type=="loop.closed")] | length==2 and (.[1].data | .kind=="wave_gate" and .outcome=="first_pass" and .start_reason=="full_wave_gate_started" and .end_reason=="passed_first_round" and .round_ids==[$rids[2]] and .first_pass==true and .cap==0 and .iterations_used==1 and .convergence==[0])' \
+    || fail "$LABEL: wave_gate loop not closed as first_pass: $(ev_dump)"
+  ev_ok '[.[] | select(.type=="gate.round") | .data.round]==[1,2,3] and ([.[] | select(.type=="gate.round")][2].data | .stages.build_s>=0 and .regressions.total==1 and .coderabbit.enabled==true)' \
+    || fail "$LABEL: gate.round events wrong: $(ev_dump)"
+  jq -e '.loop_closures=={outer_ralph:2,wave_gate:3}' "$state_file" >/dev/null || fail "$LABEL: loop closures not recorded: $(jq -c '.loop_closures' "$state_file")"
+  # The event log the gate just wrote is untracked: no dirty tree, nothing reruns but the uncached build.
+  [[ -n "$(git -C "$CASE" status --porcelain --untracked-files=all -- specs/PROJ-1-test/logs)" ]] || fail "$LABEL: the gate wrote no event log"
+  expect_rc 0 run_gate
+  grep -q 'AC AC-1 command already green for this code' "$GATE_OUT" && grep -q 'broad: reused deterministic regression (same code' "$GATE_OUT" || fail "$LABEL: the gate's own uncommitted events invalidated its evidence"
+  # Committed with the rest of the evidence, the log changes neither the code fingerprint nor the reuse.
+  git -C "$CASE" add -A; git -C "$CASE" commit -qm 'evidence incl. event log'
+  expect_rc 0 run_gate
+  grep -q 'AC AC-1 command already green for this code' "$GATE_OUT" || fail "$LABEL: the committed event log invalidated the AC evidence"
+  fp=$(jq -r '.rounds[2].code_fp' "$state_file")
+  jq -e --arg fp "$fp" '(.rounds | length)==5 and all(.rounds[2:][]; .code_fp==$fp and .outcome=="passed") and .rounds[4].acs.reused==3 and .rounds[4].acs.run==0
+    and .rounds[4].regressions.reused_same_code==["broad"] and .rounds[4].regressions.run==0 and .rounds[4].regressions.reused==1' "$state_file" >/dev/null \
+    || fail "$LABEL: the event log changed the fingerprint or the reuse: $(jq -c '[.rounds[] | {round,code_fp,acs:.acs.reused,reg:.regressions.reused_same_code}]' "$state_file")"
+  ev_ok '[.[] | select(.type=="loop.closed" and .data.kind=="wave_gate") | .data.outcome]==["first_pass","first_pass","first_pass"] and ([.[] | select(.type=="loop.closed" and .data.kind=="outer_ralph")] | length)==1' \
+    || fail "$LABEL: later full rounds closed the wrong loops: $(ev_dump)"
+  ev_ok 'map(select(.type=="worker.usage")) | length==0' \
+    || fail "$LABEL: the gate scanned the agent transcripts (worker.usage): $(jq -sc 'map(.type) | unique' "$(EV_FILE)")"
+  valid_events
+
+  # 2. Outer Ralph cap: the fifth red --ac-only round closes the loop as escalated with the red ACs as leftovers.
+  case_dir telemetry-escalated
+  write_config "$(ac_config "$(ac_entry AC-1 a exit2)" "$(ac_entry AC-2 b pass)")"; commit_case
+  for n in 1 2 3 4; do expect_rc 1 ac_only_gate; done
+  ev_ok 'map(select(.type=="loop.closed")) | length==0' || fail "$LABEL: the loop closed before its cap: $(ev_dump)"
+  expect_rc 1 ac_only_gate
+  ev_ok 'map(select(.type=="loop.closed")) | length==1 and (.[0] | .status=="failed" and (.data | .kind=="outer_ralph" and .outcome=="escalated" and .start_reason=="ac_verification_started" and .end_reason=="outer_ralph_cap_reached" and (.round_ids | length)==5 and .cap==5 and .iterations_used==5 and .cap_hit==true
+    and .convergence==[1,1,1,1,1] and .convergence_shape=="stagnation" and .escalated==1 and .resolved.fixed==0 and ([.leftover_items[] | {bucket,id}]==[{bucket:"escalated",id:"AC-1"}])))' \
+    || fail "$LABEL: cap exhaustion not closed as escalated: $(ev_dump)"
+  expect_rc 1 ac_only_gate
+  ev_ok 'map(select(.type=="loop.closed")) | length==1' || fail "$LABEL: the round after an escalation closed another loop"
+  valid_events
+
+  # 3. blocked_external stops both loops; the waiting AC is the leftover.
+  case_dir telemetry-blocked
+  mkdir -p "$CASE/tests"; printf '// retained\n' >"$CASE/tests/a.ts"
+  write_config "$(ac_config "$(ac_entry AC-1 a pass | jq -c '.external_dependency={reason:"sign-off",decided_by:"po",decided_at:"2026-09-08T10:00:00Z",check_command:"exit 76"}')")"; commit_case
+  expect_rc 76 ac_only_gate
+  expect_rc 76 run_gate
+  ev_ok 'map(select(.type=="loop.closed")) | length==2 and all(.[]; .status=="blocked" and .data.outcome=="blocked_external" and .data.end_reason=="blocked_external_prerequisite" and (.data.round_ids | length)==1 and .data.iterations_used==1 and .data.convergence==[1]
+    and .data.blocked_external==1 and ([.data.leftover_items[] | {bucket,id}]==[{bucket:"blocked_external",id:"AC-1"}])) and ([.[].data.kind]==["outer_ralph","wave_gate"])' \
+    || fail "$LABEL: blocked_external did not stop both loops: $(ev_dump)"
+  ev_ok 'map(select(.type=="gate.round")) | length==2 and all(.[]; .status=="blocked" and .data.outcome=="blocked_external")' || fail "$LABEL: blocked gate.round wrong: $(ev_dump)"
+  valid_events
+
+  # 4. Friction: auth pacing, a provider rate limit retry and a timeout-headroom warning, in the round and as events. The
+  #    auth-consuming commands get the PROJ for the lock helper's own lock-wait telemetry.
+  case_dir telemetry-friction
+  RETRY_FILE="$TMP/$PLATFORM-telemetry-retry"; rm -f "$RETRY_FILE"; LOCK_ENV_LOG="$TMP/$PLATFORM-telemetry-lock-env"; rm -f "$LOCK_ENV_LOG"; export RETRY_FILE LOCK_ENV_LOG
+  printf '%s\n' '#!/usr/bin/env bash' 'shift 2; printf "%s/%s/%s/%s\n" "${FACTORY_PROJ:-}" "${FACTORY_THEME:-}" "${WAVE:-}" "${FACTORY_GATE_ROUND_ID:-}" >>"$LOCK_ENV_LOG"; exec "$@"' >"$CASE/scripts/worktree.sh"
+  write_config "$(default_config | jq '.rate_limit_backoff_seconds=0 | .auth_budget={preflight_cmd:"true",exhausted_exit_code:75} | .waves["1"].auth_pacing_seconds=6
+    | .waves["1"].ac_commands=[
+      {id:"AC-1",task:"T-1",command:"if [[ ! -f \"$RETRY_FILE\" ]]; then touch \"$RETRY_FILE\"; printf over_request_rate_limit; exit 1; fi; printf \"Running 1 test\\n1 passed\\n\"",test_files:["tests/a.ts"],auth_consuming:false},
+      {id:"AC-2",task:"T-2",command:"printf \"Running 1 test\\n1 passed\\n\"",test_files:["tests/b.ts"],auth_consuming:true},
+      {id:"AC-3",task:"T-3",command:"printf \"Running 1 test\\n1 passed\\n\" # second",test_files:["tests/c.ts"],auth_consuming:true},
+      {id:"AC-4",task:"T-4",command:"sleep 4; printf \"Running 1 test\\n1 passed\\n\"",test_files:["tests/d.ts"],auth_consuming:false}]')"; commit_case
+  expect_rc 0 ac_only_gate
+  jq -e '.rounds[0].friction | .auth_pacing_sleep_s>=1 and .rate_limit_retries==1 and .rate_limit_backoff_s==0 and (.headroom_warnings | length==1 and .[0].label=="AC AC-4" and .[0].timeout_s==5 and .[0].pct>=80)' \
+    "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: round friction wrong: $(jq -c '.rounds[0].friction' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json")"
+  ev_ok '([.[] | select(.type=="gate.round")][0].span_id) as $rid | [.[] | select(.type=="gate.friction")] | (map(.data.kind) | sort)==["auth_pacing","rate_limit","timeout_headroom"]
+    and all(.[]; .parent_span_id==$rid and .refs.round_id==$rid and .data.round_id==$rid and .data.round==1)
+    and (map(select(.data.kind=="auth_pacing"))[0].data.wait_ms>=1000) and (map(select(.data.kind=="rate_limit"))[0].data | .retries==1 and .wait_ms==0)
+    and (map(select(.data.kind=="timeout_headroom"))[0].data | .label=="AC AC-4" and .pct>=80)' || fail "$LABEL: gate.friction events wrong: $(ev_dump)"
+  local friction_rid
+  friction_rid=$(jq -r '.rounds[0].round_id' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json")
+  [[ "$(sort -u "$LOCK_ENV_LOG")" == "1/test/1/${friction_rid}" ]] || fail "$LABEL: the lock helper did not get FACTORY_PROJ/FACTORY_THEME/WAVE/FACTORY_GATE_ROUND_ID: $(cat "$LOCK_ENV_LOG" 2>/dev/null)"
+  valid_events
+  unset RETRY_FILE LOCK_ENV_LOG
+
+  # 5. Telemetry never decides: an unwritable log or FACTORY_LOG=off keeps exit codes and the round record.
+  unset FACTORY_LOG_STRICT
+  case_dir telemetry-unwritable
+  write_config "$(ac_config "$(ac_entry AC-1 a exit2)")"; commit_case
+  mkdir -p "$CASE/specs/PROJ-1-test/logs"; ln -s "$TMP/$PLATFORM-telemetry-nowhere" "$(EV_FILE)"
+  expect_rc 1 ac_only_gate
+  [[ ! -e "$TMP/$PLATFORM-telemetry-nowhere" ]] && jq -e '(.rounds|length)==1 and .rounds[0].outcome=="failed"' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null \
+    || fail "$LABEL: an unwritable event log changed the round"
+  grep -q 'event not recorded' "$GATE_OUT" || fail "$LABEL: a lost event must warn"
+  FACTORY_LOG_STRICT=1 expect_rc 1 ac_only_gate
+  rm -f "$(EV_FILE)"
+  FACTORY_LOG=off expect_rc 1 ac_only_gate
+  [[ ! -e "$(EV_FILE)" ]] && jq -e '(.rounds|length)==3' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null || fail "$LABEL: FACTORY_LOG=off wrote events or lost a round"
+
+  # 6. The migration drift check gets the PROJ (for its own check.completed event) and is timed as its own stage.
+  case_dir telemetry-migration-drift
+  DRIFT_ARGS="$TMP/$PLATFORM-telemetry-drift-args"; rm -f "$DRIFT_ARGS"; export DRIFT_ARGS
+  mkdir -p "$CASE/supabase/migrations"; printf -- '-- m\n' >"$CASE/supabase/migrations/0001.sql"
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >>"$DRIFT_ARGS"' >"$CASE/scripts/migration-drift-check.sh"; chmod +x "$CASE/scripts/migration-drift-check.sh"
+  write_config "$(ac_config "$(ac_entry AC-1 a pass)")"; commit_case
+  expect_rc 0 ac_only_gate
+  [[ "$(cat "$DRIFT_ARGS")" == "1 test" ]] || fail "$LABEL: migration drift check did not get <proj-x> <theme>: $(cat "$DRIFT_ARGS" 2>/dev/null)"
+  jq -e '.rounds[0].stages | (.migration_drift_s|type)=="number" and (.selection_s|type)=="number"' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json" >/dev/null \
+    || fail "$LABEL: migration drift stage not timed: $(jq -c '.rounds[0].stages' "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json")"
+  unset DRIFT_ARGS
+
+  # 7. Early Pre-check failure records a round + gate.round with all configured ACs under acs.untested;
+  #    duplicate live Ralph PID exits 1 without mutating ralph-wave-1.json or recording a round.
+  export FACTORY_LOG_STRICT=1
+  case_dir telemetry-early-precheck-and-pid-guard
+  write_config "$(ac_config "$(ac_entry AC-1 a pass)" "$(ac_entry AC-2 b pass)")"
+  cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"
+  commit_case
+  state_file="$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.json"
+  printf '%s\n' '{"source":"review","severity":"high","summary":"precheck blocker","file":"src/old.ts"}' | (cd "$CASE" && bash "$ROOT/skills/beerfac_factory/scripts/factory" findings add 1 test) >/dev/null
+  expect_rc 1 run_gate
+  [[ ! -e "$CASE_LOG" ]] || fail "$LABEL: AC ran despite Pre-check failure"
+  jq -e '(.rounds | length)==1 and (.rounds[0] | (.round_id | startswith("rnd_")) and .wave_id=="PROJ-1-w1" and .mode=="full" and .outcome=="failed" and .exit_code==1 and .acs.passed==[] and .acs.failed==[] and .acs.untested==["AC-1","AC-2"] and (.stages.prechecks_s|type)=="number")' "$state_file" >/dev/null \
+    || fail "$LABEL: early Pre-check failure did not record round with untested ACs: $(jq -c '.rounds' "$state_file" 2>/dev/null)"
+  ev_ok 'map(select(.type=="gate.round")) | length==1 and (.[0] | .status=="failed" and (.span_id | startswith("rnd_")) and .refs.round_id==.span_id and .data.round_id==.span_id and .data.wave_id=="PROJ-1-w1" and .data.acs.passed==[] and .data.acs.untested==["AC-1","AC-2"])' \
+    || fail "$LABEL: early Pre-check gate.round wrong: $(ev_dump)"
+  # Live Ralph PID: duplicate invocation fails without mutating the existing round list.
+  printf '%s\n' "$$" >"$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.pid"
+  printf '%s\n' "$(date +%s)" >"$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.heartbeat"
+  expect_rc 1 ac_only_gate
+  grep -q 'Ralph already running' "$GATE_OUT" || fail "$LABEL: duplicate Ralph PID not rejected"
+  jq -e '(.rounds | length)==1' "$state_file" >/dev/null || fail "$LABEL: duplicate Ralph invocation mutated ralph-wave-1.json"
+  ev_ok 'map(select(.type=="gate.round")) | length==1' || fail "$LABEL: duplicate Ralph invocation emitted a gate.round"
+  rm -f "$CASE/specs/PROJ-1-test/5_progress/ralph-wave-1.pid"
+  valid_events
+  unset FACTORY_LOG_STRICT
 }
 
 run_suite_order_defer() {
@@ -1326,6 +1508,7 @@ run_suite() {
   run_suite_fp "$1" "$2"
   run_suite_rounds "$1" "$2"
   run_suite_order_defer "$1" "$2"
+  run_suite_telemetry "$1" "$2"
 }
 
 # CodeRabbit review range on retries: first attempt = full wave; a retry after a COMPLETED, ingested review = fix diff only;
@@ -1340,7 +1523,7 @@ review_range_init() {
   range_case() { # <name> [jq filter for the config]
     case_dir "$1"; P="$CASE/specs/PROJ-1-test/5_progress"
     write_config "$(default_config | jq "${2:-.}")"
-    cp "$ROOT/skills/beerfac_6_qa/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"
+    cp "$ROOT/skills/beerfac_4-dev/scripts/"{findings,findings-store,projects-root}.mjs "$CASE/scripts/"
     printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >>"$CR_ARGS_LOG"' \
       '[[ -z "${CR_INJECT:-}" ]] || printf "%s\n" "$CR_INJECT" | node scripts/findings.mjs add 1 test --wave 1 >/dev/null' \
       '[[ -z "${CR_SLEEP:-}" ]] || sleep "$CR_SLEEP"' '[[ -z "${CR_FIXTURE:-}" ]] || command cat "$CR_FIXTURE"' 'exit "${CR_RC:-0}"' >"$CASE/bin/coderabbit"
@@ -1491,7 +1674,7 @@ review_range_suite_part2() {
   unset CR_ARGS_LOG CR_FIXTURE
 }
 
-WG_GATE="$ROOT/skills/beerfac_5_implementing/scripts/wave-gate.sh"
+WG_GATE="$ROOT/skills/beerfac_4-dev/scripts/wave-gate.sh"
 SHARD=""
 if [[ "${1:-}" == --shard ]]; then SHARD="${2:?missing shard name}"; fi
 case "$SHARD" in
@@ -1506,8 +1689,9 @@ case "$SHARD" in
   reuse-browser) run_suite_reuse_browser "$WG_GATE" shared ;;
   static-timings) run_suite_static_timings "$WG_GATE" shared ;;
   fp) run_suite_fp "$WG_GATE" shared ;;
-  rounds) run_suite_rounds "$WG_GATE" shared ;;
+  rounds) run_suite_rounds "$WG_GATE" shared; run_suite_telemetry "$WG_GATE" shared ;; # validate.sh runs the rounds shard
   order-defer) run_suite_order_defer "$WG_GATE" shared ;;
+  telemetry) run_suite_telemetry "$WG_GATE" shared ;;
   range1) review_range_suite_part1 "$WG_GATE" shared ;;
   range2) review_range_suite_part2 "$WG_GATE" shared ;;
   *) fail "unknown shard '$SHARD'" ;;

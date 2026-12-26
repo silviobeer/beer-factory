@@ -42,7 +42,7 @@ All scouts and the lead judge proposals against the same principles:
 - **ADR discipline:** every durable structural decision needs context, alternatives considered, decision, consequences, and status.
 - **Cognitive load:** shape modules and boundaries around what a maintainer can understand and change safely without holding the whole repo in memory.
 - **Technical debt categories:** classify debt accurately across `architecture`, `code`, `data-flow`, `documentation`, `infrastructure`, `process`, and `UX`. Test debt (`beerfac_debt-collector_tests`) and dedicated security-audit/hardening debt (`beerfac_debt-collector_security`) are out of scope.
-- **Behavior-preserving vs. product work:** a **pure refactor** preserves observable user-facing behavior, UI, and public contracts (eligible for **Execute** when small, low-risk, and easily reversible, or **Promote** straight into `beerfac_architecture`). Any change that alters user experience, product semantics, or public API contracts is **behavior-changing** product work and must route to `beerfac_concept`.
+- **Behavior-preserving vs. product work:** a **pure refactor** preserves observable user-facing behavior, UI, and public contracts (eligible for **Execute** when small, low-risk, and easily reversible, or **Promote** straight into `beerfac_tech-concept`). Any change that alters user experience, product semantics, or public API contracts is **behavior-changing** product work and must route to `beerfac_concept`.
 
 ---
 
@@ -59,6 +59,8 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Structure summary:** concise map of top-level domains/layers and their entry points.
+- **Map evidence:** stable module IDs, responsibilities, representative files and directed dependencies with caller path and line. Include reviewed boundaries without findings and flag uncertain links.
+- **Design system:** cite local theme or component tokens for accent, typography and corners, or report missing sources.
 - **Top boundary smells (max 7):** for each, give `id`, `smell`, `files` (exact paths), `evidence` (imports, fan-in, churn, or size), and `impact` (why changes hurt here).
 - **Candidate target boundaries:** simplest cleaner module shape or ownership seam for the worst smells.
 
@@ -71,6 +73,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Flow summaries (2–5 flows):** for each, give `flow_name`, `path` (ordered file/module hop list), and `pain_points` with file evidence.
+- **Dependency checks:** cite the call site for each hop, distinguishing direct imports from runtime calls and unresolved dispatch.
 - **Structural causes:** recurring flow problems (e.g., duplicated validation, scattered state mutation, hidden side effects).
 - **Refactor candidates:** concrete flow simplifications that would make future feature work clearer and safer.
 
@@ -83,6 +86,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Decision timeline:** brief chronological list of pivotal architectural shifts with commit/doc references.
+- **Boundary checks:** identify intended dependency directions, ownership and exceptions with sources. Flag conflicts with observed code.
 - **Strained or superseded decisions:** for each, give `original_rationale`, `what_changed`, `evidence` (paths/commits/docs), and `current_friction`.
 - **ADR candidates:** list of undocumented or conflicted decisions needing explicit recording (`title`, `context`, `alternatives`, `related_paths`).
 
@@ -94,6 +98,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 **Required Return Format:**
 - **Simplification opportunities (max 7):** for each, give `id`, `pattern` (e.g., single-caller wrapper, parallel abstraction, dead scaffolding), `files`, `evidence`, and `action` (`delete`, `merge`, `inline`, or `rename`).
+- **Hotspot measurements:** cite reproducible counts or tool output for complexity and duplication. Describe cohesion through responsibilities and reasons to change. Flag unavailable measures.
 - **Essential complexity preserved:** short note of complex areas inspected and deliberately left alone (and why).
 - **Simplification risks:** hidden callers, dynamic imports, reflection/config references, or behavioral subtleties to verify before touching.
 
@@ -101,7 +106,7 @@ Launch all four scouts together in Phase 2. They share the Run Frame (scope, ass
 
 ## Wave 2: Evaluation Scouts (run in parallel after Phase 3 synthesis)
 
-Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate opportunities. Pass every Wave 2 scout the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
+Do **not** launch Wave 2 until Phase 3 has consolidated the surviving opportunities. Review the maps even with zero candidates. Pass each reviewer both draft graphs and the full **Phase 3 Candidate List** (each candidate's problem, evidence, target shape, and initial `pure refactor` vs. `behavior-changing` classification) plus the Run Frame.
 
 ### 5. Refactor Safety Reviewer
 
@@ -113,6 +118,7 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Do **not** audit the test suite's general health, speed, or structure, and do **not** run a dedicated security audit. If you notice test-suite debt or security issues while checking candidate files, capture them in one line per item for the `beerfac_debt-collector_tests` or `beerfac_debt-collector_security` hand-off.
 
 **Required Return Format:**
+- **Map safety review:** independently trace critical edges and suspected cycles. Check the proposed graph for lost callers, new cycles, broken ownership or omitted constraints. Return corrections with evidence or state coverage gaps.
 - **Per-candidate safety review:** for each Opportunity `N`, provide:
   - `risk_level` (`low | medium | high`) and `reversibility` (`easy | moderate | hard`)
   - `unprotected_seams`: files/behaviors lacking safety coverage
@@ -129,20 +135,21 @@ Do **not** launch Wave 2 until Phase 3 has synthesized the 3–5 candidate oppor
 - Receive the Phase 3 candidate list and challenge every candidate from a delivery and product-engineering standpoint.
 - Evaluate whether each refactor meaningfully accelerates future feature work, reduces production risk, or lowers maintainer cognitive load — and ruthlessly demote or reject technically elegant refactors with weak delivery payoff.
 - Verify or challenge each candidate's classification:
-  - **pure refactor** — preserves observable behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_architecture`.
+  - **pure refactor** — preserves observable behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_tech-concept`.
   - **behavior-changing** — alters UX, product semantics, or public contracts → must route to `beerfac_concept` (note if a smaller pure-refactor slice could be split out).
 - Recommend the exact pipeline entry point per candidate:
   - `direct execute (via Execute)` — small, low-risk, easily reversible pure refactor in a single repo with a bounded, disjoint file set, no DB/schema, public API, auth/tenancy/security/billing, baseline, or new runtime dependency changes, and available automated verification commands (tests, typecheck, lint, build)
-  - `beerfac_architecture (via Promote)` — pure refactor with clear evidence, bounded scope, and safe migration path
+  - `beerfac_tech-concept (via Promote)` — pure refactor with clear evidence, bounded scope, and safe migration path
   - `beerfac_architecture (existing PROJ)` — finding changes cross-cutting technical decisions for an existing PROJ that already has approved PRDs
   - `beerfac_concept` — behavior-changing work, product/UX tradeoffs, or broad scope needing concept approval
-  - `beerfac_plan-implementation` — existing PROJ already has approved PRDs and approved architecture
-  - `beerfac_documentation` — primary gap is missing or stale human/system docs rather than code structure
+  - `beerfac_4-dev` — existing PROJ already has approved PRDs and approved architecture
+  - `documentation owner` — primary gap is missing or stale human/system docs rather than code structure
   - `beerfac_debt-collector_security` — finding is primarily security hardening rather than structural code debt
   - `none` — low value, weak evidence, or premature right now
 
 **Required Return Format:**
-- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_architecture (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_plan-implementation | beerfac_documentation | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
+- **Map impact review:** challenge severity, scope, metric interpretation and claimed benefits. Check that readers can trace each proposed change to a problem and an opportunity. Flag unsupported improvements or missing context.
+- **Ranked recommendation table:** ordered list of opportunities with `opportunity_id`, `classification` (`pure refactor | behavior-changing`), `recommended_entry` (`direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none`), `delivery_value` (`high | medium | low`), `effort` (`small | medium | large`), and `rationale` (1–2 sentences).
 - **Classification challenges:** any Phase 3 candidate whose pure-refactor status is questionable (hidden UX, API, or data-contract change) and whether it can be narrowed to a pure slice.
 - **Postpone or reject list:** candidates that should wait or be dropped, with clear reasons.
 - **Top sequencing note:** which 1–2 opportunities give the highest leverage first and whether any opportunity unlocks another.

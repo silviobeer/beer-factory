@@ -6,8 +6,8 @@ Trigger Execute when the user explicitly asks to execute one or more opportuniti
 
 **Hard rules in Execute Mode:**
 - Create **no PROJ** and never touch `state.json`.
-- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop before creating a worktree and route to **Promote → `beerfac_architecture`**, **`beerfac_bugfixing`**, **`beerfac_debt-collector_code`**, or **`beerfac_concept`**.
-- **Zero production-code edits.** Edit tests, test configs, fixtures, and test helpers only. If a test fails because the product is wrong, mark it `fixme`/`skip` with the reason and observed failure, report it, and leave production code untouched.
+- Enforce the hard eligibility gate in Step 1 strictly; if **any** criterion fails, stop before creating a worktree and route to **Promote → `beerfac_tech-concept`**, **`beerfac_bugfixing`**, **`beerfac_debt-collector_code`**, or **`beerfac_concept`**.
+- **Zero production-code edits.** Edit tests, test configs, fixtures, and test helpers only. If a test fails because the product is wrong, record the reason and observed failure and use `fixme`/`skip` only with explicit approval, report it, and leave production code untouched.
 - Never edit the main checkout or another active worktree. All edits happen on a newly created isolated git worktree branch.
 - Write `packages.md` and `execution-report.md` inside `<projects>/_debt-collector-tests/TDEBT-.../`, **never** inside the code worktree.
 - **Protected items always wait for explicit user confirmation**, even in pre-approved mode.
@@ -33,7 +33,7 @@ Trigger Execute when the user explicitly asks to execute one or more opportuniti
    4. Protected items are explicitly flagged (and ALWAYS wait for user confirmation, even in pre-approved mode)
    5. Test and coverage commands are available in the repo (verified in Step 2 inside the isolated worktree before editing)
 4. **Hard stop on any failure:** If **any** criterion fails, stop immediately before creating a worktree or drafting packages. State which criterion failed and route the opportunity to:
-   - **Promote → `beerfac_architecture`** when it requires replacing a test runner/framework, adding a new external/containerized test service, redesigning cross-suite test infrastructure, or overriding `docs/ARCHITECTURE.md`,
+   - **Promote → `beerfac_tech-concept`** when it requires replacing a test runner/framework, adding a new external/containerized test service, redesigning cross-suite test infrastructure, or overriding `docs/ARCHITECTURE.md`,
    - **`beerfac_bugfixing`** when a failing test is caused by a production bug,
    - **`beerfac_debt-collector_code`** when production-code refactoring is needed to make the code testable, or
    - **`beerfac_concept`** when product behavior, UI, or ambiguous acceptance criteria need product approval.
@@ -104,7 +104,7 @@ Start the worker subagent on the matching model: `light` `flash`, `standard` `in
 
 ### 3c. Approval Gate & Pre-Approved Mode
 
-Present a short package table in chat, pointing to the full definitions in `<run-folder>/packages.md`:
+Present a short package table in chat, linking the refreshed HTML (or `packages.md` for Markdown-only runs):
 
 ```markdown
 | id | lever | area | time saved | protection | model | reviewer |
@@ -141,7 +141,7 @@ Verification commands:
 
 Hard rules:
 - Zero production-code edits: edit tests, test config, fixtures, and test helpers only.
-- If a test fails because the product is wrong, mark it fixme/skip with the reason and observed failure, report it, and leave production code untouched.
+- If a test fails because the product is wrong, record the reason and observed failure and use fixme/skip only with explicit approval, report it, and leave production code untouched.
 - Never delete or weaken an assertion to get green.
 - A merge must preserve every distinct test case (verify case counts before and after).
 - Coverage must not drop for code a removed test uniquely covered, unless the package explicitly accepted that loss.
@@ -155,7 +155,7 @@ Return:
 - Verification output (tail)
 - Time before/after if the package is about speed
 - Case count before/after (for merges) and coverage check notes (for removals)
-- Any product bugs found and marked fixme/skip
+- Any product bugs found and any approved fixme/skip markers
 - Anything you were unsure about
 ```
 
@@ -219,7 +219,7 @@ Every package that **deletes or merges tests** — plus every `standard` or `str
 ## Protected Items Waiting For User
 - `<item>` — <why it is protected> — **Question:** <decision needed from the user> *(or `None.`)*
 
-## Product Bugs Found (Marked fixme/skip)
+## Product Bugs Found and Approved Skips
 - `<test path>` — <observed product failure; route to `beerfac_bugfixing`> *(or `None.`)*
 
 ## Decisions Made Without Asking
@@ -229,10 +229,16 @@ Every package that **deletes or merges tests** — plus every `standard` or `str
 - <skipped, reverted, or deferred packages and the reason, or `None.`>
 ```
 
-4. **Commit `packages.md` and `execution-report.md` in `<projects>`:**
+4. **Commit the updated run records in `<projects>`:**
 
 ```bash
-git -C <projects> add _debt-collector-tests/<run-id>/packages.md _debt-collector-tests/<run-id>/execution-report.md && git -C <projects> commit -m "docs(debt-collector-tests): record execution report for <run-id>"
+run="_debt-collector-tests/<run-id>"
+files=("$run/packages.md" "$run/execution-report.md")
+if [ -f "<projects>/$run/test-map.json" ]; then
+  files+=("$run/test-map.html")
+fi
+git -C "<projects>" add -- "${files[@]}" &&
+  git -C "<projects>" commit -m "docs(debt-collector-tests): record execution report for <run-id>" -- "${files[@]}"
 ```
 
 5. **Cleanup & Branch Handoff:**
@@ -244,5 +250,5 @@ git -C <projects> add _debt-collector-tests/<run-id>/packages.md _debt-collector
      - Coverage change and 3–5× flake stress-run result
      - Second-opinion reviewer verdict(s)
      - Branch name, worktree path, and commits created
-     - Path to `<run-folder>/execution-report.md`
+     - Path to the updated `test-map.html` (or `execution-report.md` for Markdown-only runs)
      - Any protected items or product bugs waiting for their decision

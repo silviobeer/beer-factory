@@ -34,7 +34,7 @@ run_case() {
   local -a envs=(PATH="$FAKE_BIN:$CLEAN_PATH" PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1)
   [[ "$cores" == - ]] || envs+=(PREFLIGHT_CORES_OVERRIDE="$cores")
   set +e
-  OUT=$(cd "$work" && env "${envs[@]}" bash "$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh" 1 w 2>&1)
+  OUT=$(cd "$work" && env "${envs[@]}" bash "$ROOT/skills/beerfac_4-dev/scripts/preflight.sh" 1 w 2>&1)
   RC=$?
   set -e
 }
@@ -62,7 +62,7 @@ grep -qF "ℹ host: 12 cores; resources.test_workers=8" <<<"$OUT" || fail "value
 # (d) test_workers=2 on 12 cores: 2*4 < 12 -> hint
 run_case '{"resources":{"test_workers":2}}' 12
 grep -qF "ℹ host: 12 cores; resources.test_workers=2" <<<"$OUT" || fail "value 2 not reported: $OUT"
-grep -qF "ℹ test_workers=2 uses a fraction of the 12 cores; measure a higher value (beerfac_4_plan-implementation/references/wave-gate-config.md)" <<<"$OUT" || fail "hint missing for test_workers=2 on 12 cores: $OUT"
+grep -qF "ℹ test_workers=2 uses a fraction of the 12 cores; measure a higher value (beerfac_4-dev/references/wave-gate-config.md)" <<<"$OUT" || fail "hint missing for test_workers=2 on 12 cores: $OUT"
 [[ "$RC" -eq "$BASE_RC" ]] || fail "exit code changed by the hint ($RC vs $BASE_RC)"
 
 # (e) boundary: 3*4 = 12 is not below 12 -> no hint; invalid values (rejected earlier by the resource policy check) never hint
@@ -79,5 +79,29 @@ grep -Eq 'ℹ host: ([0-9]+|\?) cores;' <<<"$OUT" || fail "detected core count m
 
 # Note: without jq the shared resource policy check (compat.sh) stops preflight before this info line,
 # so the jq-less path is not reachable here; the info line itself degrades to 'unset' when jq is absent.
+
+# check.completed: preflight records one event in <projects>/PROJ-<X>-<theme>/logs/events.jsonl on every exit (strict
+# logging, so a lost event fails); report and exit code equal a run with logging off. No PROJ folder: nothing, silently.
+logged_case() { # <projects> <proj-x> <theme> -> sets RC; fails when logging changed the output or the exit code
+  local projects="$1" work_on work_off on off out_on out_off # one fresh work folder per run: preflight writes into it
+  work_on="$(mktemp -d "$TMP/case.XXXXXX")" work_off="$(mktemp -d "$TMP/case.XXXXXX")"
+  local -a envs=(PATH="$FAKE_BIN:$CLEAN_PATH" PREFLIGHT_SKIP_LIVE_PROBE=1 PREFLIGHT_CODEX_INACTIVE=1 PREFLIGHT_CORES_OVERRIDE=12 FACTORY_PROJECTS_DIR="$projects")
+  set +e
+  out_off=$(cd "$work_off" && env "${envs[@]}" FACTORY_LOG=off bash "$ROOT/skills/beerfac_4-dev/scripts/preflight.sh" "$2" "$3" 2>&1 | grep -v '^waiting '); off=${PIPESTATUS[0]}
+  out_on=$(cd "$work_on" && env "${envs[@]}" FACTORY_LOG_STRICT=1 bash "$ROOT/skills/beerfac_4-dev/scripts/preflight.sh" "$2" "$3" 2>&1 | grep -v '^waiting '); on=${PIPESTATUS[0]}
+  set -e
+  [[ "$on" -eq "$off" ]] || fail "check.completed: exit $on with logging, $off without ($out_on)"
+  [[ "$out_on" == "$out_off" ]] || fail "check.completed: logging changed the preflight report: $(diff <(echo "$out_off") <(echo "$out_on"))"
+  RC=$on
+}
+PROJECTS="$TMP/projects"; EVENTS="$PROJECTS/PROJ-1-w/logs/events.jsonl"; mkdir -p "$PROJECTS/PROJ-1-w/3-4_plan"
+logged_case "$PROJECTS" 1 w
+[[ "$(wc -l <"$EVENTS")" -eq 1 ]] || fail "check.completed: expected one event: $(cat "$EVENTS")"
+if [[ "$RC" -eq 0 ]]; then want='.status == "ok" and .data.ok == true and .data.errors == 0'; else want='.status == "failed" and .data.ok == false and .data.errors >= 1'; fi
+jq -e --argjson rc "$RC" ".type == \"check.completed\" and .proj == \"PROJ-1\" and .theme == \"w\" and .step == \"5\" and .data.check == \"preflight\"
+  and .data.step == \"5\" and .data.exit_code == \$rc and (.data.warnings | type == \"number\") and (.data.duration_ms | type == \"number\") and $want" "$EVENTS" >/dev/null \
+  || fail "check.completed: event does not match (exit $RC): $(cat "$EVENTS")"
+logged_case "$PROJECTS" 2 missing
+[[ ! -e "$PROJECTS/PROJ-2-missing" && "$(wc -l <"$EVENTS")" -eq 1 ]] || fail "check.completed: recorded without a PROJ folder"
 
 echo 'preflight test_workers info tests: PASS'

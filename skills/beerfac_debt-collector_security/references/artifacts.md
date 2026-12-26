@@ -1,6 +1,6 @@
 # Debt Collector: Security — Artifacts & Templates
 
-Every Discovery run writes six English files into one run folder:
+Every Discovery run writes eight English files into one run folder:
 
 ```text
 <projects>/_debt-collector-security/SDEBT-YYYYMMDD-HHMM-<scope-slug>/
@@ -10,9 +10,11 @@ Every Discovery run writes six English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  control-map.json
+  control-map.html
 ```
 
-**Hard safety rule across all six files:** Never include raw secrets, credentials, session tokens, private keys, real PII, or weaponized exploit payloads in any artifact. Cite redacted identifiers, file paths, line numbers, verified reachability preconditions, and defensive verification criteria only. Keep raw tool dumps out of the report; cite concrete commands, report paths, and metrics in `evidence-index.md`.
+**Hard safety rule across all eight files:** Never include raw secrets, credentials, session tokens, private keys, real PII, or weaponized exploit payloads in any artifact. Cite redacted identifiers, file paths, line numbers, verified reachability preconditions, and defensive verification criteria only. Keep raw tool dumps out of the report; cite concrete commands, report paths, and metrics in `evidence-index.md`.
 
 ---
 
@@ -72,6 +74,8 @@ Open `debt-collector-report.md` with the run frame, followed immediately by **Ur
 ```markdown
 # Security Debt Report — SDEBT-YYYYMMDD-HHMM-<scope-slug>
 
+[Open the complete offline report](control-map.html)
+
 ## Run Frame
 
 - **Scope:** <whole repository | specific modules, routes, workflows, or subsystems>
@@ -106,7 +110,7 @@ Include a summary scoring table right after `## Urgent Active Findings`. Mark an
 
 ### Opportunity Template (PRD-Ready)
 
-Every opportunity must carry enough evidence, verification design, and story structure to enter **Execute**, **Promote -> `beerfac_architecture`**, **`beerfac_bugfixing`**, or **`beerfac_concept`**:
+Every opportunity must carry enough evidence, verification design, and story structure to enter **Execute**, **Promote -> `beerfac_tech-concept`**, **`beerfac_bugfixing`**, or **`beerfac_concept`**:
 
 ```markdown
 ## Opportunity <N>: <Name>
@@ -121,7 +125,7 @@ Every opportunity must carry enough evidence, verification design, and story str
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_plan-implementation` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `beerfac_documentation` | `none`
+**Recommended pipeline entry:** `beerfac_bugfixing` | `direct execute (via Execute)` | `beerfac_tech-concept (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_concept` | `beerfac_debt-collector_code` | `beerfac_debt-collector_tests` | `documentation owner` | `none`
 
 ### Problem & Attack Surface
 <What security control is missing, bypassed, or inconsistently enforced, which trust boundary is crossed, and what risk this creates.>
@@ -147,9 +151,9 @@ Every opportunity must carry enough evidence, verification design, and story str
 **And** <legitimate callers continue to succeed with unchanged observable behavior>
 
 **Acceptance Criteria:**
-- [ ] AC-1: Negative-control verification — automated security test proves the unsafe/unauthorized/malformed input is blocked at `<enforcement point>`
-- [ ] AC-2: Positive-control verification — automated regression test proves legitimate callers continue to succeed with unchanged contract and error semantics
-- [ ] AC-3: Drift guard — automated fitness check fails if the hardened control is bypassed or removed
+- [ ] AC-1: Negative — Negative-control verification — automated security test proves the unsafe/unauthorized/malformed input is blocked at `<enforcement point>`
+- [ ] AC-2: Positive — Positive-control verification — automated regression test proves legitimate callers continue to succeed with unchanged contract and error semantics
+- [ ] AC-3: Negative — Drift guard — automated fitness check fails if the hardened control is bypassed or removed
 
 *(Add `US-2`, `US-3`, … when hardening cleanly separates safety net, centralized control enforcement, phased cutover/rollback, and fitness checks.)*
 
@@ -222,30 +226,30 @@ If scouts noticed no issues for either section, write `None observed.` under tha
 
 | Condition | Recommended Pipeline Entry | Action |
 | --- | --- | --- |
-| Verified Critical/High active vulnerability, broken live auth/tenancy control, or committed secret needing urgent fix (plus manual secret rotation/revocation) | `beerfac_bugfixing` | Fix immediately with `beerfac_bugfixing` (and execute manual secret rotation/revocation where applicable); do not wait for a planned hardening PROJ. |
+| Verified Critical/High active vulnerability, broken live auth/tenancy control, or committed secret needing urgent fix (plus manual secret rotation/revocation) | `beerfac_bugfixing` | Fix immediately with `beerfac_bugfixing` (and remind the owner to rotate or revoke exposed credentials manually); do not wait for a planned hardening PROJ. |
 | Small, low-risk, easily reversible behavior-preserving security hardening passing all 8 Execute criteria (single repo, disjoint files, no active Critical/High incident, no auth/RLS/service/baseline redesign, no major dependency bump, green baseline, positive+negative controls) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run explicitly approved, model-tiered hardening packages with mandatory second-opinion security review on an isolated git worktree branch without PROJ overhead. |
-| Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated hardening PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
+| Medium/large or architectural behavior-preserving security hardening (**default** for structural security work) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Existing PROJ already has approved PRDs and the security finding changes cross-cutting technical or trust-boundary decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture, and the hardening fits cleanly into wave planning | `beerfac_plan-implementation` | Feed the security control and verification tasks into wave planning for that PROJ. |
+| Existing PROJ already has approved PRDs and approved architecture, and the hardening fits cleanly into wave planning | `beerfac_4-dev` | Feed the security control and verification tasks into wave planning for that PROJ. |
 | Security work changes observable UX/UI, user-visible roles/permissions, privacy/deletion flows, or breaking public APIs/auth schemes, or needs product trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
 | Primary issue uncovered is non-security structural or maintainability debt | `beerfac_debt-collector_code` | Hand off via the Code-Debt Hand-Off list to `beerfac_debt-collector_code`. |
 | Primary issue uncovered is general test-suite fragility, slowness, or missing non-security coverage | `beerfac_debt-collector_tests` | Hand off via the Test-Debt Hand-Off list to `beerfac_debt-collector_tests`. |
-| Main gap is missing or outdated security documentation, runbooks, or `docs/security-baseline.md` alignment | `beerfac_documentation` | Run `beerfac_documentation` to bring security docs in sync. |
+| Main gap is missing or outdated security documentation, runbooks, or `docs/security-baseline.md` alignment | `documentation owner` | Ask the documentation owner to bring security docs in sync. |
 | Risk is already mitigated upstream or evidence does not justify action | `none` | Do not pursue; record the rationale in `debt-collector-report.md`. |
 
 **Urgent active finding note:** If `debt-collector-report.md` lists any Critical/High item under `## Urgent Active Findings`, lead `pipeline-input.md` with a short `beerfac_bugfixing` hand-off block (redacted location, verified impact, positive/negative test requirement, and manual secret-rotation reminder if credentials were exposed) before presenting Template A or Template B for planned hardening work.
 
-Use **Template A** for `direct execute (via Execute)` or `beerfac_architecture (via Promote)` (adjusting `Recommended Next Action` to match `Execute Opportunity <N>` or `Promote Opportunity <N>`), or **Template B** when the top recommended opportunity changes product behavior and routes to `beerfac_concept`.
+Use **Template A** for `direct execute (via Execute)` or `beerfac_tech-concept (via Promote)` (adjusting `Recommended Next Action` to match `Execute Opportunity <N>` or `Promote Opportunity <N>`), or **Template B** when the top recommended opportunity changes product behavior and routes to `beerfac_concept`.
 
-### Template A — Security Hardening Seed (for Execute or Promote -> `beerfac_architecture`)
+### Template A — Security Hardening Seed (for Execute or Promote -> `beerfac_tech-concept`)
 
 ```markdown
 # Pipeline Input — SDEBT-YYYYMMDD-HHMM-<scope-slug>
 
 ## Recommended Next Action
 
-Promote Opportunity <N> into `beerfac_architecture` (or: Execute Opportunity <N> via Execute) because this is a behavior-preserving security hardening initiative with verified reachability and no product-behavior changes.
-Say `Promote Opportunity <N>` to allocate the PROJ, generate `0_context/seed.md` and the validated hardening PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept` (or: say `Execute Opportunity <N>` to draft approved hardening packages on an isolated git worktree branch).
+Promote Opportunity <N> into `beerfac_tech-concept` (or: Execute Opportunity <N> via Execute) because this is a behavior-preserving security hardening initiative with verified reachability and no product-behavior changes.
+Include only the selected action and the exact run folder.
 
 ## Security Hardening Seed
 
@@ -411,3 +415,8 @@ Provide a compact, traceable index of everything supporting the security report.
 - **Remediation & Risk Strategist:** <concise prioritization rationale, urgent bugfixing flags, and recommended pipeline entries>
 - **Execution note:** <parallel subagents used | ran locally because subagents were unavailable>
 ```
+
+
+## 7–8. Current and proposed controls
+
+Follow the [control map guide](map.md) for the discovery graph in `control-map.json` and complete offline report in `control-map.html`. In the evidence index name the compiler and independent reviewer, coverage limits, unresolved differences and any local fallback. Reconcile the displayed counts with the mapped subset. Keep urgent handoffs in the report even if there are no planned opportunities.

@@ -2,12 +2,3 @@
 # Checked by scripts/check-rendered-skills.mjs. Format: <rendered-provider> <path in skills/> <exact hit count>
 # The count must match exactly: a new leak fails, and so does a stale entry. Prefer fixing a leak
 # with @SKILLS_HOME@ / <!-- only:<provider> --> over listing it here.
-
-# --- intentional: Claude project files (.claude/settings.json, .claude/agents/) are real artifacts of the project (the runner's Claude lanes), not of the Codex/Antigravity install ---
-codex beerfac_5_implementing/subskills/setup.md 4
-codex beerfac_5_implementing/references/unattended-handoff.md 5
-antigravity beerfac_5_implementing/subskills/setup.md 4
-antigravity beerfac_5_implementing/references/unattended-handoff.md 5
-claude beerfac_5_implementing/references/unattended-handoff.md 2
-
-# --- intentional: one sentence names both providers' skill folders (a path probe or a doc list) ---

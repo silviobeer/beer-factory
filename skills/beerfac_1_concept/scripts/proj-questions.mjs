@@ -3,12 +3,12 @@
 // Used by `factory check concept --profile proj`.
 import fs from "node:fs";
 import path from "node:path";
-import { headingAnchors, parseOpenQuestions } from "./document-parser.mjs";
+import { headingAnchors, isPrdFile, parseOpenQuestions } from "./document-parser.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
 // The documents that may carry a `## Open Questions` block, relative to the PROJ folder, in stable order.
-export function carrierFiles(projDir, proj) {
+function carrierFiles(projDir, proj) {
   const out = [];
   const push = (rel) => { if (fs.existsSync(path.join(projDir, rel))) out.push(rel); };
   push("0_context/seed.md");
@@ -16,9 +16,10 @@ export function carrierFiles(projDir, proj) {
   push("1b_visual-companion/layout-decision.md");
   push("1d_prototypes/implementation-handoff.md");
   const prds = path.join(projDir, "2_PRDs");
-  if (fs.existsSync(prds)) {
-    const name = new RegExp(`^PROJ-${proj}-PRD-\\d+-.+\\.md$`);
-    for (const file of fs.readdirSync(prds).sort()) if (name.test(file)) out.push(`2_PRDs/${file}`);
+  if (fs.existsSync(prds) && fs.statSync(prds).isDirectory()) {
+    for (const file of fs.readdirSync(prds).filter(isPrdFile).sort()) {
+      if (fs.statSync(path.join(prds, file)).isFile()) out.push(`2_PRDs/${file}`);
+    }
   }
   return out;
 }
@@ -30,6 +31,8 @@ export function checkOpenQuestions(projDir, proj, { requireConceptBlock = false,
   const add = (code, file, message, line) => findings.push({ code, severity: "error", file, line: line ?? 1, message });
   const seen = new Map();
   const items = [];
+  const projNum = proj == null ? null : Number(proj);
+  const rootDir = path.resolve(projDir);
   for (const rel of carrierFiles(projDir, proj)) {
     const text = texts.get(rel) ?? read(path.join(projDir, rel));
     const block = parseOpenQuestions(text);
@@ -44,7 +47,7 @@ export function checkOpenQuestions(projDir, proj, { requireConceptBlock = false,
     for (const item of block.items) {
       for (const p of item.problems) add(p.code, rel, p.message, item.line);
       if (!item.id) continue;
-      if (item.proj !== proj) add("OQ-PROJ-MISMATCH", rel, `${item.id} does not belong to PROJ-${proj}`, item.line);
+      if (projNum != null && !Number.isNaN(projNum) && item.proj !== projNum) add("OQ-PROJ-MISMATCH", rel, `${item.id} does not belong to PROJ-${proj}`, item.line);
       if (seen.has(item.id)) add("OQ-DUPLICATE-ID", rel, `${item.id} already used in ${seen.get(item.id)}`, item.line);
       else seen.set(item.id, rel);
       items.push({ ...item, file: rel });
@@ -56,13 +59,19 @@ export function checkOpenQuestions(projDir, proj, { requireConceptBlock = false,
     const ref = item.ref;
     if (ref === "withdrawn" || /^https:\/\/\S+$/.test(ref)) continue;
     if (/^Q-\d+-\d+$/.test(ref)) { if (!seen.has(ref)) add("OQ-REF-UNRESOLVED", item.file, `${item.id}: ref ${ref} does not exist`, item.line); continue; }
-    const [file, anchor] = ref.split("#");
-    const target = path.resolve(projDir, file);
-    const inside = target === path.resolve(projDir) || target.startsWith(path.resolve(projDir) + path.sep);
+    const hash = ref.indexOf("#");
+    const file = hash < 0 ? ref : ref.slice(0, hash);
+    const anchor = hash < 0 ? null : ref.slice(hash + 1);
+    const target = path.resolve(rootDir, file);
+    const inside = target === rootDir || target.startsWith(rootDir + path.sep);
     if (!file || !inside || !fs.existsSync(target) || fs.statSync(target).isDirectory()) { add("OQ-REF-UNRESOLVED", item.file, `${item.id}: ref file ${file} not found in the PROJ folder`, item.line); continue; }
-    if (anchor && file.endsWith(".md")) {
-      if (!anchorCache.has(target)) anchorCache.set(target, headingAnchors(read(target)));
-      if (!anchorCache.get(target).has(anchor)) add("OQ-REF-UNRESOLVED", item.file, `${item.id}: anchor #${anchor} not found in ${file}`, item.line);
+    if (anchor !== null) {
+      if (!anchor) { add("OQ-REF-UNRESOLVED", item.file, `${item.id}: empty anchor in ref ${ref}`, item.line); continue; }
+      if (file.endsWith(".md")) {
+        const relTarget = path.relative(rootDir, target).split(path.sep).join("/");
+        if (!anchorCache.has(target)) anchorCache.set(target, headingAnchors(texts.get(relTarget) ?? read(target)));
+        if (!anchorCache.get(target).has(anchor)) add("OQ-REF-UNRESOLVED", item.file, `${item.id}: anchor #${anchor} not found in ${file}`, item.line);
+      }
     }
   }
   return findings;

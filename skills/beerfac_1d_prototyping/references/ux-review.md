@@ -12,11 +12,11 @@
 A builder misses the problems in screens it has just built: it reads its own intent into them and keeps the first
 solution that works. A subagent with a fresh context sees the screens the way a stakeholder sees them the first time.
 
-- **First build:** runs automatically, once per PROJ (once per candidate folder), in Workflow step 3. It comes after your
-  own browser pass and before anyone sees the screens. Apply the findings right away (section 4). No second review run
+- **First build:** for new or complex journeys run automatically, once per PROJ (once per candidate folder), in step 3. It comes after the
+  first build's browser pass. Share the draft while review is pending. Apply the findings right away (section 4). No second review run
   follows automatically.
 - **Iteration:** runs only when the user asks for it (for example "UX review", "fresh eyes"), on the screens the user
-  names, otherwise on all of them. Apply the findings the same way, unless the user asked only for the list. The round
+  names, otherwise use the same focused scope. Apply the findings the same way, unless the user asked only for the list. The round
   gets an iteration-log entry like any other (`Driver: own decision`, with `UX review` in `Finding`).
 - The findings come back into this session. They are not written to a file. The iteration log and the screens record
   what changed.
@@ -24,7 +24,7 @@ solution that works. A subagent with a fresh context sees the screens the way a 
 ## 2. Starting the reviewer
 
 Keep the preview running (component mode) and hand over the brief from section 3, filled in. The reviewer starts with a
-fresh context (not a fork of this session) and changes no file.
+fresh context (not a fork of this session and separate from the first-build subagent) and changes no file.
 
 <!-- only:claude -->
 Start it with the `Agent` tool (`general-purpose`, fresh context) and wait for its result
@@ -38,7 +38,7 @@ Start it with `invoke_subagent` (`TypeName: "self"`, fresh context, without the 
 <!-- /only -->
 
 The reviewer needs a browser tool (Playwright or the agent browser) to click through the screens. If it has none,
-capture every screen, state and opened dynamic element as screenshots in a scratch folder outside the PROJ folder (not
+use up to three representative screenshots (entry, decision, outcome) in a scratch folder outside the PROJ folder (not
 `1d_prototypes/screenshots/`), pass their paths in the brief, and tell the user that motion could not be judged. If no
 subagent can be started, tell the user that the UX review did not run. Do not do it yourself and present it as the
 review.
@@ -55,13 +55,14 @@ You change no file. Judge the rendered screens only; do not read their source fi
 
 Screens (name, purpose, preview URL or HTML file, states, links to other screens):
 <one line per sitemap screen>
-<only without a browser: screenshots per screen and state: <paths>>
+<only without a browser: representative screenshots: <paths>>
 
 Building blocks you may name in proposals (those that exist): docs/DESIGN-SYSTEM.md, docs/components.md,
-the component showcase (/dev/components or 1c_design/component-showcase.html), 1c_design/design-language.md.
+the documented component showcase (for example /dev/components or 1c_design/component-showcase.html), 1c_design/design-language.md.
 
-Open every screen and every state, follow every link, and open every collapsible, popover, dialog, tab and
-expandable row. Look for two things:
+Follow the main task once as a first-time user. Inspect the hardest decision and its feedback. Open secondary
+controls only to investigate a specific concern. With screenshots alone, judge only what is visible.
+Skip technical verification, viewport sweeps and state inventories. Look for two things:
 
 1. Overloaded: explanatory text, intro paragraphs, hints, instructions, helper text that repeats its label, too
    many elements visible at once, secondary content always visible, everything at the same visual weight with no
@@ -77,18 +78,18 @@ expandable row. Look for two things:
 
 Rules for proposals: stay in the look of the real app (design tokens, existing components first). The container and
 flow of each screen are fixed (page, modal, drawer, side panel as built, and the links between screens); propose
-within them. A pattern that no building block has is allowed, marked `New candidate: <Name>`. Do not propose
+within them. A pattern that no building block has is allowed, marked `New candidate: <Name>`. Preserve keyboard access, accessible names, required instructions and error recovery. Remove optional detail before hiding it. Do not propose
 acceptance criteria, backend behaviour or new screens. In greyscale wireframe mode, judge structure, not colour.
 
-Answer in this format, at most 5 findings per screen, the most important first:
+Answer in this format, at most 3 distinct findings across the journey, the most important first:
 
-<screen>[ / <state>]: ok
+Reviewed: <path seen and any limits, or no findings on that path>
 <screen>[ / <state>] · <overloaded | weak-pattern> · <high | medium | low>
   Sees: <what and where>
   Instead: <the concrete alternative and how it behaves when clicked>
   Builds with: <Reuse: <Component> | <primitive of the UI library> | New candidate: <Name>>
 
-End with at most 3 observations that span several screens. Report that you could not open something, never guess.
+Report that you could not open something, never guess.
 ```
 
 ## 4. Applying the findings
@@ -96,9 +97,9 @@ End with at most 3 observations that span several screens. Report that you could
 - Decide every finding: apply it, or reject it with a one-line reason (it contradicts the concept or
   `layout-decision.md`, it needs scope, the data does not support it, it repeats a pattern rejected in the iteration
   log). The reviewer does not know these sources; you do.
-- `New candidate:` proposals follow the design system excursion of `SKILL.md` (Workflow step 1) in design-system mode;
+- `New candidate:` proposals follow the component gap rules in `SKILL.md` (step 2) in design-system mode;
   otherwise mark them `New candidate:` in the review area. Collect such questions into one question to the user, then
   build.
-- Then repeat your own browser pass (every state reachable, opened elements work, console clean).
-- When you show the screens, report the review in a few lines: findings applied, findings rejected with their reasons,
+- Recheck only changed interactions and affected shared patterns in the browser.
+- When the review finishes, report the review in a few lines: findings applied, findings rejected with their reasons,
   new candidates.

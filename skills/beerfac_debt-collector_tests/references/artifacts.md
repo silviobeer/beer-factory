@@ -1,6 +1,6 @@
 # Debt Collector: Tests — Artifacts & Templates
 
-Every Discover run writes seven English files into one run folder:
+Every Discover run writes nine English files into one run folder:
 
 ```text
 <projects>/_debt-collector-tests/TDEBT-YYYYMMDD-HHMM-<repo-slug>/
@@ -11,9 +11,13 @@ Every Discover run writes seven English files into one run folder:
   adr-candidates.md
   fitness-functions.md
   evidence-index.md
+  test-map.json
+  test-map.html
 ```
 
-Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_architecture` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
+Follow the [test map guide](map.md) for the discovery graph and complete offline report. Execute and Promote still accept older Markdown-only runs.
+
+Keep raw transcripts out of the report. Save machine-readable reporter and coverage files alongside the run folder (or record their exact paths in `baseline.md` and `evidence-index.md`), and keep every opportunity concrete enough to run via **Execute** (bounded test-only improvements), promote directly into `beerfac_tech-concept` via **Promote** (large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (product behavior or acceptance-criteria ambiguity).
 
 ---
 
@@ -119,6 +123,8 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 ```markdown
 # Test Debt Report — TDEBT-YYYYMMDD-HHMM-<repo-slug>
 
+[Open the complete offline report](test-map.html)
+
 ## Run Frame
 
 - **Scope:** <whole test suite | specific test layers, packages, or directories>
@@ -146,7 +152,7 @@ Include a summary scoring table at the top of the report. Mark an opportunity `r
 
 ### Opportunity Template (PRD-Ready)
 
-Every opportunity must carry enough evidence and testable criteria to execute directly via **Execute** (for bounded test-only improvements), enter `beerfac_architecture` via **Promote** (for large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (when product behavior or AC ambiguity requires product approval):
+Every opportunity must carry enough evidence and testable criteria to execute directly via **Execute** (for bounded test-only improvements), enter `beerfac_tech-concept` via **Promote** (for large or architectural test-infrastructure initiatives), or seed `beerfac_concept` (when product behavior or AC ambiguity requires product approval):
 
 ```markdown
 ## Opportunity <N>: <Name>
@@ -161,7 +167,7 @@ Every opportunity must carry enough evidence and testable criteria to execute di
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_architecture (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_plan-implementation` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `beerfac_documentation` | `none`
+**Recommended pipeline entry:** `direct execute (via Execute)` | `beerfac_tech-concept (via Promote)` | `beerfac_architecture (existing PROJ)` | `beerfac_4-dev` | `beerfac_bugfixing` | `beerfac_debt-collector_code` | `beerfac_concept` | `documentation owner` | `none`
 
 ### Problem
 <What slows down the suite, adds noise/flakes, wastes maintenance, or leaves real product behaviour unprotected.>
@@ -187,9 +193,9 @@ Every opportunity must carry enough evidence and testable criteria to execute di
 **And** <automated verification and coverage/fitness guards confirm no regression or new flakes>
 
 **Acceptance Criteria:**
-- [ ] AC-1: <Measurable speed, stability, cleanup, or coverage/AC protection outcome>
-- [ ] AC-2: <Preservation guarantee — existing distinct test cases, AC proofs, and critical-module coverage remain intact>
-- [ ] AC-3: <Stability check — changed or newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures>
+- [ ] AC-1: Positive — <Measurable speed, stability, cleanup, or coverage/AC protection outcome>
+- [ ] AC-2: Negative — <Preservation guarantee — existing distinct test cases, AC proofs, and critical-module coverage remain intact>
+- [ ] AC-3: Positive — <Stability check — changed or newly parallelised suites pass 3–5 consecutive stress runs with zero intermittent failures>
 
 *(Add `US-2`, `US-3`, … when an architectural initiative separates safety baseline, harness/runner migration, suite cutover, and fitness checks.)*
 
@@ -244,26 +250,26 @@ If scouts noticed no production-code issues, write the single line `None observe
 | Condition | Recommended Pipeline Entry | Action |
 | --- | --- | --- |
 | Bounded test-only improvement passing all 5 Execute eligibility criteria (zero production-code edits, single repo disjoint from active worktrees, no runner/framework replacement or new containerized service or baseline override, protected items flagged, test & coverage commands available) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered test work packages on an isolated git worktree branch without PROJ overhead. |
-| Large or architectural test-infrastructure initiative (`Product behavior change: none (test-architecture)` or `none (test-only)` — e.g., test-runner/framework replacement, new external/containerized test service, cross-suite DB/harness redesign, or `docs/ARCHITECTURE.md` baseline override) | `beerfac_architecture (via Promote)` | Say `Promote Opportunity <N>` to allocate a PROJ, generate `0_context/seed.md` and a validated test-architecture PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`. |
+| Large or architectural test-infrastructure initiative (`Product behavior change: none (test-architecture)` or `none (test-only)` — e.g., test-runner/framework replacement, new external/containerized test service, cross-suite DB/harness redesign, or `docs/ARCHITECTURE.md` baseline override) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting test-infrastructure or verification decisions for that PROJ | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
-| Existing PROJ already has approved PRDs and approved architecture, and the test work fits directly into wave planning | `beerfac_plan-implementation` | Feed into wave planning for that PROJ. |
-| Baseline or analysis exposed a real production bug (pre-existing failure or test failing due to wrong product behavior) | `beerfac_bugfixing` | Route the reproduced product defect to `beerfac_bugfixing` (leaving any blocking test marked `fixme`/`skip` until fixed). |
+| Existing PROJ already has approved PRDs and approved architecture, and the test work fits directly into wave planning | `beerfac_4-dev` | Feed into wave planning for that PROJ. |
+| Baseline or analysis exposed a real production bug (pre-existing failure or test failing due to wrong product behavior) | `beerfac_bugfixing` | Route the reproduced product defect to `beerfac_bugfixing` (record the observed failure without editing tests during discovery). |
 | Root cause of slow, brittle, or untestable tests is production-code coupling or missing seams rather than test structure | `beerfac_debt-collector_code` | Hand off to `beerfac_debt-collector_code` using the Code-Debt Hand-Off notes. |
 | Opportunity alters observable product behavior, UI, or contracts, or depends on ambiguous/conflicting acceptance criteria requiring product approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
-| Main gap is missing or outdated test strategy, local test setup, or decision documentation | `beerfac_documentation` | Run `beerfac_documentation` to bring docs in sync. |
+| Main gap is missing or outdated test strategy, local test setup, or decision documentation | `documentation owner` | Ask the documentation owner to bring docs in sync. |
 | Evidence does not justify the effort or risk | `none` | Do not pursue; record why in the report. |
 
-Use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).
+With no supported opportunity, record the evidence gaps and `none` without an action prompt. Otherwise use **Template A** or **Template B** matching the top recommended opportunity (if a run recommends multiple entries, use the template for the primary recommendation and note secondary entries briefly).
 
-### Template A — Test-Debt Action Seed (for Execute or Promote -> `beerfac_architecture`)
+### Template A — Test-Debt Action Seed (for Execute or Promote -> `beerfac_tech-concept`)
 
 ```markdown
 # Pipeline Input — TDEBT-YYYYMMDD-HHMM-<repo-slug>
 
 ## Recommended Next Action
 
-<Execute Opportunity <N> directly on an isolated branch (passes all Execute eligibility gates) | Promote Opportunity <N> into `beerfac_architecture` because this is a test-architecture initiative requiring cross-suite design and no product-behavior changes.>
-<Say `Execute Opportunity <N>` to draft and run test work packages | Say `Promote Opportunity <N>` to allocate the PROJ, generate `0_context/seed.md` and the validated test-architecture PRD, and jump directly into Step 3 (`beerfac_architecture`) without `beerfac_concept`.>
+<Execute Opportunity <N> directly on an isolated branch (passes all Execute eligibility gates) | Promote Opportunity <N> into `beerfac_tech-concept` because this is a test-architecture initiative requiring cross-suite design and no product-behavior changes.>
+Say `Promote Opportunity <N>` to verify eligibility and prepare the handoff to `beerfac_tech-concept`.
 
 ## Test-Debt Action Seed
 
@@ -415,6 +421,11 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 
 ## Key Baseline Metrics
 - <wall-clock duration per suite, top bottlenecks, pass/fail/skip totals, critical-module coverage, pre-existing failures>
+
+## Test Map Evidence
+- <scope, behavior-to-assertion checks, dependency evidence and measurement gaps>
+- <design token sources or fallback reason>
+- <review disagreements, corrections and remaining limitations>
 
 ## Scout Summaries
 - **Structure & Time Scout:** <concise bottlenecks, config/isolation findings, and estimated time savings>

@@ -93,9 +93,9 @@ done
 [ ${#new_skills[@]} -eq 0 ] || cp -R "${new_skills[@]}" "$DEST/"
 
 # The phase runner ships next to its skill, so unattended runs work in any project.
-rm -rf "${DEST:?}/beerfac_5_implementing/runner"
-cp -R "$ROOT/runner" "$DEST/beerfac_5_implementing/runner"
-rm -f "$DEST"/beerfac_5_implementing/runner/spike-*.sh
+rm -rf "${DEST:?}/beerfac_4-dev/runner"
+cp -R "$ROOT/runner" "$DEST/beerfac_4-dev/runner"
+rm -f "$DEST"/beerfac_4-dev/runner/spike-*.sh
 
 if [ -n "$PROJECT" ]; then echo "$PROVIDER" >"$DEST/$PROVIDER_MARKER"; fi
 

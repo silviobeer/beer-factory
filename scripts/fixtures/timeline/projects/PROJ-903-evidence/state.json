@@ -1,0 +1,21 @@
+{
+  "proj": "PROJ-903",
+  "theme": "evidence",
+  "lifecycle": "building",
+  "phase": "P6",
+  "status": "running",
+  "updated_at": "2026-11-20T12:00:00+00:00",
+  "degraded": false,
+  "waves": { "current": 1, "total": 1, "stories": { "PROJ-903-PRD-1-US-1": "done" } },
+  "lanes": [],
+  "authorship": {},
+  "history": [
+    { "from": "CP1:pending", "to": "CP1:running", "at": "2026-11-20T08:00:00+00:00" },
+    { "from": "CP1:running", "to": "CP1:approved", "at": "2026-11-20T08:30:00+00:00" },
+    { "from": "CP1:approved", "to": "P0:running", "at": "2026-11-20T08:35:00+00:00" },
+    { "from": "P0:running", "to": "P0:done", "at": "2026-11-20T09:00:00+00:00" },
+    { "from": "P0:done", "to": "P5:running", "at": "2026-11-20T09:00:00+00:00" },
+    { "from": "P5:running", "to": "P5:done", "at": "2026-11-20T11:00:00+00:00" },
+    { "from": "P5:done", "to": "P6:running", "at": "2026-11-20T11:10:00+00:00" }
+  ]
+}

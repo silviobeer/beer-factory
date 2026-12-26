@@ -1,294 +1,67 @@
 ---
 name: beerfac_write-prd
-description: "Create detailed feature PRDs with user stories, acceptance criteria, and edge cases after Wireframing, optional Frontend Design, and Prototyping. Use when: (1) an approved concept and optional UI mockups need to become structured PRDs, (2) user stories and acceptance criteria must be written, (3) edge cases must be identified. Not for: UI mockups, writing code, technical design, or debugging."
+description: "Turn an approved concept and applicable UI contracts into reviewed PRDs with testable stories for architecture or external handoff."
 ---
 
-# Write PRD
+# Write requirements
 
-**Projects folder.** `<projects>` is the folder `bash @SKILLS_HOME@/beerfac_factory/scripts/factory projects` prints (`FACTORY_PROJECTS_DIR`; `specs/` in the current repo only when none is configured). Every artifact path below is inside it, one `PROJ-<X>-<theme>/` folder per PROJ; when the PROJ is not given, ask which one to use (existing or new) instead of guessing. Commit artifacts there (`git -C <projects> …`), apart from the code.
+Turn one approved product concept into English PRDs under `<projects>/PROJ-<X>-<theme>/2_PRDs/`. Validate the set and route review according to step 4. Discuss decisions in the user's language. Preserve identifiers, paths, verbatim evidence and intended product localization.
 
-## Artifact Language
+**Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Confirm the existing project with `factory projects list`. Ask if ambiguous. Paths below are relative to its folder unless stated otherwise.
 
-From `beerfac_write-prd` (Step 2) onward, write all newly authored artifacts
-in English: PRDs, plans, decision records, handoff packages/prompts, findings,
-worker reports, QA evidence summaries, documentation and PR descriptions.
-Converse with the user in their language. Preserve identifiers, file paths,
-verbatim source evidence and the product's required UI/localization language.
-Concepts and discovery inputs may use another language; derive English artifacts
-from them. Before CP1 approval, return non-English canonical PRD ACs to
-`beerfac_write-prd` for an approved English revision before downstream
-verbatim copying. On resume after CP1 is sealed, preserve approved PRD/plan ACs
-verbatim; a newer language policy alone must not reopen approval. New records
-remain English. Change sealed canonical ACs only through an explicit user-
-authorized revision and the owning review; never silently translate them.
+## 1. Check ownership and approval
 
+Read `1_concept/PROJ-<X>-concept.md`. A seed, prototype or conversation alone cannot authorize a PRD. Run `factory check concept <concept-file> --profile proj --json`. Stop on errors and report the missing evidence and owner.
 
-## Session Boundary
+| Evidence | Action |
+|---|---|
+| `Technical work: yes` in Scope | Send creation and revisions to `beerfac_tech-concept` for joint review. |
+| `meta.compactTrack` is true | Skip Step 2. Return revisions to `beerfac_concept`, which owns the combined artifacts. |
+| Missing concept, `meta.status` other than `approved` or missing `meta.deliveryTrack` | Return to `beerfac_concept` for an approved direction and delivery track. |
+| Returned external review feedback | Use `beerfac_review-reconcile` to resolve it before revising the set. |
 
-Finish this skill's checks, cross-review and user review in this session, then stop: do not start another producing skill (`/compact` is not a new session). End with a copyable start prompt naming the next skill, the PROJ, its input artifact paths and any blockers; when blocked, name the owning skill and issue instead of claiming readiness. Write no separate session-context file.
+Inspect existing PRDs and run `factory state get <X> <theme> '{phase,status,depends_on}'`. Confirm whether to resume a draft, revise existing requirements or add the next PRD. Preserve stable IDs. At `CP1:approved` or later, require explicit revision authorization before editing and renewed review and approval afterward.
 
+Before CP1 approval, return non-English canonical acceptance criteria to the PRD owner for English revision. Preserve sealed criteria verbatim; a newer language policy alone must not reopen approval.
 
-Turn the approved concept into structured Product Requirements Documents. Focus on what the feature must do, not how it will be implemented.
+## 2. Verify the inputs
 
-Never write code or technical architecture in this skill. Architecture and implementation happen later in the pipeline.
+Read the approved concept and the product baseline (`docs/PRODUCT.md` in the code repository or the configured system docs). For discovery without a baseline, confirm purpose and audience from the concept. Exclude the direction log and `_dropped/` from requirements.
 
-## PROJ vs. PRD
+For UI work, check the following before writing. Backend/API-only work skips the UI checks.
 
-- **PROJ-X** is the initiative or feature theme, for example `PROJ-1-auth`. Concept assigns it and creates the folder.
-- **PRD-Y** is one testable, deployable feature inside the PROJ. Number PRDs from 1 within each PROJ.
+1. Require `1d_prototypes/implementation-handoff.md` and the mockups it names. If missing, return to `beerfac_wireframing` for missing layout decisions or `beerfac_prototyping` to finish the screens and select one direction.
+2. Inspect `1d_prototypes/iteration-log.md`. If missing, compare the screens and handoff directly to the concept. Route unresolved divergence, remaining concept candidates after selection or any `Affects concept: yes` entry absent from the concept's `Concept Sync Log` to `beerfac_concept-sync`.
+3. Read any `1b_visual-companion/layout-decision.md` and local or shared `1c_design/design-language.md`. Trace screens, flows, states, reuse, component candidates, tokens and tolerances. Separate required interactions from demo-only behavior.
 
-## Feature Granularity
+## 3. Set scope and write stories
 
-Each PRD should describe one testable, deployable unit.
+Check overlap with existing PRDs. Record sibling contracts and preconditions without absorbing sibling scope. List enabling work with affected stories, evidence and owner. Ask one focused question at a time about unresolved rules. Return changes in product direction to `beerfac_concept`.
 
-Split into a separate PRD when:
+Follow the [PRD template](references/prd-template.md) for splitting, numbering, questions and exact syntax. Give **each** story Positive and Negative ACs. Specify who can act on which data, observable failures and what must remain private or unchanged. Cover empty data, quotas, retries, security and performance where relevant. Leave technical design to architecture.
 
-1. It can be tested independently.
-2. It can be deployed independently.
-3. It serves a different user role.
-4. It is a separate UI component, screen, API capability, or workflow.
+Use `meta.deliveryTrack` to select the UI notes and destination.
 
-Prefer several focused files inside the same PROJ over one large PRD:
+| Track | UI Implementation Notes | Next step |
+|---|---|---|
+| Full pipeline (in-repo build) | Screen references and a pointer to the handoff | Architecture |
+| Discovery (Linear handoff) | Mockup references only. Never invent repository paths or component locations. | Deliver approved files for Linear and stop. Skip architecture. |
 
-```text
-<projects>/PROJ-1-auth/2_PRDs/
-  PROJ-1-PRD-1-user-signup.md
-  PROJ-1-PRD-2-login.md
-  PROJ-1-PRD-3-password-reset.md
-```
+## 4. Validate and route review
 
-Document dependencies between PRDs, including cross-PROJ dependencies, inside each PRD.
+Run `factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs --strict` on the final set and after corrections. Resolve failed checks, open decisions and Critical/High findings before handoff.
 
-## Delivery Track
+- For settled in-repo work within the approved concept, commit the validated set and identify it as awaiting combined review at architecture. No additional PRD approval is needed.
+- For discovery, external packages, changed scope, trust boundaries, migration or unresolved contract risk, follow the [requirements review](references/requirements-review.md) immediately. Require product approval for changes in behavior or scope and for external handoff. Never infer approval for changed sealed inputs.
 
-Detect how this PROJ will be delivered before writing PRDs. The concept's `Handoff Readiness` section (written by `beerfac_concept`, confirmed by `beerfac_concept-sync`) sets `Delivery track`. A concept without it is not approved: return to `beerfac_concept`.
+## 5. Hand off
 
-- **Full pipeline (in-repo build):** Steps 3–7 follow in this repo. Write PRDs normally, including the short `UI Implementation Notes` section (screen references and a pointer to the handoff).
-- **Discovery / Linear handoff:** There is no codebase here. You are producing a developer handoff that goes to Linear (https://linear.app). The developer who picks it up owns architecture and implementation. In this mode:
-  - Write the same PRDs (user stories, acceptance criteria, edge cases) — these are the contract.
-  - Do **not** invent in-repo file paths or component locations. `UI Implementation Notes` carries mockup references only.
-  - Do **not** recommend `beerfac_architecture` (3); the pipeline stops at Step 2 for this PROJ.
+Commit only validated project artifacts covered by the applicable approvals with `git -C <projects>` where Git is available. Report paths, review evidence and dependencies. Give the applicable prompt with real values for a **new user-started session**. Never start another producing skill or use `/compact` for handoff.
 
-## Decomposed PROJ Handling
+**Full pipeline**
 
-Requirements run one PROJ at a time. If the concept contains `Decomposition Context`:
+> Use beerfac_architecture for PROJ-<X>-<theme> in <workspace>. Read <concept path>, <PRD directory> and <applicable UI contracts>. Verify <dependency evidence>. Blockers are <list or none>.
 
-- Write PRDs only for the current PROJ.
-- Do not absorb sibling PROJ scope into user stories.
-- Document cross-PROJ dependencies explicitly under `## Dependencies`.
-- If a sibling PROJ is a blocker, do not write stories that assume its behavior except as a dependency or precondition.
-- A shared design language from a sibling PROJ may be referenced, but it does not expand the current product scope.
+**External package requested on either track** — keep the delivery track unchanged. A package does not replace architecture for in-repo work.
 
-## Input
-
-Read these inputs:
-
-1. `docs/PRODUCT.md` (30 lines) — purpose and audience
-2. Concept: `<projects>/PROJ-<X>-<theme>/1_concept/PROJ-<X>-concept.md` — all sections except `Direction Log`, `Assumptions Confirmed`, `Risks And Trade-Offs`, `Testing Focus`
-3. UI mockups: follow the screen/source references in `1d_prototypes/implementation-handoff.md`.
-4. UI implementation handoff: `<projects>/PROJ-<X>-<theme>/1d_prototypes/implementation-handoff.md`
-5. Optional Wireframing decision: `<projects>/PROJ-<X>-<theme>/1b_visual-companion/layout-decision.md`
-6. Optional design language: `<projects>/PROJ-<X>-<theme>/1c_design/design-language.md`
-7. Optional shared sibling design language referenced by the concept, layout decision, or mockup handoff
-
-Do not read `1_concept/PROJ-<X>-direction-log.md` or anything under `_dropped/`: they hold discarded directions, not requirements input.
-
-For UI features, mockups and `implementation-handoff.md` are required inputs. They define screens, flows, states, component reuse, new component candidates, design tokens, the interaction contract, and implementation tolerance.
-
-If a UI feature has no mockups, stop and run `beerfac_wireframing` -> optional `beerfac_frontend-design` -> `beerfac_prototyping` first. Pure backend/API features may proceed directly from the concept. If the concept still lists `Candidate Directions`, or `1d_prototypes/iteration-log.md` has an `Affects concept: yes` entry the concept's `Concept Sync Log` does not cover, stop and run `beerfac_concept-sync` first.
-
-## Workflow
-
-### 1. Check Existing PRDs
-
-Before creating a PRD, inspect `<projects>/PROJ-<X>-<theme>/2_PRDs/`.
-
-Use the next available `PRD-Y` number inside the PROJ, starting at 1 and avoiding gaps where practical. Do not duplicate existing PRDs.
-
-### 2. Understand The Feature
-
-For UI features, resolve screens through the implementation handoff (its `Screen References` and `Flow Descriptions` carry the sitemap facts), then read the mockups:
-
-- Which screens exist?
-- Which user flows are clickable or linked?
-- Which states are visible?
-- Which assumptions or source references are marked?
-- Which `Project Mode` applies?
-- Which components and tokens must be reused?
-- Which new component candidates did the user accept?
-- Which interactions are implementation contract vs. demo-only?
-
-Ask the user focused questions only when needed:
-
-- Who are the primary users? (answer from `docs/PRODUCT.md` and the concept; ask only if both are silent)
-- What is MVP scope vs. nice-to-have?
-- What constraints exist?
-
-Ask one question at a time and follow up based on the answer.
-
-### 3. Clarify Edge Cases
-
-Identify and prioritize edge cases:
-
-- Unexpected inputs
-- Empty or missing data
-- Permission and role boundaries
-- Failure and retry behavior
-- Security-relevant scenarios
-- Limits, quotas, and performance-sensitive paths
-
-### 4. Write PRDs
-
-Save PRDs under:
-
-```text
-<projects>/PROJ-<X>-<theme>/2_PRDs/PROJ-<X>-PRD-<Y>-<short-description>.md
-```
-
-Use kebab-case for `<short-description>`.
-
-Template:
-
-```markdown
-# PROJ-<X>-PRD-<Y>: Feature Name
-
-## Status: Planned
-
-## User Stories
-
-### US-1: As a [user type], I want [action] so that [goal]
-**Given** [starting condition]
-**When** [action]
-**Then** [expected result]
-**And** [additional expected result, if needed]
-
-**Acceptance Criteria:**
-- [ ] AC-1: Testable criterion derived from the Then/And clauses
-- [ ] AC-2: Another testable criterion for this story
-
-### US-2: As a [user type], I want ...
-**Given** ...
-**When** ...
-**Then** ...
-
-**Acceptance Criteria:**
-- [ ] AC-3: ...
-
-## Edge Cases
-- What happens when...?
-
-## Dependencies
-- Requires: PROJ-<X>-PRD-<Y>
-- Cross-PROJ dependency: PROJ-<A>-PRD-<B>
-
-## Technical Requirements
-- Performance, security, compatibility, or operational constraints.
-
-## UI Implementation Notes
-- Screen reference(s): <screen/source from `implementation-handoff.md`>
-- Reuse, candidates and tokens: `1d_prototypes/implementation-handoff.md` § Reuse, New Component Candidates, Design Tokens And Styling, Interaction Contract
-
-## Open Questions
-<`- [ ] Q-<X>-<nn> · ask: <role> · <question>` items, or the line `None.`>
-```
-
-**Open Questions.** Write every product decision this PRD still depends on, and that someone other than the PRD author must answer, as one item of the `## Open Questions` block at the end of the PRD. Item format: `- [ ] Q-<X>-<nn> · ask: <role> · <question>`; the separator is the middle dot U+00B7 with one space on each side, `<nn>` has at least two digits from `01`, `<role>` is exactly one of `product-owner`, `stakeholder`, `customer-success`, `developer`, `ux`, `qa`, `security`, `ops`. An optional `· via: <research | prototype | grill | task> ·` field after the role says how the question gets resolved. IDs are unique within the whole PROJ (concept, layout decision, handoff and other PRDs carry questions too: continue after the highest number there), never reused, never deleted; an answered question becomes `- [x] <same line> · answered: YYYY-MM-DD · ref: <path#anchor | Q-<X>-<nn> | https URL | withdrawn>`. Use the single line `None.` for an empty block.
-
-Each user story owns its own acceptance criteria. Do not create one global acceptance-criteria section. Derive ACs directly from the story's Given/When/Then/And clauses and make them testable.
-
-### 5. Automatic Cross-Review, Then User Review
-In a PROJ, save review findings to `2_PRDs/findings.json` through
-`factory findings`; status updates stay in that file. For a free-standing review
-outside a PROJ structure, report findings without saving a file.
-
-Before presenting the PRDs to the user or starting provider review, run:
-
-```bash
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory check prds <projects>/PROJ-<X>-<theme>/2_PRDs
-```
-
-Re-run after every PRD change, including review reconciliation. A non-zero exit
-blocks review and handoff; fix structure in this skill. The gate checks the
-complete PRD set without architecture, waves or runtime state. It checks format,
-not completeness or quality of the requirements.
-
-Immediately after saving the complete PRD set and passing the structure gate,
-start the required opposite-provider cross-review in the same turn, before
-presenting the PRDs for user review or handoff. Do not ask whether to start it,
-wait for user approval, or end the turn with an offer to run it later. Do not ask
-the user to copy PRDs into another model manually. Review the complete PRD set;
-omitting one PRD makes dependency and consistency findings unreliable.
-
-Build the ground-truth list from files that exist. Always include the concept.
-For UI work, add the compact UI contracts (`implementation-handoff.md`,
-layout decision, and design language) rather than every mockup
-source file unless a disputed detail requires it:
-
-```bash
-BASE="<projects>/PROJ-<X>-<theme>"
-GROUND_TRUTH=("$BASE/1_concept/PROJ-<X>-concept.md")
-for candidate in \
-  "$BASE/1d_prototypes/implementation-handoff.md" \
-  "$BASE/1b_visual-companion/layout-decision.md" \
-  "$BASE/1c_design/design-language.md"; do
-  [ ! -f "$candidate" ] || GROUND_TRUTH+=("$candidate")
-done
-bash @SKILLS_HOME@/beerfac_factory/scripts/factory review requirements <X> <theme> \
-  --artifacts "$BASE"/2_PRDs/PROJ-<X>-PRD-*.md \
-  --ground-truth "${GROUND_TRUTH[@]}" \
-<!-- only:claude,codex -->
-  --author-provider <current-writer> --round 1
-<!-- /only -->
-<!-- only:antigravity -->
-  --author-provider antigravity --author-model "<session-model>" --round 1
-<!-- /only -->
-```
-
-The review must test concept/UI traceability, missing or contradictory stories,
-acceptance-criteria testability, edge and permission behavior, cross-PRD
-consistency, scope drift, and premature architecture.
-
-Follow `beerfac_cross-review`'s automatic loop: reconcile findings of any severity
-within approved scope and run `--round 2`, then `--round 3` while findings
-remain. Stop early with no findings; exit `0` may still contain Medium/Low.
-Ask the user only for unresolved product decisions. After round 3, remaining
-Critical/High findings block handoff; report or defer remaining Medium/Low.
-Exit `1` means the review did not run: fix infrastructure before handoff.
-
-Three rounds is the automatic maximum; additional manually requested rounds
-have no limit. The review is read-only and does not replace final
-product-owner approval.
-
-After the automatic review loop, present the PRDs and review result to the user
-for approval. If the user requests changes, update the PRDs, repeat the structure
-gate and automatically run cross-review on the revised set before presenting it
-again. Final user approval remains required before handoff.
-
-### 6. Handoff
-
-- **Full pipeline:** recommend `beerfac_architecture` (3) for PROJ-level technical design. For UI features, the mockups and implementation handoff remain visual references for architecture. If an external review package is requested, `beerfac_handoff-package` (2b) can export the approved artifacts without changing the delivery track or replacing architecture.
-- **Discovery / Linear handoff:** do not recommend `beerfac_architecture`. If the work goes to people outside this repo (an external UI/UX expert, an external dev team) and a single standalone deliverable is wanted, recommend `beerfac_handoff-package` (2b) to assemble a self-contained, zippable package. The pipeline ends here for this PROJ.
-
-## Completion Checklist
-
-- [ ] Existing PRDs checked for duplicates and next PRD number
-- [ ] Necessary user questions answered
-- [ ] UI mockups read for UI features
-- [ ] `implementation-handoff.md` read for UI features
-- [ ] At least 3-5 user stories defined where feature size warrants it
-- [ ] Every user story has its own acceptance criteria
-- [ ] `## Open Questions` block present in each PRD (items or `None.`)
-- [ ] At least 3-5 edge cases documented where feature size warrants it
-- [ ] PRD ID assigned and file saved in the correct folder
-- [ ] Delivery track determined (full pipeline vs. discovery / Linear handoff)
-- [ ] Required opposite-provider PRD cross-review completed
-- [ ] No unresolved Critical/High cross-review finding remains
-- [ ] User reviewed and approved the PRD
-
-## Git Commit Format
-
-```text
-feat(PROJ-<X>-PRD-<Y>): Add PRD for <feature-name>
-```
-
-Git is optional on the discovery track. If the workspace is not a git repository, skip the commit; the PRD files are the durable artifacts.
+> Use beerfac_handoff-package for PROJ-<X>-<theme> in <workspace>. Package <approved artifact paths> for <audience> on <delivery track>. Include <applicable UI contracts>. Blockers are <list or none>.

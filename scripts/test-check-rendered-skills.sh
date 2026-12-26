@@ -92,6 +92,16 @@ expect bad-allow "bad line" "$TMP/t"
 fresh; mkdir -p "$TMP/t/codex/skills/demo/scripts"; echo 'codex exec ~/.claude/x' >"$TMP/t/codex/skills/demo/scripts/run.sh"
 node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "scripts must not be scanned for leaks"
 
+# --- names and local instructions must resolve unambiguously ---
+fresh; cp -R "$TMP/t/codex/skills/demo" "$TMP/t/codex/skills/second"
+expect duplicate 'duplicate skill name "demo"' "$TMP/t"
+fresh; echo '[plan](subskills/plan.md)' >>"$TMP/t/claude/skills/demo/SKILL.md"
+expect missing-subskill 'cites missing subskills/plan.md' "$TMP/t"
+fresh; echo 'Read `references/missing.md`.' >>"$TMP/t/antigravity/skills/demo/references/a.md"
+expect missing-reference 'cites missing references/missing.md' "$TMP/t"
+fresh; echo 'Copy `references/report.md.tmpl` into `docs/report.md`' >>"$TMP/t/codex/skills/demo/SKILL.md"
+node "$CHECK" "$TMP/t" >/dev/null 2>&1 || fail "templates and project documents are not local Markdown instructions"
+
 # --- references one level deep ---
 fresh; echo 'also read `references/b.md`' >>"$TMP/t/claude/skills/demo/references/a.md"; echo b >"$TMP/t/claude/skills/demo/references/b.md"
 expect deep "references/b.md is only reachable through references/a.md" "$TMP/t"

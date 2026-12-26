@@ -5,9 +5,7 @@ for Claude, Codex and (optionally) Antigravity at install time. They take a roug
 request: concept, requirements, architecture, plans, wave-by-wave
 implementation, QA, docs and delivery.
 
-Two human checkpoints frame an autonomous middle: **CP1** approves the plan,
-**CP2** reviews the PR. In between, the runner works unattended with
-script-verified gates, a findings ledger and opposite-provider cross-review.
+Use [five gates](docs/how-it-works.md#five-decisions) from product direction to delivery. Combine concept, requirements and architecture review for ordinary in-repo changes. Approve reviewed inputs before planning. A single development session coordinates independent plan review, isolated work, tests, QA and documentation. People decide whether to publish and merge.
 
 New here, or not a developer? Start with [docs/WHY.md](docs/WHY.md).
 
@@ -19,9 +17,9 @@ New here, or not a developer? Start with [docs/WHY.md](docs/WHY.md).
 ./uninstall.sh          # remove again
 ```
 
-Needs Claude Code, Codex, bash >= 4.4, git, `gh` (or `glab`), jq >= 1.7 and
+The combined installer checks Claude Code, Codex, bash >= 4.4, git, `gh` (or `glab`), jq >= 1.7 and
 Node.js >= 22; Antigravity is optional (its skills install when `agy` or
-`~/.gemini/config` is present). Details, settings, macOS and WSL2: [docs/installation.md](docs/installation.md).
+`~/.gemini/config` is present). For one provider use its individual installer. Details, settings, macOS and WSL2: [docs/installation.md](docs/installation.md).
 
 ## The pipeline
 
@@ -30,8 +28,10 @@ flowchart LR
   classDef human fill:#fde68a,stroke:#b45309,color:#000
   O["0 · vision / intake /<br/>bootstrap (once)"] --> C["1 · concept"]
   C -->|UI| UI["1b–1e · wireframe,<br/>design, prototype"] --> R
-  C --> R["2 · PRDs"] --> A["3 · architecture"] --> W["4 · wave plans"]
-  W --> CP1{{"CP1"}}:::human --> I["5 · implement"] --> Q["6 · QA"] --> D["7 · docs"] --> P["8 · PR"] --> CP2{{"CP2"}}:::human
+  C --> R["2 · PRDs"] --> A["3 · architecture"] --> W["4 · beerfac_4-dev"]
+  T["Technical concept + PRDs"] --> A
+  C -->|compact| W
+  W --> CP1{{"Approve inputs"}}:::human --> D["Plan through delivery"] --> M{{"Human merge"}}:::human
 ```
 
 | Step | Skill | Does |
@@ -50,11 +50,10 @@ flowchart LR
 | 2b | `beerfac_handoff-package` (opt) | Package for external experts |
 | 2c | `beerfac_review-reconcile` (opt) | Resolves PRD review gaps |
 | 3 | `beerfac_architecture` | PROJ-level technical design |
-| 4 | `beerfac_plan-implementation` | Dependency-ordered waves |
-| 5 | `beerfac_implementing` | CP1, setup, waves under gates |
-| 6 | `beerfac_qa` | E2E, security, seven-persona review |
-| 7 | `beerfac_documentation` | Human docs + curated `docs/` baseline |
-| 8 | `beerfac_delivery` | PR, CI fix loop, CP2 comment reconcile |
+| 4 | `beerfac_4-dev` | Start or resume planning through delivery |
+| Optional | `beerfac_stakeholder-questions` | Gather and reconcile asynchronous answers |
+| Optional | `beerfac_tech-concept` | Challenge technical proposals or promoted debt and jointly review the concept and PRDs for architecture |
+| Optional | `beerfac_status` | Inspect history and blockers without changing state |
 
 Letters are variants at the same stage. Steps 1–4 each run in their own
 session and hand off with a copyable prompt. A small change can take the
@@ -69,6 +68,10 @@ discovery** track stops at Step 2 and hands the PRD over:
 `beerfac_supabase-local-dev`. `beerfac_cross-review` is called automatically
 by the producing skills, never directly.
 
+Each debt collector delivers one searchable offline HTML report with priorities, recommendations, implementation steps, verification and evidence. Markdown and JSON remain the working files. Keep reports local, especially redacted security handoffs.
+
+`beerfac_debt-collector_code` includes an interactive [architecture map](skills/beerfac_debt-collector_code/references/architecture.md). Compare current and proposed dependencies, inspect hotspots and trace each recommendation to code. The [test map](skills/beerfac_debt-collector_tests/references/map.md) connects behaviors to their tests. The [security map](skills/beerfac_debt-collector_security/references/map.md) compares documented controls with planned improvements.
+
 Full flow, session boundaries and optional skills:
 [docs/skill-pipeline.md](docs/skill-pipeline.md).
 
@@ -79,12 +82,9 @@ docs in `docs/` of the code repo. **Multi-repo** keeps them in separate
 `factory-projects` and `docs` repos. `/beerfac_setup` sets up either; `factory
 mode` shows which applies. See [docs/modes.md](docs/modes.md).
 
-## Unattended runs
+## Start or resume development
 
-After CP1 and setup, Step 5 asks whether to run to a PR unattended
-(`runner/run-phase.sh auto`), drive it under `/goal`, or go interactively. A
-run hands off only through `state.json` and `findings.json`, has one writer per
-phase, and parks itself instead of continuing degraded.
+After architecture, open a new session with `beerfac_4-dev PROJ-<X>-<theme>`. Use the same prompt after interruption. See the [development guide](docs/implementing-skill.md) for worker selection, approval, local reports and hosted delivery. Telemetry in `logs/events.jsonl` is separate from gate evidence.
 
 - Overview of scripts, phases and gates: [docs/how-it-works.md](docs/how-it-works.md)
 - Runner invariants and stop policy: [runner/README.md](runner/README.md)
@@ -93,7 +93,7 @@ phase, and parks itself instead of continuing degraded.
 ## Repository layout
 
 ```text
-skills/     The skills, one source for both providers
+skills/     The skills, one source for three providers
 runner/     Dual-lane phase runner, schemas, report templates
 docs/       Human documentation
 scripts/    Install, render and validation helpers

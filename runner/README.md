@@ -1,24 +1,18 @@
-# Runner — Host-Neutral Dual-Lane Phase Runner (Stage 1 + Stage 2)
+# Internal runner compatibility
 
-The thin runner from CONCEPT.md §5/§6b: it starts fresh Claude and
-Codex lanes per phase, keeps exactly one writer per phase, and hands
-state between phases ONLY via `<projects>/PROJ-<X>-<theme>/state.json` and
-files on disk. No conversation history crosses a phase boundary.
-
-`scripts/install-claude.sh` / `install-codex.sh` / `install-antigravity.sh` copy this directory to
-`<skills>/beerfac_5_implementing/runner/`, where Step 5's unattended handoff finds it
-(override with `FACTORY_RUNNER=<path>/run-phase.sh`).
+Start or resume development with `beerfac_4-dev`. The phase runner is retained for compatibility tests and historical evidence. It refuses new development records. Finish active legacy projects with their original version.
 
 ## Contents
 
 | File | Purpose |
 |---|---|
-| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_5_implementing` |
+| `run-phase.sh` | run one phase (`P0 P5 P6 P7 P8`) or `auto` (all remaining phases → one-line summary; the morning report renders only when P8 neither left an open PR nor removed the worktree); P5 loads `beerfac_4-dev` |
 | `spike-dual-lane.sh` | Stage 1 release gate: concurrent lanes, read-only enforcement, JSONL capture, attribution, kill-tree cancellation |
 | `spike-stage2.sh` | Stage 2 release gate: live smoke of the Claude and Codex review adapters against a planted factual error (real CLI calls; the deterministic checks run in `scripts/test-*.sh` under `validate.sh`) |
 | `prompts/lane-prompt.md.tmpl` | generic lane prompt (role rules, state discipline) |
 | `prompts/p6-controller.md` | the P6 phase-controller contract (ledger triage, fix dispatch, opposite re-verification) |
 | `schemas/state.schema.json`, `schemas/findings.schema.json` | documented contracts for the two machine files (validation is embedded in `factory state` / `factory findings`) |
+| `schemas/events.schema.json` | documented contract of one line of the event log `logs/events.jsonl` (validation is embedded in `factory log`) |
 
 Report inputs include state, findings where used, and the PROJ's
 `3-4_plan/wave-gate-config.json`.
@@ -28,24 +22,6 @@ path. These are declarations, not passing or current-readiness evidence; renderi
 does not execute the checks. `blocked_external` / exit 76 at a wave gate does
 not seal P5 or unlock the next wave. See the
 [execution guide](../docs/implementing-skill.md#wave-scoped-outer-ralph).
-
-## Typical overnight run
-
-```bash
-# Step 5 starts this for you when you answer its one question after P0:done ("unattended"),
-# detached: setsid nohup ... > <log> 2>&1 &   (see beerfac_5_implementing/references/unattended-handoff.md)
-# by hand, after CP1 was approved via the Step 5 checkpoint subskill (state.json = CP1:approved):
-runner/run-phase.sh auto <proj-x> <theme>            # P0 → P5 → P6 → P7 → P8
-# morning: read the run's one-line summary and the PR body, then review the PR (CP2)
-# optional cross-PROJ overview: bash ~/.claude/skills/beerfac_factory/scripts/factory render report morning
-```
-
-Single phase / resume after a stop:
-
-```bash
-bash scripts/factory state transition <proj-x> <theme> <phase> running   # resume from blocked
-runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|codex]
-```
 
 ## Invariants the runner owns
 
@@ -134,6 +110,20 @@ runner/run-phase.sh <phase> <proj-x> <theme> [--timeout 3600] [--writer claude|c
   no SubagentStart hook, no lock and no hash bookkeeping (a file's first line carries the plan hash): `compile --wave N` runs at each
   wave start, and no worker starts after a non-zero exit until a rerun
   exits 0.
+- **Usage telemetry, never a gate:** `run-phase.sh` exports `FACTORY_RUN_ID` to
+  all child lanes and scripts so every event of a run carries the same `run_id`.
+  Claude lanes run `--output-format json`; the answer text still lands in the
+  lane's output file, the usage in `<outfile>.usage.json` (codex lanes: the
+  `tokens used` total). Each lane in `state.json` `.lanes[]` carries the
+  reported `tokens` and, when the provider reports them, `session_id`,
+  `tokens_in`, `tokens_out`, `cache_read_tokens`, `cache_creation_tokens`,
+  `cost_usd`, `num_turns` (a value not reported is left out, never estimated),
+  and the same record goes to the event log as `lane.completed`. No telemetry
+  write changes an exit code. Worker usage from the agent transcripts is the
+  manual diagnostic `factory log collect-usage` (binding via `session_id` /
+  `attempt_id` first, then verified brief-read heuristics); the runner never
+  calls it, and `factory timeline` reports runner lanes and worker transcripts
+  as separate scopes without summing them.
 
 Env knobs (from your shell; the factory `.env` holds only the projects and docs folders, see [Settings](../docs/installation.md#settings-env)): `CLAUDE_WRITER_MODEL`, `CLAUDE_REVIEW_MODEL`, `CLAUDE_MODEL_RANK`, `CODEX_MODEL` (Codex lanes and reviews; default: the Codex default), `PEER_GRACE`
 (seconds a peer may outlive the writer, default 300), `FACTORY_POLL_SECONDS`
@@ -141,7 +131,9 @@ Env knobs (from your shell; the factory `.env` holds only the projects and docs 
 `FACTORY_WORKTREE_ROOT` overrides the default sibling-worktree base;
 `FACTORY_DEV_PORT` records the PROJ dev port when setup needs a non-default.
 
-The runner never edits `state.json` or `findings.json` directly — all
-writes go through `scripts/factory state` and `scripts/factory findings` (both
-serialize concurrent writes via locks and validate against the schema
-contract on every write).
+The runner never edits `state.json`, `findings.json` or `logs/events.jsonl`
+directly — all writes go through `scripts/factory state`, `scripts/factory
+findings` and `scripts/factory log` (each serializes concurrent writes via
+locks — owner-checked `.findings.lock` / `.events.lock` never evict a live
+writer and use atomic takeover only for a dead local PID or a 2-minute orphan
+fallback — and validates against the schema contract on every write).

@@ -34,6 +34,13 @@ Not applicable
 ## Technical Requirements
 Use the existing API.
 `;
+const { validatePrd } = await import("../skills/beerfac_2_write-prd/scripts/validate-prds.mjs");
+const { validateArchitecture } = await import("../skills/beerfac_3_architecture/scripts/validate-architecture.mjs");
+assert.throws(() => validateArchitecture("- Blocking: unresolved", "architecture", []), /Resolve prerequisite/);
+const strictPrd = text => validatePrd(text, "PROJ-1-PRD-1-example.md", true);
+const positive = prd.replace("Settings persist.", "Positive — Settings persist.");
+assert.throws(() => strictPrd(positive), /Negative/);
+strictPrd(positive.replace("Settings persist.", "Settings persist.\n- [ ] AC-8: Negative — Invalid input rejected."));
 const architecture = `# PROJ-1 Architecture — demo
 
 ## Overview
@@ -105,7 +112,7 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
   for (const relative of ["beerfac_1_concept/scripts/document-parser.mjs", "beerfac_2_write-prd/scripts/document-parser.mjs"]) {
     assert.doesNotMatch(fs.readFileSync(path.join(skills, relative), "utf8"), /node:(?:fs|child_process)|process\.|console\./, `${relative} must stay a pure reader`);
   }
-  const parser = await import(pathToFileURL(path.join(skills, "beerfac_4_plan-implementation/scripts/document-parser.mjs")));
+  const parser = await import(pathToFileURL(path.join(skills, "beerfac_4-dev/scripts/document-parser.mjs")));
   const oq = parser.parseOpenQuestions;
   assert.equal(oq("# T\n\n## Scope\nx\n").present, false);
   assert.equal(oq("## Open Questions About The Existing State\n- [ ] Q-1-01 · ask: ux · x?\n").present, false, "only the exact heading is the block");
@@ -151,7 +158,7 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
     return g.json;
   };
   const drop = (heading) => (t) => t.replace(new RegExp(`\n## ${heading}\n[\\s\\S]*?(?=\n## )`), "");
-  const compactBullets = (t) => t.replace(/## Handoff Readiness\n- Delivery track: full pipeline \(in-repo build\)/, "## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: concept compact track").replace("- UI feature: beerfac_wireframing", "- Hand off to beerfac_plan-implementation in a new session.");
+  const compactBullets = (t) => t.replace(/## Handoff Readiness\n- Delivery track: full pipeline \(in-repo build\)/, "## Handoff Readiness\n- Delivery track: full pipeline (in-repo build)\n- Authored via: concept compact track").replace("- UI feature: beerfac_wireframing", "- Hand off to beerfac_4-dev in a new session.");
   concept("valid concept, default profile", null, { warnings: [] });
   concept("valid concept, proj profile", null, { profile: "proj", warnings: [] });
   concept("valid concept, strict template", null, { strict: true, warnings: [] });
@@ -184,9 +191,17 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
   concept("Candidate Directions while the layout is open (Carried Forward)", null, { fixture: ["valid", "concept-candidates"], profile: "proj", warnings: [] });
   concept("Candidate Directions, layout already decided: warning only", (f, proj) => edit(path.join(proj, "1b_visual-companion/layout-decision.md"), (t) => t.replace("## Carried Forward", "## Selected Direction")), { fixture: ["valid", "concept-candidates"], warnings: ["CONCEPT-SYNC-PENDING"] });
   concept("compact track", (f) => edit(f, compactBullets), { profile: "proj", warnings: [] });
+  for (const n of [0, 1, 3, 4]) {
+    concept("compact scope " + n, f => edit(f, t => compactBullets(t).replace("## Scope", "## Scope\nCompact scope: " + n + " stories, 1 PRD, existing modules, exclusions checked")), { strict: true, errors: n < 1 || n > 3 ? ["CONCEPT-COMPACT-SCOPE"] : [] });
+  }
+  const technical = text => text.replace("## Scope", "## Scope\nTechnical work: yes\nBehavior preserved: yes");
+  concept("technical work", f => edit(f, t => technical(t).replace("beerfac_wireframing", "beerfac_architecture")), { strict: true, profile: "proj" });
+  concept("wrong technical route", f => edit(f, technical), { strict: true, errors: ["CONCEPT-TECH-ROUTE"] });
+  concept("conflicting technical scope", f => edit(f, t => technical(t) + "\nBehavior preserved: no"), { errors: ["CONCEPT-TECH-SCOPE"] });
+  concept("technical scope drift", f => edit(f, t => t.replace("## Scope", "## Scope\nTechnical work: yes\nBehavior preserved: no")), { errors: ["CONCEPT-TECH-SCOPE"] });
   concept("compact track: extra bullet", (f) => edit(f, (t) => compactBullets(t).replace("- Authored via: concept compact track", "- Authored via: concept compact track\n- Reviewed: yes")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
   concept("compact track: wrong delivery track", (f) => edit(f, (t) => compactBullets(t).replace("full pipeline (in-repo build)", "discovery (Linear handoff)")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
-  concept("compact track: Next Step is not beerfac_plan-implementation", (f) => edit(f, (t) => compactBullets(t).replace("Hand off to beerfac_plan-implementation in a new session.", "UI feature: beerfac_wireframing")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
+  concept("compact track: Next Step is not beerfac_4-dev", (f) => edit(f, (t) => compactBullets(t).replace("Hand off to beerfac_4-dev in a new session.", "UI feature: beerfac_wireframing")), { errors: ["CONCEPT-COMPACT-SHAPE"] });
   concept("without the marker the compact rules do not apply", (f) => edit(f, (t) => t.replace("- Delivery track: full pipeline (in-repo build)", "- Delivery track: discovery (Linear handoff)\n- Concept reconciled with mockups: yes")), { warnings: [] });
 
   // profile proj: Open Questions
@@ -249,6 +264,74 @@ async function conceptGateTests({ provider, skills, dispatchers, temp }) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// check.completed: factory check concept|prds|architecture records one event in
+// <projects>/PROJ-<X>-<theme>/logs/events.jsonl through every layout (log.mjs next to the validator in a synced
+// repo, beerfac_4-dev's copy in the skill tree). Strict logging, so a lost event fails; stdout, stderr and
+// the exit code equal a run with logging off. Usage errors, unreadable input, a path outside the projects folder
+// and a validator without a reachable log.mjs record nothing, silently.
+// ---------------------------------------------------------------------------------------------
+function checkCompletedTests({ provider, skills, dispatchers, temp }) {
+  const projects = path.join(temp, `${provider}-projects`);
+  const proj = path.join(projects, "PROJ-902-demo-concept"), events = path.join(proj, "logs/events.jsonl");
+  fs.cpSync(path.join(fixtureRoot, "valid/concept-only/PROJ-902-demo-concept"), proj, { recursive: true });
+  const prds = path.join(proj, "2_PRDs"), arch = path.join(proj, "PROJ-902-architecture.md"), concept = path.join(proj, "1_concept/PROJ-902-concept.md");
+  fs.mkdirSync(prds);
+  const prdFile = path.join(prds, "PROJ-902-PRD-1-profile.md");
+  const validPrd = prd.replaceAll("PROJ-1-", "PROJ-902-");
+  fs.writeFileSync(arch, (architecture + quality).replaceAll("PROJ-1", "PROJ-902").replace("- PROJ-902-PRD-2: Other\n", "").replace("PRD-1, PRD-2", "PRD-1")
+    .replace("| Data Migration | yes | new column on live table | question: default for existing users? |", "| Data Migration | no | - | n/a: no data change |"));
+  const lines = () => fs.existsSync(events) ? fs.readFileSync(events, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const gate = (dispatcher, args, want) => {
+    const env = (extra) => ({ ...process.env, FACTORY_PROJECTS_DIR: projects, ...extra });
+    const off = spawnSync("bash", [dispatcher, "check", ...args], { encoding: "utf8", env: env({ FACTORY_LOG: "off" }) });
+    const on = spawnSync("bash", [dispatcher, "check", ...args], { encoding: "utf8", env: env({ FACTORY_LOG_STRICT: "1" }) });
+    assert.equal(on.status, want, `${args}: ${on.stderr}`);
+    assert.deepEqual([on.status, on.stdout, on.stderr], [off.status, off.stdout, off.stderr], `${args}: logging changed the validator output`);
+  };
+  const expectEvent = (before, check, step, fields) => {
+    const all = lines();
+    assert.equal(all.length, before + 1, `one check.completed per ${check} run`);
+    const event = all.at(-1);
+    assert.equal(event.type, "check.completed"); assert.equal(event.proj, "PROJ-902"); assert.equal(event.theme, "demo-concept");
+    assert.equal(event.step, step); assert.equal(event.actor.kind, "script");
+    assert.equal(typeof event.duration_ms, "number");
+    assert.deepEqual({ check: event.data.check, step: event.data.step, duration_ms: typeof event.data.duration_ms }, { check, step, duration_ms: "number" });
+    for (const [key, value] of Object.entries(fields)) assert.deepEqual(key === "status" ? event.status : event.data[key], value, `${check}: ${key}`);
+  };
+  for (const dispatcher of dispatchers) {
+    fs.writeFileSync(prdFile, validPrd);
+    let n = lines().length;
+    gate(dispatcher, ["prds", prds], 0); expectEvent(n++, "prds", "2", { status: "ok", ok: true, exit_code: 0, errors: 0, warnings: 0 });
+    gate(dispatcher, ["architecture", arch, prds], 0); expectEvent(n++, "architecture", "3", { status: "ok", ok: true, errors: 0 });
+    gate(dispatcher, ["concept", concept, "--profile", "proj", "--json"], 0); expectEvent(n++, "concept", "1", { status: "ok", ok: true, errors: 0 });
+    fs.writeFileSync(concept.replace(".md", ".bak"), fs.readFileSync(concept));
+    fs.writeFileSync(concept, fs.readFileSync(concept, "utf8").replace(/^## Scope$/m, "## Scoping"));
+    gate(dispatcher, ["concept", concept], 1); expectEvent(n++, "concept", "1", { status: "failed", ok: false, exit_code: 1 });
+    assert.ok(lines().at(-1).data.errors >= 1);
+    fs.renameSync(concept.replace(".md", ".bak"), concept);
+    fs.writeFileSync(prdFile, validPrd.replace("## Edge Cases\nNone", ""));
+    gate(dispatcher, ["prds", prds], 1); expectEvent(n++, "prds", "2", { status: "failed", ok: false, exit_code: 1, errors: 1 });
+    const archText = fs.readFileSync(arch, "utf8");
+    fs.writeFileSync(arch, archText.replace("## Overview", "## Overviews"));
+    gate(dispatcher, ["architecture", arch, prds], 1); expectEvent(n++, "architecture", "3", { status: "failed", ok: false, errors: 1 });
+    fs.writeFileSync(arch, archText);
+    // nothing recorded: usage errors, unreadable input, a PRD folder outside the projects folder
+    gate(dispatcher, ["prds"], 64); gate(dispatcher, ["concept"], 64); gate(dispatcher, ["prds", path.join(proj, "absent")], 2);
+    gate(dispatcher, ["prds", path.join(temp, provider, "2_PRDs")], 0);
+    assert.equal(lines().length, n, "usage errors, unreadable input and paths outside the projects folder record nothing");
+  }
+  // a validator copied alone (no log.mjs next to it or in the skill tree): silent no-op, same output
+  const lone = path.join(temp, `${provider}-lone`); fs.mkdirSync(lone);
+  for (const name of ["validate-prds.mjs", "document-parser.mjs"]) fs.copyFileSync(path.join(skills, "beerfac_2_write-prd/scripts", name), path.join(lone, name));
+  fs.writeFileSync(prdFile, validPrd);
+  const before = lines().length;
+  const run = (extra) => spawnSync(process.execPath, [path.join(lone, "validate-prds.mjs"), prds], { encoding: "utf8", env: { ...process.env, FACTORY_PROJECTS_DIR: projects, ...extra } });
+  const [on, off] = [run({ FACTORY_LOG_STRICT: "1" }), run({ FACTORY_LOG: "off" })];
+  assert.deepEqual([on.status, on.stdout, on.stderr], [0, off.stdout, off.stderr]);
+  assert.equal(lines().length, before, "no reachable log.mjs records nothing");
+}
+
 try {
   // Scripts in renderedRoot() are byte-identical across providers (sync for all providers is covered by test-sync-framework.mjs).
   for (const provider of ["codex"]) {
@@ -257,7 +340,7 @@ try {
     assert.equal(spawnSync("git", ["init", "-q", project]).status, 0);
     const installed = path.join(temp, `${provider}-installed`, "skills");
     fs.cpSync(skills, installed, { recursive: true });
-    const sync = spawnSync(process.execPath, [path.join(installed, "beerfac_5_implementing/scripts/sync-framework.mjs"), "--target", project], { encoding: "utf8" });
+    const sync = spawnSync(process.execPath, [path.join(installed, "beerfac_4-dev/scripts/sync-framework.mjs"), "--target", project], { encoding: "utf8" });
     assert.equal(sync.status, 0, sync.stderr);
     const directory = path.join(project, "2_PRDs"); fs.mkdirSync(directory);
     const file = path.join(directory, "PROJ-1-PRD-1-profile.md");
@@ -368,8 +451,9 @@ try {
       }
     }
     await conceptGateTests({ provider, skills, dispatchers: [path.join(skills, "beerfac_factory/scripts/factory"), path.join(installed, "beerfac_factory/scripts/factory"), path.join(project, "scripts/factory")], temp });
+    checkCompletedTests({ provider, skills, dispatchers: [path.join(skills, "beerfac_factory/scripts/factory"), path.join(installed, "beerfac_factory/scripts/factory"), path.join(project, "scripts/factory")], temp });
     // Pure modules expose only readers: no filesystem, process, child process or CLI side effects.
-    for (const relative of ["beerfac_4_plan-implementation/scripts/document-parser.mjs", "beerfac_3_architecture/scripts/architecture-parser.mjs"]) {
+    for (const relative of ["beerfac_4-dev/scripts/document-parser.mjs", "beerfac_3_architecture/scripts/architecture-parser.mjs"]) {
       const source = fs.readFileSync(path.join(skills, relative), "utf8");
       assert.doesNotMatch(source, /node:(?:fs|child_process)|process\.|console\./);
       const module = await import(pathToFileURL(path.join(skills, relative)));

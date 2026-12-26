@@ -7,9 +7,9 @@ export FACTORY_ENV=/dev/null # the developer's factory .env must not change the 
 export FACTORY_POLL_SECONDS=0.02 # stubs return instantly; production default stays
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT/skills/beerfac_5_implementing/scripts/compat.sh"
-HELPER="$ROOT/skills/beerfac_5_implementing/scripts/worktree.sh"
-STATE_SOURCE="$ROOT/skills/beerfac_5_implementing/scripts/state.sh"
+source "$ROOT/skills/beerfac_4-dev/scripts/compat.sh"
+HELPER="$ROOT/skills/beerfac_4-dev/scripts/worktree.sh"
+STATE_SOURCE="$ROOT/skills/beerfac_4-dev/scripts/state.sh"
 FACTORY_SOURCE="$ROOT/skills/beerfac_factory/scripts/factory"
 PLAN_FIXTURES="$ROOT/scripts/fixtures/wave-plan-validator"
 TMP_ROOT="$(cd -P "$(mktemp -d)" && pwd)" # physical path: macOS /var -> /private/var
@@ -104,6 +104,8 @@ jq -e --arg c "$repo" --arg w "$wt" '
   and .worktree.dependency_install == "installed"
   and .worktree.cleanup_status == "pending"
 ' "$wt/specs/PROJ-3-alpha/state.json" >/dev/null || fail "worktree state metadata invalid"
+# The PROJ event log is telemetry, never a code change: an uncommitted append in the control checkout does not block P0.
+mkdir -p "$repo/specs/PROJ-3-alpha/logs"; printf '{}\n' >>"$repo/specs/PROJ-3-alpha/logs/events.jsonl"
 resume_output="$(cd "$repo" && PATH="$fake_bin:$PATH" "$HELPER" prepare 3 alpha 2>&1)"
 wt_again="$(tail -n 1 <<<"$resume_output")"
 [ "$wt_again" = "$wt" ] || fail "resume did not return the same path"
@@ -497,6 +499,7 @@ init_repo "$repo" 9 eta absent "$remote"
 wt="$(cd "$repo" && "$HELPER" prepare 9 eta)"
 advance_to_p8_done "$wt" 9 eta
 head="$(git -C "$wt" rev-parse HEAD)"
+mkdir -p "$wt/specs/PROJ-9-eta/logs"; printf '{}\n' >>"$wt/specs/PROJ-9-eta/logs/events.jsonl" # telemetry alone is no dirt
 printf dirty >"$wt/untracked.txt"
 if (cd "$repo" && "$HELPER" cleanup 9 eta --ci-verified-head "$head" >/dev/null 2>&1); then fail "dirty cleanup succeeded"; fi
 [ -d "$wt" ] || fail "dirty worktree was removed"
@@ -550,7 +553,7 @@ runner_out="$TMP_ROOT/runner.out"
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$runner_out" 2>&1) || { cat "$runner_out" >&2; fail "runner P0 exited non-zero"; }
 [ "$(grep -c 're-entering persistent PROJ worktree exactly once' "$runner_out")" -eq 1 ] || { cat "$runner_out" >&2; fail "runner did not re-exec exactly once"; }
 wt="$TMP_ROOT/runner/control-proj12"
@@ -566,7 +569,7 @@ restart_out="$TMP_ROOT/runner-restart.out"
   PATH="$runner_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   "$ROOT/runner/run-phase.sh" P0 12 runner --timeout 30 >"$restart_out" 2>&1)
 grep -F "registered PROJ worktree is already P0:done before runner restart" "$restart_out" >/dev/null || { cat "$restart_out" >&2; fail "P0 crash-window restart launched another writer"; }
 ok "runner restart discovers an already sealed P0 target before spawning"
@@ -584,7 +587,7 @@ set +e
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-auto.out" 2>&1)
 auto_rc=$?
@@ -600,7 +603,7 @@ set +e
   PATH="$auto_bin:$PATH" \
   RUNNER_TEST_CONTROL="$repo" \
   RUNNER_TEST_HELPER="$HELPER" \
-  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4_plan-implementation/scripts/validate-wave-plan.mjs" \
+  RUNNER_TEST_VALIDATOR="$ROOT/skills/beerfac_4-dev/scripts/validate-wave-plan.mjs" \
   RUNNER_TEST_P5_PWD="$TMP_ROOT/p5-pwd" \
   "$ROOT/runner/run-phase.sh" auto 27 omega --timeout 30 >"$TMP_ROOT/runner-advanced-restart.out" 2>&1)
 advanced_rc=$?
@@ -632,19 +635,19 @@ routing_rc=0
 ok "stale-receipt restart routes to registered worktree before parking state"
 
 
-PREFLIGHT="$ROOT/skills/beerfac_5_implementing/scripts/preflight.sh"
+PREFLIGHT="$ROOT/skills/beerfac_4-dev/scripts/preflight.sh"
 grep -F 'git "$FORGE_CLI" claude node jq coderabbit unlink' "$PREFLIGHT" >/dev/null || fail "preflight hard-tool list lacks worktree lifecycle tools"
 jq -e '[.frontend.routes[]?] | length > 0' "$PLAN_FIXTURES/config-protected-e2e-valid.json" >/dev/null || fail "frontend routes were not detected"
 grep -F '[.frontend.routes[]?] | length > 0' "$PREFLIGHT" >/dev/null || fail "preflight does not use frontend route detection"
 ok "preflight hard-checks worktree tools and detects frontend routes"
 
-grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
-if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_5_implementing/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
+grep -F 'FACTORY_RUNNER_DIR' "$ROOT/skills/beerfac_4-dev/scripts/render.mjs" >/dev/null || fail "report resume command does not resolve the actual runner"
+if grep -F 'git -C "${s.worktree.control_path}" worktree remove' "$ROOT/skills/beerfac_4-dev/scripts/render.mjs" >/dev/null; then fail "report still recommends raw worktree removal"; fi
 ok "reports render a target-cwd P8 resume through the actual runner path"
 }
 
 shard_delivery_pressure() {
-CI_POLL="$ROOT/skills/beerfac_8_delivery/scripts/delivery.sh"
+CI_POLL="$ROOT/skills/beerfac_4-dev/scripts/delivery.sh"
 ci_bin="$TMP_ROOT/ci-bin"
 mkdir -p "$ci_bin"
 # glab stub: `mr view` answers the head GL_HEAD_FIRST on its first call and GL_HEAD_SECOND afterwards, with
@@ -764,14 +767,203 @@ rc=0
 ok "dependency installer refuses pressure before launch"
 }
 
+shard_eventlog() {
+# The PROJ event log survives the PROJ worktree. Single-repo: one log in the control checkout before prepare, during
+# P0..P8 and after cleanup (a worktree-local copy is absorbed, never deleted); a failed absorb retains the worktree.
+# Multi-repo: the shared projects folder holds the one log of every checkout.
+export FACTORY_LOG_STRICT=1
+LOG_SOURCE="$ROOT/skills/beerfac_4-dev/scripts/log.mjs"
+TIMELINE="$ROOT/skills/beerfac_4-dev/scripts/timeline.mjs"
+merged_pr_bin="$TMP_ROOT/eventlog-merged/bin"
+mkdir -p "$merged_pr_bin"
+printf '#!/usr/bin/env bash\n[ "$1 $2" = "mr view" ] || exit 9\nprintf "{\\"state\\":\\"merged\\"}\\n"\n' >"$merged_pr_bin/glab"
+chmod +x "$merged_pr_bin/glab"
+add_log_helper() { # repo — the synced log.mjs next to state.sh (state transitions log through it)
+  cp "$LOG_SOURCE" "$(dirname "$LOG_SOURCE")/projects-root.mjs" "$1/scripts/"
+  git -C "$1" add scripts && git -C "$1" commit -qm "sync log helper"
+  [ -z "$(git -C "$1" remote)" ] || git -C "$1" push -q
+}
+ids() { jq -r .id "$@" | sort; } # the event ids of the given log files
+emit() { (cd "$1" && bash scripts/factory log emit "${@:2}" >/dev/null) || fail "factory log emit in $1 failed"; }
+stray_events() { # proj theme out — valid events of the PROJ written elsewhere (an old or early worktree-local write)
+  local scratch="$TMP_ROOT/eventlog-scratch-$1"
+  mkdir -p "$scratch/specs/PROJ-$1-$2"
+  (cd "$scratch" && for i in 1 2; do node "$LOG_SOURCE" emit "$1" "$2" check.completed --data "{\"check\":\"stray-$i\"}" --echo; done) >"$3"
+}
+
+# --- single-repo: the canonical log lives in the control checkout ---
+repo="$TMP_ROOT/eventlog/control"; remote="$TMP_ROOT/eventlog/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 40 log absent "$remote"
+add_log_helper "$repo"
+canon="$repo/specs/PROJ-40-log/logs/events.jsonl"
+emit "$repo" 40 log check.completed --data '{"check":"concept"}'
+(cd "$repo" && bash scripts/factory log loop 40 log close --kind wave_gate --cap 0 --iterations 1 --outcome first_pass >/dev/null)
+[ "$(wc -l <"$canon")" -ge 1 ] || fail "control events before prepare were not written"
+wt="$(cd "$repo" && "$HELPER" prepare 40 log)" || fail "prepare refused a control checkout with an untracked event log"
+[ "$(cd "$wt" && bash scripts/factory log path 40 log)" = "$canon" ] || fail "factory log path in the worktree must name the control checkout's log"
+[ "$(cd "$repo" && bash scripts/factory log path 40 log)" = "$canon" ] || fail "factory log path in the control checkout"
+emit "$wt" 40 log gate.round --wave 1 --data '{"round":1}'
+advance_to_p8_done "$wt" 40 log # state.sh transitions in the worktree log through log.mjs
+[ ! -e "$wt/specs/PROJ-40-log/logs" ] || fail "the worktree must not hold its own event log"
+git -C "$wt" ls-tree -r --name-only HEAD | grep -q '/logs/' && fail "the PROJ branch must not carry the event log"
+jq -e -s 'map(select(.type == "phase.changed" and .data.to == "P8:done")) | length == 1' "$canon" >/dev/null \
+  || fail "worktree transitions must reach the control checkout's log"
+emit "$wt" 40 log check.completed --phase P8 --data '{"check":"ci"}' # after the P8 seal (the final CI poll)
+total="$(wc -l <"$canon")"
+for dir in "$wt" "$repo"; do
+  [ "$(cd "$dir" && bash scripts/factory log query 40 log --json | jq length)" = "$total" ] || fail "query in $dir must see all $total events"
+  [ "$(cd "$dir" && node "$TIMELINE" 40 log --format json --now 2030-01-01T00:00:00Z | jq .telemetry.events)" = "$total" ] \
+    || fail "timeline in $dir must read all $total events"
+done
+# A stray worktree-local log (written before this change or while the control checkout was gone): absorbed, no duplicates.
+stray="$TMP_ROOT/eventlog/stray.jsonl"
+stray_events 40 log "$stray"
+head -n 1 "$canon" >>"$stray" # one event the log already has
+mkdir -p "$wt/specs/PROJ-40-log/logs"; cp "$stray" "$wt/specs/PROJ-40-log/logs/events.jsonl"
+expected="$(ids "$canon" "$stray" | sort -u)"
+head="$(git -C "$wt" rev-parse HEAD)"
+(cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 40 log --ci-verified-head "$head" 2>/dev/null) || fail "cleanup with a worktree-local event log failed"
+[ ! -e "$wt" ] || fail "cleanup kept the worktree"
+[ "$(ids "$canon")" = "$expected" ] || fail "cleanup lost or duplicated events"
+[ "$(ids "$canon" | uniq -d)" = "" ] || fail "duplicate event ids after cleanup"
+for _ in 1 2; do
+  [ "$(cd "$repo" && bash scripts/factory log absorb 40 log --from "$stray" 2>/dev/null)" = 0 ] || fail "absorb must be idempotent"
+done
+[ "$(wc -l <"$canon")" = $((total + 2)) ] || fail "the control log must hold every event: $total + 2 stray"
+jq -e -s 'map(select(.data.check == "ci" or .data.check == "stray-1" or .data.check == "stray-2")) | length == 3' "$canon" >/dev/null \
+  || fail "the post-seal and stray events must survive cleanup"
+ok "single-repo: one event log in the control checkout across prepare, P0..P8 and cleanup; stray copy absorbed once"
+
+# --- single-repo, log committed on main before prepare: the worktree's base copy is absorbed (nothing new), the PROJ
+# branch never changes it, and pulling the merged main into the control checkout keeps its uncommitted appends ---
+repo="$TMP_ROOT/eventlog-base/control"; remote="$TMP_ROOT/eventlog-base/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 41 base absent "$remote"
+add_log_helper "$repo"
+canon="$repo/specs/PROJ-41-base/logs/events.jsonl"
+emit "$repo" 41 base check.completed --data '{"check":"plan"}'
+git -C "$repo" add specs/PROJ-41-base/logs && git -C "$repo" commit -qm "CP1 artifacts with the event log" && git -C "$repo" push -q
+wt="$(cd "$repo" && "$HELPER" prepare 41 base)"
+advance_to_p8_done "$wt" 41 base
+[ "$(git -C "$wt" diff --name-only "$(git -C "$repo" rev-parse main)" HEAD -- specs/PROJ-41-base/logs)" = "" ] || fail "the PROJ branch changed the event log"
+total="$(wc -l <"$canon")"
+merger="$TMP_ROOT/eventlog-base/merger"
+git clone -q -b main "$remote" "$merger"
+git -C "$merger" -c user.name=T -c user.email=t@example.invalid merge -q --no-ff -m "merge PROJ-41" origin/proj/PROJ-41
+git -C "$merger" push -q origin main
+head="$(git -C "$wt" rev-parse HEAD)"
+(cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 41 base --ci-verified-head "$head" 2>/dev/null) || fail "cleanup with a committed base log failed"
+[ ! -e "$wt" ] && [ "$(wc -l <"$canon")" = "$total" ] || fail "absorbing the base copy must add nothing"
+git -C "$repo" pull -q --no-rebase origin main || fail "pulling the merged main failed next to the uncommitted event log"
+[ "$(wc -l <"$canon")" = "$total" ] && [ "$(ids "$canon" | uniq -d)" = "" ] || fail "the pull changed the control log"
+git -C "$repo" add specs/PROJ-41-base/logs && git -C "$repo" commit -qm "PROJ-41 event log" || fail "the log cannot be committed on main"
+ok "single-repo: a committed log stays off the PROJ branch, so pulling main keeps the control checkout's appends"
+
+# --- a failed absorb retains the worktree with its events ---
+repo="$TMP_ROOT/eventlog-retain/control"; remote="$TMP_ROOT/eventlog-retain/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 42 keep absent "$remote"
+add_log_helper "$repo"
+wt="$(cd "$repo" && "$HELPER" prepare 42 keep)"
+advance_to_p8_done "$wt" 42 keep
+mkdir -p "$wt/specs/PROJ-42-keep/logs"; stray_events 42 keep "$wt/specs/PROJ-42-keep/logs/events.jsonl"
+mkdir "$repo/specs/PROJ-42-keep/logs/.events.lock" # a live writer holds the control log
+head="$(git -C "$wt" rev-parse HEAD)"
+if (cd "$repo" && PATH="$merged_pr_bin:$PATH" FACTORY_LOG_LOCK_TIMEOUT_MS=200 FACTORY_LOG_STRICT= "$HELPER" cleanup 42 keep --ci-verified-head "$head" \
+  >"$TMP_ROOT/eventlog-retain.out" 2>&1); then fail "cleanup removed a worktree whose event log could not be absorbed"; fi
+rmdir "$repo/specs/PROJ-42-keep/logs/.events.lock"
+[ -d "$wt" ] && [ "$(jq -s length "$wt/specs/PROJ-42-keep/logs/events.jsonl")" = 2 ] || fail "the unabsorbed events were lost"
+[ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-42-keep/state.json")" = retained ] || fail "absorb failure did not retain"
+jq -e '.worktree.cleanup_reason | contains("could not be absorbed")' "$wt/specs/PROJ-42-keep/state.json" >/dev/null || fail "absorb failure reason missing"
+ok "cleanup retains the worktree when its event log cannot be absorbed"
+
+# --- another PROJ's event log inside this worktree is never removed with it: cleanup retains ---
+repo="$TMP_ROOT/eventlog-other/control"; remote="$TMP_ROOT/eventlog-other/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 44 own absent "$remote"
+add_log_helper "$repo"
+wt="$(cd "$repo" && "$HELPER" prepare 44 own)"
+advance_to_p8_done "$wt" 44 own
+mkdir -p "$wt/specs/PROJ-45-other/logs"; stray_events 45 other "$wt/specs/PROJ-45-other/logs/events.jsonl"
+head="$(git -C "$wt" rev-parse HEAD)"
+if (cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 44 own --ci-verified-head "$head" >"$TMP_ROOT/eventlog-other.out" 2>&1); then
+  fail "cleanup removed a worktree holding another PROJ's event log"
+fi
+[ -d "$wt" ] && [ "$(jq -s length "$wt/specs/PROJ-45-other/logs/events.jsonl")" = 2 ] || fail "another PROJ's events were lost"
+[ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-44-own/state.json")" = retained ] || fail "another PROJ's log did not retain the worktree"
+ok "cleanup retains a worktree that holds another PROJ's event log"
+
+# --- a staged rename into this PROJ's logs/ is a code change, not telemetry: cleanup retains ---
+repo="$TMP_ROOT/eventlog-rename/control"; remote="$TMP_ROOT/eventlog-rename/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 47 mv absent "$remote"
+add_log_helper "$repo"
+wt="$(cd "$repo" && "$HELPER" prepare 47 mv)"
+printf 'code\n' >"$wt/code.txt"; git -C "$wt" add code.txt && git -C "$wt" commit -qm "PROJ-47 code"
+advance_to_p8_done "$wt" 47 mv
+mkdir -p "$wt/specs/PROJ-47-mv/logs"
+git -C "$wt" mv code.txt specs/PROJ-47-mv/logs/code.txt && printf 'local edit\n' >>"$wt/specs/PROJ-47-mv/logs/code.txt"
+head="$(git -C "$wt" rev-parse HEAD)"
+if (cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 47 mv --ci-verified-head "$head" >"$TMP_ROOT/eventlog-rename.out" 2>&1); then
+  fail "cleanup removed a worktree with a staged rename into logs/"
+fi
+[ -f "$wt/specs/PROJ-47-mv/logs/code.txt" ] || fail "the staged rename was lost"
+[ "$(jq -r .worktree.cleanup_status "$wt/specs/PROJ-47-mv/state.json")" = retained ] || fail "a staged rename into logs/ did not retain"
+ok "cleanup retains a worktree whose staged rename moves code into logs/"
+
+# --- an event for another PROJ, emitted inside this PROJ's worktree, lands in that PROJ's control log ---
+repo="$TMP_ROOT/eventlog-cross/control"; remote="$TMP_ROOT/eventlog-cross/remote.git"
+mkdir -p "$(dirname "$repo")"
+init_repo "$repo" 48 home absent "$remote"
+add_log_helper "$repo"
+mkdir -p "$repo/specs/PROJ-49-side"; printf '{}\n' >"$repo/specs/PROJ-49-side/state.json"
+git -C "$repo" add specs/PROJ-49-side && git -C "$repo" commit -qm "PROJ-49 planned" && git -C "$repo" push -q
+wt="$(cd "$repo" && "$HELPER" prepare 48 home)"
+[ "$(cd "$wt" && bash scripts/factory log path 49 side)" = "$repo/specs/PROJ-49-side/logs/events.jsonl" ] \
+  || fail "another PROJ's log inside a worktree must resolve to the control checkout"
+emit "$wt" 49 side check.completed --data '{"check":"cross"}'
+[ ! -e "$wt/specs/PROJ-49-side/logs" ] || fail "another PROJ's event split into the worktree"
+jq -e -s '[.[] | .data.check] == ["cross"]' "$repo/specs/PROJ-49-side/logs/events.jsonl" >/dev/null \
+  || fail "another PROJ's event is missing from its control log"
+ok "single-repo: an event for another PROJ from inside a worktree joins that PROJ's control log"
+
+# --- multi-repo: an absolute projects folder outside both checkouts is the one log of every checkout ---
+projects="$TMP_ROOT/eventlog-multi/projects"; repo="$TMP_ROOT/eventlog-multi/control"; remote="$TMP_ROOT/eventlog-multi/remote.git"
+mkdir -p "$projects" "$(dirname "$repo")"
+init_repo "$repo" 43 multi absent "$remote"
+add_log_helper "$repo"
+mv "$repo/specs/PROJ-43-multi" "$projects/"; git -C "$repo" add -A
+git -C "$repo" commit -qm "PROJ folder lives in the projects checkout" && git -C "$repo" push -q
+export FACTORY_PROJECTS_DIR="$projects"
+canon="$projects/PROJ-43-multi/logs/events.jsonl"
+emit "$repo" 43 multi check.completed --data '{"check":"control"}'
+wt="$(cd "$repo" && "$HELPER" prepare 43 multi)"
+[ "$(cd "$wt" && bash scripts/factory log path 43 multi)" = "$canon" ] || fail "multi-repo: the shared projects folder holds the log"
+emit "$wt" 43 multi check.completed --data '{"check":"worktree"}'
+printf 'feature\n' >"$wt/feature.txt" # the code change of the PROJ (its state lives in the projects folder)
+advance_to_p8_done "$wt" 43 multi
+emit "$wt" 43 multi check.completed --phase P8 --data '{"check":"after-seal"}'
+total="$(wc -l <"$canon")"
+head="$(git -C "$wt" rev-parse HEAD)"
+(cd "$repo" && PATH="$merged_pr_bin:$PATH" "$HELPER" cleanup 43 multi --ci-verified-head "$head" 2>/dev/null) || fail "multi-repo cleanup failed"
+[ ! -e "$wt" ] && [ "$(wc -l <"$canon")" = "$total" ] || fail "multi-repo cleanup changed the shared log"
+jq -e -s '[.[] | .data.check // empty] | index("control") and index("worktree") and index("after-seal")' "$canon" >/dev/null \
+  || fail "multi-repo: events of both checkouts must be in the one log"
+[ ! -e "$repo/specs/PROJ-43-multi" ] || fail "multi-repo: no log in the code checkout"
+ok "multi-repo: one shared log for control and worktree that survives cleanup"
+unset FACTORY_LOG_STRICT FACTORY_PROJECTS_DIR
+}
+
 SHARD=""
 if [ "${1:-}" = --shard ]; then SHARD="${2:?missing shard name}"; fi
 case "$SHARD" in
-  "") shard_prepare; shard_cleanup1; shard_cleanup2; shard_runner; shard_delivery_pressure ;;
+  "") shard_prepare; shard_cleanup1; shard_cleanup2; shard_eventlog; shard_runner; shard_delivery_pressure ;;
   prepare) shard_prepare ;;
   cleanup1) shard_cleanup1 ;;
   cleanup2) shard_cleanup2 ;;
   cleanup) shard_cleanup1; shard_cleanup2 ;;
+  eventlog) shard_eventlog ;;
   runner) shard_runner ;;
   delivery-pressure) shard_delivery_pressure ;;
   *) fail "unknown shard '$SHARD'" ;;
