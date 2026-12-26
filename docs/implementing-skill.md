@@ -29,6 +29,10 @@ Use `factory log query <X> <theme> --type check.completed --json` for durations 
 
 ## Delivery
 
+Both development skills show implementation progress after every subagent, including blocked assignments. Count distinct PRD stories, never subtasks. Review, documentation and change mapping do not increase the count. One-shot waits for all parts of a story. The supervisor emits `[progress]` lines on stderr, reconstructing completed waves and finished stories on resume. A failed wave gate reopens that wave. QA and readiness remain separate.
+
+Both development skills produce a standalone offline change map under `5_progress/`. A dedicated read-only subagent groups the final diff into before/after flows. For the standard `pr-map` action, the reviewer adapter receives `base`, `head` and `diff` and must also return `flows`. One-shot passes the same array on stdin to `factory render pr-map`. Use `[{"title":"change","before":"old flow","after":"new flow","files":["path"]}]`. Include each changed path exactly once, using rename destinations and original deletion paths. The renderer rejects missing, repeated and unknown paths. Expand folders to compare file paths and Git line counts. Binary files and untracked files have no line counts. The map contains no source text and provides no QA evidence. Standard delivery compares the recorded base with the verified head per repository and exposes the HTML path as `map` in `factory dev status`. One-shot compares the explicitly selected paths against HEAD, including untracked files, and writes `one-shot-<HEAD>.html`. Neither flow uploads the HTML.
+
 Local delivery produces a generated report per repository under `5_progress/` and records remote CI as unrun. For authorized hosted delivery choose github or gitlab in the plan and explicitly set `FACTORY_DEV_PUBLISH` to that destination. Check each origin first. The adapter reuses drafts and verifies target, head, report and CI before readiness. A human handles review and merge. After merge update the base refs and resume for guarded cleanup. Squash merges or unabsorbed telemetry retain the worktree for inspection.
 
 ## Recovery and migration

@@ -56,6 +56,7 @@ render|debt-security|render-debt-map.mjs|Renderer|security
 render|context|compile-context.mjs|Renderer
 render|slice|story-slice.mjs|Renderer
 render|registry|gen-component-registry.mjs|Renderer
+render|pr-map|render-pr-map.mjs|Renderer
 render|pr|render.mjs|Renderer|pr
 render|report|render.mjs|Renderer|report
 timeline||timeline.mjs|Renderer

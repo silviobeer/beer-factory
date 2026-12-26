@@ -30,6 +30,7 @@ Give a one-line reason and let the user choose. Ask only what remains unclear. R
 | The task is | Recommend |
 |---|---|
 | A reported defect, regression, wrong behavior, or "why did the tests miss this" | **beerfac_bugfixing** (`/beerfac_bugfixing`): outside the pipeline, creates no PROJ |
+| Explicit one-shot request for a small reviewed PROJ in one repo | **beerfac_4-dev-one_shot** in a fresh session after architecture. Requires independent validation of the local diff. |
 | Exploratory coding before concept approval | **beerfac_vibecoder** for a disposable experiment |
 | Questions a stakeholder will answer later | **beerfac_stakeholder-questions** for asynchronous collection and reconciliation |
 | A technical problem, proposed solution or promoted debt with settled product behavior | **beerfac_tech-concept** for scope, prerequisites and reviewed artifacts. Return any new product decision to **beerfac_concept**. |

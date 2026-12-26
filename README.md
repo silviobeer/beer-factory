@@ -62,6 +62,7 @@ discovery** track stops at Step 2 and hands the PRD over:
 [docs/pm-track.md](docs/pm-track.md).
 
 **Optional skills** outside the main flow: `beerfac_bugfixing`,
+`beerfac_4-dev-one_shot` (local implementation and mandatory independent validation),
 `beerfac_vibecoder`, `beerfac_debt-collector_code`,
 `beerfac_debt-collector_tests`, `beerfac_debt-collector_security`,
 `beerfac_setup`, `beerfac_update`, `beerfac_factory`, `beerfac_sonar-cli`,

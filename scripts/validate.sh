@@ -26,6 +26,7 @@ CORE_SKILLS=(
   beerfac_cross-review
 )
 OPTIONAL_SKILLS=(
+  beerfac_4-dev-one_shot
   beerfac_factory
   beerfac_bugfixing
   beerfac_debt-collector_code
@@ -245,6 +246,7 @@ harness dev-plan node "$ROOT/scripts/test-dev-plan.mjs"
 harness dev-worktree node "$ROOT/scripts/test-dev-worktree.mjs"
 harness dev-gate node "$ROOT/scripts/test-dev-gate.mjs"
 harness dev-evidence node "$ROOT/scripts/test-dev-evidence.mjs"
+harness pr-map node "$ROOT/scripts/test-pr-map.mjs"
 harness dev-delivery node "$ROOT/scripts/test-dev-delivery.mjs"
 harness dev-status node "$ROOT/scripts/test-dev-status.mjs"
 harness wave-gate-range2       bash "$ROOT/scripts/test-wave-gate.sh" --shard range2

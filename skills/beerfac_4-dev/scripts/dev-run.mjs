@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { next } from "./dev-next.mjs";
-import { worker, lease } from "./dev-worker.mjs";
+import { worker as runWorker, lease } from "./dev-worker.mjs";
 import { setup, verify, cleanup } from "./dev-worktree.mjs";
 import { checkPlan, storyContext } from "./dev-plan-check.mjs";
 import { isPrdFile, parseStories, PRD_FORMAT } from "./document-parser.mjs";
@@ -93,6 +93,32 @@ async function run(project, approve) {
         }
       }
     }
+    // Derive progress from the existing cursor on every resume. Diagnostics
+    // go to stderr so stdout remains a single machine-readable response.
+    let waves = [];
+    function progress(label) {
+      const total = new Set(dev.criteria.map(id => id.split("-AC-")[0])).size;
+      const complete = ["integrate","validate","document","delivery","cleanup"].includes(dev.action);
+      const prior = waves.slice(0,complete ? waves.length : dev.wave);
+      const done = new Set(prior.flatMap(w => w.stories.map(s => s.id)));
+      for (const id of dev.finished ?? []) done.add(id);
+      const german = /^de(?:$|[_.-])/i.test(process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "");
+      const count = german ? done.size+" von "+total+" Stories umgesetzt" : done.size+" of "+total+" stories implemented";
+      console.error("[progress] "+count+" · "+label);
+    }
+    async function worker(cwd,request,{review=false,onAdvice,finishStory}={}) {
+      const target = request.context?.story?.id ?? request.workspace?.id ?? request.repo;
+      const label = [request.action,target].filter(Boolean).join(" ");
+      try {
+        const result = await runWorker(lock,cwd,request,review,1800,onAdvice);
+        finishStory?.();
+        progress(label);
+        return result;
+      } catch (error) {
+        progress(label+" · blocked");
+        throw error;
+      }
+    }
     function reviewTask(request) {
       const stage = ({"review-plan":"plan",integration:"implementation","review-documentation":"docs"})[request.action] ?? "qa";
       const record = rows => call(["findings","add",x,theme,"--stage",stage],process.cwd(),
@@ -101,7 +127,7 @@ async function run(project, approve) {
           severity:severity==="suggestion" ? "low" : severity
         })).join("\n"));
       return measured(request.action,async ()=>{
-        try { return await worker(lock,process.cwd(),request,true,1800,record); }
+        try { return await worker(process.cwd(),request,{review:true,onAdvice:record}); }
         catch (error) {
           if (error.findings && ["plan","docs"].includes(stage)) record(error.findings);
           throw error;
@@ -155,7 +181,7 @@ async function run(project, approve) {
         continue;
       }
       if (action === "plan") {
-        if (!fs.existsSync(planFile)) await worker(lock,planDir,task("plan"));
+        if (!fs.existsSync(planFile)) await worker(planDir,task("plan"));
         const plan = json(planFile);
         checkPlan(plan,{newPlan:true});
         const ids = plan.waves.flatMap(w => w.stories.flatMap(s => s.criteria.map(c=>c.id))).sort();
@@ -171,6 +197,7 @@ async function run(project, approve) {
       }
       requireThat(dev.plan && dev.plan === planDigest() && dev.planReview?.session && (dev.review?.ok || dev.review?.session), "Missing review or changed plan. Restore reviewed plan before resume.");
       const plan = json(planFile);
+      waves = plan.waves;
       if (!resources.length) {
         for (const name of [...new Set(plan.waves.flatMap(w=>w.locks))].sort()) {
           const path = join(os.tmpdir(),"beerfac-"+process.getuid()+"-"+hash(name));
@@ -214,11 +241,13 @@ async function run(project, approve) {
           };
           checkOwnership();
           if (!dev.started) { dev.started={story:story.id,head}; save(); }
-          await worker(lock,space.path,task(dev.failure ? "repair" : "implement",{context,failure:dev.failure}));
-          checkOwnership();
-          delete dev.started;
-          (dev.finished ??= []).push(story.id);
-          save();
+          const request = task(dev.failure ? "repair" : "implement",{context,failure:dev.failure});
+          await worker(space.path,request,{finishStory() {
+            checkOwnership();
+            delete dev.started;
+            (dev.finished ??= []).push(story.id);
+            save();
+          }});
         }
         dev.action = "gate"; save(); continue;
       }
@@ -383,7 +412,7 @@ async function run(project, approve) {
           const count = dev.attempts[index] ?? 0;
           requireThat(count < 3,"Repair limit exhausted for "+pending.story_id);
           dev.attempts[index]=count+1; save();
-          await worker(lock,space.path,task("repair",{context,failure:pending}));
+          await worker(space.path,task("repair",{context,failure:pending}));
           const head = git(space.path,"rev-parse","HEAD");
           const files = git(space.path,"diff","--no-renames","--name-only","-z",pending.head,head).split("\0").filter(Boolean);
           requireThat(files.length && files.every(f=>context.story.files.includes(f)),"Repair missing or outside ownership");
@@ -420,7 +449,7 @@ async function run(project, approve) {
           dev.attempts[dev.wave] = count+1;
           dev.failure = error.message.slice(0,4096);
           dev.action = "implement"; dev.finished = [];
-          save(); throw Error("Gate failed. Resume for repair "+(count+1)+": "+dev.failure);
+          save(); progress("gate · blocked"); throw Error("Gate failed. Resume for repair "+(count+1)+": "+dev.failure);
         }
         delete dev.failure;
         dev.finished = [];
@@ -468,7 +497,7 @@ async function run(project, approve) {
         for (const space of spaces) {
           if (dev.docs?.some(d=>d.id===space.id)) continue;
           const base = dev.evidence.find(e=>e.id===space.id)?.head ?? git(space.path,"rev-parse","HEAD");
-          const result = await worker(lock,space.path,task("document",{workspace:space}));
+          const result = await worker(space.path,task("document",{workspace:space}));
           requireThat(!dirtyWorktree(space.path).length,"Inspect uncommitted work before resume");
           const files = git(space.path,"diff","--no-renames","--name-only","-z",base,"HEAD").split("\0").filter(Boolean);
           requireThat(files.every(f=>DOC_ONLY_RE.test(f)), "Unexpected change during documentation");
@@ -495,6 +524,7 @@ async function run(project, approve) {
       }
       if (action === "delivery") {
         const mode = plan.delivery ?? "local";
+        const maps = new Map();
         for (const draftOnly of mode==="local" ? [false] : [true,false]) {
           for (const space of spaces) {
             validate();
@@ -502,7 +532,16 @@ async function run(project, approve) {
             requireThat(dev.qa?.snapshot===hash(codeSnapshot()) && dev.docReview?.snapshot===hash(fullSnapshot()),"Review stale");
             if (configured() || plan.repos.some(r=>r.checks)) requireThat(dev.qualitySnapshot===hash(codeSnapshot()),"Quality gate stale");
             const head = git(space.path,"rev-parse","HEAD");
-            const result = await deliver({project,dir,workspace:space,mode,factory,head,draftOnly});
+            const key = JSON.stringify([space.id,space.base,head]);
+            if (!maps.has(key)) {
+              const diff = execFileSync("git",["diff","--no-ext-diff","--no-textconv","-M",space.base,head,"--"],
+                {cwd:space.path,encoding:"utf8",maxBuffer:32*1024*1024});
+              const result = await worker(space.path,{action:"pr-map",project,repo:space.id,base:space.base,head,diff},{review:true});
+              maps.set(key,result.flows);
+              validate();
+              checkOpen();
+            }
+            const result = await deliver({project,dir,workspace:space,mode,factory,head,draftOnly,flows:maps.get(key)});
             if (!draftOnly) {
               requireThat(result.head === head && (mode==="local" || result.ready),"Delivery pending");
               dev.deliveries = [...(dev.deliveries??[]).filter(d=>d.id!==space.id),{id:space.id,...result}];

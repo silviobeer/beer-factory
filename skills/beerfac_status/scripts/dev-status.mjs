@@ -16,8 +16,8 @@ function status(project) {
     wave: Number.isInteger(wave) ? wave + 1 : null,
     repairs: dev?.attempts?.[wave] ?? 0,
     lastFailure: dev?.failure,
-    deliveries: (dev?.deliveries ?? []).map(({id, mode, head, report, ci, ready, url}) =>
-      ({id, mode, head, report, ci, ready, url})),
+    deliveries: (dev?.deliveries ?? []).map(({id, mode, head, report, map, ci, ready, url}) =>
+      ({id, mode, head, report, map, ci, ready, url})),
   };
 }
 

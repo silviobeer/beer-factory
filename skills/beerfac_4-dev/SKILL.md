@@ -34,6 +34,8 @@ Default to local reports with `FACTORY_DEV_PUBLISH` unset. For explicitly author
 - At checkpoint run `factory dev run PROJ-<X>-<theme> --approve DIGEST` with the approved digest. The supervisor validates the approved inputs and prerequisites before sealing CP1.
 - For an eligible resume run `factory dev run PROJ-<X>-<theme>` without flags.
 
+Stream stderr during the run. Relay each `[progress]` line immediately in the user's language, e.g. “35 von 50 Stories umgesetzt · US-12”. Include the assignment and any blocker. This counts implementation, not QA or release readiness. Keep stdout for the JSON result.
+
 Read the returned action and any `waiting` message even on exit 0. On failure preserve evidence and worktrees. Resolve the reported blocker and repeat step 1. Never reset state, delete a lease, bypass a check or carry approval across changed inputs.
 
 ## 3. Check progress and hand off
@@ -44,7 +46,7 @@ The supervisor advances these phases in the same session. Never start a phase se
 - **Setup** uses [owned worktrees](subskills/setup.md) for every affected repository. **Implement, gate and integrate** follow [wave execution](subskills/implement.md). Keep test evidence per criterion. Run the reviewed repository checks even without a wave configuration. Reserve separate integration review for critical risks and multi-repository work. Stop on exhausted repairs or missing required checks.
 - **Validate** using [independent QA](subskills/validate.md). Record advice without blocking. Critical and High defects, unavailable verification and explicit reviewer rejection block progress. Reverify repairs before [documentation](subskills/document.md). Finish with [delivery and cleanup](subskills/delivery.md). Never merge automatically.
 
-Report the last verified action, evidence paths, blockers and any required human decision. Distinguish local results from observed remote checks. After a stop give the exact resume invocation and the condition for retry.
+A dedicated read-only subagent derives before/after flows from each final diff. Link each delivery’s offline HTML change map (`map` in `factory dev status`) beside its report. Report the last verified action, evidence paths, blockers and any required human decision. Distinguish local results from observed remote checks. After a stop give the exact resume invocation and the condition for retry.
 
 ## Reference guide
 

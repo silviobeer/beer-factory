@@ -93,7 +93,7 @@ After decomposition:
 | 2b | [`beerfac_handoff-package`](../skills/beerfac_2b_handoff-package/SKILL.md) | Export a self-contained dated package and optional ZIP for external readers. |
 | 2c | [`beerfac_review-reconcile`](../skills/beerfac_2c_review-reconcile/SKILL.md) | Resolve feedback with the product owner and record outstanding engineering decisions. |
 | 3 | [`beerfac_architecture`](../skills/beerfac_3_architecture/SKILL.md) | Check PRDs against the system, resolve prerequisites, assess quality attributes and document the design and any release plan. |
-| 4 | [`beerfac_4-dev`](../skills/beerfac_4-dev/SKILL.md) | Approve inputs, review the wave plan, execute in isolated worktrees and verify with independent QA before documentation and delivery. |
+| 4 | [`beerfac_4-dev`](../skills/beerfac_4-dev/SKILL.md) | Approve inputs, review the wave plan, execute in isolated worktrees and verify with independent QA before documentation and delivery with an offline change map per repository. |
 
 See [development](implementing-skill.md) for the resume contract and [the command map](how-it-works.md) for script ownership.
 
@@ -113,6 +113,7 @@ See [development](implementing-skill.md) for the resume contract and [the comman
 | [`beerfac_factory`](../skills/beerfac_factory/SKILL.md) | Find helper commands, inspect settings and locate project artifacts. |
 | [`beerfac_setup`](../skills/beerfac_setup/SKILL.md) | Configure a single repository or a workspace and verify each checkout. |
 | [`beerfac_update`](../skills/beerfac_update/SKILL.md) | Preview and reinstall skills from the linked factory checkout at a branch or tag. |
+| [`beerfac_4-dev-one_shot`](../skills/beerfac_4-dev-one_shot/SKILL.md) | In a fresh session after architecture, run `beerfac_4-dev-one_shot PROJ-<X>-<theme>` for a small single-repo change. The coordinator groups work by behavior and parallelizes only independent tasks with separate files and agreed interfaces. An independent QA subagent must run repository validation and verify each acceptance criterion on the combined local diff. Link the offline HTML change map under `5_progress/`. Pipeline state stays unchanged. |
 | [`beerfac_vibecoder`](../skills/beerfac_vibecoder/SKILL.md) | Explore on a scratch branch and turn the journal into a seed for `beerfac_concept`. |
 | [`beerfac_bugfixing`](../skills/beerfac_bugfixing/SKILL.md) | Reproduce one defect, demonstrate a failing test and verify the narrow repair on the original path. |
 | [`beerfac_sonar-cli`](../skills/beerfac_sonar-cli/SKILL.md) | Configure a scan, check coverage and quality gates and triage issues. |

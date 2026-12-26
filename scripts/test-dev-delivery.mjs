@@ -7,7 +7,7 @@ import { deliver } from "../skills/beerfac_4-dev/scripts/dev-delivery.mjs";
 const root = mkdtempSync(join(tmpdir(), "dev-delivery-"));
 const project = "PROJ-902-demo", dir = join(root, project);
 const workspace = {id:"api", path:root, branch:"proj/" + project, base:"abc"};
-const args = {project, dir, workspace, factory:join(root,"factory"), head:"def"};
+const args = {flows:[{title:"API",before:"Old",after:"New",files:["src/api.js"]}],project, dir, workspace, factory:join(root,"factory"), head:"def"};
 const put = (name, value) => writeFileSync(join(root,name),value,{mode:0o755});
 const log = () => readFileSync(join(root,"calls"),"utf8");
 Object.assign(process.env, {FACTORY_ENV:"/dev/null", HOME:root, PATH:root + ":" + process.env.PATH});
@@ -22,6 +22,7 @@ set -eu
 echo "$*" >>calls
 case "$1" in
   remote) if [[ "$*" == *--push* && -f redirected ]]; then echo other; else echo https://example.org/team/api.git; fi;;
+  diff) if [[ "$*" == *--numstat* ]]; then printf "2\\t1\\tsrc/api.js\\0"; else printf "M\\0src/api.js\\0"; fi;;
   rev-parse) echo def;;
   symbolic-ref) echo proj/PROJ-902-demo;;
   merge-base|check-ref-format|status) ;;
@@ -63,6 +64,7 @@ esac
   put("glab",fake);
   const local = await deliver(args);
   assert.equal(local.ci,"not-run");
+  assert.match(readFileSync(local.map,"utf8"), /src\/api.js/);
   assert.match(readFileSync(local.report,"utf8"),/Generated report/);
   assert.doesNotMatch(log(),/ls-remote|push |create |check ci/);
   for (const mode of ["github","gitlab"]) {

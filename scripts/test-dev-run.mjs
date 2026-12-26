@@ -15,6 +15,12 @@ const env={HOME:tmp,PATH:process.env.PATH,FACTORY_ENV:"/dev/null",FACTORY_DEV_WR
 const git=(cwd,...args)=>execFileSync("git",args,{cwd,env,stdio:"pipe"});
 fs.writeFileSync(adapter,`#!/usr/bin/env node
 const fs=require("fs"), q=JSON.parse(fs.readFileSync(0)), git=(...args)=>require("child_process").execFileSync("git",args);
+if(q.action==="pr-map"){
+ if(!q.review || !q.diff.includes("example.test.mjs")) process.exit(6);
+ console.log(JSON.stringify({session:q.session,ok:true,findings:[],summary:"Map",flows:[
+  {title:"Test coverage",before:"No tests",after:"Save and rejection tested",files:["example.test.mjs","README.md"]}
+ ]}));process.exit(0);
+}
 if(q.action==="plan" && process.cwd()!==require("path").dirname(q.planFile)) process.exit(3);
 if(q.action==="plan") fs.copyFileSync(process.env.HOME+"/plan",q.planFile);
 if(q.action==="implement" && process.env.OUTSIDE){
@@ -87,8 +93,10 @@ try {
  const dir=join(env.FACTORY_PROJECTS_DIR??join(cwd,"specs"),project);
  const repos=(multi?["service","app"]:["app"]).map(id=>({id,path:multi?join(cwd,id):cwd,base:"main"}));
  for(const r of repos) {git(cwd,"init","-qb","main",r.path);git(r.path,"commit","--allow-empty","-qm","base");}
+ let progress="";
  const call=(args,ok=true,extra={})=>{
    const p=spawnSync("bash",[factory,...args],{cwd,env:{...env,...extra},encoding:"utf8"});
+   progress+=p.stderr;
    assert.equal(p.status,ok?0:1,p.stderr+p.stdout);
    return ok?p.stdout:p.stderr;
  };
@@ -137,6 +145,7 @@ Reuse API.
  fs.writeFileSync(join(dir,".dev-lease"),JSON.stringify({host:os.hostname(),pid:2147483647,id:"stale"}));
  assert.match(call([...run,"--approve",digest],false,{STOP:"review-plan"}),/worker failed/);
  assert.equal(state().dev.action,"plan");
+ assert.ok(progress.includes("[progress] 0 of "+stories.length+" stories implemented · review-plan · blocked"),progress);
  const arch=join(dir,"3-4_plan/PROJ-902-architecture.md"), old=fs.readFileSync(arch);
  fs.appendFileSync(arch,"changed");assert.match(call(run,false),/Stale/);fs.writeFileSync(arch,old);
  if(!multi){
@@ -145,7 +154,12 @@ Reuse API.
    const space=state().dev.spaces[0];
    git(space.path,"revert","--no-edit","HEAD");
  }
- assert.match(call(run,false),/Gate failed/);
+ const gateFailure=call(run,false,{LC_MESSAGES:"de_CH.UTF-8"});
+ assert.match(gateFailure,/Gate failed/);
+ for (const [i,story] of stories.entries()) {
+   assert.ok(gateFailure.includes((i+1)+" von "+stories.length+" Stories umgesetzt · implement "+story.id),gateFailure);
+ }
+ assert.ok(gateFailure.includes("0 von "+stories.length+" Stories umgesetzt · gate · blocked"));
  assert.equal(state().dev.attempts[0],1);assert.equal(state().dev.deliveries,undefined);
  if(!multi && delivery==="local"){
    const flag=join(tmp,"block-regression");
@@ -170,7 +184,9 @@ Reuse API.
    const finding=JSON.parse(call(["findings","list","902","demo-concept"])).findings[0];
    call(["findings","set-status","902","demo-concept",finding.id,"fixed"]);
  }
+ progress="";
  const result=JSON.parse(call(run,true,{ADVICE:"1"}));
+ for(const repo of repos) assert.ok(progress.includes(stories.length+" of "+stories.length+" stories implemented · pr-map "+repo.id),progress);
  if(!multi) assert.equal(JSON.parse(call(["findings","list","902","demo-concept"])).findings.filter(f=>f.summary.startsWith("Advice")).length,3);
  if(!multi){
    assert.equal(state().dev.attempts[0],2);
@@ -184,6 +200,7 @@ Reuse API.
  }
  assert.match(fs.readFileSync(result.deliveries[0].report,"utf8"),/README.md/);
  assert.equal(result.action,"cleanup");assert.equal(result.deliveries.length,repos.length);
+ assert.ok(result.deliveries.every(d=>fs.readFileSync(d.map,"utf8").includes("Test coverage")));
  assert.ok(result.deliveries.every(d=>delivery==="local" ? d.ci==="not-run" && !d.ready : d.ci==="passed" && d.ready));
  assert.equal(state().phase,"P8");
  for(const r of repos)assert.equal(git(r.path,"log","-1","--pretty=%s").toString().trim(),"base");

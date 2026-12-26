@@ -4,13 +4,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { renderMap } from "./render-pr-map.mjs";
 import { dirtyWorktree } from "./dev-evidence.mjs";
 
 function ensure(ok, reason) {
   if (!ok) throw new Error(reason);
 }
 
-export async function deliver({project, dir, workspace, mode = "local", factory, head, draftOnly = false}) {
+export async function deliver({project, dir, workspace, mode = "local", factory, head, flows, draftOnly = false}) {
   const {id, path, branch, base} = workspace;
   const match = project.match(/^PROJ-(\d+)-(.+)$/);
   ensure(match, "Invalid project identifier: " + project);
@@ -41,7 +42,8 @@ export async function deliver({project, dir, workspace, mode = "local", factory,
   const tmp = report + "." + randomUUID();
   writeFileSync(tmp, body + "\n", {flag: "wx"});
   renameSync(tmp, report);
-  if (!hosted) return {mode, head, report, ready: false, ci: "not-run"};
+  const map = renderMap({cwd:path, base, head, flows, title:project+" / "+id, output:report.replace(/\.md$/, ".html")});
+  if (!hosted) return {mode, head, report, map, ready: false, ci: "not-run"};
 
   const plan = JSON.parse(readFileSync(join(dir, "3-4_plan", "dev.json"), "utf8"));
   const repo = plan.repos?.find(repo => repo.id === id);
@@ -117,5 +119,5 @@ export async function deliver({project, dir, workspace, mode = "local", factory,
     current = verifyRemote();
     ensure(!current.draft, "Request is still a draft");
   }
-  return {mode, head, report, number: pr.number, url: pr.url, ready: !current.draft, ci: "passed"};
+  return {mode, head, report, map, number: pr.number, url: pr.url, ready: !current.draft, ci: "passed"};
 }

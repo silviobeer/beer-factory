@@ -34,5 +34,5 @@ Stop here for an overview, missing state, duplicate number or dropped project.
 Run `factory dev status PROJ-<X>-<theme>` with the exact folder name. On error, keep the inventory facts, quote the error and stop. An incompatible active legacy run must finish on its original version in its original checkout.
 
 1. Report the state file, pending action, wave as returned, repair count and last failure when present. A lease can be stale. Never infer activity, ownership or a passed check from a lease or telemetry.
-2. For each delivery give the repository ID, mode, head, report path, URL, recorded CI and readiness when available. Local delivery carries no hosted CI verdict.
+2. For each delivery give the repository ID, mode, head, report path, offline change map, URL, recorded CI and readiness when available. Local delivery carries no hosted CI verdict.
 3. At checkpoint, confirm the in-repo track and reviewed architecture before suggesting development. Refer discovery-only or earlier work to `beerfac_guide`. For interrupted development, name the blocker and give `beerfac_4-dev PROJ-<X>-<theme>` for a new user-started session once resolved. Cleanup waits for human merge. For completed work, report the result and stop.

@@ -2,6 +2,7 @@
 
 Proceed only when all repositories have current gate, independent QA and documentation evidence. Check release prerequisites, open findings and rollback risk. Keep reports and request bodies generated from the reviewed records.
 
+- The supervisor assigns a fresh read-only `pr-map` worker the final Git diff per repository. It groups changes into before/after flows. The renderer verifies file coverage. For both modes, link the generated `5_progress/delivery-<repo>-<head>.html` map alongside the Markdown report. The map compares the recorded base and verified head locally. It is never uploaded.
 - **Local** is the default. Report the exact revision and generated report path for each repository. No remote checks ran. Never imply publication, merge or successful hosted CI.
 - **Hosted** requires explicit authorization for the reviewed destination, with `FACTORY_DEV_PUBLISH=github` or `FACTORY_DEV_PUBLISH=gitlab`. Confirm the intended origin and target branch before launch. The supervisor checks the remote target against the reviewed base, publishes the verified revision, reuses the matching draft and requires green CI on that revision. Prepare every repository before marking requests ready.
 - **On failure**, keep the drafts and worktrees. Resume with the same project identifier after an interruption. A changed revision or failed check requires renewed evidence and independent review before readiness. Never force-push or reset repair budgets.
