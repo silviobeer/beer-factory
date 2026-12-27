@@ -39,11 +39,12 @@ function design(theme = {}) {
   return { accent, font, radius, source };
 }
 
-function validateGraph(graph, name, opportunities) {
+function validateGraph(graph, name, opportunities, kind) {
+  const callFields = kind === 'code' ? ' calls' : '';
   shape(graph, 'nodes edges', name);
-  const ids = new Set(), pairs = new Set();
+  const ids = new Set(), pairs = new Set(), flags = new Set();
   for (const node of list(graph.nodes, name + '.nodes')) {
-    shape(node, 'id label description files metrics severity issues', name);
+    shape(node, 'id label description files metrics severity issues' + callFields, name);
     fields(node, 'id label description', name);
     check(/^[a-z][a-z0-9_-]*$/.test(node.id) && !ids.has(node.id), 'Invalid or duplicate id ' + node.id);
     ids.add(node.id);
@@ -56,7 +57,7 @@ function validateGraph(graph, name, opportunities) {
     }
   }
   for (const edge of list(graph.edges, name + '.edges')) {
-    shape(edge, 'from to label evidence severity issues', name);
+    shape(edge, 'from to label evidence severity issues' + callFields, name);
     fields(edge, 'from to label evidence', name);
     const pair = edge.from + ' → ' + edge.to;
     check(ids.has(edge.from) && ids.has(edge.to), 'Missing endpoint ' + pair);
@@ -69,14 +70,45 @@ function validateGraph(graph, name, opportunities) {
     check(flagged || ['unknown', 'healthy'].includes(item.severity), key + ': invalid severity');
     item.issues ??= [];
     check((list(item.issues, key).length > 0) === flagged, key + ': severity and issues disagree');
+    if (item.calls !== undefined) {
+      for (const call of list(item.calls, key + '.calls')) {
+        const required = 'caller callee inputs outputs effects evidence';
+        shape(call, required + ' finding', key);
+        fields(call, required, key);
+        if (call.finding !== undefined) {
+          check(Number.isInteger(call.finding) && call.finding >= 1 && call.finding <= item.issues.length,
+            key + ': invalid call finding');
+        }
+      }
+    }
     for (const issue of item.issues) {
-      shape(issue, 'category problem evidence action opportunity', key);
+      shape(issue, 'category problem evidence action opportunity' + (kind === 'code' ? ' refactor' : ''), key);
+      if (issue.refactor !== undefined) {
+        const id = issue.refactor;
+        check(typeof id === 'string' && /^R[1-9][0-9]*$/.test(id) && !flags.has(id), key + ': invalid or duplicate refactor ID');
+        flags.add(id);
+      }
       fields(issue, 'category problem evidence action', key);
       issue.opportunity ??= null;
       check(issue.opportunity === null || opportunities.has(issue.opportunity), key + ': unknown opportunity');
     }
   }
   graph.stats = graphStats(graph);
+  return flags;
+}
+
+function checkFlags(data, current, proposed, register) {
+  for (const id of current) check(register.has(id), 'Missing register entry ' + id);
+  for (const id of register) check(current.has(id), 'Unknown register entry ' + id);
+  for (const id of proposed) check(current.has(id), 'Unknown proposed flag ' + id);
+  const addressed = new Set(data.changes.map(change => change.opportunity));
+  for (const item of [...data.current.nodes, ...data.current.edges]) {
+    for (const issue of item.issues) {
+      if (issue.refactor && !proposed.has(issue.refactor)) {
+        check(addressed.has(issue.opportunity), 'Unaddressed flag removed ' + issue.refactor);
+      }
+    }
+  }
 }
 
 const profiles = new Map([
@@ -100,6 +132,8 @@ function reportSections(kind, read) {
     ['execution-report', 'Execution results', true]
   ];
   const opportunities = new Set();
+  const register = new Set();
+  let hasRegister = false;
   const parts = [];
   for (const block of renderBlocks(read('debt-collector-report.md'))) {
     if (!parts.length || block.startsWith('<h2>')) parts.push([]);
@@ -116,7 +150,19 @@ function reportSections(kind, read) {
       details += chapter('opportunity-' + id, '', part);
     } else if (kind === 'security' && /^<h2>Urgent Active Findings\s*<\/h2>/i.test(part)) {
       urgent += part;
-    } else if (opportunities.size) {
+    } else if (kind === 'code' && /^<h2>Refactoring register<\/h2>/i.test(part)) {
+      check(!hasRegister, 'Duplicate refactoring register');
+      hasRegister = true;
+      // Read only first-column IDs in rendered tables, ignoring examples in fenced code.
+      const linked = part.replace(/<tr><td>(.*?)<\/td>/g, (_, cell) => {
+        const id = cell.replace(/<[^>]*>/g, '').trim();
+        check(/^R[1-9][0-9]*$/.test(id) && !register.has(id), 'Invalid or duplicate register entry ' + id);
+        register.add(id);
+        return '<tr id="flag-' + id + '"><td>' + cell + '</td>';
+      });
+      details += chapter('refactoring-register', '', linked);
+    } else if (opportunities.size || hasRegister ||
+               (kind === 'code' && /^<h2>.*hand[ -]?off/i.test(part))) {
       details += chapter('notes-' + index, '', part);
     } else summary += part;
   }
@@ -127,7 +173,7 @@ function reportSections(kind, read) {
   }
   const overview = (urgent ? chapter('urgent', '', urgent) : '') +
     (summary ? chapter('summary', 'Review summary', summary) : '');
-  return { overview, details, opportunities };
+  return { overview, details, opportunities, register };
 }
 
 function chapter(id, title, content) {
@@ -159,21 +205,22 @@ async function render(kind, run) {
     check(source.trim(), 'Empty report source: ' + name);
     return source;
   }
-  const { overview, details, opportunities } = reportSections(kind, read);
+  const { overview, details, opportunities, register } = reportSections(kind, read);
   const data = JSON.parse(read(file + '.json'));
   shape(data, 'title scope limitations theme current proposed changes', file);
   fields(data, 'title scope limitations', file);
   data.kind = kind;
   data.theme = design(data.theme);
-  validateGraph(data.current, 'current', opportunities);
+  const current = validateGraph(data.current, 'current', opportunities, kind);
   for (const change of list(data.changes, 'changes')) {
     shape(change, 'opportunity summary', 'change');
     fields(change, 'summary', 'change');
     check(opportunities.has(change.opportunity), 'Change needs a report opportunity');
   }
   if (data.proposed == null) data.proposed = data.current;
-  else validateGraph(data.proposed, 'proposed', opportunities);
+  const proposed = data.proposed === data.current ? current : validateGraph(data.proposed, 'proposed', opportunities, kind);
   check(isDeepStrictEqual(data.current, data.proposed) === !data.changes.length, 'Explain graph differences through changes or omit the unchanged proposal');
+  if (kind === 'code') checkFlags(data, current, proposed, register);
   const template = readFileSync(new URL('debt-view.html', import.meta.url), 'utf8');
   const slots = { overview, details, data: JSON.stringify(data).replaceAll('<', '\\u003c') };
   const html = template.replace(/__(overview|details|data)__/g, (_, key) => slots[key]);

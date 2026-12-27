@@ -28,6 +28,7 @@ Trigger Execute **only** when the user explicitly asks to execute an opportunity
    - `Effort: small`, `Risk: low`, and `Reversibility: easy`
    - Single repository with a bounded, disjoint file set
    - No database or schema migration
+   - No changes to stored or serialized formats, including files, local state, caches, snapshots and queued payloads. Verify compatibility with existing readers and records. If uncertain, stop direct execution.
    - No public API or wire-contract change
    - No auth, tenancy, security, or billing boundary change
    - No `docs/ARCHITECTURE.md` baseline override
@@ -63,7 +64,7 @@ Split the approved opportunity into **1–4 surgical, independently revertable w
 
 ```markdown
 ## CP-01: <Short imperative package title>
-- **Action:** remove-dead-code | inline-wrapper | consolidate-helper | flatten-layer | extract-seam | characterization-test | fitness-check
+- **Action:** remove-dead-code | inline-wrapper | consolidate-helper | flatten-layer | extract-seam | reshape-data | simplify-interface | characterization-test | fitness-check
 - **Area:** <module or subsystem>
 - **Opportunity:** Opportunity <N>
 - **Files owned:** `<path-1>`, `<path-2>` *(exclusive write scope)*
@@ -79,6 +80,8 @@ Split the approved opportunity into **1–4 surgical, independently revertable w
 ### 3b. Model Tier Rules
 
 Assign the lowest tier that can complete the package reliably: a wrong cheap choice costs a redo and a wrong expensive choice wastes tokens, so lean up only when the package needs judgment.
+
+Data representation or interface changes require at least `standard` and an independent second opinion, even for a small diff. Use `strong` for shared domain types or stateful changes.
 
 | Tier | Typical packages |
 | --- | --- |
@@ -170,6 +173,7 @@ Every non-trivial package — any `standard` or `strong` package, and any packag
   1. Any subtle behavior change (return values, error types/messages, ordering, side effects, edge-case control flow)
   2. Any missed dynamic, reflection, config, or re-export caller
   3. Any unintended public or cross-module contract break
+  4. Changes to identity, ordering, missing versus null, serialization or the ability to read existing data. Require targeted checks for applicable invariants.
 - If the reviewer identifies a real issue, fix and re-verify (with a quick follow-up check) or revert the package before continuing.
 
 ---

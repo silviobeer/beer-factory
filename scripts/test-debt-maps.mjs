@@ -31,8 +31,11 @@ function testProfile(skills, kind, prefix, file, reference) {
   if (kind === 'security') sources.push('threat-surface');
   if (kind === 'tests') sources.push('baseline', 'orientation');
   const urgent = kind === 'security' ? '## Urgent Active Findings\nRedacted handoff\n' : '';
+  const register = ids => '## Refactoring register\n| Flag | Location |\n|---|---|\n' +
+    ids.map(id=>'| '+id+' | cart.ts:1 |\n').join('');
+  const reportFile = join(run, 'debt-collector-report.md');
   const report = '# Review\n' + urgent + '## Scores\n| ID | Score |\n|---|---|\n| 1 | 32 |\n' +
-    guide.match(/## Opportunity 1: [^`\n]+/)[0] + '\n### Implementation\n1. Confirm behavior.\n' +
+    (kind === 'code' ? register(['R1','R2']) : '') + guide.match(/## Opportunity 1: [^`\n]+/)[0] + '\n### Implementation\n1. Confirm behavior.\n' +
     '## Hand-off\n<script>unsafe()</script>\n~~~\n## Opportunity 1: Example only\n~~~';
   writeFileSync(join(run, 'debt-collector-report.md'), report);
   for (const name of sources) writeFileSync(join(run, name + '.md'), '# Source ' + name + '\n## Evidence\nContent from ' + name);
@@ -91,6 +94,55 @@ function testProfile(skills, kind, prefix, file, reference) {
   }
   assert.deepEqual(data.current.stats, { cycles: 1, depth: 0 });
   assert.deepEqual(data.proposed.stats, { cycles: 0, depth: 1 });
+  const cart = data.current.nodes.find(node => node.id === 'cart');
+  const proposedCart = data.proposed.nodes.find(node => node.id === 'cart');
+  assert.equal(cart.issues[0].category, 'Data structure complexity');
+  assert.equal(cart.metrics[0].label, proposedCart.metrics[0].label);
+  assert.notEqual(cart.metrics[0].value, proposedCart.metrics[0].value);
+  assert.equal(data.current.edges[1].calls[0].finding, 1);
+  assert.equal(data.proposed.edges[0].calls[0].inputs, 'items, discount rate');
+  const internal = structuredClone(model);
+  internal.current.nodes[0].calls = [{ ...internal.current.edges[0].calls[0], callee: 'Cart.validate' }];
+  assert.equal(render(internal).current.nodes[0].calls[0].callee, 'Cart.validate');
+  internal.current.nodes[0].calls[0].finding = internal.current.nodes[0].issues.length + 1;
+  render(internal, /invalid call finding/);
+  delete internal.current.nodes[0].calls[0].outputs;
+  render(internal, /missing text for outputs/);
+  const legacy = structuredClone(model);
+  for (const graph of [legacy.current,legacy.proposed]) for (const edge of graph.edges) delete edge.calls;
+  delete legacy.current.nodes[0].issues[0].refactor;
+  delete legacy.current.edges[1].issues[0].refactor;
+  writeFileSync(reportFile, report.replace(register(['R1','R2']), ''));
+  render(legacy);
+  render(model, /Missing register entry/);
+  for (const [ids,error] of [[['R1'],/Missing register entry R2/],[['R1','R2','R3'],/Unknown register entry/],[['R1','R2','R2'],/duplicate register entry/]]) {
+    writeFileSync(reportFile, register(ids)+report.slice(report.indexOf('## Opportunity 1:')));
+    render(model,error);
+  }
+  writeFileSync(reportFile, report);
+  const extra = structuredClone(model);
+  extra.proposed.nodes[0] = structuredClone(model.current.nodes[0]);
+  extra.proposed.nodes[0].issues[0].refactor = 'R3';
+  render(extra, /Unknown proposed flag/);
+  const flags = structuredClone(model);
+  const findings = flags.current.edges[1].issues;
+  delete findings[0].opportunity;
+  render(flags, /Unaddressed flag removed R2/);
+  for (let n = 3; n <= 9; n++) findings.push({ ...findings[0], refactor: 'R' + n, problem: 'Local cleanup ' + n });
+  delete flags.current.nodes[0].issues[0].opportunity;
+  writeFileSync(reportFile, '# Review\n'+register(Array.from({length:9},(_,i)=>'R'+(i+1)))+'## Test-Debt Hand-Off\nNone');
+  const unranked = render({ ...flags, changes: [], proposed: undefined });
+  assert.equal(unranked.current.edges[1].issues.at(-1).refactor, 'R9');
+  assert.equal(unranked.current.edges[1].issues.at(-1).opportunity, null);
+  const noProposal = readFileSync(page,'utf8');
+  assert.match(noProposal, /id="map".*id="refactoring-register".*id="flag-R9".*<h2>Test-Debt Hand-Off/s);
+  assert.doesNotMatch(noProposal, /id="opportunity-1"/);
+  writeFileSync(reportFile, report);
+  findings[0].refactor = 'R1';
+  render(flags, /duplicate refactor ID/);
+  findings[0].refactor = 'R0';
+  render(flags, /invalid or duplicate refactor ID/);
+  render(model);
   const good = readFileSync(page);
   render({ ...model, changes: [] }, /graph differences/);
   render({ ...model, theme: { font: 'url(remote)' } }, /font/);
@@ -99,6 +151,7 @@ function testProfile(skills, kind, prefix, file, reference) {
   broken.current.edges[0].to = 'missing';
   render(broken, /endpoint/);
   assert.deepEqual(readFileSync(page), good);
+  writeFileSync(reportFile, '# Review\n## Refactoring register\nZero flags');
   const empty = render({ ...model, theme: undefined, changes: [], proposed: undefined, current: { nodes: [], edges: [] } });
   assert.deepEqual(empty.current, empty.proposed);
   assert.equal(empty.theme.source, 'Factory default');

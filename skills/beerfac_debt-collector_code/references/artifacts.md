@@ -35,8 +35,20 @@ Open `debt-collector-report.md` with the run frame before listing opportunities:
 - **Scope:** <whole repository | specific modules, layers, or subsystems>
 - **Assumptions:** <product/roadmap assumptions, risk appetite, refactor horizon>
 - **Protected Constraints:** <observable behavior, public APIs, schemas, auth, billing, or deployment invariants that must hold>
-- **Evidence Sources:** <repo instructions, docs, git history, static searches, code inspection, scouts run>
+- **Evidence Sources:** <repo instructions, docs, git history, Sonar evidence or local fallback, static searches, code inspection, scouts run>
 - **What This Run Will Not Do:** <no code/schema/test edits, no automatic PROJ creation, no test-suite debt opportunities (`beerfac_debt-collector_tests`), no dedicated security audits (`beerfac_debt-collector_security`)>
+```
+
+### Refactoring register
+
+Before the opportunity sections include every verified flag from the current map, including deferred work. Group repeated locations under the same ID. Use the exact heading below and one table row per ID with the plain ID in the first column. Record zero in prose without a table if none were verified. Keep coverage gaps separate.
+
+```markdown
+## Refactoring register
+
+| Flag | Location(s) | Cost or risk | Behavior-preserving change | Disposition |
+|---|---|---|---|---|
+| R1 | <path:line, symbol> | <observed impact> | <specific remedy> | <Opportunity N, tracked reference or reason deferred> |
 ```
 
 ### Prioritization Rubric
@@ -69,7 +81,7 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 **Effort:** small | medium | large
 **Risk:** low | medium | high
 **Reversibility:** easy | moderate | hard
-**Recommended pipeline entry:** direct execute (via Execute) | beerfac_tech-concept (via Promote) | beerfac_architecture (existing PROJ) | beerfac_concept | beerfac_4-dev | documentation owner | beerfac_debt-collector_security | none
+**Recommended pipeline entry:** <one value from the pipeline routing table below>
 
 ### Problem
 <What no longer fits the current product/codebase and why it slows delivery or raises risk.>
@@ -82,7 +94,7 @@ Every opportunity must carry enough structure and testable criteria to enter `be
 <Fair interpretation of the original design and what changed since then.>
 
 ### Target Shape
-<The simplest future boundary, ownership, or data flow that makes upcoming work easier.>
+<The simplest future data structure, boundary, ownership, or data flow that makes upcoming work easier.>
 
 ### Migration Strategy
 1. <Safe incremental step — e.g., add characterization tests around current behavior>
@@ -152,7 +164,7 @@ If scouts noticed no security issues, write the single line `None observed.` und
 
 | Condition | Recommended Pipeline Entry | Action |
 |---|---|---|
-| Small, low-risk, easily reversible pure refactor (single repo, bounded disjoint file set, no DB/API/auth/tenancy/security/billing/baseline changes, no new runtime dependencies, green automated verification) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered refactor packages on an isolated git worktree branch without PROJ overhead. |
+| Small, low-risk, easily reversible pure refactor (single repo, bounded disjoint file set, no DB, stored or serialized format, API, auth, tenancy, security, billing or baseline changes, no new runtime dependencies, green automated verification) | `direct execute (via Execute)` | Say `Execute Opportunity <N>` to run approved, model-tiered refactor packages on an isolated git worktree branch without PROJ overhead. |
 | Medium/large or architectural behavior-preserving production-code refactor (**default**) | `beerfac_tech-concept (via Promote)` | Confirm eligibility and hand off the selected evidence for joint concept and PRD review. |
 | Changes observable user/product behavior, UI, or breaking public contracts, or needs product-level scope/trade-off approval | `beerfac_concept` | Start `beerfac_concept` with the Concept Seed below. |
 | Existing PROJ already has approved PRDs and the finding changes cross-cutting technical decisions | `beerfac_architecture (existing PROJ)` | Feed the finding into `beerfac_architecture` for that PROJ. |
@@ -316,9 +328,12 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 - `<exact read-only command>` — <short takeaway or count>
 
 ## Key Metrics
+- **Sonar:** <reused, partial or unavailable, with project, revision, branch or PR, scope, source references and any fallback reason as applicable>
 - <hotspots, git churn counts, large file line counts, fan-in/fan-out, or coverage of touched production code>
 
 ## Architecture Coverage
+- <data structures inspected, definitions, writers, readers, conversions, justified complexity and unverified consumers>
+- <grouped caller → callee sites with both source locations, sampled flows, excluded callers and unresolved dispatch>
 - <mapped boundaries, exclusions, unresolved dynamic links and evidence gaps>
 - <metric definitions, commands and scope, separating measurements from projections>
 - <design token source paths or reason for fallback>
@@ -326,10 +341,10 @@ Provide a compact, traceable index of everything supporting the report. Do not d
 
 ## Scout Summaries
 - **Codebase Cartographer:** <concise findings and top paths>
-- **Feature Flow Tracer:** <concise flow summaries and pain points>
+- **Feature Flow Tracer:** <flow summaries, interface hotspots and affected callers>
 - **Architecture Historian:** <concise decision timeline and strained decisions>
-- **Simplicity Refactorer:** <concise simplification targets and risks>
-- **Refactor Safety Reviewer:** <concise safety net, fitness candidates, and any test-debt or security-debt hand-off notes>
-- **Delivery Impact Strategist:** <concise ranking rationale and recommended entry>
+- **Simplicity Refactorer:** <data structure findings, alternatives and risks>
+- **Refactor Safety Reviewer:** <flag IDs checked, duplicates, contract preservation checks, safety net, fitness candidates, and any test-debt or security-debt hand-off notes>
+- **Delivery Impact Strategist:** <missing or unjustified flags, verified change coupling, ranking rationale and recommended entry>
 - **Execution note:** <roles delegated, batched or completed locally and any limitations>
 ```

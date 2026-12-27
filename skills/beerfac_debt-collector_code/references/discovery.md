@@ -1,5 +1,13 @@
 # Discovery and evaluation
 
+### Phase 1: Reuse existing evidence
+
+The lead checks for Sonar by default, once before briefing scouts. This is optional evidence for Discovery. It never changes a project's quality gate.
+
+1. Identify the repository, revision, local changes and branch or PR. Check configured Sonar project metadata and relevant existing project evidence under `<projects>/PROJ-<X>-<theme>/5_progress/`. Pair saved `sonar-issues.json` with its scan and revision records. A filename alone proves no match.
+2. Where configured and accessible, use the read-only results workflow in `beerfac_sonar-cli` to fill gaps. Reuse matching issues, complexity, duplication and available dependency data. Verify project, revision, branch or PR, source scope and metric granularity. Exclude locally changed paths and aggregates affected by them. Never assign a project metric to a function.
+3. Pass scouts a redacted summary with locations, provenance and gaps. Reuse verified measurements. For missing, stale, inaccessible or unverified data, inspect the affected code locally and mark unavailable measures. Continue without setup, credential requests, uploads, gate changes or writes to project evidence.
+
 ### Phase 2: Wave 1 — Parallel Discovery Scouts & Local Evidence Pass
 
 <!-- only:claude -->
@@ -14,12 +22,12 @@ Delegation is the default when active Antigravity instructions allow subagents. 
 
 Pass the Run Frame and [architecture guide](architecture.md) to each scout. Run independent scouts in batches if slots are limited. If delegation is unavailable, perform those passes locally and disclose which checks lacked independent review.
 
-Launch the four **Wave 1 Discovery Scouts** from [references/scouts.md](scouts.md) in parallel using the **standard** model tier defined there:
+Use the **standard** tier for Wave 1. Divide responsibility as follows.
 
 1. **Codebase Cartographer** — module map, boundary smells, coupling, ownership, high-fan-in files.
-2. **Feature Flow Tracer** — end-to-end user/data flows, redundant layers, duplicated validation, hard-to-reason paths.
+2. **Feature Flow Tracer** — user and data flows, caller → callee contracts and interface complexity.
 3. **Architecture Historian** — docs, specs, ADRs, and git history; strained past decisions and ADR candidates.
-4. **Simplicity Refactorer** — unnecessary abstractions, single-caller wrappers, parallel sources of truth, dead scaffolding.
+4. **Simplicity Refactorer** — unnecessary data structures, competing sources of truth and redundant abstractions.
 
 While Wave 1 runs, execute a concise **local evidence pass**:
 
@@ -27,27 +35,26 @@ While Wave 1 runs, execute a concise **local evidence pass**:
 - Manifests, scripts, lockfiles, and framework configs
 - Repeated names or duplicated domain concepts via focused `rg`
 - Debt markers: `rg -n "TODO|FIXME|HACK|deprecated|legacy|temporary|workaround"`
-- Oversized files (line counts or language tooling)
+- Reported hotspots and their callers, using local measurements only for gaps
 - Git churn hotspots (`git log`, `git diff --stat`, `git ls-files`)
 - Existing test coverage of candidate production areas (strictly for refactor risk, not test-suite quality)
 
 ### Phase 3: Synthesize Candidate Opportunities
 
-Merge Wave 1 findings and local evidence into **up to five buildable candidate opportunities** using the research baseline in [references/scouts.md](scouts.md):
+Verify reported calls against definitions and consumers after Wave 1. Cross-check data models against actual reads, writes and conversions, including internal state that never crosses a module boundary. Before ranking, flag every evidenced behavior-preserving simplification in the observed map. Require a source location, concrete cost or risk and a specific remedy. Include local, deferred and already tracked work. Confirm tool signals in code. Exclude speculation, taste preferences, behavior changes and complexity justified by domain rules, isolation, compatibility, audit history or measured performance. Document the reason in the evidence index. Give each distinct problem one flag, retaining all affected locations.
 
-- Cluster overlapping smells into coherent structural themes rather than isolated nitpicks.
-- Drop speculative, taste-only, or unverifiable ideas.
-- Classify every candidate explicitly as:
-  - **pure refactor** — preserves observable user-facing behavior, UI, and public contracts → eligible for **Execute** (when small, low-risk, and easily reversible) or **Promote** directly into `beerfac_tech-concept`.
-  - **behavior-changing** — changes UX, product behavior, or external contracts → must route to `beerfac_concept`.
+Select **up to five buildable candidate opportunities** from the full evidence using the [research baseline](scouts.md).
+
+- Group symptoms by root cause. Require a concrete change scenario or failure risk tied to ownership, data representation, interface coupling or duplicated business rules. When a data model causes interface complexity, rank the underlying problem once. Keep isolated lint or Sonar findings out of the shortlist. Count a finding confirmed by several tools only once.
+- Apply the baseline classification to each candidate and record the protected behavior.
 
 Use the [architecture guide](architecture.md) to draft the observed graph from verified paths, including healthy context and clearly marked gaps. Trace questionable links to callers and check metric definitions and design token sources. Sketch a compatible proposed graph, tying each change to a candidate. Preserve unaffected boundaries. Without a supported target, keep both graphs identical.
 
 ### Phase 4: Wave 2 — Parallel Evaluation Scouts
 
-Pass both graphs, the Run Frame and the Phase 3 candidate list (with evidence and initial classification) to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](scouts.md) in parallel using the **strong** model tier defined there:
+Even with no candidates, pass both maps, the full draft register, evidence for necessary complexity, the [routing table](artifacts.md), the Run Frame and the Phase 3 candidate list (with evidence and initial classification) to the two **Wave 2 Evaluation Scouts** in [references/scouts.md](scouts.md) in parallel using the **strong** model tier defined there:
 
-5. **Refactor Safety Reviewer** — characterization tests, rollback risks, fitness functions, validation commands, and optional one-line `beerfac_debt-collector_tests` and `beerfac_debt-collector_security` hand-off notes.
-6. **Delivery Impact Strategist** — delivery velocity impact, risk/effort/reversibility trade-offs, verification of the pure-refactor vs. behavior-changing classification, recommended pipeline entry (`direct execute (via Execute)`, `beerfac_tech-concept (via Promote)`, `beerfac_architecture (existing PROJ)`, `beerfac_concept`, `beerfac_4-dev`, `documentation owner`, `beerfac_debt-collector_security`, or `none`), and what to postpone.
+5. **Refactor Safety Reviewer** — check both maps, contracts and every flag for hidden behavior changes and duplication. Assess verification and rollback.
+6. **Delivery Impact Strategist** — compare maps and register for omissions and unjustified flags. Challenge coupling, payoff and classification. Recommend a route or deferral.
 
-Resolve disagreements against code. Score each surviving opportunity 1–5 across the seven criteria in [references/artifacts.md](artifacts.md). Finalize rankings, remove unsupported changes and reconcile both graphs with the final IDs.
+Return both reviews to the lead for reconciliation and ranking in Discover step 4.

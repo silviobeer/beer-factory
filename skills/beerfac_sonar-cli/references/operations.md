@@ -36,6 +36,19 @@ Do not use `security_hotspots` directly as a quality-gate metric through `create
 sonar api get "/api/hotspots/search?projectKey=<project-key>&ps=500"
 ```
 
+## Read-only revision and file queries
+
+For existing results, check the configured server's `/web_api` for supported parameters. URL-encode values. On the main branch, omit the branch parameter. For a named branch query the latest analysis without category filters before and after retrieving evidence.
+
+```bash
+sonar api get "/api/project_analyses/search?project=<project-key>&branch=<branch>&ps=1"
+sonar api get "/api/measures/component_tree?component=<project-key>&branch=<branch>&strategy=leaves&qualifiers=FIL&metricKeys=complexity,cognitive_complexity,duplicated_lines_density,ncloc&ps=100&p=1"
+```
+
+Compare the newest analysis key and revision in both responses from the analysis endpoint. Require the same key and the requested Git SHA. Page through file measures and match paths to the reviewed sources. Missing metrics are unknown.
+
+For PRs use `/api/project_pull_requests/list?project=<project-key>` to identify the PR and `pullRequest=<key>` instead of `branch` on supported issue and measure queries. Branch history cannot establish the analyzed PR revision. Require PR-specific analysis ID and revision evidence before and after live reads. If unavailable, use verified saved evidence or local inspection. Never infer a match from the branch name, date or PR head alone.
+
 ## Triage Workflow
 
 After a successful scan:
@@ -43,7 +56,7 @@ After a successful scan:
 ```bash
 sonar api get "/api/ce/task?id=<task-id>"
 sonar list issues --project <project-key> --page-size 500
-sonar api get "/api/measures/component?component=<project-key>&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,coverage,duplicated_lines_density,ncloc"
+sonar api get "/api/measures/component?component=<project-key>&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,coverage,duplicated_lines_density,ncloc,complexity,cognitive_complexity"
 sonar api get "/api/qualitygates/project_status?projectKey=<project-key>"
 ```
 
