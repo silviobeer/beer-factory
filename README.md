@@ -63,7 +63,7 @@ discovery** track stops at Step 2 and hands the PRD over:
 
 **Optional skills** outside the main flow: `beerfac_bugfixing`,
 `beerfac_4-dev-one_shot` (local implementation and mandatory independent validation),
-`beerfac_vibecoder`, `beerfac_debt-collector_code`,
+`beerfac_vibecoder`, `beerfac_debt-collector_code`, `beerfac_debt-collector_design`,
 `beerfac_debt-collector_tests`, `beerfac_debt-collector_security`,
 `beerfac_setup`, `beerfac_update`, `beerfac_factory`, `beerfac_sonar-cli`,
 `beerfac_supabase-local-dev`. `beerfac_cross-review` is called automatically
@@ -71,7 +71,7 @@ by the producing skills, never directly.
 
 Each debt collector delivers one searchable offline HTML report with priorities, recommendations, implementation steps, verification and evidence. Markdown and JSON remain the working files. Keep reports local, especially redacted security handoffs.
 
-`beerfac_debt-collector_code` includes an interactive [architecture map](skills/beerfac_debt-collector_code/references/architecture.md). Compare current and proposed dependencies, inspect hotspots and trace each recommendation to code. The [test map](skills/beerfac_debt-collector_tests/references/map.md) connects behaviors to their tests. The [security map](skills/beerfac_debt-collector_security/references/map.md) compares documented controls with planned improvements.
+`beerfac_debt-collector_code` includes an interactive [architecture map](skills/beerfac_debt-collector_code/references/architecture.md). Compare current and proposed dependencies, inspect hotspots and trace each recommendation to code. The [test map](skills/beerfac_debt-collector_tests/references/map.md) connects behaviors to their tests. The [security map](skills/beerfac_debt-collector_security/references/map.md) compares documented controls with planned improvements. The [component map](skills/beerfac_debt-collector_design/references/map.md) traces UI consumers to components, primitives and design tokens. It shows where a proposed component could replace repeated UI across screens.
 
 Full flow, session boundaries and optional skills:
 [docs/skill-pipeline.md](docs/skill-pipeline.md).

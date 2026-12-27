@@ -119,13 +119,14 @@ See [development](implementing-skill.md) for the resume contract and [the comman
 | [`beerfac_sonar-cli`](../skills/beerfac_sonar-cli/SKILL.md) | Configure a scan, check coverage and quality gates and triage issues. |
 | [`beerfac_supabase-local-dev`](../skills/beerfac_supabase-local-dev/SKILL.md) | Diagnose migration drift, grants and row-level security in a shared local database. |
 
-All three collectors default to **Discover**, a read-only scan of the target repository. **Execute** applies approved, bounded changes in an isolated worktree. **Promote** passes selected evidence to `beerfac_tech-concept`, which owns project allocation.
+All collectors default to **Discover**, a read-only scan of the target repository. **Execute** applies approved, bounded changes in an isolated worktree. **Promote** passes selected evidence to `beerfac_tech-concept`, which owns project allocation.
 
 ## Debt collectors
 
 | Skill | Purpose |
 |---|---|
 | [`beerfac_debt-collector_code`](../skills/beerfac_debt-collector_code/SKILL.md) | Map architecture drift and prioritize reversible refactors. Four discovery scouts and two reviewers inform an offline `architecture.html` comparing current and proposed modules, dependencies, findings and metrics. Rebuild from the Markdown records and `architecture.json` with `factory render debt-code <run-folder>`. |
+| [`beerfac_debt-collector_design`](../skills/beerfac_debt-collector_design/SKILL.md) | Review UI composition, variant APIs, interaction states and token use. Identify duplicated UI and propose missing components with concrete callers and interfaces. Use parallel scouts for independent checks and a separate reviewer for the report and each approved change. Compare current and proposed structures in `component-map.html` with `factory render debt-design <run-folder>`. |
 | [`beerfac_debt-collector_tests`](../skills/beerfac_debt-collector_tests/SKILL.md) | Compare current and proposed test protection in `test-map.html`, measure suite health, isolate flaky or slow tests and repair test coverage. |
 | [`beerfac_debt-collector_security`](../skills/beerfac_debt-collector_security/SKILL.md) | Compare documented controls and planned verification in `control-map.html`. Route urgent findings and verify hardening with positive and negative controls and independent review. |
 

@@ -81,6 +81,7 @@ function validateGraph(graph, name, opportunities) {
 
 const profiles = new Map([
   ['code', ['C', 'architecture']],
+  ['design', ['D', 'component-map']],
   ['tests', ['T', 'test-map']],
   ['security', ['S', 'control-map']]
 ]);
@@ -130,19 +131,25 @@ function reportSections(kind, read) {
 }
 
 function chapter(id, title, content) {
+  // The page owns h1. Keep source titles and nest their sections under the chapter.
+  const offset = content.includes('<h1>') ? 2 : 1;
+  content = content.replace(/<(\/?)h([1-6])>/g, (_, slash, level) => {
+    const depth = title ? Number(level) + offset : Math.max(2, Number(level));
+    return '<' + slash + 'h' + Math.min(6, depth) + '>';
+  });
   return '<section class="panel chapter" id="' + id + '">' +
     (title ? '<h2>' + title + '</h2>' : '') + content + '</section>\n';
 }
 
 async function render(kind, run) {
-  check(profiles.has(kind) && run && process.argv.length === 4, 'Usage: factory render debt-{code,tests,security} <run-folder>');
+  check(profiles.has(kind) && run && process.argv.length === 4, 'Usage: factory render debt-{code,design,tests,security} <run-folder>');
   const [prefix, file] = profiles.get(kind);
   // Synced repositories keep the helper beside this script. Installed skills share it.
   const local = new URL('./projects-root.mjs', import.meta.url);
   const { projectsRoot } = await import(existsSync(local) ? local : '../../beerfac_4-dev/scripts/projects-root.mjs');
   const root = realpathSync(projectsRoot());
   const folder = realpathSync(run);
-  check(dirname(folder) === join(root, '_debt-collector-' + kind) && basename(folder).startsWith(prefix) && /^[CTS]DEBT-\d{8}-\d{4}-.+/.test(basename(folder)), 'Expected a matching debt run in the projects folder');
+  check(dirname(folder) === join(root, '_debt-collector-' + kind) && basename(folder).startsWith(prefix) && /^[CDTS]DEBT-\d{8}-\d{4}-.+/.test(basename(folder)), 'Expected a matching debt run in the projects folder');
   function read(name, optional = false) {
     const path = join(folder, name);
     const stat = lstatSync(path, { throwIfNoEntry: false });

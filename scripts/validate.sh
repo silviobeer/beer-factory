@@ -30,6 +30,7 @@ OPTIONAL_SKILLS=(
   beerfac_factory
   beerfac_bugfixing
   beerfac_debt-collector_code
+  beerfac_debt-collector_design
   beerfac_debt-collector_tests
   beerfac_debt-collector_security
   beerfac_setup

@@ -5,6 +5,7 @@ Resolve the run under `<projects>/_debt-collector-<kind>/<run-id>/`. Read the se
 | Selection | Preserve |
 |---|---|
 | [Code](../../beerfac_debt-collector_code/references/promote.md) | Characterization baseline, target boundary, fitness checks and protected behavior |
+| [Design](../../beerfac_debt-collector_design/references/promote.md) | Component contracts, visual and interaction baselines, accessibility, responsive layouts and supported themes |
 | [Security](../../beerfac_debt-collector_security/references/promote.md) | Protected assets, allowed and denied cases, tenant isolation and rollback |
 | [Tests](../../beerfac_debt-collector_tests/references/promote.md) | Detection power, coverage, runtime budgets, protected items and unchanged production behavior |
 

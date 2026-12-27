@@ -6,17 +6,17 @@
 <title>Debt review</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f8;color:#192534;font:15px/1.55 var(--font,system-ui);overflow-wrap:anywhere}
+body{margin:0;background:#f5f6f8;color:#192534;font:1rem/1.55 var(--font,system-ui);overflow-wrap:break-word}
 main{max-width:1540px;margin:auto;padding:clamp(14px,3vw,48px)}
 h1,h2,h3,p{margin:0 0 .5em}
-h1{font-size:clamp(26px,3.2vw,42px);letter-spacing:-.035em;line-height:1.16}
-h2{font-size:21px;letter-spacing:-.02em}
-h3{font-size:16px}
-small,.muted,summary{color:#526273;font-size:14px}
+h1{font-size:clamp(1.625rem,3.2vw,2.625rem);letter-spacing:-.035em;line-height:1.16}
+h2{font-size:1.3125rem;letter-spacing:-.02em}
+h3{font-size:1.0rem}
+small,.muted,summary{color:#526273;font-size:0.875rem}
 summary{cursor:pointer;font-weight:600}
 details{margin:12px 0}
-code{font:13px/1.6 ui-monospace,monospace;color:#374863;display:block}
-.kicker{font-size:12px;color:var(--accent);font-weight:bold;letter-spacing:.12em;text-transform:uppercase}
+code{font:0.8125rem/1.6 ui-monospace,monospace;color:#374863;display:block}
+.kicker{font-size:0.75rem;color:#374863;font-weight:bold;letter-spacing:.12em;text-transform:uppercase}
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .between{justify-content:space-between}
 button,select{max-width:100%;font:inherit;color:inherit;cursor:pointer;padding:7px 13px;border:1px solid #ccd4de;border-radius:var(--radius);background:white}
@@ -27,7 +27,7 @@ button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(
 section{margin-top:24px}
 #stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:16px 0}
 #stats div{padding:12px 16px}
-#stats b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+#stats b{display:block;font-size:1.625rem;font-variant-numeric:tabular-nums}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,28%);gap:14px}
 .map{padding:0;overflow:hidden}
 .tools{padding:12px 16px}
@@ -35,17 +35,21 @@ section{margin-top:24px}
 #viewport{display:flex;height:clamp(260px,var(--map-height,57vh),min(65vh,730px));overflow:auto;position:relative;border-block:1px solid #d9e0e7;background:radial-gradient(#d9e0e7 1px,transparent 1px) 0 0/18px 18px,#fafbfd;cursor:grab}
 #extent{flex:none;position:relative;overflow:hidden;margin:auto}
 #canvas,svg,.node{position:absolute;top:0;left:0;transform-origin:0 0}
-.node{width:202px;height:92px;text-align:left;border-left:5px solid var(--tone);box-shadow:0 3px 6px #132e4910}
+.node{width:12.625rem;height:5.75rem;padding:.375rem .75rem;text-align:left;border-left:5px solid var(--tone);box-shadow:0 3px 6px #132e4910}
 .node strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.28}
 .selected{outline:3px solid var(--accent);outline-offset:2px}
-.dim{opacity:.3}
-.badge{font-weight:600;font-size:13px;color:var(--tone);display:inline-flex;align-items:center;gap:6px}
+.dim{background:#f2f5f8;box-shadow:none}
+g[role=button]:focus-visible{opacity:1;outline:none}
+g[role=button]:focus-visible path:last-child{stroke:var(--accent);stroke-width:6}
+#stats small{display:block}
+#detail h2,#stats,.chapter :is(h2,h3,h4){overflow-wrap:anywhere}
+.badge{font-weight:600;font-size:0.8125rem;color:var(--tone);display:inline-flex;align-items:center;gap:6px}
 .badge:before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
 aside{max-height:calc(clamp(420px,57vh,730px) + 135px);overflow:auto}
 .link{border:0;color:var(--accent);text-align:left;padding:3px 0;display:block;font-weight:600;background:transparent;text-decoration:underline;text-underline-offset:3px}
 article{padding:14px 0;border-top:1px solid #d9e0e7}
 article:last-child{padding-bottom:0}
-article p{max-width:85ch}
+article p{max-width:72ch}
 .metric{border-bottom:1px solid #e6ebef;padding:6px 0}
 #changes{margin:14px 0}
 @media(max-width:850px){.workspace{grid-template-columns:1fr}aside{max-height:none}}
@@ -53,25 +57,26 @@ article p{max-width:85ch}
 nav{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;padding:16px 0}
 nav input{width:100%;font:inherit;color:inherit;border:1px solid #cad2dd;border-radius:var(--radius);padding:9px 10px;margin:6px 0 14px}
 a{color:var(--accent);font-weight:600;text-underline-offset:3px}
-nav a{display:block;font-size:14px;padding:8px 10px;text-decoration:none;border-left:3px solid transparent;color:#415369}
+nav a{display:block;font-size:0.875rem;padding:8px 10px;text-decoration:none;border-left:3px solid transparent;color:#415369}
 nav a:hover,nav a[aria-current]{border-color:var(--accent);background:white;color:var(--accent)}
 nav small{display:block;font-weight:400}
 section{scroll-margin-top:16px}
 .chapter{padding:clamp(16px,2.4vw,36px);line-height:1.65}
 .chapter :is(h1,h2,h3,h4){line-height:1.35;margin:1.4em 0 .6em}
-.chapter h1{font-size:17px;letter-spacing:0;color:#526273}
-.chapter h2{font-size:19px}
-.chapter h2:first-child{margin-top:0;font-size:23px;color:var(--accent)}
-.chapter h3{font-size:17px}
-.chapter :is(p,li,blockquote){max-width:88ch}
+.chapter h2{font-size:1.1875rem}
+.chapter h2:first-child{margin-top:0;font-size:1.4375rem;color:var(--accent)}
+.chapter h3{font-size:1.0625rem}
+.chapter :is(p,li,blockquote){max-width:72ch}
 .chapter :is(ul,ol){padding-left:1.5rem}
 .chapter li>p{margin:0}
 .chapter .task{list-style:none}
 .chapter code{display:inline;padding:2px 4px;border-radius:4px;background:#f2f5f8}
+code,th,td,.node strong,.link,nav a{overflow-wrap:anywhere}
+.chapter pre code{display:block;padding:0;background:transparent}
 .chapter pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#f2f5f8;border-radius:var(--radius)}
 .chapter blockquote{margin:12px 0;padding-left:16px;border-left:3px solid var(--accent)}
 .table-scroll{overflow:auto;margin:16px 0}
-.chapter table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.chapter table{width:100%;border-collapse:collapse;font-size:0.875rem;text-align:left}
 .chapter :is(th,td){padding:10px 12px;border-bottom:1px solid #dde3eb;min-width:7em;vertical-align:top}
 .chapter th{background:#eef2f7}
 .chapter tr:nth-child(even){background:#fafbfd}
@@ -142,6 +147,7 @@ const el = id => document.getElementById(id);
 const code = data.kind === 'code';
 const view = {
   code: ['Code debt / Architecture review', 'Dependencies', 'Caller → dependency.', 'Module', 'Healthy'],
+  design: ['Design debt / Component review', 'Component composition', 'Consumer → component → primitive or token.', 'Component', 'Reviewed'],
   tests: ['Test debt / Protection review', 'Test protection', 'Behavior → test → supporting fixture or dependency.', 'Test map', 'Reviewed'],
   security: ['Security debt / Control review', 'Documented controls', 'Area → required control or evidence. Local, redacted snapshot.', 'Control', 'Reviewed']
 }[data.kind];
@@ -250,6 +256,10 @@ function select(item, reveal=false) {
       badge(row,node.severity);
       link(row,node.label,node);
     }
+    if (graph.edges.length) {
+      add(panel,'h3','Connections');
+      for (const edge of graph.edges) link(panel,nameOf(edge),edge);
+    }
     return;
   }
   badge(panel,item.severity);
@@ -280,17 +290,20 @@ function select(item, reveal=false) {
   for (const issue of item.issues) issueCard(panel,item,issue,false);
   if (reveal) {
     const pos = positions.get(isNode(item) ? item.id : item.from);
-    viewport.scrollTo(pos.x*scale-viewport.clientWidth/2,pos.y*scale-viewport.clientHeight/2);
+    viewport.scrollTo(pixels(pos.x)*scale-viewport.clientWidth/2,pixels(pos.y)*scale-viewport.clientHeight/2);
   }
   if (reveal || (item && matchMedia('(max-width:850px)').matches)) panel.scrollIntoView({block:'nearest'});
 }
 // Preserve the report's module order. Reserve gutters on both axes for long edges.
+// Keep route coordinates in design units while scaling cards and SVG together.
+const rem = units => units/16+'rem';
+const pixels = units => units*parseFloat(getComputedStyle(document.documentElement).fontSize)/16;
 function layout() {
   positions.clear();
   const columns = Math.min(4,Math.ceil(Math.sqrt(graph.nodes.length || 1)));
   width = columns*288;
   height = Math.max(1,Math.ceil(graph.nodes.length/columns))*190;
-  viewport.style.setProperty('--map-height',height+'px');
+  viewport.style.setProperty('--map-height',rem(height));
   graph.nodes.forEach(({id},i) => positions.set(id,{
     x:144+288*(i%columns), y:95+190*Math.floor(i/columns)
   }));
@@ -319,13 +332,13 @@ function svg(parent, tag, attrs) {
 }
 function draw() {
   canvas.replaceChildren();
-  canvas.style.width = width+'px';
-  canvas.style.height = height+'px';
+  canvas.style.width = rem(width);
+  canvas.style.height = rem(height);
   if (!graph.nodes.length) {
     add(canvas,'p','No items mapped.','tools');
     return;
   }
-  const sheet = svg(canvas,'svg',{width,height,fill:'none'});
+  const sheet = svg(canvas,'svg',{width:'100%',height:'100%',viewBox:'0 0 '+width+' '+height,fill:'none'});
   const defs = svg(sheet,'defs',{});
   for (const [level,fill] of Object.entries(colors)) {
     const marker = svg(defs,'marker',{id:level,markerWidth:12,markerHeight:12,refX:10,refY:5,orient:'auto',markerUnits:'userSpaceOnUse'});
@@ -337,18 +350,31 @@ function draw() {
     const focus = active(edge);
     if (focus) { neighbors.add(edge.from); neighbors.add(edge.to); }
     const line = svg(sheet,'g',{opacity:focus ? 1 : .13,cursor:'pointer'});
-    svg(line,'title',{}).textContent = nameOf(edge)+' · '+labels[edge.severity];
+    const label = nameOf(edge)+' · '+labels[edge.severity];
+    line.setAttribute('role','button');
+    line.setAttribute('tabindex','0');
+    line.setAttribute('aria-label',label);
+    line.setAttribute('aria-pressed',String(edge===selected));
+    svg(line,'title',{}).textContent = label;
     const d = route(edge,i);
     svg(line,'path',{d,stroke:'transparent','stroke-width':14});
     svg(line,'path',{d,stroke:colors[edge.severity],'stroke-width':edge===selected ? 4 : 2.4,'marker-end':'url(#'+edge.severity+')'});
-    line.onclick = () => select(edge);
+    line.onclick = () => {
+      select(edge);
+      canvas.querySelector('g[aria-pressed=true]').focus({preventScroll:true});
+    };
+    line.onkeydown = event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      line.onclick();
+    };
   });
   for (const node of graph.nodes) {
     const {x,y} = positions.get(node.id);
     const card = add(canvas,'button','','node');
     card.title = node.label+' · '+node.description;
-    card.style.left = x-101+'px';
-    card.style.top = y-46+'px';
+    card.style.left = rem(x-101);
+    card.style.top = rem(y-46);
     card.style.setProperty('--tone',colors[node.severity]);
     card.classList.toggle('selected',selected===node);
     card.classList.toggle('dim',!!selected && selected!==node && !neighbors.has(node.id));
@@ -362,12 +388,12 @@ function zoom(value) {
   scale = Math.min(2, Math.max(.05,value));
   el('zoom').textContent = Math.round(100*scale)+'%';
   canvas.style.transform = 'scale('+scale+')';
-  el('extent').style.width = width*scale+'px';
-  el('extent').style.height = height*scale+'px';
+  el('extent').style.width = rem(width*scale);
+  el('extent').style.height = rem(height*scale);
 }
 el('minus').onclick = () => zoom(scale/1.2);
 el('plus').onclick = () => zoom(scale*1.2);
-el('fit').onclick = () => zoom(Math.min(viewport.clientWidth/width,viewport.clientHeight/height,1.2));
+el('fit').onclick = () => zoom(Math.min(viewport.clientWidth/pixels(width),viewport.clientHeight/pixels(height),1.2));
 el('clear').onclick = () => select(null);
 let drag;
 viewport.onpointerdown = event => {
@@ -404,9 +430,9 @@ function show(mode) {
   for (const [label,measure] of metrics) {
     const tile = add(el('stats'),'div','','panel');
     add(tile,'small',label).title = label==='Depth in hops' ? 'Longest dependency path after collapsing cycles' : label;
-    const value = add(tile,'b',measure(graph));
+    add(tile,'b',measure(graph));
     const other = mode==='current' ? 'proposed' : 'current';
-    if (measure(graph)!==measure(data[other])) add(value,'small','   '+other+' '+measure(data[other]));
+    if (measure(graph)!==measure(data[other])) add(tile,'small',other+' '+measure(data[other]));
   }
   el('category').length = 1;
   el('severity').value = '';
@@ -414,7 +440,7 @@ function show(mode) {
   filter();
   layout();
   select(null);
-  zoom(Math.min(1,Math.max(.8,viewport.clientWidth/width)));
+  zoom(Math.min(1,Math.max(.8,viewport.clientWidth/pixels(width))));
   viewport.scrollTo(0,0);
 }
 for (const mode of ['current','proposed']) el(mode).onclick = () => { show(mode); indexReport(); };
@@ -434,7 +460,15 @@ function indexReport() {
     if (match < 0 && !name.toLowerCase().includes(query)) continue;
     const anchor = add(el('contents'),'a',name);
     anchor.href = '#'+chapter.id;
-    if (query && match >= 0) add(anchor,'small',text.slice(Math.max(0,match-30),match+query.length+65));
+    if (query && match >= 0) {
+      const snippet = add(anchor,'small','');
+      const start = text.lastIndexOf(' ',Math.max(0,match-30)) + 1;
+      const after = match + query.length;
+      const end = text.indexOf(' ',after+65);
+      snippet.append((start ? '… ' : '') + text.slice(start,match));
+      add(snippet,'mark',text.slice(match,after));
+      snippet.append(end < 0 ? text.slice(after) : text.slice(after,end)+' …');
+    }
   }
   el('matches').textContent = query ? el('contents').childElementCount+' matching sections' : '';
   updateLocation();

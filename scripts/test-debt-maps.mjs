@@ -9,6 +9,7 @@ import { PROVIDERS, renderedRoot } from './lib-rendered.mjs';
 const root = mkdtempSync(join(tmpdir(), 'code debt-'));
 const profiles = [
   ['code', 'C', 'architecture', 'architecture'],
+  ['design', 'D', 'component-map', 'map'],
   ['tests', 'T', 'test-map', 'map'],
   ['security', 'S', 'control-map', 'map']
 ];
@@ -31,10 +32,10 @@ function testProfile(skills, kind, prefix, file, reference) {
   if (kind === 'tests') sources.push('baseline', 'orientation');
   const urgent = kind === 'security' ? '## Urgent Active Findings\nRedacted handoff\n' : '';
   const report = '# Review\n' + urgent + '## Scores\n| ID | Score |\n|---|---|\n| 1 | 32 |\n' +
-    guide.match(/## Opportunity 1: [^`]+/)[0] + '\n### Implementation\n1. Confirm behavior.\n' +
+    guide.match(/## Opportunity 1: [^`\n]+/)[0] + '\n### Implementation\n1. Confirm behavior.\n' +
     '## Hand-off\n<script>unsafe()</script>\n~~~\n## Opportunity 1: Example only\n~~~';
   writeFileSync(join(run, 'debt-collector-report.md'), report);
-  for (const name of sources) writeFileSync(join(run, name + '.md'), 'Content from ' + name);
+  for (const name of sources) writeFileSync(join(run, name + '.md'), '# Source ' + name + '\n## Evidence\nContent from ' + name);
   writeFileSync(join(run, 'raw.md'), 'Never embed this');
   for (const name of ['packages','execution-report']) rmSync(join(run,name+'.md'),{force:true});
   const model = JSON.parse(guide.split('```json')[1].split('```')[0]);
@@ -58,7 +59,9 @@ function testProfile(skills, kind, prefix, file, reference) {
   assert.equal(data.title, model.title);
   assert.equal(data.kind, kind);
   const html = readFileSync(page, 'utf8');
-  assert.match(html, /id="opportunity-1"/);
+  assert.equal(html.match(/<h1\b/g).length, 1);
+  assert.match(html, /<h2>Next action<\/h2><h3>Source pipeline-input<\/h3>\s*<h4>Evidence/);
+  assert.match(html, /id="opportunity-1"><h2>Opportunity 1:/);
   assert.match(html, /<table>.*32<\/td>/s);
   assert.match(html, /Confirm behavior/);
   assert.doesNotMatch(html, /<script>unsafe|Never embed this|id="packages"/);
@@ -75,6 +78,12 @@ function testProfile(skills, kind, prefix, file, reference) {
   writeFileSync(join(run,'pipeline-input.md'), 'Content from pipeline-input');
   if (model.theme) assert.equal(data.theme.accent, model.theme.accent);
   render({ ...model, privateNotes: 'omitted' }, /unexpected field/);
+  if (kind === 'design') {
+    assert.ok(!data.current.nodes.some(node => node.id === 'retry'));
+    assert.equal(data.proposed.nodes.find(node => node.id === 'retry').severity, 'unknown');
+    assert.deepEqual(data.proposed.edges.filter(edge => edge.to === 'retry').map(edge => edge.from).sort(), ['orders', 'returns']);
+    assert.ok(data.proposed.edges.some(edge => edge.from === 'retry' && edge.to === 'button'));
+  }
   if (kind !== 'code') {
     assert.equal(data.current.nodes[0].issues[0].opportunity, 1);
     assert.equal(data.proposed.nodes[0].severity, "unknown");
