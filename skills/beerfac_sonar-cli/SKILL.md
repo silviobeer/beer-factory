@@ -5,7 +5,7 @@ description: "Configure optional Sonar scans, verify analysis and coverage, trou
 
 # Verify a Sonar analysis
 
-Use this skill for Sonar setup, a requested scan or a configured project quality gate. Return the analyzed revision, task result, gate status, findings and coverage gaps. For an existing analysis, inspect its evidence before considering a new upload.
+Use this skill for existing results, Sonar setup, a requested scan or a configured project quality gate. Return the analyzed revision, task result, gate status, findings and coverage gaps. For an existing analysis, inspect its evidence before considering a new upload.
 
 **Projects folder.** Below, `factory` means `bash @SKILLS_HOME@/beerfac_factory/scripts/factory`. Resolve `<projects>` with `factory projects` (`FACTORY_PROJECTS_DIR`, otherwise `specs/` in the current repo). Keep project evidence in `<projects>/PROJ-<X>-<theme>/5_progress/`.
 
@@ -14,6 +14,7 @@ Use this skill for Sonar setup, a requested scan or a configured project quality
 | Request | Action |
 |---|---|
 | Inspect results or troubleshoot | Start with read-only checks. Use `sonar` for account status, issues, measures and task details. |
+| Code debt discovery | Use existing access only. Go directly to step 4 for read-only results. Skip setup, scanning and gate enforcement. |
 | Set up analysis | Agree on the host, organization, project key and source scope. Configure the repository in step 2. |
 | Standalone scan | Use the approved repository command or `sonar-scanner` for a whole-project upload. |
 | Project quality gate | Follow the [quality gate](../beerfac_4-dev/references/quality-gate.md) after all waves. Use `factory quality <X> <theme> run sonar` in the persistent worktree to run the configured `sonar_cmd`. |
@@ -43,12 +44,14 @@ sonar api get "/api/qualitygates/project_status?analysisId=<analysis-id>"
 
 ## 4. Report findings and hand back control
 
+For code debt discovery, follow the [read-only revision and file queries](references/operations.md). Read only relevant issues and measures. Verify the latest scoped analysis against the requested revision before and after reading live results. Discard results if the analysis changed or its revision is uncertain. Use the relevant file component key for file measures. Return redacted evidence, scope and gaps to the collector, then stop before gate reporting or repair coordination.
+
 For the default branch use these queries. For other branches or pull requests select the matching scope on each query. Fetch every page and compare totals. If the branch has advanced or scope cannot be verified, report the gap.
 
 ```bash
 sonar api get "/api/issues/search?componentKeys=<project-key>&resolved=false&ps=500"
 sonar api get "/api/hotspots/search?projectKey=<project-key>&ps=500"
-sonar api get "/api/measures/component?component=<project-key>&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,coverage"
+sonar api get "/api/measures/component?component=<project-key>&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,coverage,duplicated_lines_density,ncloc,complexity,cognitive_complexity"
 ```
 
 Report measures separately from the gate. A missing gate or `NONE` leaves required analysis unverified. Report a failed gate as failed even if no open issues appear. Review hotspots separately.

@@ -88,6 +88,10 @@ code,th,td,.node strong,.link,nav a{overflow-wrap:anywhere}
 @media(max-width:1200px){.workspace{grid-template-columns:1fr}}
 @media(max-width:950px){.report-layout{display:block}nav{position:static;max-height:none}#contents{max-height:200px;overflow:auto}}
 @media print{nav,#return,.tools button{display:none}.report-layout,.workspace{display:block}aside,.table-scroll{max-height:none;overflow:visible}.chapter h2,.chapter h3{break-after:avoid}}
+.contract{border-left:3px solid #bcc8d8;padding:0 0 0 12px;margin:16px 0;overflow-wrap:anywhere}
+.contract strong,.contract small{display:block}
+.contract small{margin-top:6px}
+.contract .flow{color:var(--accent);font-weight:700}
 </style>
 <main>
 <header>
@@ -129,6 +133,7 @@ __overview__
 <section class="panel" id="issues" data-label="Map findings">
 <div class="row between"><h2 id="count">Findings</h2>
 <div class="row">
+<select id="refactors" aria-label="Refactoring flags" hidden><option value="">All findings</option><option value="flagged">Refactoring needed</option><option value="unlinked">Refactoring without proposal</option></select>
 <select id="severity" aria-label="Severity"><option value="">All severities</option></select>
 <select id="category" aria-label="Category"><option value="">All categories</option></select>
 </div></div>
@@ -209,15 +214,38 @@ function differences(a,b,heading) {
 }
 differences(data.current,data.proposed,'Removed in proposal');
 differences(data.proposed,data.current,'Added in proposal');
+const identity = item => item.id || item.from+'>'+item.to;
+function compareDetails(before,after) {
+  const proposed = new Map([...after.nodes,...after.edges].map(item=>[identity(item),item]));
+  const names = new Map(before.nodes.map(n=>[n.id,n.label]));
+  const describe = item => [
+    ...(item.metrics || []).map(m=>m.label+' · '+m.value),
+    ...(item.calls || []).map(c=>c.caller+' → '+c.callee+' · inputs '+c.inputs+' · returns '+c.outputs+' · effects '+c.effects)
+  ].sort();
+  for (const item of [...before.nodes,...before.edges]) {
+    const next = proposed.get(identity(item));
+    if (!next) continue;
+    const a = describe(item), b = describe(next);
+    if (JSON.stringify(a)===JSON.stringify(b)) continue;
+    const group = add(el('changes'),'details','');
+    add(group,'summary',(item.id ? item.label : names.get(item.from)+' → '+names.get(item.to))+' · Metrics and contracts');
+    for (const [label,rows] of [['Current',a],['Proposed',b]]) {
+      add(group,'strong',label);
+      for (const row of rows.length ? rows : ['No entries']) add(group,'div',row);
+    }
+  }
+}
+if (code) compareDetails(data.current,data.proposed);
 let graph, nodes, selected, findings, width, height, scale;
 const viewport = el('viewport'), canvas = el('canvas');
 const positions = new Map();
 const isNode = item => !!item && nodes.get(item.id) === item;
 const nameOf = item => isNode(item) ? item.label : nodes.get(item.from).label+' → '+nodes.get(item.to).label+' · '+item.label;
 function issueCard(parent, item, issue, clickable) {
-  const card = add(parent,'article','');
+  const card = add(parent,'article','','finding');
   const row = add(card,'div','','row');
   badge(row,item.severity);
+  if (issue.refactor) add(row,'a','⚑ '+issue.refactor+' · Refactoring needed').href = '#flag-'+issue.refactor;
   add(row,'strong',issue.category);
   if (issue.opportunity) opportunityLink(row,issue.opportunity);
   if (clickable) link(card,nameOf(item),item);
@@ -230,6 +258,8 @@ function filter() {
   const list = el('findings');
   list.replaceChildren();
   for (const [item, issue] of findings) {
+    const scope = el('refactors').value;
+    if (scope && (!issue.refactor || (scope==='unlinked' && issue.opportunity))) continue;
     if (el('severity').value && el('severity').value !== item.severity) continue;
     if (el('category').value && el('category').value !== issue.category) continue;
     issueCard(list,item,issue,true);
@@ -237,7 +267,27 @@ function filter() {
   el('count').textContent = 'Findings · '+list.childElementCount+' of '+findings.length;
   if (!list.childElementCount) add(list,'p',findings.length ? 'No matching findings.' : 'No findings recorded in this view.');
 }
-el('severity').onchange = el('category').onchange = () => { filter(); indexReport(); };
+el('refactors').onchange = el('severity').onchange = el('category').onchange = () => { filter(); indexReport(); };
+function callDetails(panel,item) {
+  if (!item.calls?.length) return;
+  add(panel,'h3',isNode(item) ? 'Internal calls' : 'Interface calls');
+  for (const call of item.calls) {
+    const card = add(panel,'article','','contract');
+    const issue = item.issues[call.finding-1];
+    if (issue) {
+      card.style.borderColor = colors[item.severity];
+      const target = add(card,'button',(issue.refactor ? issue.refactor+' · ' : '')+issue.category+' · '+issue.problem,'link');
+      target.onclick = () => el('detail').querySelectorAll('article.finding')[call.finding-1].scrollIntoView({block:'nearest'});
+      if (issue.opportunity) opportunityLink(card,issue.opportunity);
+    }
+    add(card,'strong',call.caller);
+    add(card,'div','↓ '+call.inputs,'flow');
+    add(card,'strong',call.callee);
+    add(card,'div','↑ '+call.outputs,'flow');
+    add(card,'small','Side effects · '+call.effects);
+    add(card,'code',call.evidence);
+  }
+}
 function select(item, reveal=false) {
   selected = item;
   draw();
@@ -251,6 +301,17 @@ function select(item, reveal=false) {
       return;
     }
     add(panel,'p','Select an item for files, metrics and related findings.','muted');
+    const traced = [...graph.edges,...graph.nodes].filter(entry=>entry.calls?.length);
+    if (traced.length) {
+      add(panel,'h3','Function interfaces');
+      for (const entry of traced) {
+        for (const call of entry.calls) {
+          const row = add(panel,'div','','metric');
+          if (call.finding) badge(row,entry.severity);
+          link(row,call.caller+' → '+call.callee,entry);
+        }
+      }
+    }
     for (const node of graph.nodes) {
       const row = add(panel,'div','','metric');
       badge(row,node.severity);
@@ -287,6 +348,7 @@ function select(item, reveal=false) {
     add(panel,'code',item.evidence);
     for (const id of [item.from,item.to]) link(panel,nodes.get(id).label,nodes.get(id));
   }
+  callDetails(panel,item);
   for (const issue of item.issues) issueCard(panel,item,issue,false);
   if (reveal) {
     const pos = positions.get(isNode(item) ? item.id : item.from);
@@ -413,12 +475,13 @@ function show(mode) {
   const order = Object.keys(colors);
   findings.sort(([a],[b])=>order.indexOf(a.severity)-order.indexOf(b.severity));
   for (const id of ['current','proposed']) el(id).setAttribute('aria-pressed',id===mode);
-  el('mode').textContent = mode==='current' ? 'Observed in the reviewed scope' : 'Suggested design · projected values, pending verification';
+  el('mode').textContent = mode==='current' ? 'Observed in the reviewed scope' : data.changes.length ? 'Suggested design · projected values, pending verification' : 'No changes proposed · showing observed architecture';
   el('stats').replaceChildren();
   const metrics = [
     [code?'Modules':'Items',g=>g.nodes.length],
     [code?'Dependencies':'Links',g=>g.edges.length],
     ...(code ? [
+      ['Refactoring flags',g=>[...g.nodes,...g.edges].reduce((n,item)=>n+item.issues.filter(i=>i.refactor).length,0)],
       ['Cyclic groups',g=>g.stats.cycles],
       ['Depth in hops',g=>g.stats.depth]
     ] : [
@@ -434,14 +497,17 @@ function show(mode) {
     const other = mode==='current' ? 'proposed' : 'current';
     if (measure(graph)!==measure(data[other])) add(tile,'small',other+' '+measure(data[other]));
   }
+  el('refactors').hidden = !findings.some(([,issue])=>issue.refactor);
+  el('refactors').value = '';
   el('category').length = 1;
   el('severity').value = '';
   for (const category of new Set(findings.map(([,issue])=>issue.category))) option(el('category'),category);
   filter();
   layout();
-  select(null);
+  const retained = selected && items.find(item=>identity(item)===identity(selected));
+  select(retained || null);
   zoom(Math.min(1,Math.max(.8,viewport.clientWidth/pixels(width))));
-  viewport.scrollTo(0,0);
+  if (!retained) viewport.scrollTo(0,0);
 }
 for (const mode of ['current','proposed']) el(mode).onclick = () => { show(mode); indexReport(); };
 show('current');
